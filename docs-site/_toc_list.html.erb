@@ -1,0 +1,5 @@
+<ul class="plain-list">
+  <%- toc.each do |entry| -%>
+  <li><a href="#<%= entry[:id] %>"><%= entry[:title] %></a></li>
+  <%- end -%>
+</ul>

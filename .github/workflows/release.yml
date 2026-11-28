@@ -140,6 +140,14 @@ jobs:
             gem push "$file"
           done
 
+  # Deploys the docs site once the gems it documents are live.
+  docs:
+    needs: [release-please, publish]
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs.yml
+
   # Runs bin/bench on the code the release tagged. It runs the benchmarks'
   # third-party gems, so it can only read, for the reason verify is split from
   # publish, and attach, which writes, runs none of them. Publishing doesn't

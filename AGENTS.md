@@ -15,6 +15,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | `bin/generate [--watch]`      | Regenerate the generated files; `--watch` keeps them current                    |
 | `bin/build`                   | Build what the repo ships                                                       |
 | `bin/bench [names]`           | Run the benchmarks; pass names to run only those whose names start with one     |
+| `bin/docs [--serve\|--check]` | Build the docs; `--serve` serves them, `--check` checks them                    |
 | `bin/check`                   | `bin/lint --fix`, `bin/typecheck`, `bin/test`: run before calling a change done |
 | `bin/ci`                      | Run exactly what CI runs, without fixes: run before pushing                     |
 
@@ -24,6 +25,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - Tests are Minitest spec style (`describe`/`it`) and mirror the code they test. Each gem's tests run in that gem's own bundle (its `Gemfile`), so they can't load a gem it doesn't depend on.
 - Each gem, each example and the benchmarks has its own `sig/`: `sig/generated` from `bin/generate`, `sig/manual` mirroring where its Ruby is (`lib/` in a gem and the benchmarks; an example's root, which holds its `lib/` and `modules/`), and `sig/_private` for other gems' gaps. `rbs:lint_manual`, part of `bin/typecheck`, fails on a `sig/manual` file with no Ruby counterpart.
 - Each gem ships a copy of the root `LICENSE`; `bin/build` fails when one no longer matches it.
+- The docs site is built by bearings from the guides `docs-site/manifest.yml` lists: `docs/` and each gem's and example's `README.md`. `docs-site/` holds the manifest, the layout and its assets; `tooling/lib/rbs_inline_lexer.rb` highlights the RBS in a `ruby` block's rbs-inline comments.
 
 ### Where a module goes
 
@@ -63,14 +65,14 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 
 - `bin/test` and `bin/typecheck`, and so `bin/check` and `bin/ci`, need a PostgreSQL at `TEST_POSTGRES_URL`; [CONTRIBUTING.md](CONTRIBUTING.md#postgresql) says how to run one.
 - `bin/typecheck` fails when any gem's, example's or the benchmarks' `sig/generated` is out of date with its Ruby. It also runs each example's `skyward check` in the example's own bundle, as an app's CI does.
-- PR titles are Conventional Commits with a scope naming the gem (`feat(api): ...`, `fix(orm): ...`, `core`, `skyward`), and become the squash commit on `main`. release-please builds the changelog from them.
+- PR titles are Conventional Commits with a scope naming the gem (`feat(api): ...`, `fix(orm): ...`, `core`, `skyward`), and become the squash commit on `main`. release-please builds the changelog from them, and a `feat`, `fix`, `perf`, `revert` or `docs` commit, or any breaking one, opens a release PR; other types wait for the next release.
 - Build each gem only as far as its README specifies. The gems never require a Skyward gem they don't depend on: `skyward-api` and `skyward-orm` depend on `skyward-core` only, and never on each other.
 - Work headless: never open a browser window or GUI app. Start a server on a non-default port, and stop it when you're done.
 
 ## Releasing
 
 - The gems release in lockstep: one version, and each pins the others exactly.
-- release-please keeps a release PR open that bumps every gem's version, adds the changelog section and updates the lockfiles. Merging it tags the release. `release.yml` then builds the gems once, in an unprivileged job, and publishes exactly those files from the `release` environment with RubyGems trusted publishing; it doesn't re-run CI. Never edit a version or `CHANGELOG.md` by hand.
+- release-please keeps a release PR open that bumps every gem's version, adds the changelog section and updates the lockfiles. Merging it tags the release. `release.yml` then builds the gems once, in an unprivileged job, and publishes exactly those files from the `release` environment with RubyGems trusted publishing; it doesn't re-run CI. Once the gems are published it calls `docs.yml`, which deploys the docs site to the `gh-pages` branch; run that workflow by hand to redeploy between releases. Never edit a version or `CHANGELOG.md` by hand.
 
 ## Ruby
 
@@ -89,6 +91,7 @@ Deliberate, so a check against blueprint's `SETUP.md` shouldn't undo them:
 - `CONTRIBUTING.md` is skyward's own rather than blueprint's shared file: it explains the four gems in one repository, the PostgreSQL that `bin/test` and `bin/typecheck` need, PR titles scoped to a gem, and the lockstep release. It keeps the shared file's `bin/` table and code-of-conduct sentence.
 - `skyward-orm/sig/manual/pg.rbs` and `sqlite3.rbs` are stubs for other gems' gaps, yet they live in `sig/manual`, not `sig/_private`. skyward-orm's shipped signatures (its adapters' connections) name `PG` and `SQLite3` types, and RBS skips `sig/_private` when an app loads the gem, so the stubs have to ship for the app's Steep to resolve those names. `rbs:lint_manual` lists them in `SHIPPED_STUBS` and lets them through.
 - The `## Commands` table adds a `bin/bench` row: `bin/bench` runs the benchmarks, which no blueprint script covers, and `release.yml` attaches a run of it to each release.
+- `bin/docs` drops blueprint's `--only` handling and its `has_ruby` and `has_rake_task` guards: no script passes it `--only`, and the root `Gemfile` and `Rakefile` always define the `docs` tasks.
 
 ## Code style
 

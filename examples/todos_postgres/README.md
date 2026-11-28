@@ -1,4 +1,4 @@
-# Todos
+# Todos on PostgreSQL
 
 A JSON API for todos, built with [Skyward API](../../skyward-api/README.md) and stored with [Skyward ORM](../../skyward-orm/README.md). It's Skyward's end-to-end test on PostgreSQL: its API and service tests run the two halves together on a real database, and its app test checks they're mounted. It's [`examples/todos`](../todos/README.md) on PostgreSQL rather than SQLite, and differs from it only where the database decides: its driver, its connection defaults and its migration.
 
@@ -88,7 +88,7 @@ docker exec todos-postgres createdb -U postgres todos_test
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/todos_test bundle exec rake test
 ```
 
-Every test runs in a transaction that's rolled back after it, the HTTP tests included, so each starts from an empty database. `bin/test` at the repository's root runs them too, with every gem's, on `TEST_POSTGRES_URL`, as [`CONTRIBUTING.md`](../../CONTRIBUTING.md#postgresql) says.
+Every test runs in a transaction that's rolled back after it, the HTTP tests included, so each starts from an empty database. `bin/test` at the repository's root runs them too, with every gem's, on `TEST_POSTGRES_URL`, as [`CONTRIBUTING.md`](https://github.com/bottrall/skyward/blob/main/CONTRIBUTING.md#postgresql) says.
 
 ---
 

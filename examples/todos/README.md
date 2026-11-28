@@ -1,4 +1,4 @@
-# Todos
+# Todos on SQLite
 
 A JSON API for todos, built with [Skyward API](../../skyward-api/README.md) and stored with [Skyward ORM](../../skyward-orm/README.md). It's Skyward's end-to-end test on SQLite: its API and service tests run the two halves together on a real database, and its app test checks they're mounted. [`examples/todos_postgres`](../todos_postgres/README.md) is the same app on PostgreSQL.
 

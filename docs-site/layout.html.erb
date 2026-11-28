@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <%= render.call('head', title: "#{page.title} · #{site.name}", description: page.description, canonical: page.canonical_url) -%>
+    <link rel="alternate" type="text/markdown" href="<%= page.markdown_url %>">
+  </head>
+  <body>
+    <%= render.call('masthead') -%>
+
+    <div class="cols">
+      <nav class="tree" aria-label="Guides">
+        <%= render.call('guide_list') -%>
+      </nav>
+
+      <main>
+        <details class="menu">
+          <summary>Guides</summary>
+          <%= render.call('guide_list') -%>
+        </details>
+        <header class="head">
+          <p class="file">
+            <span><%= page.source_path %></span>
+            <a href="<%= page.markdown_url %>">Markdown</a>
+            <a href="<%= page.edit_url %>">Edit on GitHub</a>
+          </p>
+          <h1><%= ERB::Util.h(page.title) %></h1>
+        </header>
+        <%- if toc.size >= 2 -%>
+        <details class="toc-menu">
+          <summary>On this page</summary>
+          <%= render.call('toc_list') -%>
+        </details>
+        <%- end -%>
+        <article>
+          <%= body %>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <%- if prev_page -%>
+          <a rel="prev" href="<%= prev_page.url %>"><small>Previous · <%= prev_page.group_label %></small><b><%= ERB::Util.h(prev_page.title) %></b></a>
+          <%- end -%>
+          <%- if next_page -%>
+          <a rel="next" href="<%= next_page.url %>"><small>Next · <%= next_page.group_label %></small><b><%= ERB::Util.h(next_page.title) %></b></a>
+          <%- end -%>
+        </nav>
+      </main>
+
+      <%- if toc.size >= 2 -%>
+      <nav class="toc" aria-label="On this page">
+        <p class="cap">On this page</p>
+        <%= render.call('toc_list') -%>
+      </nav>
+      <%- end -%>
+    </div>
+  </body>
+</html>

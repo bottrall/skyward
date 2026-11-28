@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <%= render.call('head', title: "Page not found · #{site.name}", description: site.summary, canonical: nil) -%>
+  </head>
+  <body>
+    <%= render.call('masthead') -%>
+
+    <main class="land">
+      <section class="lost">
+        <h1>Page not found</h1>
+        <p class="summary">This address isn't a page on the site. It may have moved, or the link may be out of date.</p>
+        <%- featured = pages.find(&:featured) -%>
+        <p class="actions">
+          <a class="start" href="<%= featured.url %>">Get started</a>
+          <a href="/">Back to the start</a>
+        </p>
+      </section>
+
+      <section class="guides">
+        <h2 class="cap">The guides</h2>
+        <div class="groups">
+          <%- groups.each do |group| -%>
+          <div class="group">
+            <h3><%= group.label %></h3>
+            <ol class="plain-list">
+              <%- group.pages.each do |page| -%>
+              <li><a href="<%= page.url %>"><%= ERB::Util.h(page.title) %></a></li>
+              <%- end -%>
+            </ol>
+          </div>
+          <%- end -%>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

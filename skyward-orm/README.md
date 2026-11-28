@@ -526,10 +526,10 @@ Values are always bound as parameters, never interpolated. If you leave out the 
 A write returns how many rows it changed, unless you ask for rows with `into`. [Drizzle](https://orm.drizzle.team) is the model: a write gives nothing back unless you ask, so it never reads more than you use.
 
 ```ruby
-Todo.insert(title: 'Buy milk', list_id: 1)              # => 1
-Todo.insert_all([{ title: 'Eggs', list_id: 1 }, ...])   # => Integer, the rows inserted
-Todo.where(id: 42).update(done: true)                   # => Integer, the rows updated
-Todo.where(done: true).delete                           # => Integer, the rows deleted
+Todo.insert(title: 'Buy milk', list_id: 1)                                         # => 1
+Todo.insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }])   # => Integer, the rows inserted
+Todo.where(id: 42).update(done: true)                                              # => Integer, the rows updated
+Todo.where(done: true).delete                                                      # => Integer, the rows deleted
 ```
 
 `into` names the rows to return instead, through `RETURNING` of just its members' columns, or every column for the table class itself. It can come anywhere before the write. `insert` returns its one row, and `insert_all`, `update` and `delete` return an `Array`:
@@ -537,11 +537,11 @@ Todo.where(done: true).delete                           # => Integer, the rows d
 ```ruby
 Id = Data.define(:id)
 
-Todo.into(Todo).insert(title: 'Buy milk', list_id: 1)            # => Todo, every column
-Todo.into(Id).insert(title: 'Buy milk', list_id: 1)              # => Id, RETURNING "id"
-Todo.into(Id).insert_all([{ title: 'Eggs', list_id: 1 }, ...])   # => Array[Id], the inserted rows' ids
-Todo.where(id: 42).into(Todo).update(done: true)                 # => Array[Todo], the updated rows
-Todo.where(done: true).into(Id).delete                           # => Array[Id], the deleted rows' ids
+Todo.into(Todo).insert(title: 'Buy milk', list_id: 1)                                       # => Todo, every column
+Todo.into(Id).insert(title: 'Buy milk', list_id: 1)                                         # => Id, RETURNING "id"
+Todo.into(Id).insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }])   # => Array[Id], the inserted rows' ids
+Todo.where(id: 42).into(Todo).update(done: true)                                            # => Array[Todo], the updated rows
+Todo.where(done: true).into(Id).delete                                                      # => Array[Id], the deleted rows' ids
 ```
 
 `insert` and `insert_all` on a query take nothing but `into`. Anything else on the query, such as a `where`, an `order` or a join, raises an `ArgumentError` before any SQL runs.
