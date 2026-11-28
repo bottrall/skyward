@@ -5,36 +5,17 @@
     <link rel="alternate" type="text/markdown" href="<%= page.markdown_url %>">
   </head>
   <body>
-    <%- guide_list = lambda do -%>
-    <%- groups.each do |group| -%>
-    <div class="group">
-      <p class="cap"><%= group.label %></p>
-      <ul class="plain-list">
-        <%- group.pages.each do |p| -%>
-        <li><a href="<%= p.url %>"<%= ' aria-current="page"' if p == page %>><%= ERB::Util.h(p.title) %></a></li>
-        <%- end -%>
-      </ul>
-    </div>
-    <%- end -%>
-    <%- end -%>
-    <%- toc_list = lambda do -%>
-    <ul class="plain-list">
-      <%- toc.each do |entry| -%>
-      <li><a href="#<%= entry[:id] %>"><%= entry[:title] %></a></li>
-      <%- end -%>
-    </ul>
-    <%- end -%>
     <%= render.call('masthead') -%>
 
     <div class="cols">
       <nav class="tree" aria-label="Guides">
-        <%- guide_list.call -%>
+        <%= render.call('guide_list') -%>
       </nav>
 
       <main>
         <details class="menu">
           <summary>Guides</summary>
-          <%- guide_list.call -%>
+          <%= render.call('guide_list') -%>
         </details>
         <header class="head">
           <p class="file">
@@ -47,7 +28,7 @@
         <%- if toc.size >= 2 -%>
         <details class="toc-menu">
           <summary>On this page</summary>
-          <%- toc_list.call -%>
+          <%= render.call('toc_list') -%>
         </details>
         <%- end -%>
         <article>
@@ -66,7 +47,7 @@
       <%- if toc.size >= 2 -%>
       <nav class="toc" aria-label="On this page">
         <p class="cap">On this page</p>
-        <%- toc_list.call -%>
+        <%= render.call('toc_list') -%>
       </nav>
       <%- end -%>
     </div>

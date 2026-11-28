@@ -4,7 +4,6 @@ require 'test_helper'
 require 'rbs_inline_lexer'
 
 describe RbsInlineLexer do
-  # Each token's short class name and text, without the whitespace between them.
   def tokens(source)
     RbsInlineLexer.new.lex(source).reject { |_, text| text.strip.empty? }.map { |token, text| [token.shortname, text] }
   end
@@ -14,12 +13,12 @@ describe RbsInlineLexer do
   end
 
   describe 'a #: comment' do
-    it 'lexes its type' do
-      assert_equal [%w[c1 #:], %w[no Integer]], tokens("#: Integer\n")
-    end
-
     it 'leaves a comment with no space after #: as one comment' do
       assert_equal [%w[c1 #:nodoc:]], tokens("#:nodoc:\n")
+    end
+
+    it 'lexes its type' do
+      assert_equal [%w[c1 #:], %w[no Integer]], tokens("#: Integer\n")
     end
 
     it 'ends at the end of its line' do
@@ -28,8 +27,12 @@ describe RbsInlineLexer do
   end
 
   describe 'a # @rbs comment' do
-    it 'lexes a parameter and its type' do
-      assert_equal [['c1', '# '], %w[cs @rbs], %w[n id], %w[p :], %w[no Integer]], tokens("# @rbs id: Integer\n")
+    it 'leaves a # @rbs! block as one comment' do
+      assert_equal [['c1', '# @rbs!']], tokens("# @rbs!\n")
+    end
+
+    it 'leaves an annotation with nothing after it as the annotation alone' do
+      assert_equal [['c1', '# '], %w[cs @rbs]], tokens("# @rbs\n")
     end
 
     it 'lexes return as part of the annotation' do
@@ -46,22 +49,27 @@ describe RbsInlineLexer do
       assert_equal [['c1', '# '], %w[cs @rbs], %w[vi @todos], %w[p :], %w[no Todo]], tokens("# @rbs @todos: Todo\n")
     end
 
+    it 'lexes a parameter and its type' do
+      assert_equal [['c1', '# '], %w[cs @rbs], %w[n id], %w[p :], %w[no Integer]], tokens("# @rbs id: Integer\n")
+    end
+
+    it 'lexes a splat parameter and its type' do
+      assert_equal [['c1', '# '], %w[cs @rbs], %w[n **opts], %w[p :], %w[kt untyped]],
+                   tokens("# @rbs **opts: untyped\n")
+    end
+
     it 'lexes a whole method type' do
       expected = [['c1', '# '], %w[cs @rbs], %w[p (], %w[no String], %w[n _prompt], %w[p )], %w[o ->], %w[kt void]]
 
       assert_equal expected, tokens("# @rbs (String _prompt) -> void\n")
     end
-
-    it 'leaves an annotation with nothing after it as the annotation alone' do
-      assert_equal [['c1', '# '], %w[cs @rbs]], tokens("# @rbs\n")
-    end
-
-    it 'leaves a # @rbs! block as one comment' do
-      assert_equal [['c1', '# @rbs!']], tokens("# @rbs!\n")
-    end
   end
 
   describe 'a type' do
+    it 'leaves a trailing description as a comment' do
+      assert_equal ['c1', '-- the id'], tokens("# @rbs id: Integer -- the id\n").last
+    end
+
     it 'lexes a union of symbols' do
       expected = [%w[c1 #:], %w[ss :low], %w[o |], %w[ss :high]]
 
@@ -92,16 +100,12 @@ describe RbsInlineLexer do
       assert_equal expected, tokens("#: Array[Todo]?\n")
     end
 
-    it 'lexes a type alias as a name' do
-      assert_equal [%w[c1 #:], %w[n rack]], tokens("#: rack\n")
-    end
-
     it 'lexes an interface as a constant' do
       assert_equal [%w[c1 #:], %w[no _RackApp]], tokens("#: _RackApp\n")
     end
 
-    it 'leaves a trailing description as a comment' do
-      assert_equal ['c1', '-- the id'], tokens("# @rbs id: Integer -- the id\n").last
+    it 'lexes a type alias as a name' do
+      assert_equal [%w[c1 #:], %w[n rack]], tokens("#: rack\n")
     end
   end
 
@@ -110,6 +114,10 @@ describe RbsInlineLexer do
       expected = [['c1', '# '], %w[cs @dynamic], %w[n id], %w[p ,], %w[n done]]
 
       assert_equal expected, tokens("# @dynamic id, done\n")
+    end
+
+    it 'ends at the end of its line' do
+      assert_equal %w[k end], tokens("# @dynamic id\nend\n").last
     end
   end
 

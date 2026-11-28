@@ -3,12 +3,10 @@
 require 'rouge'
 
 # Rouge's Ruby lexer reads an rbs-inline annotation as one comment token, so
-# the docs site would show a guide's types as flat comment text. This one lexes
-# the RBS in `#:`, `# @rbs` and `# @dynamic` comments and leaves every other
-# comment as Ruby's lexer has it.
+# the docs site would show a guide's types as flat comment text.
 #
 # It has no tag: a tag would register it with Rouge in place of Ruby's own
-# lexer, for every caller. The docs build hands it to bearings for ruby blocks.
+# lexer, for every caller.
 class RbsInlineLexer < Rouge::Lexers::Ruby # rubocop:disable Bottrall/NoInheritance -- Rouge extends a lexer only by subclassing it
   BASE_TYPES = %w[bool boolish bot class instance nil self singleton top untyped void].freeze
 
@@ -25,8 +23,6 @@ class RbsInlineLexer < Rouge::Lexers::Ruby # rubocop:disable Bottrall/NoInherita
     end
   end
 
-  # What follows `@rbs`: a parameter, `return`, an instance variable or `use`,
-  # then a type; or, in the whole-method form, the method type alone.
   state :rbs_annotation do
     rule(/[ \t]+/, Text)
     rule(/$/) { pop! }
@@ -59,7 +55,6 @@ class RbsInlineLexer < Rouge::Lexers::Ruby # rubocop:disable Bottrall/NoInherita
     rule(/(?:true|false)\b/, Keyword::Constant)
     rule(/(?:#{BASE_TYPES.join('|')})\b/, Keyword::Type)
     rule(/_?[A-Z]\w*/, Name::Constant)
-    rule(/@[a-z_]\w*/, Name::Variable::Instance)
     rule(/[a-z_]\w*/, Name)
     rule(/[()\[\]{},:=<>.]/, Punctuation)
     rule(/\S/, Text)

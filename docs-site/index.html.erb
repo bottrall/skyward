@@ -1,4 +1,6 @@
 <%- hero = <<~RUBY
+  # @rbs use Skyward::API::*
+
   class TodosAPI < Skyward::API
     get  '/todos/:id', to: :show
     post '/todos',     to: :create
@@ -42,7 +44,7 @@ RUBY
         </div>
         <figure class="contract">
           <figcaption><span>modules/todos/api.rb</span><span>the signature is the contract</span></figcaption>
-          <div class="highlight"><pre class="highlight"><code><%= Rouge::Formatters::HTML.new.format(RbsInlineLexer.new.lex(hero)) %></code></pre></div>
+          <pre class="highlight"><code><%= Rouge::Formatters::HTML.new.format(RbsInlineLexer.new.lex(hero)) %></code></pre>
           <pre class="response"><span class="prompt">$</span> curl --json '{"title": "Ship it", "priority": "urgent"}' localhost:9292/todos
 <b>422</b>  body.priority: expected :low | :normal | :high, got "urgent"</pre>
         </figure>

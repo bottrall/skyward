@@ -1,0 +1,10 @@
+<%- groups.each do |group| -%>
+<div class="group">
+  <p class="cap"><%= group.label %></p>
+  <ul class="plain-list">
+    <%- group.pages.each do |p| -%>
+    <li><a href="<%= p.url %>"<%= ' aria-current="page"' if p == page %>><%= ERB::Util.h(p.title) %></a></li>
+    <%- end -%>
+  </ul>
+</div>
+<%- end -%>

@@ -12,13 +12,8 @@ for arg in "$@"; do
       if [[ $task != docs ]]; then fail "takes --serve or --check, not both"; fi
       task=docs:${arg#--}
       ;;
-    --only=ruby) ;;
-    --only=ts) not_applicable "docs build through Rake, and --only=ts excludes it" ;;
     *) fail "unknown argument $arg; takes --serve or --check" ;;
   esac
 done
-
-if ! has_ruby; then not_applicable "no Gemfile, so no rake $task task"; fi
-if ! has_rake_task "$task"; then not_applicable "no rake $task task"; fi
 
 exec bundle exec rake "$task"

@@ -119,8 +119,6 @@
   --caution-wash: #2a1a12;
 }
 
-/* Base */
-
 *,
 *::before,
 *::after {
@@ -188,8 +186,6 @@ pre {
   display: none !important;
 }
 
-/* Masthead */
-
 .mast {
   display: flex;
   flex-wrap: wrap;
@@ -245,8 +241,6 @@ pre {
 :root:not([data-theme="dark"]) .icon-sun {
   display: none;
 }
-
-/* Search */
 
 .search {
   position: relative;
@@ -319,8 +313,6 @@ pre {
   padding: 10px 14px;
   color: var(--muted);
 }
-
-/* Guide pages */
 
 .cols {
   display: grid;
@@ -534,8 +526,6 @@ article img {
   height: auto;
 }
 
-/* Alerts */
-
 .alert {
   margin: 0 0 24px;
   padding: 14px 18px;
@@ -580,8 +570,6 @@ article img {
   --alert: var(--caution);
   --alert-wash: var(--caution-wash);
 }
-
-/* Code blocks */
 
 .code-block,
 .contract {
@@ -636,7 +624,8 @@ article img {
 .highlight .nc,
 .highlight .no,
 .highlight .nn,
-.highlight .na {
+.highlight .na,
+.highlight .gi {
   color: var(--syn-type);
 }
 
@@ -684,16 +673,10 @@ article img {
   color: var(--accent-ink);
 }
 
-.highlight .gi {
-  color: var(--syn-type);
-}
-
 .highlight .err {
   background: none;
   color: inherit;
 }
-
-/* Previous and next */
 
 .pager {
   display: grid;
@@ -728,8 +711,6 @@ article img {
   font-size: 20px;
   font-weight: 600;
 }
-
-/* The landing and 404 pages */
 
 .land {
   max-width: 1264px;

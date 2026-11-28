@@ -10,7 +10,6 @@ require 'tmpdir'
 require_relative 'tooling/lib/rbs_inline_lexer'
 require_relative 'tooling/lib/release'
 
-# The docs site, from docs-site/manifest.yml: rake docs, docs:check and docs:serve.
 Bearings::Rake.install(lexers: { 'ruby' => RbsInlineLexer })
 
 # In dependency order, which is the order they're built, installed and
