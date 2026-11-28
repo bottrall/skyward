@@ -1,0 +1,19 @@
+# Skyward
+
+> Typed JSON APIs in Ruby: you write the RBS types, and Skyward validates requests against them, publishes them as OpenAPI and writes your database migrations from them.
+
+## Start here
+
+- [Getting started with Skyward](https://skyward.bottrall.dev/guides/getting-started.md): From installing Skyward to a running, tested, documented API, step by step
+
+## The gems
+
+- [Skyward API](https://skyward.bottrall.dev/guides/api.md): Endpoints, inputs, responses, types, the OpenAPI document, providers, errors, testing and the skyward commands for an API
+- [Skyward ORM](https://skyward.bottrall.dev/guides/orm.md): Tables, migrations, queries, writes, transactions, types, testing and the skyward commands for a database
+- [Skyward](https://skyward.bottrall.dev/guides/skyward.md): Installs Skyward API and Skyward ORM, and adds skyward new and the app it writes
+- [Skyward Core](https://skyward.bottrall.dev/guides/core.md): The namespace, the skyward command and RBS loading the other gems share
+
+## Examples
+
+- [Todos on SQLite](https://skyward.bottrall.dev/guides/examples/todos.md): A complete Skyward app on SQLite, the database skyward new sets up
+- [Todos on PostgreSQL](https://skyward.bottrall.dev/guides/examples/todos-postgres.md): The same app on PostgreSQL

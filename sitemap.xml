@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://skyward.bottrall.dev/</loc></url>
+  <url><loc>https://skyward.bottrall.dev/guides/getting-started/</loc></url>
+  <url><loc>https://skyward.bottrall.dev/guides/api/</loc></url>
+  <url><loc>https://skyward.bottrall.dev/guides/orm/</loc></url>
+  <url><loc>https://skyward.bottrall.dev/guides/skyward/</loc></url>
+  <url><loc>https://skyward.bottrall.dev/guides/core/</loc></url>
+  <url><loc>https://skyward.bottrall.dev/guides/examples/todos/</loc></url>
+  <url><loc>https://skyward.bottrall.dev/guides/examples/todos-postgres/</loc></url>
+</urlset>

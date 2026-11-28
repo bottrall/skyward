@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started with Skyward · Skyward</title>
+<meta name="description" content="From installing Skyward to a running, tested, documented API, step by step">
+<link rel="canonical" href="https://skyward.bottrall.dev/guides/getting-started/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script>
+  // Before the first paint, so a dark-mode reader never sees the light theme flash.
+  try {
+    document.documentElement.dataset.theme =
+      localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  } catch {}
+</script>
+<script src="/site.js" defer></script>
+    <link rel="alternate" type="text/markdown" href="/guides/getting-started.md">
+  </head>
+  <body>
+    <header class="mast">
+  <a class="brand" href="/">Skyward</a>
+  <span class="ver">0.4.2 · pre-1.0</span>
+  <form class="search" role="search" data-index="/search.json" hidden>
+    <label class="sr-only" for="search-input">Search the guides</label>
+    <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
+    <ol class="results plain-list" hidden></ol>
+  </form>
+  <nav class="links" aria-label="Site">
+    <a href="/#guides">Guides</a>
+    <a href="/llms.txt">llms.txt</a>
+    <a href="https://github.com/bottrall/skyward">GitHub</a>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+      <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </nav>
+</header>
+
+    <div class="cols">
+      <nav class="tree" aria-label="Guides">
+        <div class="group">
+  <p class="cap">Start here</p>
+  <ul class="plain-list">
+    <li><a href="/guides/getting-started/" aria-current="page">Getting started with Skyward</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">The gems</p>
+  <ul class="plain-list">
+    <li><a href="/guides/api/">Skyward API</a></li>
+    <li><a href="/guides/orm/">Skyward ORM</a></li>
+    <li><a href="/guides/skyward/">Skyward</a></li>
+    <li><a href="/guides/core/">Skyward Core</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">Examples</p>
+  <ul class="plain-list">
+    <li><a href="/guides/examples/todos/">Todos on SQLite</a></li>
+    <li><a href="/guides/examples/todos-postgres/">Todos on PostgreSQL</a></li>
+  </ul>
+</div>
+      </nav>
+
+      <main>
+        <details class="menu">
+          <summary>Guides</summary>
+          <div class="group">
+  <p class="cap">Start here</p>
+  <ul class="plain-list">
+    <li><a href="/guides/getting-started/" aria-current="page">Getting started with Skyward</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">The gems</p>
+  <ul class="plain-list">
+    <li><a href="/guides/api/">Skyward API</a></li>
+    <li><a href="/guides/orm/">Skyward ORM</a></li>
+    <li><a href="/guides/skyward/">Skyward</a></li>
+    <li><a href="/guides/core/">Skyward Core</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">Examples</p>
+  <ul class="plain-list">
+    <li><a href="/guides/examples/todos/">Todos on SQLite</a></li>
+    <li><a href="/guides/examples/todos-postgres/">Todos on PostgreSQL</a></li>
+  </ul>
+</div>
+        </details>
+        <header class="head">
+          <p class="file">
+            <span>docs/getting-started.md</span>
+            <a href="/guides/getting-started.md">Markdown</a>
+            <a href="https://github.com/bottrall/skyward/edit/main/docs/getting-started.md">Edit on GitHub</a>
+          </p>
+          <h1>Getting started with Skyward</h1>
+        </header>
+        <details class="toc-menu">
+          <summary>On this page</summary>
+          <ul class="plain-list">
+  <li><a href="#1-install-skyward">1. Install Skyward</a></li>
+  <li><a href="#2-create-an-app">2. Create an app</a></li>
+  <li><a href="#3-a-tour-of-the-app">3. A tour of the app</a></li>
+  <li><a href="#4-add-a-table-class">4. Add a table class</a></li>
+  <li><a href="#5-migrate-the-database">5. Migrate the database</a></li>
+  <li><a href="#6-add-a-typed-api">6. Add a typed API</a></li>
+  <li><a href="#7-mount-it">7. Mount it</a></li>
+  <li><a href="#8-test-it">8. Test it</a></li>
+  <li><a href="#9-run-ci">9. Run CI</a></li>
+  <li><a href="#10-run-it">10. Run it</a></li>
+  <li><a href="#11-hand-the-api-to-its-consumers">11. Hand the API to its consumers</a></li>
+  <li><a href="#next">Next</a></li>
+</ul>
+        </details>
+        <article>
+          
+<p>This guide takes you from installing Skyward to a running, tested, documented API. It’s written for Skyward 0.3. You start from the blank app <code>skyward new</code> writes and build a resource in it, todos, from nothing. Each step shows the command to run, the code to write and the output to expect. Where output is long, <code>...</code> marks what’s left out. Timestamps, migration versions, request IDs and test seeds will differ on your machine.</p>
+
+<h2 id="1-install-skyward">1. Install Skyward</h2>
+
+<p>You need Ruby 3.3 or later.</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>gem <span class="nb">install </span>skyward
+...
+Successfully installed skyward-0.3.0
+</code></pre></div>  </div>
+</div>
+
+<p>That gives you the <code>skyward</code> command. Run it on its own to see what it can do:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>skyward
+Usage: skyward COMMAND <span class="o">[</span>ARGS]
+  check      Check signatures, boot app.rb <span class="k">in </span>strict mode and run Steep
+  migrate    Run the pending migrations <span class="k">in </span>db/migrate
+  migration  Write the migration that brings the database <span class="k">in </span>line with your table classes
+  new        Write a new app <span class="k">in </span>NAME/ and <span class="nb">install </span>its gems, unless given <span class="nt">--skip-bundle</span>
+  openapi    Write the OpenAPI document to stdout
+  rollback   Undo the latest migration by running its <span class="nt">--</span> down section
+  routes     Print every route with its handler and signature
+  serve      Serve config.ru with Falcon <span class="k">in </span>development, on PORT <span class="o">(</span>default 9292<span class="o">)</span>
+  status     List which migrations have run, and how your table classes differ from the database
+</code></pre></div>  </div>
+</div>
+
+<h2 id="2-create-an-app">2. Create an app</h2>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>skyward new todos
+Wrote todos/.gitignore
+Wrote todos/AGENTS.md
+Wrote todos/Gemfile
+Wrote todos/Rakefile
+Wrote todos/Steepfile
+Wrote todos/app.rb
+Wrote todos/bin/ci
+Wrote todos/bin/setup
+Wrote todos/bin/test
+Wrote todos/boot.rb
+Wrote todos/config.ru
+Wrote todos/db/migrate/.keep
+Wrote todos/lib/health_api.rb
+Wrote todos/modules/.keep
+Wrote todos/rbs_collection.yaml
+Wrote todos/sig/generated/app.rbs
+Wrote todos/sig/generated/boot.rbs
+Wrote todos/sig/generated/health_api.rbs
+Wrote todos/test/app_test.rb
+Wrote todos/test/lib/health_api_test.rb
+Wrote todos/test/test_helper.rb
+...
+Bundle <span class="nb">complete</span><span class="o">!</span> 7 Gemfile dependencies, 62 gems now installed.
+Use <span class="sb">`</span>bundle info <span class="o">[</span>gemname]<span class="sb">`</span> to see where a bundled gem is installed.
+Next: <span class="nb">cd </span>todos <span class="o">&amp;&amp;</span> bin/setup
+</code></pre></div>  </div>
+</div>
+
+<p><code>bin/setup</code> installs the gems, downloads the signatures that Steep, the type checker, needs for them, and creates the development database at <code>db/todos.sqlite3</code>. There are no migrations yet:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span><span class="nb">cd </span>todos
+<span class="nv">$ </span>bin/setup
+...
+Bundle <span class="nb">complete</span><span class="o">!</span> 7 Gemfile dependencies, 62 gems now installed.
+...
+It<span class="s1">'s done! 20 gems'</span> RBSs now installed.
+No pending migrations.
+</code></pre></div>  </div>
+</div>
+
+<p>From here on, every command runs in the <code>todos</code> directory.</p>
+
+<h2 id="3-a-tour-of-the-app">3. A tour of the app</h2>
+
+<p>The app is an API with no frontend, and it starts blank. The files that matter most:</p>
+
+<ul>
+  <li><code>app.rb</code> builds the app and wires each API to what it needs. It’s the one place that does.</li>
+  <li><code>lib/health_api.rb</code> is <code>HealthAPI</code>, the app’s one endpoint so far: <code>GET /up</code>, for load balancers and uptime checks.</li>
+  <li><code>modules/</code> is empty. It’s where your code goes, one directory per resource.</li>
+  <li><code>db/migrate/</code> is empty too. It’s where the migrations go, as plain SQL.</li>
+  <li><code>boot.rb</code> loads <code>lib/</code> and <code>modules/</code>, and connects to the database: <code>DATABASE_URL</code> if it’s set, and otherwise SQLite at <code>db/todos.sqlite3</code>.</li>
+  <li><code>sig/generated/</code> holds the type signatures, generated from the <code>#:</code> and <code># @rbs</code> comments in the Ruby. <code>skyward serve</code>, <code>skyward migration</code> and the other commands that read types regenerate it first, so you never edit or regenerate it by hand.</li>
+  <li><code>test/</code> holds the tests, and <code>bin/test</code> and <code>bin/ci</code> run them.</li>
+  <li><code>AGENTS.md</code> teaches a coding agent working in the app its conventions. It’s a good read for people too.</li>
+</ul>
+
+<p>The app mounts <code>HealthAPI</code> and turns on the API reference at <code>/docs</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># app.rb</span>
+<span class="c1"># frozen_string_literal: true</span>
+
+<span class="c1"># rbs_inline: enabled</span>
+
+<span class="nb">require_relative</span> <span class="s1">'boot'</span>
+
+<span class="no">App</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">app</span><span class="p">(</span><span class="ss">docs: </span><span class="kp">true</span><span class="p">,</span> <span class="ss">title: </span><span class="s1">'Todos'</span><span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">app</span><span class="o">|</span>
+  <span class="n">app</span><span class="p">.</span><span class="nf">mount</span> <span class="no">HealthAPI</span><span class="p">.</span><span class="nf">new</span>
+<span class="k">end</span> <span class="c1">#:</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">_RackApp</span>
+</code></pre></div>  </div>
+</div>
+
+<p>An endpoint is a public method. Its route goes at the top of the class, and its <code># @rbs return:</code> line is its contract:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># lib/health_api.rb</span>
+<span class="c1"># frozen_string_literal: true</span>
+
+<span class="c1"># rbs_inline: enabled</span>
+
+<span class="k">class</span> <span class="nc">HealthAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
+  <span class="n">description</span> <span class="s1">'Whether the app is up, for load balancers and uptime checks.'</span>
+
+  <span class="n">get</span> <span class="s1">'/up'</span><span class="p">,</span> <span class="ss">to: :show</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Report that the app is up.'</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="p">{</span> <span class="n">status</span><span class="p">:</span> <span class="s2">"ok"</span> <span class="p">}</span>
+  <span class="k">def</span> <span class="nf">show</span> <span class="o">=</span> <span class="p">{</span> <span class="ss">status: </span><span class="s1">'ok'</span> <span class="p">}</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p><a href="/guides/skyward/#starting-an-app">Starting an app</a> lists every file.</p>
+
+<h2 id="4-add-a-table-class">4. Add a table class</h2>
+
+<p>A todo is a title and whether it’s done. Its code goes in <code>modules/todos/</code>, and file paths match constant names, so the table class is <code>Todos::Record</code>. First declare the <code>Todos</code> module, in a file of its own, so it has a signature too:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># modules/todos.rb</span>
+<span class="c1"># frozen_string_literal: true</span>
+
+<span class="c1"># rbs_inline: enabled</span>
+
+<span class="k">module</span> <span class="nn">Todos</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Then the table class. Each typed <code>attr_reader</code> is a column, and each row comes back as a frozen instance of the class:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># modules/todos/record.rb</span>
+<span class="c1"># frozen_string_literal: true</span>
+
+<span class="c1"># rbs_inline: enabled</span>
+
+<span class="k">class</span> <span class="nc">Todos::Record</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Record</span>
+  <span class="n">table</span> <span class="ss">:todos</span>
+  <span class="n">default</span> <span class="ss">done: </span><span class="kp">false</span>
+  <span class="n">check</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">length: </span><span class="mi">1</span><span class="o">..</span><span class="mi">200</span>
+
+  <span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">id</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">done</span>
+  <span class="nb">attr_reader</span> <span class="ss">:id</span>     <span class="c1">#:</span> <span class="no">Integer</span>
+  <span class="nb">attr_reader</span> <span class="ss">:title</span>  <span class="c1">#:</span> <span class="no">String</span>
+  <span class="nb">attr_reader</span> <span class="ss">:done</span>   <span class="c1">#:</span> <span class="kt">bool</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>The class body is the schema: the rows live in <code>todos</code>, a new todo isn’t done, and a title is 1 to 200 characters. The <code># @dynamic</code> line lists the columns for Steep, which doesn’t count an <code>attr_reader</code> as defining a method.</p>
+
+<h2 id="5-migrate-the-database">5. Migrate the database</h2>
+
+<p>Skyward writes the migration for you, by comparing the table class with the database. It reads the column types from <code>sig/generated</code>, which it regenerates from the Ruby first, so it sees <code>Todos::Record</code>:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bundle <span class="nb">exec </span>skyward migration create_todos
+Todos::Record has no table yet:
+  + todos  3 columns, 1 check
+Wrote db/migrate/20261110050204_create_todos.sql. Review it, <span class="k">then </span>run <span class="sb">`</span>skyward migrate<span class="sb">`</span><span class="nb">.</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Review the SQL before you run it. It’s yours to edit and commit:</p>
+
+<div class="code-block" data-language="sql">
+  <div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1">-- db/migrate/20261110050204_create_todos.sql</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="p">(</span>
+  <span class="n">id</span>     <span class="nb">INTEGER</span> <span class="k">CONSTRAINT</span> <span class="n">todos_pkey</span> <span class="k">PRIMARY</span> <span class="k">KEY</span><span class="p">,</span>
+  <span class="n">title</span>  <span class="nb">TEXT</span>    <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">CONSTRAINT</span> <span class="n">todos_title_check</span> <span class="k">CHECK</span> <span class="p">(</span><span class="k">length</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="k">BETWEEN</span> <span class="mi">1</span> <span class="k">AND</span> <span class="mi">200</span><span class="p">),</span>
+  <span class="n">done</span>   <span class="nb">INTEGER</span> <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="mi">0</span>
+<span class="p">);</span>
+
+<span class="c1">-- down</span>
+<span class="k">DROP</span> <span class="k">TABLE</span> <span class="n">todos</span><span class="p">;</span>
+</code></pre></div>  </div>
+</div>
+
+<p>The SQL is written for the database the app connects to, here SQLite, which stores a <code>bool</code> as an <code>INTEGER</code> that’s 0 or 1. The <code>-- down</code> section is what <code>skyward rollback</code> runs.</p>
+
+<p>Then run it:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bundle <span class="nb">exec </span>skyward migrate
+Migrated 20261110050204
+</code></pre></div>  </div>
+</div>
+
+<h2 id="6-add-a-typed-api">6. Add a typed API</h2>
+
+<p>The endpoints go in <code>Todos::API</code>. Its routes go at the top of the class, and each names the method it calls:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># modules/todos/api.rb</span>
+<span class="c1"># frozen_string_literal: true</span>
+
+<span class="c1"># rbs_inline: enabled</span>
+
+<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
+
+<span class="k">class</span> <span class="nc">Todos::API</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
+  <span class="n">description</span> <span class="s1">'Things to do, and the satisfaction of ticking them off.'</span>
+
+  <span class="n">get</span>  <span class="s1">'/'</span><span class="p">,</span>             <span class="ss">to: :index</span><span class="p">,</span>    <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
+  <span class="n">get</span>  <span class="s1">'/:id'</span><span class="p">,</span>          <span class="ss">to: :show</span><span class="p">,</span>     <span class="ss">summary: </span><span class="s1">'Fetch a single todo.'</span>
+  <span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span>             <span class="ss">to: :create</span><span class="p">,</span>   <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
+  <span class="n">post</span> <span class="s1">'/:id/complete'</span><span class="p">,</span> <span class="ss">to: :complete</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Mark a todo as done.'</span>
+
+  <span class="no">NewTodo</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span>
+    <span class="ss">:title</span> <span class="c1">#:</span> <span class="no">String</span>
+  <span class="p">)</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="vi">@todos</span><span class="p">:</span> <span class="kt">singleton</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">)</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">todos</span><span class="p">:</span> <span class="kt">singleton</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">)</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="kt">void</span>
+  <span class="k">def</span> <span class="nf">initialize</span><span class="p">(</span><span class="n">todos</span><span class="p">:)</span>
+    <span class="k">super</span><span class="p">()</span>
+    <span class="vi">@todos</span> <span class="o">=</span> <span class="n">todos</span>
+  <span class="k">end</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">limit</span><span class="p">:</span> <span class="no">Integer</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Array</span><span class="p">[</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">]</span>
+  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="ss">limit: </span><span class="mi">50</span><span class="p">)</span>
+    <span class="vi">@todos</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">id: :desc</span><span class="p">).</span><span class="nf">limit</span><span class="p">(</span><span class="n">limit</span><span class="p">).</span><span class="nf">to_a</span>
+  <span class="k">end</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
+  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
+    <span class="vi">@todos</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">||</span> <span class="n">not_found</span>
+  <span class="k">end</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">body</span><span class="p">:</span> <span class="no">NewTodo</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Created</span><span class="p">[</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">]</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Unprocessable</span>
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
+    <span class="n">todo</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="n">body</span><span class="p">.</span><span class="nf">title</span><span class="p">)</span>
+    <span class="k">case</span> <span class="n">todo</span>
+    <span class="k">when</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span> <span class="k">then</span> <span class="n">created</span> <span class="n">todo</span>
+    <span class="k">else</span> <span class="n">unprocessable</span> <span class="s1">'A title needs 1 to 200 characters'</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
+  <span class="k">def</span> <span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
+    <span class="vi">@todos</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="nb">id</span><span class="p">:).</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">update!</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">first</span> <span class="o">||</span> <span class="n">not_found</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>An endpoint’s keywords are its inputs, and the <code># @rbs</code> lines are its contract. <code>id: Integer</code> makes Skyward turn the <code>"1"</code> in <code>/todos/1</code> into <code>1</code>, and answer 422 for <code>/todos/abc</code> before the method runs. <code>limit: 50</code> has a default, so it’s an optional query parameter, and <code>body: NewTodo</code> is the JSON request body, checked against <code>NewTodo</code> before <code>create</code> runs. The return types say which responses each endpoint can answer with, and they go into the API’s documentation.</p>
+
+<p>A write returns how many rows it changed, unless <code>into</code> names the rows to return. So <code>into(Todos::Record)</code> makes <code>insert</code> return the new todo, or a <code>Skyward::ORM::Violation</code> when the database refuses it, as it does an empty title. That’s an outcome, not an exception, so <code>create</code> matches it with <code>case</code>/<code>when</code> and answers 201 or 422. In <code>complete</code>, <code>update!</code> returns the todos it changed, and there’s none when no todo has the <code>id</code>, so the endpoint answers 404. It’s the bang version because setting <code>done</code> can’t break a rule, so a violation there would be a bug, and it raises.</p>
+
+<p><code>Todos::API</code> takes the table class it queries as <code>todos:</code>, rather than reaching for <code>Todos::Record</code> itself, so a test can pass in whatever it likes.</p>
+
+<h2 id="7-mount-it">7. Mount it</h2>
+
+<p>Mount the API in <code>app.rb</code>, at <code>/todos</code>, and pass it the table class:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># app.rb</span>
+<span class="c1"># frozen_string_literal: true</span>
+
+<span class="c1"># rbs_inline: enabled</span>
+
+<span class="nb">require_relative</span> <span class="s1">'boot'</span>
+
+<span class="no">App</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">app</span><span class="p">(</span><span class="ss">docs: </span><span class="kp">true</span><span class="p">,</span> <span class="ss">title: </span><span class="s1">'Todos'</span><span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">app</span><span class="o">|</span>
+  <span class="n">app</span><span class="p">.</span><span class="nf">mount</span> <span class="no">HealthAPI</span><span class="p">.</span><span class="nf">new</span>
+  <span class="n">app</span><span class="p">.</span><span class="nf">mount</span> <span class="no">Todos</span><span class="o">::</span><span class="no">API</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">todos: </span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">),</span> <span class="ss">at: </span><span class="s1">'/todos'</span>
+<span class="k">end</span> <span class="c1">#:</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">_RackApp</span>
+</code></pre></div>  </div>
+</div>
+
+<p>List the routes to see each with its signature, which <code>skyward routes</code> regenerates from the comments first:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bundle <span class="nb">exec </span>skyward routes
+GET   /up                  HealthAPI#show       <span class="o">()</span> -&gt; <span class="o">{</span> status: <span class="s2">"ok"</span> <span class="o">}</span>
+GET   /todos               Todos::API#index     <span class="o">(</span>?limit: Integer<span class="o">)</span> -&gt; Array[Todos::Record]
+GET   /todos/:id           Todos::API#show      <span class="o">(</span><span class="nb">id</span>: Integer<span class="o">)</span> -&gt; <span class="o">(</span>Todos::Record | Responses::NotFound<span class="o">)</span>
+POST  /todos               Todos::API#create    <span class="o">(</span>body: NewTodo<span class="o">)</span> -&gt; <span class="o">(</span>Responses::Created[Todos::Record] | Responses::Unprocessable<span class="o">)</span>
+POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span class="nb">id</span>: Integer<span class="o">)</span> -&gt; <span class="o">(</span>Todos::Record | Responses::NotFound<span class="o">)</span>
+</code></pre></div>  </div>
+</div>
+
+<h2 id="8-test-it">8. Test it</h2>
+
+<p>An endpoint is a method on a plain object, so its test calls it. The tests mirror the code, so <code>Todos::API</code>’s go in <code>test/modules/todos/api_test.rb</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># test/modules/todos/api_test.rb</span>
+<span class="c1"># frozen_string_literal: true</span>
+
+<span class="nb">require</span> <span class="s1">'test_helper'</span>
+
+<span class="n">describe</span> <span class="no">Todos</span><span class="o">::</span><span class="no">API</span> <span class="k">do</span>
+  <span class="n">let</span><span class="p">(</span><span class="ss">:api</span><span class="p">)</span> <span class="p">{</span> <span class="no">Todos</span><span class="o">::</span><span class="no">API</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">todos: </span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">)</span> <span class="p">}</span>
+
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">title</span> <span class="o">=</span> <span class="s1">'Ship it'</span><span class="p">)</span> <span class="o">=</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="n">title</span><span class="p">:)</span>
+
+  <span class="n">describe</span> <span class="s1">'#index'</span> <span class="k">do</span>
+    <span class="n">it</span> <span class="s1">'lists the newest todo first'</span> <span class="k">do</span>
+      <span class="sx">%w[First Second]</span><span class="p">.</span><span class="nf">each</span> <span class="p">{</span> <span class="o">|</span><span class="n">title</span><span class="o">|</span> <span class="n">create</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="p">}</span>
+
+      <span class="n">assert_equal</span> <span class="sx">%w[Second First]</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">index</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:title</span><span class="p">)</span>
+    <span class="k">end</span>
+
+    <span class="n">it</span> <span class="s1">'lists at most limit todos'</span> <span class="k">do</span>
+      <span class="sx">%w[First Second]</span><span class="p">.</span><span class="nf">each</span> <span class="p">{</span> <span class="o">|</span><span class="n">title</span><span class="o">|</span> <span class="n">create</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="p">}</span>
+
+      <span class="n">assert_equal</span> <span class="sx">%w[Second]</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">index</span><span class="p">(</span><span class="ss">limit: </span><span class="mi">1</span><span class="p">).</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:title</span><span class="p">)</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+
+  <span class="n">describe</span> <span class="s1">'#show'</span> <span class="k">do</span>
+    <span class="n">it</span> <span class="s1">'answers the todo'</span> <span class="k">do</span>
+      <span class="n">todo</span> <span class="o">=</span> <span class="n">create</span>
+
+      <span class="n">assert_equal</span> <span class="n">todo</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">)</span>
+    <span class="k">end</span>
+
+    <span class="n">it</span> <span class="s2">"answers 404 for a todo that doesn't exist"</span> <span class="k">do</span>
+      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+
+  <span class="n">describe</span> <span class="s1">'#create'</span> <span class="k">do</span>
+    <span class="n">it</span> <span class="s1">'answers the new todo, created'</span> <span class="k">do</span>
+      <span class="n">todo</span> <span class="o">=</span> <span class="n">api</span><span class="p">.</span><span class="nf">create</span><span class="p">(</span><span class="ss">body: </span><span class="no">Todos</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">NewTodo</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Ship it'</span><span class="p">)).</span><span class="nf">value</span>
+
+      <span class="n">assert_equal</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">),</span> <span class="n">todo</span>
+    <span class="k">end</span>
+
+    <span class="n">it</span> <span class="s2">"answers 422 for a title that's empty"</span> <span class="k">do</span>
+      <span class="n">response</span> <span class="o">=</span> <span class="n">api</span><span class="p">.</span><span class="nf">create</span><span class="p">(</span><span class="ss">body: </span><span class="no">Todos</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">NewTodo</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">title: </span><span class="s1">''</span><span class="p">))</span>
+
+      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">Unprocessable</span><span class="p">,</span> <span class="n">response</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+
+  <span class="n">describe</span> <span class="s1">'#complete'</span> <span class="k">do</span>
+    <span class="n">it</span> <span class="s1">'answers the todo, done'</span> <span class="k">do</span>
+      <span class="n">todo</span> <span class="o">=</span> <span class="n">create</span>
+
+      <span class="n">assert_equal</span> <span class="n">todo</span><span class="p">.</span><span class="nf">with</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">),</span> <span class="n">api</span><span class="p">.</span><span class="nf">complete</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">)</span>
+    <span class="k">end</span>
+
+    <span class="n">it</span> <span class="s2">"answers 404 for a todo that doesn't exist"</span> <span class="k">do</span>
+      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">complete</span><span class="p">(</span><span class="ss">id: </span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Rows are values, so the tests compare them with <code>==</code>, and <code>todo.with(done: true)</code> is the same todo, done. Skyward checks each request against the method’s signature before the method runs, as it does the <code>abc</code> in <code>/todos/abc</code>, so the tests don’t repeat that.</p>
+
+<p><code>test/app_test.rb</code> tests what <code>app.rb</code> decides, over HTTP, with <code>Skyward::API::Test.client</code>, which calls the app in-process without a server: one request to each API at the path it’s mounted at, and that <code>/openapi.json</code> documents every path and <code>/docs</code> is served. Endpoint behaviour stays in the API’s own test. Add a test that <code>Todos::API</code> is mounted at <code>/todos</code>, inside <code>describe "App"</code>, after the test of <code>/up</code> that came with the app:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">describe</span> <span class="s1">'GET /todos'</span> <span class="k">do</span>
+  <span class="n">it</span> <span class="s1">'serves Todos::API'</span> <span class="k">do</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s1">'/todos'</span><span class="p">)</span>
+
+    <span class="n">assert_equal</span> <span class="p">[</span><span class="mi">200</span><span class="p">,</span> <span class="p">[]],</span> <span class="p">[</span><span class="n">response</span><span class="p">.</span><span class="nf">status</span><span class="p">,</span> <span class="n">response</span><span class="p">.</span><span class="nf">json</span><span class="p">]</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Then add <code>Todos::API</code>’s paths to the list the <code>/openapi.json</code> test expects:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">assert_equal</span> <span class="sx">%i[/up /todos /todos/{id} /todos/{id}/complete]</span><span class="p">,</span> <span class="n">paths</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Each test runs in a transaction that’s rolled back after it, on a database of its own, so every test starts with no todos, and the tests never see your development data. Run them:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bin/test
+Run options: <span class="nt">--seed</span> 23760
+
+<span class="c"># Running:</span>
+
+.............
+
+Finished <span class="k">in </span>0.004612s, 2818.9128 runs/s, 3035.7523 assertions/s.
+
+13 runs, 14 assertions, 0 failures, 0 errors, 0 skips
+</code></pre></div>  </div>
+</div>
+
+<h2 id="9-run-ci">9. Run CI</h2>
+
+<p><code>bin/ci</code> runs everything CI should: it regenerates the signatures and fails if that changed them, runs the tests, then runs <code>skyward check</code>, which checks the signatures again, boots the app in strict mode, so an endpoint without types fails it, and type-checks the code with Steep. Run it before you push:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bin/ci
+...
+🎉 Generated 6 RBS files under sig/generated
+Run options: <span class="nt">--seed</span> 53426
+
+<span class="c"># Running:</span>
+
+.............
+
+Finished <span class="k">in </span>0.004623s, 2811.7671 runs/s, 3028.0569 assertions/s.
+
+13 runs, 14 assertions, 0 failures, 0 errors, 0 skips
+Migrated 20261110050204
+Signatures: passed
+Strict boot: passed
+Steep: passed
+<span class="c"># Type checking files:</span>
+
+............
+
+No <span class="nb">type </span>error detected. 🧉
+</code></pre></div>  </div>
+</div>
+
+<p>The <code>Migrated</code> line is for a database <code>bin/ci</code> makes for <code>skyward check</code> and deletes after, not your development database.</p>
+
+<h2 id="10-run-it">10. Run it</h2>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bundle <span class="nb">exec </span>skyward serve
+<span class="o">{</span><span class="s2">"time"</span>:<span class="s2">"..."</span>,<span class="s2">"severity"</span>:<span class="s2">"info"</span>,...,<span class="s2">"message"</span>:<span class="s2">"Falcon v0.57.0 taking flight! ...</span><span class="se">\n</span><span class="s2">- Binding to: #&lt;Falcon::Endpoint http://localhost:9292/ {}&gt;</span><span class="se">\n</span><span class="s2">..."</span><span class="o">}</span>
+...
+</code></pre></div>  </div>
+</div>
+
+<p>It serves the app on port 9292, or on <code>PORT</code> if you set it, and reloads it whenever you change a file, regenerating <code>sig/generated</code> first when you change Ruby. Every request logs one line of JSON. In another terminal, check it’s up, then create a todo:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>curl localhost:9292/up
+<span class="o">{</span><span class="s2">"status"</span>:<span class="s2">"ok"</span><span class="o">}</span>
+<span class="nv">$ </span>curl <span class="nt">-i</span> <span class="nt">-X</span> POST localhost:9292/todos <span class="nt">-H</span> <span class="s2">"content-type: application/json"</span> <span class="nt">-d</span> <span class="s1">'{"title":"Buy milk"}'</span>
+HTTP/1.1 201 Created
+content-type: application/json
+x-request-id: 2e444adb-8ca9-4ee3-9c3c-494e26e51c05
+vary: accept-encoding
+content-length: 40
+
+<span class="o">{</span><span class="s2">"id"</span>:1,<span class="s2">"title"</span>:<span class="s2">"Buy milk"</span>,<span class="s2">"done"</span>:false<span class="o">}</span>
+</code></pre></div>  </div>
+</div>
+
+<p>List the todos, mark it as done, and fetch it:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>curl localhost:9292/todos
+<span class="o">[{</span><span class="s2">"id"</span>:1,<span class="s2">"title"</span>:<span class="s2">"Buy milk"</span>,<span class="s2">"done"</span>:false<span class="o">}]</span>
+<span class="nv">$ </span>curl <span class="nt">-X</span> POST localhost:9292/todos/1/complete
+<span class="o">{</span><span class="s2">"id"</span>:1,<span class="s2">"title"</span>:<span class="s2">"Buy milk"</span>,<span class="s2">"done"</span>:true<span class="o">}</span>
+<span class="nv">$ </span>curl localhost:9292/todos/1
+<span class="o">{</span><span class="s2">"id"</span>:1,<span class="s2">"title"</span>:<span class="s2">"Buy milk"</span>,<span class="s2">"done"</span>:true<span class="o">}</span>
+</code></pre></div>  </div>
+</div>
+
+<p>The types do their work on requests that don’t fit. A todo that doesn’t exist is a 404, an <code>id</code> that isn’t a number is refused before the method runs, and the database refuses an empty title:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>curl <span class="nt">-X</span> POST localhost:9292/todos/42/complete
+<span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Not Found"</span>,<span class="s2">"status"</span>:404<span class="o">}</span>
+<span class="nv">$ </span>curl <span class="nt">-X</span> POST localhost:9292/todos/abc/complete
+<span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Unprocessable Content"</span>,<span class="s2">"status"</span>:422,<span class="s2">"errors"</span>:[<span class="o">{</span><span class="s2">"at"</span>:<span class="s2">"path.id"</span>,<span class="s2">"message"</span>:<span class="s2">"expected Integer, got </span><span class="se">\"</span><span class="s2">abc</span><span class="se">\"</span><span class="s2">"</span><span class="o">}]}</span>
+<span class="nv">$ </span>curl <span class="nt">-X</span> POST localhost:9292/todos <span class="nt">-H</span> <span class="s2">"content-type: application/json"</span> <span class="nt">-d</span> <span class="s1">'{"title":""}'</span>
+<span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Unprocessable Content"</span>,<span class="s2">"status"</span>:422,<span class="s2">"detail"</span>:<span class="s2">"A title needs 1 to 200 characters"</span><span class="o">}</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Now open <a href="http://localhost:9292/docs">http://localhost:9292/docs</a> in your browser. It’s the API reference, built from the routes, their summaries and their signatures. The page itself is small, and loads <a href="https://github.com/scalar/scalar">Scalar</a> to render the OpenAPI document at <code>/openapi.json</code>:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>curl localhost:9292/docs
+&lt;<span class="o">!</span>doctype html&gt;
+&lt;html <span class="nv">lang</span><span class="o">=</span><span class="s2">"en"</span><span class="o">&gt;</span>
+  &lt;<span class="nb">head</span><span class="o">&gt;</span>
+    &lt;meta <span class="nv">charset</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="o">&gt;</span>
+    &lt;meta <span class="nv">name</span><span class="o">=</span><span class="s2">"viewport"</span> <span class="nv">content</span><span class="o">=</span><span class="s2">"width=device-width, initial-scale=1"</span><span class="o">&gt;</span>
+    &lt;title&gt;Todos&lt;/title&gt;
+  &lt;/head&gt;
+  ...
+&lt;/html&gt;
+</code></pre></div>  </div>
+</div>
+
+<p>Stop the server with Ctrl-C.</p>
+
+<h2 id="11-hand-the-api-to-its-consumers">11. Hand the API to its consumers</h2>
+
+<p>The OpenAPI document is your API’s contract with the code that calls it. Write it to a file:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bundle <span class="nb">exec </span>skyward openapi <span class="o">&gt;</span> openapi.json
+<span class="nv">$ </span><span class="nb">head</span> <span class="nt">-6</span> openapi.json
+<span class="o">{</span>
+  <span class="s2">"openapi"</span>: <span class="s2">"3.1.0"</span>,
+  <span class="s2">"info"</span>: <span class="o">{</span>
+    <span class="s2">"title"</span>: <span class="s2">"Todos"</span>,
+    <span class="s2">"version"</span>: <span class="s2">"0.1.0"</span>
+  <span class="o">}</span>,
+</code></pre></div>  </div>
+</div>
+
+<p>It’s the same document the app serves at <code>/openapi.json</code>, and the same app always writes the same bytes, so you can commit it and see in review how a change alters the contract.</p>
+
+<p>Skyward doesn’t write clients. Each consumer generates its own from the document, with whatever tooling suits its code. For example, a TypeScript frontend could use <a href="https://openapi-generator.tech">OpenAPI Generator</a>, which isn’t part of Skyward:</p>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>docker run <span class="nt">--rm</span> <span class="nt">-v</span> <span class="s2">"</span><span class="nv">$PWD</span><span class="s2">:/local"</span> openapitools/openapi-generator-cli generate <span class="nt">-i</span> /local/openapi.json <span class="nt">-g</span> typescript-fetch <span class="nt">-o</span> /local/client
+</code></pre></div>  </div>
+</div>
+
+<h2 id="next">Next</h2>
+
+<ul>
+  <li><a href="/guides/api/">Skyward API</a> covers endpoints, inputs, responses, providers, errors and the OpenAPI document in full.</li>
+  <li><a href="/guides/orm/">Skyward ORM</a> covers tables, queries, writes, transactions and migrations.</li>
+  <li><a href="/guides/examples/todos/"><code>examples/todos</code></a> is a larger version of this app on SQLite, the database <code>skyward new</code> sets up, with lists, priorities, due dates and a service between the API and the table, and <a href="/guides/examples/todos-postgres/"><code>examples/todos_postgres</code></a> is the same app on PostgreSQL, each with the migration <code>skyward migration</code> wrote on its database.</li>
+</ul>
+
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="next" href="/guides/api/"><small>Next · The gems</small><b>Skyward API</b></a>
+        </nav>
+      </main>
+
+      <nav class="toc" aria-label="On this page">
+        <p class="cap">On this page</p>
+        <ul class="plain-list">
+  <li><a href="#1-install-skyward">1. Install Skyward</a></li>
+  <li><a href="#2-create-an-app">2. Create an app</a></li>
+  <li><a href="#3-a-tour-of-the-app">3. A tour of the app</a></li>
+  <li><a href="#4-add-a-table-class">4. Add a table class</a></li>
+  <li><a href="#5-migrate-the-database">5. Migrate the database</a></li>
+  <li><a href="#6-add-a-typed-api">6. Add a typed API</a></li>
+  <li><a href="#7-mount-it">7. Mount it</a></li>
+  <li><a href="#8-test-it">8. Test it</a></li>
+  <li><a href="#9-run-ci">9. Run CI</a></li>
+  <li><a href="#10-run-it">10. Run it</a></li>
+  <li><a href="#11-hand-the-api-to-its-consumers">11. Hand the API to its consumers</a></li>
+  <li><a href="#next">Next</a></li>
+</ul>
+      </nav>
+    </div>
+  </body>
+</html>

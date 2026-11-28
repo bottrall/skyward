@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyward · Skyward</title>
+<meta name="description" content="Installs Skyward API and Skyward ORM, and adds skyward new and the app it writes">
+<link rel="canonical" href="https://skyward.bottrall.dev/guides/skyward/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script>
+  // Before the first paint, so a dark-mode reader never sees the light theme flash.
+  try {
+    document.documentElement.dataset.theme =
+      localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  } catch {}
+</script>
+<script src="/site.js" defer></script>
+    <link rel="alternate" type="text/markdown" href="/guides/skyward.md">
+  </head>
+  <body>
+    <header class="mast">
+  <a class="brand" href="/">Skyward</a>
+  <span class="ver">0.4.2 · pre-1.0</span>
+  <form class="search" role="search" data-index="/search.json" hidden>
+    <label class="sr-only" for="search-input">Search the guides</label>
+    <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
+    <ol class="results plain-list" hidden></ol>
+  </form>
+  <nav class="links" aria-label="Site">
+    <a href="/#guides">Guides</a>
+    <a href="/llms.txt">llms.txt</a>
+    <a href="https://github.com/bottrall/skyward">GitHub</a>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+      <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </nav>
+</header>
+
+    <div class="cols">
+      <nav class="tree" aria-label="Guides">
+        <div class="group">
+  <p class="cap">Start here</p>
+  <ul class="plain-list">
+    <li><a href="/guides/getting-started/">Getting started with Skyward</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">The gems</p>
+  <ul class="plain-list">
+    <li><a href="/guides/api/">Skyward API</a></li>
+    <li><a href="/guides/orm/">Skyward ORM</a></li>
+    <li><a href="/guides/skyward/" aria-current="page">Skyward</a></li>
+    <li><a href="/guides/core/">Skyward Core</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">Examples</p>
+  <ul class="plain-list">
+    <li><a href="/guides/examples/todos/">Todos on SQLite</a></li>
+    <li><a href="/guides/examples/todos-postgres/">Todos on PostgreSQL</a></li>
+  </ul>
+</div>
+      </nav>
+
+      <main>
+        <details class="menu">
+          <summary>Guides</summary>
+          <div class="group">
+  <p class="cap">Start here</p>
+  <ul class="plain-list">
+    <li><a href="/guides/getting-started/">Getting started with Skyward</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">The gems</p>
+  <ul class="plain-list">
+    <li><a href="/guides/api/">Skyward API</a></li>
+    <li><a href="/guides/orm/">Skyward ORM</a></li>
+    <li><a href="/guides/skyward/" aria-current="page">Skyward</a></li>
+    <li><a href="/guides/core/">Skyward Core</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">Examples</p>
+  <ul class="plain-list">
+    <li><a href="/guides/examples/todos/">Todos on SQLite</a></li>
+    <li><a href="/guides/examples/todos-postgres/">Todos on PostgreSQL</a></li>
+  </ul>
+</div>
+        </details>
+        <header class="head">
+          <p class="file">
+            <span>skyward/README.md</span>
+            <a href="/guides/skyward.md">Markdown</a>
+            <a href="https://github.com/bottrall/skyward/edit/main/skyward/README.md">Edit on GitHub</a>
+          </p>
+          <h1>Skyward</h1>
+        </header>
+        <details class="toc-menu">
+          <summary>On this page</summary>
+          <ul class="plain-list">
+  <li><a href="#install">Install</a></li>
+  <li><a href="#starting-an-app">Starting an app</a></li>
+  <li><a href="#status">Status</a></li>
+</ul>
+        </details>
+        <article>
+          
+<div class="alert alert-caution">
+  <p class="alert-title">Caution</p>
+  <p>Skyward is pre-1.0. Everything this README describes is built, as <a href="#status">Status</a> lists, but parts of the <a href="/guides/api/#status">Skyward API</a> and <a href="/guides/orm/#status">Skyward ORM</a> specs aren’t yet. Any release may change the API, so don’t run it in production yet.</p>
+</div>
+
+<p>This gem installs both halves of Skyward, and adds <code>skyward new</code>, which writes an app that uses them:</p>
+
+<ul>
+  <li><a href="/guides/api/">Skyward API</a>, a web framework where an endpoint is a method and its RBS signature is the API contract.</li>
+  <li><a href="/guides/orm/">Skyward ORM</a>, an ORM where a class is a table, its rows are frozen values and its migrations are written for you.</li>
+</ul>
+
+<p>Each works without the other. Add this gem when you want both.</p>
+
+<h2 id="install">Install</h2>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># Gemfile</span>
+<span class="n">gem</span> <span class="s1">'skyward'</span>
+</code></pre></div>  </div>
+</div>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">require</span> <span class="s1">'skyward'</span> <span class="c1"># requires skyward/api and skyward/orm</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Skyward supports every Ruby that isn’t end-of-life (3.3 and later, as of November 2026).</p>
+
+<h2 id="starting-an-app">Starting an app</h2>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>skyward new todos
+</code></pre></div>  </div>
+</div>
+
+<p><code>skyward new</code> writes a blank, working app: <code>app.rb</code> and <code>boot.rb</code>, one endpoint, a <code>Steepfile</code> with typing set up, tests, <code>bin/ci</code>, and an <code>AGENTS.md</code> that teaches an agent working in the app its conventions. It has no resource to copy: <a href="/guides/examples/todos/"><code>examples/todos</code></a> is a worked one to read. Then it runs <code>bundle install</code> in the app, unless you pass <code>--skip-bundle</code>.</p>
+
+<p>The name is lowercase letters, digits and underscores, starting with a letter, so it names the app’s directory and, camelized, its title (<code>my_app</code> is <code>MyApp</code>). <code>skyward new</code> refuses a directory that already has files in it.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Path</th>
+      <th>Holds</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Gemfile</code></td>
+      <td><code>skyward</code> at the version that wrote the app, <code>sqlite3</code>, Falcon to serve the app in development (<code>skyward serve</code>) and in production, and Steep, rbs-inline, Minitest and Rake</td>
+    </tr>
+    <tr>
+      <td><code>boot.rb</code></td>
+      <td>loads <code>lib/</code> and <code>modules/</code> with Zeitwerk, eager loads them and connects to <code>DATABASE_URL</code>, or SQLite at <code>db/todos.sqlite3</code> without it</td>
+    </tr>
+    <tr>
+      <td><code>app.rb</code></td>
+      <td>requires <code>boot.rb</code> and assigns <code>App = Skyward.app(docs: true, ...)</code>, which mounts <code>HealthAPI</code>, and is where each API you add is wired to its collaborators</td>
+    </tr>
+    <tr>
+      <td><code>config.ru</code></td>
+      <td>runs <code>App</code></td>
+    </tr>
+    <tr>
+      <td><code>lib/health_api.rb</code></td>
+      <td><code>HealthAPI</code>, the app’s one endpoint, <code>GET /up</code>, for load balancers and uptime checks</td>
+    </tr>
+    <tr>
+      <td><code>modules/</code></td>
+      <td>empty, for the app’s code, one directory per resource</td>
+    </tr>
+    <tr>
+      <td><code>db/migrate/</code></td>
+      <td>empty, for the migrations <code>skyward migration</code> writes</td>
+    </tr>
+    <tr>
+      <td><code>sig/generated</code></td>
+      <td>the signatures rbs-inline generates from the app’s inline annotations</td>
+    </tr>
+    <tr>
+      <td><code>Steepfile</code>, <code>rbs_collection.yaml</code></td>
+      <td>Steep with every diagnostic an error, and the gem signatures it reads</td>
+    </tr>
+    <tr>
+      <td><code>test/</code></td>
+      <td>a test of <code>HealthAPI</code>, which calls its method, and of <code>App</code>, which checks over HTTP that it mounts <code>HealthAPI</code> at <code>/up</code> and serves <code>/openapi.json</code> and <code>/docs</code>, each in a transaction that’s rolled back, on in-memory SQLite or <code>TEST_DATABASE_URL</code></td>
+    </tr>
+    <tr>
+      <td><code>bin/setup</code></td>
+      <td>installs the gems and the gem signatures, and migrates the database</td>
+    </tr>
+    <tr>
+      <td><code>bin/test</code></td>
+      <td>runs the tests</td>
+    </tr>
+    <tr>
+      <td><code>bin/ci</code></td>
+      <td>regenerates the signatures and fails if they changed, runs the tests, then runs <code>skyward check</code> on a database of its own</td>
+    </tr>
+    <tr>
+      <td><code>AGENTS.md</code></td>
+      <td>the app’s conventions: an endpoint is a method, signatures are generated, outcomes are values matched with <code>case</code>/<code>when</code>, collaborators are wired in <code>app.rb</code>, migrations are generated and reviewed, and <code>bin/ci</code> runs before pushing</td>
+    </tr>
+    <tr>
+      <td><code>.gitignore</code></td>
+      <td>the database, the installed gem signatures and the bundle</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span><span class="nb">cd </span>todos
+<span class="nv">$ </span>bin/setup
+<span class="nv">$ </span>bundle <span class="nb">exec </span>skyward serve   <span class="c"># http://localhost:9292/docs</span>
+</code></pre></div>  </div>
+</div>
+
+<p>The app is an API with no frontend. Its consumers generate their clients from its OpenAPI document, at <code>/openapi.json</code>.</p>
+
+<p><a href="/guides/getting-started/">The getting-started guide</a> walks through an app step by step, from <code>skyward new</code> to a table class, its migration, a typed API mounted in <code>app.rb</code>, its tests, <code>bin/ci</code>, <code>skyward serve</code> and the OpenAPI document.</p>
+
+<h2 id="status">Status</h2>
+
+<p>This README is the spec, and this section lists each part of it that’s built, as it lands. <code>require "skyward"</code> loads both gems.</p>
+
+<ul>
+  <li><strong>One reading of each type.</strong> The <code>skyward</code> gem’s tests hold Skyward API and Skyward ORM to the promise both READMEs make, that a row read from the database and the same class sent as JSON are the same thing, on SQLite and on PostgreSQL. A table class with a column of every type both read (<code>Integer</code>, <code>Float</code>, <code>BigDecimal</code>, <code>String</code>, <code>bool</code>, <code>Date</code>, <code>Time</code>, a union of symbols, <code>Hash[String, untyped]</code> and an <code>Array[T]</code> of each of those but the Hash, a nullable one of each scalar and of the Hash, and a nullable <code>Array[String]?</code>) makes the round trip: a row the ORM inserts, returned from an endpoint typed with the class, read back with <code>Skyward::API::Test.client</code> and posted to an endpoint that takes the class as <code>body:</code>, arrives <code>==</code> to the row the database holds, a <code>Time</code> with microseconds and a non-UTC offset included, a <code>BigDecimal</code> with more digits than a <code>Float</code> holds, a <code>Hash[String, untyped]</code> that nests an object in an array in an object and holds a Float, an Integer past 64 bits, <code>null</code>, <code>false</code>, an empty object and a non-ASCII key, and Arrays, an empty one among them, whose Strings hold a comma, a quote, a brace, a backslash and <code>"NULL"</code>. The class’s OpenAPI component and the ORM’s columns agree, field by field, on name, type, an Array’s items, nullability and enum values. The types only one gem reads are listed in the test, so teaching either gem a type means updating the list: for now <code>Hash[String, T]</code> with any <code>T</code> but <code>untyped</code>, <code>Array[T]</code> of any other <code>T</code>, records, classes with typed readers, unions of them and literals are read by Skyward API alone.</li>
+  <li><strong><code>skyward new</code>.</strong> <code>skyward new NAME</code> writes the app <a href="#starting-an-app">Starting an app</a> describes, every file of it from a function of the name alone, then runs <code>bundle install</code> in it unless given <code>--skip-bundle</code>, outside any bundle <code>skyward</code> runs under, so <code>bundle exec skyward new</code> installs the app’s Gemfile, not the outer one. The app is blank: its one endpoint is <code>GET /up</code>, and <code>modules/</code> and <code>db/migrate/</code> are empty, each holding only a <code>.keep</code> so git keeps it. A missing name, more than one, a name that isn’t lowercase letters, digits and underscores starting with a letter, or a path that exists and isn’t an empty directory prints why and exits 1, writing nothing. The packaging check builds and installs the gems, runs <code>skyward new demo</code>, and fails unless the app’s own <code>bin/ci</code> passes with them, Steep, <code>skyward check</code> and <code>skyward migrate</code> with no migrations included.</li>
+  <li><strong>The getting-started guide and <code>llms.txt</code>.</strong> <a href="/guides/getting-started/"><code>docs/getting-started.md</code></a> walks a newcomer from <code>gem install skyward</code> to a running, tested, documented API, showing each step’s command, code and output, for Skyward 0.3. It starts from the blank app and builds a resource from nothing: a table class, its migration, a typed API mounted in <code>app.rb</code>, its tests, <code>bin/ci</code>, <code>skyward serve</code> and <code>curl</code>. Every command in it has been run, in order, on a fresh app. <a href="https://github.com/bottrall/skyward/blob/main/llms.txt"><code>llms.txt</code></a>, at the repository root, points agents at the guide, each gem’s README and the <code>AGENTS.md</code> that <code>skyward new</code> writes, as raw Markdown.</li>
+</ul>
+
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="/guides/orm/"><small>Previous · The gems</small><b>Skyward ORM</b></a>
+          <a rel="next" href="/guides/core/"><small>Next · The gems</small><b>Skyward Core</b></a>
+        </nav>
+      </main>
+
+      <nav class="toc" aria-label="On this page">
+        <p class="cap">On this page</p>
+        <ul class="plain-list">
+  <li><a href="#install">Install</a></li>
+  <li><a href="#starting-an-app">Starting an app</a></li>
+  <li><a href="#status">Status</a></li>
+</ul>
+      </nav>
+    </div>
+  </body>
+</html>

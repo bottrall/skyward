@@ -1,0 +1,1211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyward ORM · Skyward</title>
+<meta name="description" content="Tables, migrations, queries, writes, transactions, types, testing and the skyward commands for a database">
+<link rel="canonical" href="https://skyward.bottrall.dev/guides/orm/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script>
+  // Before the first paint, so a dark-mode reader never sees the light theme flash.
+  try {
+    document.documentElement.dataset.theme =
+      localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  } catch {}
+</script>
+<script src="/site.js" defer></script>
+    <link rel="alternate" type="text/markdown" href="/guides/orm.md">
+  </head>
+  <body>
+    <header class="mast">
+  <a class="brand" href="/">Skyward</a>
+  <span class="ver">0.4.2 · pre-1.0</span>
+  <form class="search" role="search" data-index="/search.json" hidden>
+    <label class="sr-only" for="search-input">Search the guides</label>
+    <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
+    <ol class="results plain-list" hidden></ol>
+  </form>
+  <nav class="links" aria-label="Site">
+    <a href="/#guides">Guides</a>
+    <a href="/llms.txt">llms.txt</a>
+    <a href="https://github.com/bottrall/skyward">GitHub</a>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+      <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </nav>
+</header>
+
+    <div class="cols">
+      <nav class="tree" aria-label="Guides">
+        <div class="group">
+  <p class="cap">Start here</p>
+  <ul class="plain-list">
+    <li><a href="/guides/getting-started/">Getting started with Skyward</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">The gems</p>
+  <ul class="plain-list">
+    <li><a href="/guides/api/">Skyward API</a></li>
+    <li><a href="/guides/orm/" aria-current="page">Skyward ORM</a></li>
+    <li><a href="/guides/skyward/">Skyward</a></li>
+    <li><a href="/guides/core/">Skyward Core</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">Examples</p>
+  <ul class="plain-list">
+    <li><a href="/guides/examples/todos/">Todos on SQLite</a></li>
+    <li><a href="/guides/examples/todos-postgres/">Todos on PostgreSQL</a></li>
+  </ul>
+</div>
+      </nav>
+
+      <main>
+        <details class="menu">
+          <summary>Guides</summary>
+          <div class="group">
+  <p class="cap">Start here</p>
+  <ul class="plain-list">
+    <li><a href="/guides/getting-started/">Getting started with Skyward</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">The gems</p>
+  <ul class="plain-list">
+    <li><a href="/guides/api/">Skyward API</a></li>
+    <li><a href="/guides/orm/" aria-current="page">Skyward ORM</a></li>
+    <li><a href="/guides/skyward/">Skyward</a></li>
+    <li><a href="/guides/core/">Skyward Core</a></li>
+  </ul>
+</div>
+<div class="group">
+  <p class="cap">Examples</p>
+  <ul class="plain-list">
+    <li><a href="/guides/examples/todos/">Todos on SQLite</a></li>
+    <li><a href="/guides/examples/todos-postgres/">Todos on PostgreSQL</a></li>
+  </ul>
+</div>
+        </details>
+        <header class="head">
+          <p class="file">
+            <span>skyward-orm/README.md</span>
+            <a href="/guides/orm.md">Markdown</a>
+            <a href="https://github.com/bottrall/skyward/edit/main/skyward-orm/README.md">Edit on GitHub</a>
+          </p>
+          <h1>Skyward ORM</h1>
+        </header>
+        <details class="toc-menu">
+          <summary>On this page</summary>
+          <ul class="plain-list">
+  <li><a href="#contents">Contents</a></li>
+  <li><a href="#install">Install</a></li>
+  <li><a href="#tables">Tables</a></li>
+  <li><a href="#migrations">Migrations</a></li>
+  <li><a href="#connecting">Connecting</a></li>
+  <li><a href="#reading">Reading</a></li>
+  <li><a href="#projections-joins-and-aggregates">Projections, joins and aggregates</a></li>
+  <li><a href="#raw-sql">Raw SQL</a></li>
+  <li><a href="#writing">Writing</a></li>
+  <li><a href="#transactions">Transactions</a></li>
+  <li><a href="#types">Types</a></li>
+  <li><a href="#testing">Testing</a></li>
+  <li><a href="#performance">Performance</a></li>
+  <li><a href="#cli">CLI</a></li>
+  <li><a href="#coming-from-other-libraries">Coming from other libraries</a></li>
+  <li><a href="#design-principles">Design principles</a></li>
+  <li><a href="#status">Status</a></li>
+</ul>
+        </details>
+        <article>
+          
+<div class="alert alert-caution">
+  <p class="alert-title">Caution</p>
+  <p>Skyward ORM is pre-1.0. This README is its spec, most of it is built, and <a href="#status">Status</a> lists exactly what is. Any release may change the API, so don’t run it in production yet.</p>
+</div>
+
+<p>A Ruby ORM for PostgreSQL and SQLite where <strong>a class is a table and its rows are values</strong>.</p>
+
+<p>You write a plain Ruby class with a typed reader for each column, and tell Skyward ORM which table it lives in. From then on the class is the table: you query it and write to it, and Skyward ORM writes its migrations from it. Rows come back as frozen instances of your class. There are no callbacks, no dirty tracking and no lazy loading, so you get your data and the SQL that fetched it.</p>
+
+<p>It’s half of Skyward. The other half is <a href="/guides/api/">Skyward API</a>, and you can use either without the other.</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
+<span class="nb">require</span> <span class="s1">'skyward/orm'</span>
+
+<span class="k">class</span> <span class="nc">Todo</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Record</span>
+  <span class="n">table</span> <span class="ss">:todos</span>
+  <span class="n">default</span> <span class="ss">done: </span><span class="kp">false</span>
+
+  <span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">id</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">done</span>
+  <span class="nb">attr_reader</span> <span class="ss">:id</span>     <span class="c1">#:</span> <span class="no">Integer</span>
+  <span class="nb">attr_reader</span> <span class="ss">:title</span>  <span class="c1">#:</span> <span class="no">String</span>
+  <span class="nb">attr_reader</span> <span class="ss">:done</span>   <span class="c1">#:</span> <span class="kt">bool</span>
+<span class="k">end</span>
+
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="s1">'sqlite://todos.db'</span><span class="p">)</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">)</span>
+<span class="c1"># =&gt; #&lt;Todo id=1, title="Buy milk", done=false&gt;</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:title</span><span class="p">)</span>
+<span class="c1"># =&gt; ["Buy milk"]</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">1</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>
+<span class="c1"># =&gt; 1</span>
+</code></pre></div>  </div>
+</div>
+
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>skyward migration create_todos   <span class="c"># writes the CREATE TABLE for you, from the class</span>
+<span class="nv">$ </span>skyward migrate
+</code></pre></div>  </div>
+</div>
+
+<hr />
+
+<h2 id="contents">Contents</h2>
+
+<ul>
+  <li><a href="#install">Install</a></li>
+  <li><a href="#tables">Tables</a></li>
+  <li><a href="#migrations">Migrations</a></li>
+  <li><a href="#connecting">Connecting</a></li>
+  <li><a href="#reading">Reading</a></li>
+  <li><a href="#projections-joins-and-aggregates">Projections, joins and aggregates</a></li>
+  <li><a href="#raw-sql">Raw SQL</a></li>
+  <li><a href="#writing">Writing</a></li>
+  <li><a href="#transactions">Transactions</a></li>
+  <li><a href="#types">Types</a></li>
+  <li><a href="#testing">Testing</a></li>
+  <li><a href="#performance">Performance</a></li>
+  <li><a href="#cli">CLI</a></li>
+  <li><a href="#coming-from-other-libraries">Coming from other libraries</a></li>
+  <li><a href="#design-principles">Design principles</a></li>
+  <li><a href="#status">Status</a></li>
+</ul>
+
+<hr />
+
+<h2 id="install">Install</h2>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># Gemfile</span>
+<span class="n">gem</span> <span class="s1">'skyward-orm'</span>
+<span class="n">gem</span> <span class="s1">'pg'</span>       <span class="c1"># or 'sqlite3'</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Skyward ORM supports every Ruby that isn’t end-of-life (3.3 and later, as of November 2026), and PostgreSQL and SQLite. On PostgreSQL it needs the pg gem 1.6 or later, built against libpq 17 or later, as its precompiled gems are.</p>
+
+<hr />
+
+<h2 id="tables">Tables</h2>
+
+<p>A table is a plain Ruby class that subclasses <code>Skyward::ORM::Record</code>. Each <code>attr_reader</code> is a column, and its <code>#:</code> comment is the column’s type. In an app organised by domain, name it after what it is: <code>Todos::Record</code>, <code>Lists::Record</code>.</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
+
+<span class="k">class</span> <span class="nc">Todo</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Record</span>
+  <span class="n">table</span> <span class="ss">:todos</span>
+  <span class="n">references</span> <span class="ss">:list_id</span><span class="p">,</span> <span class="no">List</span><span class="p">,</span> <span class="ss">on_delete: :cascade</span>
+  <span class="n">default</span> <span class="ss">priority: :normal</span><span class="p">,</span> <span class="ss">done: </span><span class="kp">false</span><span class="p">,</span> <span class="ss">created_at: </span><span class="no">Skyward</span><span class="p">.</span><span class="nf">sql</span><span class="p">(</span><span class="s1">'now()'</span><span class="p">)</span>
+  <span class="n">check</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">length: </span><span class="mi">1</span><span class="o">..</span><span class="mi">200</span>
+  <span class="n">index</span> <span class="ss">:list_id</span><span class="p">,</span> <span class="ss">:done</span>
+
+  <span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">id</span><span class="p">,</span> <span class="n">list_id</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">priority</span><span class="p">,</span> <span class="n">due_on</span><span class="p">,</span> <span class="n">done</span><span class="p">,</span> <span class="n">created_at</span>
+  <span class="nb">attr_reader</span> <span class="ss">:id</span>          <span class="c1">#:</span> <span class="no">Integer</span>
+  <span class="nb">attr_reader</span> <span class="ss">:list_id</span>     <span class="c1">#:</span> <span class="no">Integer</span>
+  <span class="nb">attr_reader</span> <span class="ss">:title</span>       <span class="c1">#:</span> <span class="no">String</span>
+  <span class="nb">attr_reader</span> <span class="ss">:priority</span>    <span class="c1">#:</span> <span class="ss">:low</span> <span class="o">|</span> <span class="ss">:normal</span> <span class="o">|</span> <span class="ss">:high</span>
+  <span class="nb">attr_reader</span> <span class="ss">:due_on</span>      <span class="c1">#:</span> <span class="no">Date</span><span class="o">?</span>
+  <span class="nb">attr_reader</span> <span class="ss">:done</span>        <span class="c1">#:</span> <span class="kt">bool</span>
+  <span class="nb">attr_reader</span> <span class="ss">:created_at</span>  <span class="c1">#:</span> <span class="no">Time</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">today</span><span class="p">:</span> <span class="no">Date</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="kt">bool</span>
+  <span class="k">def</span> <span class="nf">overdue?</span><span class="p">(</span><span class="n">today</span> <span class="o">=</span> <span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">)</span> <span class="o">=</span> <span class="o">!</span><span class="n">done</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="n">due_on</span><span class="p">.</span><span class="nf">nil?</span> <span class="o">&amp;&amp;</span> <span class="n">due_on</span> <span class="o">&lt;</span> <span class="n">today</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p><strong>The class is the table.</strong> Everything at class level describes or queries <code>todos</code>. <strong>An instance is a row</strong>, and Skyward ORM makes it a value: it’s frozen, compares with <code>==</code>, and has <code>to_h</code>, <code>with</code> and pattern matching. You build one with <code>Todo.new(id: 1, title: "Milk", ...)</code>. Leave out a column and it raises. It’s safe to share between threads, cache, return from a Skyward API endpoint, or build in a test.</p>
+
+<p>The <code># @dynamic</code> line lists the columns for Steep, which doesn’t count an <code>attr_reader</code> as defining a method.</p>
+
+<p>Methods are just methods. <code>overdue?</code> is ordinary Ruby, and a computed value is a <code>def</code>, because on a table an <code>attr_reader</code> always means a column.</p>
+
+<p>The class body is the schema, so everything about the table is in one place:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Declaration</th>
+      <th>Means</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>table :todos</code></td>
+      <td>the rows live in <code>todos</code></td>
+    </tr>
+    <tr>
+      <td><code>primary_key :uuid</code></td>
+      <td>the primary key, if it isn’t <code>:id</code></td>
+    </tr>
+    <tr>
+      <td><code>references :list_id, List</code></td>
+      <td>a foreign key to <code>List</code>’s primary key (<code>on_delete:</code> optional)</td>
+    </tr>
+    <tr>
+      <td><code>default done: false</code></td>
+      <td>column defaults; <code>Skyward.sql('...')</code> for an SQL expression</td>
+    </tr>
+    <tr>
+      <td><code>unique :email</code></td>
+      <td>a unique constraint, on one or more columns</td>
+    </tr>
+    <tr>
+      <td><code>check :title, length: 1..200</code></td>
+      <td>a check constraint on the column’s length; <code>check :title, Skyward.sql('...')</code> for any other SQL expression</td>
+    </tr>
+    <tr>
+      <td><code>index :list_id, :done</code></td>
+      <td>an index, on one or more columns</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>A declaration that names a column the class doesn’t have is caught when you connect, or generate a migration, and the error points at it, with the closest column the class has:</p>
+
+<div class="code-block">
+  <pre><code>Skyward::Core::BootError: Todo has no column lsit_id, which its index names. Add `attr_reader :lsit_id`, or fix the name.
+
+    app/todo.rb:7
+    index :lsit_id, :done
+          ^^^^^^^^
+Did you mean list_id?
+</code></pre>
+</div>
+
+<p>Column types come from the <code>#:</code> comments, the same types Steep reads. <code>T?</code> means a nullable column, everything else is <code>NOT NULL</code>, and a symbol union such as <code>:low | :normal | :high</code> gets a check constraint for its values.</p>
+
+<p>An <code>Integer</code> is a <code>bigint</code> and a <code>String</code> is <code>text</code>, so for a <code>uuid</code> column, or a narrower integer, Skyward ORM declares three aliases: <code>uuid</code>, <code>int32</code> and <code>int16</code>. Steep reads each as the type it names, a <code>String</code> or an <code>Integer</code>, and Skyward ORM as its own column type, so the type stays in the <code>#:</code> comment:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
+<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::*</span>
+
+<span class="k">class</span> <span class="nc">User</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Record</span>
+  <span class="n">table</span> <span class="ss">:users</span>
+  <span class="n">default</span> <span class="ss">id: </span><span class="no">Skyward</span><span class="p">.</span><span class="nf">sql</span><span class="p">(</span><span class="s1">'gen_random_uuid()'</span><span class="p">)</span>
+
+  <span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">id</span><span class="p">,</span> <span class="n">logins</span><span class="p">,</span> <span class="n">invited_by</span>
+  <span class="nb">attr_reader</span> <span class="ss">:id</span>          <span class="c1">#:</span> <span class="n">uuid</span>
+  <span class="nb">attr_reader</span> <span class="ss">:logins</span>      <span class="c1">#:</span> <span class="n">int32</span>
+  <span class="nb">attr_reader</span> <span class="ss">:invited_by</span>  <span class="c1">#:</span> <span class="n">uuid</span><span class="o">?</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A <code>uuid</code> primary key takes its <code>default</code>, and an <code>int32</code> or <code>int16</code> one is numbered as an <code>Integer</code> one is. Rows hold a <code>uuid</code> as a String and an <code>int32</code> or <code>int16</code> as an Integer. Steep can’t tell a <code>uuid</code> from any other String, so Skyward ORM checks the values instead: a <code>uuid</code> that isn’t 8-4-4-4-12 hex digits, or an <code>int32</code> or <code>int16</code> outside its range, raises an <code>ArgumentError</code> naming the column as the query or write is built.</p>
+
+<hr />
+
+<h2 id="migrations">Migrations</h2>
+
+<p>You don’t write migrations by hand. Change the class, and Skyward ORM writes the SQL that changes the database to match:</p>
+
+<div class="code-block">
+  <pre><code>$ skyward migration create_todos
+Todo has no table yet:
+  + todos  7 columns, 1 reference, 2 checks, 1 index
+Wrote db/migrate/20261018093000_create_todos.sql. Review it, then run `skyward migrate`.
+</code></pre>
+</div>
+
+<div class="code-block" data-language="sql">
+  <div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1">-- db/migrate/20261018093000_create_todos.sql</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="p">(</span>
+  <span class="n">id</span>          <span class="nb">bigint</span> <span class="k">GENERATED</span> <span class="n">ALWAYS</span> <span class="k">AS</span> <span class="k">IDENTITY</span> <span class="k">CONSTRAINT</span> <span class="n">todos_pkey</span> <span class="k">PRIMARY</span> <span class="k">KEY</span><span class="p">,</span>
+  <span class="n">list_id</span>     <span class="nb">bigint</span>      <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">CONSTRAINT</span> <span class="n">todos_list_id_fkey</span> <span class="k">REFERENCES</span> <span class="n">lists</span> <span class="k">ON</span> <span class="k">DELETE</span> <span class="k">CASCADE</span><span class="p">,</span>
+  <span class="n">title</span>       <span class="nb">text</span>        <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">CONSTRAINT</span> <span class="n">todos_title_check</span> <span class="k">CHECK</span> <span class="p">(</span><span class="k">length</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="k">BETWEEN</span> <span class="mi">1</span> <span class="k">AND</span> <span class="mi">200</span><span class="p">),</span>
+  <span class="n">priority</span>    <span class="nb">text</span>        <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="s1">'normal'</span> <span class="k">CONSTRAINT</span> <span class="n">todos_priority_check</span> <span class="k">CHECK</span> <span class="p">(</span><span class="n">priority</span> <span class="k">IN</span> <span class="p">(</span><span class="s1">'low'</span><span class="p">,</span> <span class="s1">'normal'</span><span class="p">,</span> <span class="s1">'high'</span><span class="p">)),</span>
+  <span class="n">due_on</span>      <span class="nb">date</span><span class="p">,</span>
+  <span class="n">done</span>        <span class="nb">boolean</span>     <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="k">false</span><span class="p">,</span>
+  <span class="n">created_at</span>  <span class="n">timestamptz</span> <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="n">now</span><span class="p">()</span>
+<span class="p">);</span>
+<span class="k">CREATE</span> <span class="k">INDEX</span> <span class="n">todos_list_id_done_index</span> <span class="k">ON</span> <span class="n">todos</span> <span class="p">(</span><span class="n">list_id</span><span class="p">,</span> <span class="n">done</span><span class="p">);</span>
+
+<span class="c1">-- down</span>
+<span class="k">DROP</span> <span class="k">TABLE</span> <span class="n">todos</span><span class="p">;</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Later, add <code>:notes #: String?</code> to <code>Todo</code> and run it again:</p>
+
+<div class="code-block">
+  <pre><code>$ skyward migration add_notes_to_todos
+Todo differs from the todos table:
+  + notes  text NULL
+Wrote db/migrate/20261019141500_add_notes_to_todos.sql. Review it, then run `skyward migrate`.
+</code></pre>
+</div>
+
+<div class="code-block" data-language="sql">
+  <div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1">-- db/migrate/20261019141500_add_notes_to_todos.sql</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="k">ADD</span> <span class="k">COLUMN</span> <span class="n">notes</span> <span class="nb">text</span><span class="p">;</span>
+
+<span class="c1">-- down</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="k">DROP</span> <span class="k">COLUMN</span> <span class="n">notes</span><span class="p">;</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Any other change to the class works the same way. Rename <code>notes</code> to <code>details</code>, make <code>due_on</code> a <code>Date</code>, and add <code>index :due_on</code>:</p>
+
+<div class="code-block">
+  <pre><code>$ skyward migration rework_todos
+Did you rename todos.notes to todos.details? [y/N] y
+Todo differs from the todos table:
+  ~ details             renamed from notes
+  ~ due_on              NOT NULL, was NULL
+  + todos_due_on_index  index (due_on)
+Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward migrate`.
+</code></pre>
+</div>
+
+<div class="code-block" data-language="sql">
+  <div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1">-- db/migrate/20261020110000_rework_todos.sql</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="k">RENAME</span> <span class="k">COLUMN</span> <span class="n">notes</span> <span class="k">TO</span> <span class="n">details</span><span class="p">;</span>
+<span class="c1">-- TODO: backfill the NULLs in todos.due_on before it becomes NOT NULL</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="k">ALTER</span> <span class="k">COLUMN</span> <span class="n">due_on</span> <span class="k">SET</span> <span class="k">NOT</span> <span class="k">NULL</span><span class="p">;</span>
+<span class="k">CREATE</span> <span class="k">INDEX</span> <span class="n">todos_due_on_index</span> <span class="k">ON</span> <span class="n">todos</span> <span class="p">(</span><span class="n">due_on</span><span class="p">);</span>
+
+<span class="c1">-- down</span>
+<span class="k">DROP</span> <span class="k">INDEX</span> <span class="n">todos_due_on_index</span><span class="p">;</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="k">ALTER</span> <span class="k">COLUMN</span> <span class="n">due_on</span> <span class="k">DROP</span> <span class="k">NOT</span> <span class="k">NULL</span><span class="p">;</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">todos</span> <span class="k">RENAME</span> <span class="k">COLUMN</span> <span class="n">details</span> <span class="k">TO</span> <span class="n">notes</span><span class="p">;</span>
+</code></pre></div>  </div>
+</div>
+
+<p>The summary marks what’s added <code>+</code>, dropped <code>-</code> and changed <code>~</code>: columns, their types, <code>NULL</code>s and defaults, and indexes, uniques, checks and references.</p>
+
+<ul>
+  <li><strong>Every constraint and index has a name.</strong> It’s the table, the columns and the kind, such as <code>todos_title_check</code>, so a <a href="#when-the-database-says-no"><code>Violation</code></a> names the same constraint on PostgreSQL and SQLite.</li>
+  <li><strong>A constraint under another name is renamed.</strong> A database Skyward ORM didn’t make names its constraints its own way, such as Rails’s <code>fk_rails_0123456789</code>. A unique or a reference that does what the class declares, on the same columns, to the same table and with the same <code>ON DELETE</code>, is renamed to its Skyward ORM name, shown as <code>~ todos_list_id_fkey  renamed from fk_rails_0123456789</code>, rather than dropped and added back, which would lock the table and check every row. PostgreSQL renames it with <code>ALTER TABLE todos RENAME CONSTRAINT fk_rails_0123456789 TO todos_list_id_fkey</code>, and SQLite, which can’t rename one, rebuilds the table. A check’s expression can’t be compared, so a check under another name is dropped and added.</li>
+  <li><strong>Migrations are plain SQL files you commit.</strong> Read them, edit them, and add data backfills to the same file. Skyward ORM runs each one once, in order, inside a transaction. <code>skyward rollback</code> runs the <code>-- down</code> section.</li>
+  <li><strong>Every change has a down.</strong> A dropped column comes back in the down section with a comment that its data isn’t restored, since dropping it lost that.</li>
+  <li><strong>Skyward ORM asks when it can’t know what you meant.</strong> If a column disappears and another of a compatible type appears, it asks whether you renamed it, rather than dropping your data. Yes renames it, and no drops one and adds the other. With no terminal to ask, as in CI, it writes nothing, and names the columns to run it again for in a terminal.</li>
+  <li><strong>Generation needs types.</strong> A column without a <code>#:</code> type still works at runtime, but Skyward ORM can’t guess its SQL type. The migration gets <code>-- TODO: todos.notes needs a type</code>, and you write that line yourself.</li>
+  <li><strong>A new required column needs a default.</strong> The rows already in the table need a value for it, so the migration gets <code>-- TODO: todos.notes needs a DEFAULT for the rows todos already has</code>. Give it one, or make the column nullable.</li>
+  <li><strong>A column made required needs its <code>NULL</code>s filled.</strong> The migration gets <code>-- TODO: backfill the NULLs in todos.due_on before it becomes NOT NULL</code>, where your <code>UPDATE</code> goes.</li>
+  <li><strong>SQLite rebuilds a table to change it.</strong> SQLite’s <code>ALTER TABLE</code> adds, drops and renames columns, but can’t change one or its constraints, so the migration creates the new table, copies the rows, drops the old table, renames the new one and recreates its indexes. The new table keeps each index and constraint the class can’t declare. Dropping a table runs the <code>ON DELETE</code> of every table that references it, and SQLite only turns foreign keys off outside a transaction, so <code>skyward migrate</code> and <code>skyward rollback</code> run each SQLite migration with <code>PRAGMA foreign_keys = OFF</code>, and check them with <code>PRAGMA foreign_key_check</code> before they commit. The rows that reference a rebuilt table stay as they were.</li>
+  <li><strong>A table with no class is never dropped.</strong> A class that isn’t loaded looks the same as one that’s gone, so <code>skyward status</code> reports the table instead.</li>
+  <li><strong>What a class can’t declare is kept.</strong> That’s an index on an expression, with a <code>WHERE</code> or unique, or on PostgreSQL one by a method other than <code>btree</code> or with <code>INCLUDE</code>. It’s also a check on no column or on more than one, and a foreign key on more than one column or to a column that isn’t its table’s primary key. Skyward ORM never drops or adds one, so a hand-written migration adds it, and drops it too. <code>skyward status</code> lists each one under its table.</li>
+  <li><strong>Hand-written migrations are always an option.</strong> <code>skyward migration --empty backfill_priorities</code> gives you an empty file for SQL you write yourself.</li>
+  <li><strong>A generated column is hand-written.</strong> A class can’t say how the database generates a column, such as <code>search text GENERATED ALWAYS AS (lower(title)) STORED</code>, so you add and change one with <code>skyward migration --empty</code>, and <code>skyward migration</code> never drops one or compares its expression. SQLite rebuilds a table from its class, which would lose the column, so a change that rebuilds a table with one is refused too: write that migration with <code>--empty</code>. Write its migration first, then give it an <code>attr_reader</code> and a type like any other column, and <code>Skyward.connect</code> checks its type and nullability.</li>
+</ul>
+
+<p>Business rules like the title length live in the database, where they hold for every writer, and they come back to Ruby as a <a href="#when-the-database-says-no"><code>Violation</code></a>.</p>
+
+<hr />
+
+<h2 id="connecting">Connecting</h2>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'DATABASE_URL'</span><span class="p">),</span> <span class="ss">pool: </span><span class="mi">10</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Call it once, where your app boots. Skyward ORM reads your column types from the <code>.rbs</code> files under <code>sig/</code>, or the directory you pass as <code>signatures:</code>.</p>
+
+<p>Like ActiveRecord, Skyward ORM keeps the connection for you, so <code>Todo.where(...)</code> just works. It also gives you what makes that safe: tests that each run in a rolled-back transaction, and <code>Skyward.using(other_database) { ... }</code> to switch databases for one block. The switch applies to the current fiber and the fibers and threads it starts in the block, never globally.</p>
+
+<p>When you connect, Skyward ORM compares every loaded table class with the live schema and refuses to start if they disagree:</p>
+
+<div class="code-block">
+  <pre><code>Skyward::ORM::SchemaMismatch: Todo doesn't match the todos table
+
+  notes  todos has no column notes.
+         Run `skyward migrate`, or `skyward migration` if you haven't generated one.
+</code></pre>
+</div>
+
+<p>It looks for each table and column the class declares, and for a typed column, a compatible type and the same nullability. A column without a type only has to be there. Columns the class doesn’t declare, indexes and constraints aren’t compared, and <code>skyward status</code> lists those differences. A table class loaded after connect is checked the first time it’s used.</p>
+
+<p><code>Skyward.connect(url, check: false)</code> skips the check, for what fixes a mismatch. The migration commands turn it off for their process before they boot your app, so the <code>Skyward.connect(url)</code> in your <code>boot.rb</code> needs no change, and <code>Skyward.migrate</code> runs the check once it has migrated.</p>
+
+<h3 id="a-second-database">A second database</h3>
+
+<p>A read replica, or a second primary, is another <code>Skyward.connect</code>, with <code>default: false</code> so it doesn’t replace the database every query uses. It returns the database, which you keep in a constant or inject into what needs it:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'DATABASE_URL'</span><span class="p">),</span> <span class="ss">pool: </span><span class="mi">10</span><span class="p">)</span>
+<span class="no">REPLICA</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'REPLICA_URL'</span><span class="p">),</span> <span class="ss">pool: </span><span class="mi">10</span><span class="p">,</span> <span class="ss">default: </span><span class="kp">false</span><span class="p">)</span> <span class="c1">#:</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Database</span>
+
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">using</span><span class="p">(</span><span class="no">REPLICA</span><span class="p">)</span> <span class="p">{</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">to_a</span> <span class="p">}</span>
+</code></pre></div>  </div>
+</div>
+
+<p>It has its own pool, up to its own <code>pool:</code>, and its own <code>signatures:</code> and <code>check:</code>. Connecting checks every loaded table class against its schema too, so a replica a migration hasn’t reached fails at boot, and a table class loaded later is checked against each database the first time it’s used there.</p>
+
+<p><code>Skyward.using(database) { ... }</code> makes <code>database</code> current for its block and returns the block’s value. Every query, write, <code>Skyward.transaction</code>, <code>Skyward.query</code> and <code>Skyward.migrate</code> in the block uses it, and the previous database is current again when the block ends, however it ends. An inner <code>Skyward.using</code> switches again for its own block. Anything but a database <code>Skyward.connect</code> returned, or no block, raises <code>ArgumentError</code>.</p>
+
+<p>The switch is held in fiber storage, so another request under Puma or Falcon keeps its own database, while the fibers and threads the block starts inherit it, each checking out its own connection. A query runs on the database that’s current when it runs, so return rows (<code>to_a</code>) from the block, not a query.</p>
+
+<h3 id="instrumenting">Instrumenting</h3>
+
+<p><code>instrument:</code> takes a hook that Skyward ORM wraps around every statement it sends, so you can log the SQL while you debug, or put an APM span around it:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">log_sql</span> <span class="o">=</span> <span class="nb">lambda</span> <span class="k">do</span> <span class="o">|</span><span class="n">execution</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">run</span><span class="o">|</span>
+  <span class="n">ms</span> <span class="o">=</span> <span class="n">run</span><span class="p">.</span><span class="nf">call</span>
+  <span class="no">LOGGER</span><span class="p">.</span><span class="nf">debug</span><span class="p">(</span><span class="nb">format</span><span class="p">(</span><span class="s1">'%.1fms  %s'</span><span class="p">,</span> <span class="n">ms</span><span class="p">,</span> <span class="n">execution</span><span class="p">.</span><span class="nf">sql</span><span class="p">))</span>
+<span class="k">end</span>
+
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'DATABASE_URL'</span><span class="p">),</span> <span class="ss">instrument: </span><span class="n">log_sql</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">trace_sql</span> <span class="o">=</span> <span class="nb">lambda</span> <span class="k">do</span> <span class="o">|</span><span class="n">execution</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">run</span><span class="o">|</span>
+  <span class="n">attributes</span> <span class="o">=</span> <span class="p">{</span> <span class="s1">'db.system.name'</span> <span class="o">=&gt;</span> <span class="n">execution</span><span class="p">.</span><span class="nf">adapter</span><span class="p">.</span><span class="nf">to_s</span><span class="p">,</span> <span class="s1">'db.query.text'</span> <span class="o">=&gt;</span> <span class="n">execution</span><span class="p">.</span><span class="nf">sql</span> <span class="p">}</span>
+  <span class="no">TRACER</span><span class="p">.</span><span class="nf">in_span</span><span class="p">(</span><span class="s1">'sql'</span><span class="p">,</span> <span class="ss">kind: :client</span><span class="p">,</span> <span class="n">attributes</span><span class="p">:)</span> <span class="p">{</span> <span class="n">run</span><span class="p">.</span><span class="nf">call</span> <span class="p">}</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>The hook is anything that responds to <code>call(execution) { ... }</code>, such as a lambda with a <code>&amp;block</code> parameter, or an object. Skyward ORM calls it before the statement is sent, and the statement runs when the hook calls its block. The block returns how long the statement took in milliseconds, as a Float, timed around the driver’s call alone, so waiting for a pooled connection isn’t counted. The hook’s own return value is ignored, so it needn’t pass anything through. Anything without <code>call</code> raises <code>Skyward::Core::BootError</code> before <code>Skyward.connect</code> connects. Without <code>instrument:</code>, the pool’s connections are the adapter’s own, so an app with no hook pays nothing for it.</p>
+
+<p>The execution is a frozen <code>Skyward::ORM::Execution</code>, whose <code>sql</code> and <code>binds</code> are frozen copies of what’s sent, so the hook can’t rewrite the SQL or the list of binds:</p>
+
+<ul>
+  <li><code>sql</code>, the statement as sent, with the adapter’s placeholders (<code>$1</code> or <code>?</code>).</li>
+  <li><code>binds</code>, the values bound to it, encoded as the adapter sends them, as <code>to_sql</code> shows them.</li>
+  <li><code>adapter</code>, <code>:postgresql</code> or <code>:sqlite</code>.</li>
+</ul>
+
+<p>It has no row count and no table class: the SQL names the table, and its first word is the operation.</p>
+
+<p>Every statement sent on a pooled connection is reported, in the order it’s sent: queries, <code>count</code> and <code>exists?</code>, writes, <code>Skyward.query</code>, the <code>BEGIN</code>, <code>SAVEPOINT</code>, <code>RELEASE</code>, <code>COMMIT</code> and <code>ROLLBACK</code> of <code>Skyward.transaction</code> and <code>Skyward::ORM::Transactional</code>, the <code>ROLLBACK</code> the pool sends a connection that comes back mid-transaction, migrations and their bookkeeping, and the schema reads at connect and after migrating. A migration’s up section is one statement, with no binds. A statement’s transaction shows in the <code>BEGIN</code> and <code>SAVEPOINT</code> reported before it, on the same fiber. Opening a connection isn’t reported: the session setup each adapter runs, such as SQLite’s <code>PRAGMA foreign_keys = ON</code>, happens before the connection joins the pool.</p>
+
+<p><strong><code>binds</code> hold your users’ data</strong>, such as their emails and names. Skyward ORM can’t redact them, since raw SQL’s binds name no column, so your hook decides what leaves the process: log them only while you debug, on your own machine. The examples above send <code>sql</code> alone, which holds no values when every value is bound, as it is in every query and write Skyward ORM builds. It isn’t when the SQL itself has one: <code>Skyward.query</code> with a value interpolated into its SQL, a migration’s up section, and the <code>Skyward.sql</code> expressions a migration writes for <code>default</code> and <code>check</code> all send their literals in <code>sql</code>.</p>
+
+<p>A statement that fails raises the driver’s exception out of the block, so an APM span records it, and Skyward ORM then handles it as it would without a hook: a constraint the database refuses still comes back as a <code>Skyward::ORM::Violation</code>. The hook sees the driver’s error, such as <code>PG::UniqueViolation</code>, not the violation. Its message can hold the values it refused, as <code>PG::UniqueViolation</code>’s <code>Key (email)=(ada@example.com) already exists</code> does, so a span should record the exception’s class rather than its message, or redact the message first.</p>
+
+<p>A hook that raises raises out of the statement, wherever that statement is. Before the hook calls its block, the statement hasn’t run. After, it has, and outside a transaction its write stays. Skyward ORM handles the hook’s exception wherever it handles the statement’s own: a query or write raises it, <code>Skyward.transaction</code> rolls back, the pool closes a connection whose <code>ROLLBACK</code> raised, and a migration that can’t begin raises <code>Skyward::ORM::MigrationError</code>. A hook that never calls its block, or calls it twice, raises a <code>RuntimeError</code> saying the hook must call its block once, and the second call runs nothing.</p>
+
+<p>The hook runs on the fiber that runs the statement, so an APM SDK’s current span parents it, and it can read what your app keeps in fiber storage. Skyward API keeps its request ID in the Rack env, so a few lines of middleware put it where a hook can read it:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">class</span> <span class="nc">RequestIdInFiber</span>
+  <span class="k">def</span> <span class="nf">initialize</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
+    <span class="vi">@app</span> <span class="o">=</span> <span class="n">app</span>
+  <span class="k">end</span>
+
+  <span class="k">def</span> <span class="nf">call</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+    <span class="no">Fiber</span><span class="p">[</span><span class="ss">:request_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">env</span><span class="p">[</span><span class="s1">'skyward.request_id'</span><span class="p">]</span>
+    <span class="vi">@app</span><span class="p">.</span><span class="nf">call</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+
+<span class="no">App</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">app</span> <span class="k">do</span> <span class="o">|</span><span class="n">app</span><span class="o">|</span>
+  <span class="n">app</span><span class="p">.</span><span class="nf">use</span> <span class="no">RequestIdInFiber</span>
+  <span class="n">app</span><span class="p">.</span><span class="nf">mount</span> <span class="no">TodosAPI</span><span class="p">.</span><span class="nf">new</span><span class="p">,</span> <span class="ss">at: </span><span class="s1">'/todos'</span>
+<span class="k">end</span>
+
+<span class="n">log_sql</span> <span class="o">=</span> <span class="nb">lambda</span> <span class="k">do</span> <span class="o">|</span><span class="n">execution</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">run</span><span class="o">|</span>
+  <span class="n">ms</span> <span class="o">=</span> <span class="n">run</span><span class="p">.</span><span class="nf">call</span>
+  <span class="no">LOGGER</span><span class="p">.</span><span class="nf">debug</span><span class="p">(</span><span class="nb">format</span><span class="p">(</span><span class="s1">'[%s] %.1fms  %s'</span><span class="p">,</span> <span class="no">Fiber</span><span class="p">[</span><span class="ss">:request_id</span><span class="p">],</span> <span class="n">ms</span><span class="p">,</span> <span class="n">execution</span><span class="p">.</span><span class="nf">sql</span><span class="p">))</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A query the hook itself runs through Skyward ORM is reported too, so the hook recurses: one that writes its log to the database has to skip its own statements, such as with a flag it sets in fiber storage around them.</p>
+
+<h3 id="prepared-statements">Prepared statements</h3>
+
+<p>Skyward ORM prepares each query, write and <code>Skyward.query</code> it runs, and keeps the statement on its connection, so the next run of the same SQL skips parsing and planning it. <code>where(id: 1)</code> and <code>where(id: 2)</code> run one statement. Each connection keeps up to 1,000, dropping the least recently used, and a statement that binds more than 100 values, such as a long <code>IN</code> list, runs without being kept. Transactions, schema reads and migrations aren’t kept.</p>
+
+<p>On PostgreSQL, once a migration changes a column a kept statement returns, PostgreSQL refuses to run it. Outside a transaction, Skyward ORM prepares it again and runs it. Inside one, PostgreSQL has aborted the transaction, so the error raises and <code>Skyward.transaction</code> rolls back, as it does for any error.</p>
+
+<p>PgBouncer in transaction pooling mode runs each transaction on any of its server connections, so a statement prepared on one may be run on another. PgBouncer 1.22 and later track prepared statements when <code>max_prepared_statements</code> is above zero, as Skyward ORM prepares and closes them, with the protocol’s messages rather than SQL’s <code>PREPARE</code> and <code>DEALLOCATE</code>, and handle the <code>DEALLOCATE ALL</code> a connection sends when it forgets its statements. Earlier versions can’t, so connect with <code>prepared_statements: false</code>, which keeps nothing, parsing and planning each statement for its one run:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'DATABASE_URL'</span><span class="p">),</span> <span class="ss">prepared_statements: </span><span class="kp">false</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<p>After five runs, PostgreSQL may switch a prepared statement to a generic plan, one that ignores the values bound, which can be slower when they’re unevenly spread, such as a <code>status</code> that’s almost always <code>"done"</code>. Setting <code>plan_cache_mode</code> to <code>force_custom_plan</code> on the database or role plans every run for its own values:</p>
+
+<div class="code-block" data-language="sql">
+  <div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">ALTER</span> <span class="k">ROLE</span> <span class="n">app</span> <span class="k">SET</span> <span class="n">plan_cache_mode</span> <span class="o">=</span> <span class="n">force_custom_plan</span><span class="p">;</span>
+</code></pre></div>  </div>
+</div>
+
+<hr />
+
+<h2 id="reading">Reading</h2>
+
+<p>Every query starts at the table. Queries are immutable: each method returns a new query, and nothing runs until you ask for rows.</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">open</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">order</span><span class="p">(</span><span class="ss">created_at: :desc</span><span class="p">)</span>
+
+<span class="nb">open</span><span class="p">.</span><span class="nf">limit</span><span class="p">(</span><span class="mi">20</span><span class="p">).</span><span class="nf">to_a</span>       <span class="c1"># =&gt; Array[Todo]</span>
+<span class="nb">open</span><span class="p">.</span><span class="nf">first</span>                <span class="c1"># =&gt; Todo or nil</span>
+<span class="nb">open</span><span class="p">.</span><span class="nf">count</span>                <span class="c1"># =&gt; Integer, via COUNT(*)</span>
+<span class="nb">open</span><span class="p">.</span><span class="nf">exists?</span>              <span class="c1"># =&gt; bool</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">)</span>      <span class="c1"># =&gt; Todo or nil</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">all</span>                  <span class="c1"># =&gt; every row, as a query</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Queries are <code>Enumerable</code>, so <code>each</code>, <code>map</code>, <code>group_by</code> and friends work, and they run the query once. <code>where</code> filters in SQL. <code>select</code> and <code>filter</code> filter in Ruby after fetching, just as they do on an <code>Array</code>.</p>
+
+<p><code>where</code> takes the hash conditions you already know, plus the Ruby values that naturally mean something in SQL:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Ruby</th>
+      <th>SQL</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>where(done: false)</code></td>
+      <td><code>done = false</code></td>
+    </tr>
+    <tr>
+      <td><code>where(due_on: nil)</code></td>
+      <td><code>due_on IS NULL</code></td>
+    </tr>
+    <tr>
+      <td><code>where(priority: [:high, :normal])</code></td>
+      <td><code>priority IN ('high', 'normal')</code></td>
+    </tr>
+    <tr>
+      <td><code>where(due_on: ..Date.today)</code></td>
+      <td><code>due_on &lt;= '2026-10-18'</code></td>
+    </tr>
+    <tr>
+      <td><code>where(due_on: Date.today...)</code></td>
+      <td><code>due_on &gt;= '2026-10-18'</code></td>
+    </tr>
+    <tr>
+      <td><code>where(created_at: from...to)</code></td>
+      <td><code>created_at &gt;= ? AND created_at &lt; ?</code></td>
+    </tr>
+    <tr>
+      <td><code>exclude(done: true)</code></td>
+      <td><code>NOT (done = true)</code></td>
+    </tr>
+    <tr>
+      <td><code>where(done: false).or(priority: :high)</code></td>
+      <td><code>done = false OR priority = 'high'</code></td>
+    </tr>
+    <tr>
+      <td><code>where(payload: nil)</code></td>
+      <td><code>payload IS NULL</code></td>
+    </tr>
+    <tr>
+      <td><code>where(tags: nil)</code></td>
+      <td><code>tags IS NULL</code></td>
+    </tr>
+    <tr>
+      <td><code>where("title ILIKE ?", "%milk%")</code></td>
+      <td><code>(title ILIKE '%milk%')</code>, with the value bound as a parameter</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>A range with only one end compares with that end alone, and a range with neither end raises <code>ArgumentError</code>. On SQLite, a range on a <code>BigDecimal</code> column, and <code>order</code> by one, compare it as a <code>REAL</code>, since its text doesn’t sort as numbers do (see <a href="#how-types-map">How types map</a>). A <code>Hash[String, untyped]</code> column matches only <code>nil</code>, in <code>where</code>, <code>exclude</code> and <code>or</code>: PostgreSQL compares <code>jsonb</code> by value, but SQLite compares the JSON’s text, so the two would return different rows for anything else. Any other value raises <code>ArgumentError</code>: <code>Webhook.payload is a Hash[String, untyped] column, which where matches only to nil. Match its contents with an SQL string.</code> So does an <code>Array[T]</code> column, where an Array would otherwise mean <code>IN</code>, which could mean either its items or the whole Array: <code>Todo.tags is an Array column, which where matches only to nil. Match its contents with an SQL string.</code> To find a row by one item, write <code>where("? = ANY(tags)", "milk")</code> on PostgreSQL, or <code>where("EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)", "milk")</code> on SQLite. An SQL string goes in parentheses, and each <code>?</code> in it binds the next value, numbered on from the query’s other values in the connected database’s placeholder style. A <code>?</code> inside a quoted string, a quoted name or a comment is the SQL’s own and is left as it is. When the query runs or shows its SQL, a count of <code>?</code> that doesn’t match the values raises <code>ArgumentError</code>, and so does an <code>Array</code> or <code>Hash</code> value, which the driver would spread across several placeholders.</p>
+
+<p><code>exclude</code> takes what <code>where</code> takes and wraps it in <code>NOT (...)</code>. In SQL, <code>NOT</code> of a comparison with <code>NULL</code> is unknown, so it would leave out a row whose column is <code>NULL</code>, though that row doesn’t match. So on a nullable or untyped column, <code>exclude</code> keeps the <code>NULL</code> rows: <code>exclude(due_on: Date.today)</code> is <code>(NOT (due_on = '2026-10-18') OR due_on IS NULL)</code>. A condition that matches <code>NULL</code> itself, such as <code>exclude(due_on: nil)</code>, is a plain <code>NOT</code>, and so is an SQL string, whose columns Skyward ORM can’t know.</p>
+
+<p><code>or</code> takes what <code>where</code> takes and joins it to everything before it: <code>where(a).where(b).or(c)</code> is <code>(a AND b) OR c</code>, and a later <code>where(d)</code> makes it <code>((a AND b) OR c) AND d</code>. A query with no conditions has nothing to <code>or</code> with, and neither does an <code>or</code> given nothing, so each raises <code>ArgumentError</code>. An <code>exclude</code> given nothing keeps the query’s conditions, but it no longer counts as an explicit <code>Todo.all</code> (see <a href="#writing">Writing</a>).</p>
+
+<p>Order and paging: <code>order(:title)</code>, <code>order(created_at: :desc)</code>, <code>limit(20)</code> and <code>offset(40)</code>.</p>
+
+<h3 id="scopes-are-class-methods">Scopes are class methods</h3>
+
+<p>Skyward ORM has no scope DSL, because Ruby already has methods, and the class is the table:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::*</span>
+
+<span class="k">class</span> <span class="nc">Todo</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Query</span><span class="p">[</span><span class="no">Todo</span><span class="p">]</span>
+  <span class="k">def</span> <span class="nc">self</span><span class="o">.</span><span class="nf">open</span> <span class="o">=</span> <span class="n">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">order</span><span class="p">(</span><span class="ss">created_at: :desc</span><span class="p">)</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">today</span><span class="p">:</span> <span class="no">Date</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Query</span><span class="p">[</span><span class="no">Todo</span><span class="p">]</span>
+  <span class="k">def</span> <span class="nc">self</span><span class="o">.</span><span class="nf">overdue</span><span class="p">(</span><span class="ss">today: </span><span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">)</span> <span class="o">=</span> <span class="nb">open</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">due_on: </span><span class="o">...</span><span class="n">today</span><span class="p">)</span>
+<span class="k">end</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">overdue</span><span class="p">.</span><span class="nf">to_a</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">open</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="mi">3</span><span class="p">)</span>                <span class="c1"># start from a scope, then narrow it</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="mi">3</span><span class="p">).</span><span class="nf">merge</span><span class="p">(</span><span class="no">Todo</span><span class="p">.</span><span class="nf">open</span><span class="p">)</span>    <span class="c1"># or combine two queries with merge</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A file that names Skyward ORM’s types in its signatures starts with <code># @rbs use Skyward::ORM::*</code>, so they can write <code>Query[Todo]</code> for <code>Skyward::ORM::Query[Todo]</code>.</p>
+
+<p><code>merge</code> adds another query’s clauses to this one, as if each had been called after its own, so <code>Todo.where(list_id: 3).merge(Todo.open)</code> is <code>WHERE list_id = 3 AND done = false ORDER BY created_at DESC</code>. A side holding an <code>or</code> keeps it in parentheses: <code>where(a).merge(where(b).or(c))</code> is <code>a AND (b OR c)</code>. The other query’s <code>order</code> and <code>group</code> follow this one’s, its <code>limit</code> and <code>offset</code> replace this one’s when it has them, and its joins follow this one’s, with a join both make the same way kept once. A <code>Projection</code> merges a query and stays a projection, but a projection can’t be merged into anything. Merging never widens a query, so the result can update or delete every row only when both queries are an explicit <code>Todo.all</code>.</p>
+
+<h3 id="seeing-the-sql">Seeing the SQL</h3>
+
+<p>Every query can show its SQL without running it:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">sql</span><span class="p">,</span> <span class="n">binds</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">,</span> <span class="ss">priority: </span><span class="p">[</span><span class="ss">:high</span><span class="p">,</span> <span class="ss">:normal</span><span class="p">]).</span><span class="nf">order</span><span class="p">(</span><span class="ss">created_at: :desc</span><span class="p">).</span><span class="nf">to_sql</span>
+
+<span class="nb">puts</span> <span class="n">sql</span>
+<span class="c1"># SELECT "id", "list_id", "title", "priority", "due_on", "done", "created_at" FROM "todos"</span>
+<span class="c1"># WHERE "done" = $1 AND "priority" IN ($2, $3) ORDER BY "created_at" DESC</span>
+
+<span class="n">binds</span> <span class="c1"># =&gt; [false, "high", "normal"]</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Every table and column name is quoted, so a column named <code>order</code> or <code>user</code> works like any other. The placeholders and values are the ones the connected database is sent: on SQLite the placeholders are <code>?</code> and <code>false</code> is <code>0</code>. The SQL is cached by the query’s shape, so <code>Todo.where(id: 1)</code> and <code>Todo.where(id: 2)</code> return the same String, and it’s frozen: appending to it raises <code>FrozenError</code>, so change a copy, such as <code>+sql</code>. To see each statement Skyward ORM sends as it runs, and how long it took, give <code>Skyward.connect</code> a hook: see <a href="#instrumenting">Instrumenting</a>.</p>
+
+<h3 id="related-rows">Related rows</h3>
+
+<p>Skyward ORM has no associations, so nothing loads behind your back and N+1 queries can’t hide. Loading related rows takes two queries and some <code>Enumerable</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">lists</span> <span class="o">=</span> <span class="no">List</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">:name</span><span class="p">).</span><span class="nf">to_a</span>
+<span class="n">todos</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="n">lists</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:id</span><span class="p">)).</span><span class="nf">group_by</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:list_id</span><span class="p">)</span>
+
+<span class="n">lists</span><span class="p">.</span><span class="nf">map</span> <span class="p">{</span> <span class="o">|</span><span class="n">list</span><span class="o">|</span> <span class="no">ListWithTodos</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="o">**</span><span class="n">list</span><span class="p">.</span><span class="nf">to_h</span><span class="p">,</span> <span class="ss">todos: </span><span class="n">todos</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="p">[]))</span> <span class="p">}</span>
+</code></pre></div>  </div>
+</div>
+
+<hr />
+
+<h2 id="projections-joins-and-aggregates">Projections, joins and aggregates</h2>
+
+<p>When you want a different shape, describe it with any class that takes keyword arguments (<code>Data</code> is the easiest) and select <code>into</code> it:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">TodoTitle</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span><span class="ss">:id</span><span class="p">,</span> <span class="ss">:title</span><span class="p">)</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">TodoTitle</span><span class="p">).</span><span class="nf">to_a</span>
+<span class="c1"># SELECT id, title FROM todos WHERE done = false</span>
+<span class="c1"># =&gt; Array[TodoTitle]</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A member reads the column with the same name. Anything else takes an SQL expression:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">TodoWithList</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span><span class="ss">:id</span><span class="p">,</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">:list_name</span><span class="p">)</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="ss">list_id: :id</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">TodoWithList</span><span class="p">,</span> <span class="ss">list_name: </span><span class="s1">'lists.name'</span><span class="p">)</span>
+<span class="c1"># SELECT todos.id, todos.title, lists.name AS list_name</span>
+<span class="c1"># FROM todos JOIN lists ON todos.list_id = lists.id</span>
+
+<span class="no">OpenCount</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span><span class="ss">:list_id</span><span class="p">,</span> <span class="ss">:open</span><span class="p">)</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">group</span><span class="p">(</span><span class="ss">:list_id</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">OpenCount</span><span class="p">,</span> <span class="ss">open: </span><span class="s1">'count(*)'</span><span class="p">)</span>
+<span class="c1"># SELECT list_id, count(*) AS open FROM todos WHERE done = false GROUP BY list_id</span>
+</code></pre></div>  </div>
+</div>
+
+<p>An expression is raw SQL that goes into the query exactly as written, so it must be trusted: never build one from user input. Pass user input to <code>where</code>, which binds it as a parameter.</p>
+
+<p><code>into</code> returns a <code>Skyward::ORM::Projection[TodoTitle]</code>, a query like any other except that its writes return rows of its class (see <a href="#writing">Writing</a>). It can come anywhere in a query, and <code>Todo.into(TodoTitle)</code> starts one from every row.</p>
+
+<p><code>join</code> is an inner join and <code>left_join</code> is a left join. A member without an expression reads from the table the query started from, so <code>id</code> above is <code>todos.id</code>. A joined table’s columns always need an expression.</p>
+
+<hr />
+
+<h2 id="raw-sql">Raw SQL</h2>
+
+<p>When a query is easier to write than to build, write it, and name the shape you want back:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Overdue</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span><span class="ss">:title</span><span class="p">,</span> <span class="ss">:days_late</span><span class="p">)</span>
+
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">query</span><span class="p">(</span><span class="no">Overdue</span><span class="p">,</span> <span class="o">&lt;&lt;~</span><span class="no">SQL</span><span class="p">,</span> <span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">)</span><span class="sh">
+  SELECT title, current_date - due_on AS days_late
+  FROM todos
+  WHERE due_on &lt; ? AND NOT done
+  ORDER BY days_late DESC
+</span><span class="no">SQL</span>
+<span class="c1"># =&gt; Array[Overdue]</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Values are always bound as parameters, never interpolated. If you leave out the class, you get an array of symbol-keyed hashes.</p>
+
+<hr />
+
+<h2 id="writing">Writing</h2>
+
+<p>A write returns how many rows it changed, unless you ask for rows with <code>into</code>. <a href="https://orm.drizzle.team">Drizzle</a> is the model: a write gives nothing back unless you ask, so it never reads more than you use.</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">)</span>                                         <span class="c1"># =&gt; 1</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">title: </span><span class="s1">'Bread'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">}])</span>   <span class="c1"># =&gt; Integer, the rows inserted</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>                                              <span class="c1"># =&gt; Integer, the rows updated</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">delete</span>                                                      <span class="c1"># =&gt; Integer, the rows deleted</span>
+</code></pre></div>  </div>
+</div>
+
+<p><code>into</code> names the rows to return instead, through <code>RETURNING</code> of just its members’ columns, or every column for the table class itself. It can come anywhere before the write. <code>insert</code> returns its one row, and <code>insert_all</code>, <code>update</code> and <code>delete</code> return an <code>Array</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Id</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span><span class="ss">:id</span><span class="p">)</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">)</span>                                       <span class="c1"># =&gt; Todo, every column</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">)</span>                                         <span class="c1"># =&gt; Id, RETURNING "id"</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">title: </span><span class="s1">'Bread'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">}])</span>   <span class="c1"># =&gt; Array[Id], the inserted rows' ids</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>                                            <span class="c1"># =&gt; Array[Todo], the updated rows</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">delete</span>                                                      <span class="c1"># =&gt; Array[Id], the deleted rows' ids</span>
+</code></pre></div>  </div>
+</div>
+
+<p><code>insert</code> and <code>insert_all</code> on a query take nothing but <code>into</code>. Anything else on the query, such as a <code>where</code>, an <code>order</code> or a join, raises an <code>ArgumentError</code> before any SQL runs.</p>
+
+<p><code>insert_all</code> doesn’t promise its rows come back in the order they were given, because SQLite documents its <code>RETURNING</code> order as arbitrary and PostgreSQL doesn’t promise one. When the order matters, return a column that tells the rows apart.</p>
+
+<p>Columns with a default (<code>id</code>, <code>done</code>, <code>created_at</code>) and nullable ones (<code>due_on</code>) are optional. The rest are required, and leaving one out raises an <code>ArgumentError</code> straight away, as does a column the class doesn’t have, a value its column’s type doesn’t take, or an Array or a Range, which is never one value but for an <code>Array[T]</code> column. A Hash for a <code>Hash[String, untyped]</code> column is one value, bound as its JSON to one placeholder, once each value in it is checked as <a href="#how-types-map">How types map</a> says, and so is an Array for an <code>Array[T]</code> column, once each item in it is checked. A column without a type is left to the database, and <code>insert</code> with no columns inserts a row of defaults.</p>
+
+<p><code>insert_all</code> is one <code>INSERT</code> of every row, so a row that breaks a constraint inserts none of them, and the violation can’t say which row it was. Each row is checked as <code>insert</code> checks one, and every row needs the first row’s columns, in any order, so a row with others, or with none, raises an <code>ArgumentError</code> naming its index. So do more values than the database binds in one statement (65,535 on PostgreSQL and 32,766 on SQLite): split the rows, in a <code>Skyward.transaction</code> if they must land together. <code>insert_all([])</code> returns 0, or <code>[]</code> with <code>into</code>, without touching the database.</p>
+
+<p>A column the database generates (see <a href="#migrations">Migrations</a>) is read like any other, and never written. <code>insert</code> and <code>insert_all</code> don’t need it, and <code>insert</code>, <code>insert_all</code> or <code>update</code> given it raises an <code>ArgumentError</code> before any SQL runs: <code>Todo.search is generated by the database, so it can't be written</code>.</p>
+
+<p><code>update</code> and <code>delete</code> change every row the query matches, so a query with no conditions would change the whole table. That raises an <code>ArgumentError</code>, unless the query is an explicit <code>Todo.all</code>, which says you mean every row. A <code>where</code> or <code>exclude</code> narrows it, even one given nothing, so it no longer counts:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="o">**</span><span class="n">filters</span><span class="p">).</span><span class="nf">delete</span>   <span class="c1"># ArgumentError when filters is empty</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">all</span><span class="p">.</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">)</span>   <span class="c1"># every todo</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A query with a join, <code>group</code>, <code>order</code>, <code>limit</code> or <code>offset</code>, or <code>into</code> a class with SQL expressions, can’t be updated or deleted, because PostgreSQL and SQLite don’t both support them there, so it raises an <code>ArgumentError</code> too, as does <code>update</code> with no columns.</p>
+
+<h3 id="when-the-database-says-no">When the database says no</h3>
+
+<p>A duplicate email or a missing parent row is an outcome your code should handle, so the plain write methods return either their count or rows, or a <code>Skyward::ORM::Violation</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">result</span> <span class="o">=</span> <span class="no">User</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">User</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:)</span>
+<span class="k">case</span> <span class="n">result</span>
+<span class="k">when</span> <span class="no">User</span> <span class="k">then</span> <span class="n">created</span> <span class="n">result</span>
+<span class="k">else</span> <span class="n">result</span><span class="p">.</span><span class="nf">kind</span> <span class="o">==</span> <span class="ss">:unique</span> <span class="p">?</span> <span class="n">conflict</span><span class="p">(</span><span class="s1">'That email is already registered'</span><span class="p">)</span> <span class="p">:</span> <span class="n">unprocessable</span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="nf">message</span><span class="p">)</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Steep 2.1 can’t type-check <code>case</code>/<code>in</code>, so typed code matches on the class with <code>case</code>/<code>when</code>, and on the violation’s <code>kind</code>.</p>
+
+<p><code>Skyward::ORM::Violation</code> has <code>kind</code> (<code>:unique</code>, <code>:foreign_key</code>, <code>:not_null</code> or <code>:check</code>), <code>constraint</code>, <code>columns</code> and the database’s <code>message</code>.</p>
+
+<p>Deleting a row that other rows still reference returns a <code>:foreign_key</code> violation when the reference’s <code>on_delete</code> is <code>:restrict</code> or unset. Its <code>constraint</code> and <code>columns</code> describe the referencing table’s foreign key, such as <code>todos_list_id_fkey</code> and <code>[:list_id]</code> when a <code>Todo</code> still references the <code>List</code>, because that’s the constraint that failed.</p>
+
+<p>When a violation would mean a bug, use the bang version: <code>insert!</code>, <code>insert_all!</code>, <code>update!</code> or <code>delete!</code>. It returns the same count or rows, or raises <code>Skyward::ORM::ViolationError</code>, which carries the violation, the way <code>save</code> and <code>save!</code> work in ActiveRecord:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">)</span>   <span class="c1"># =&gt; Todo</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">update!</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>                   <span class="c1"># =&gt; Integer</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">delete!</span>                  <span class="c1"># =&gt; Array[Id]</span>
+</code></pre></div>  </div>
+</div>
+
+<hr />
+
+<h2 id="transactions">Transactions</h2>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="p">.</span><span class="nf">transaction</span> <span class="k">do</span>
+  <span class="n">list</span> <span class="o">=</span> <span class="no">List</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">List</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'Groceries'</span><span class="p">)</span>
+  <span class="no">Todo</span><span class="p">.</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">)</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Every query inside the block runs in the transaction, and the block’s value is returned. Skyward ORM rolls back if the block raises, <strong>or if it returns a <code>Skyward::ORM::Violation</code></strong>, so the non-bang methods compose:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">result</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">transaction</span> <span class="k">do</span>
+  <span class="n">user</span> <span class="o">=</span> <span class="no">User</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">User</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:)</span>
+  <span class="k">case</span> <span class="n">user</span>
+  <span class="k">when</span> <span class="no">User</span> <span class="k">then</span> <span class="no">Membership</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">user_id: </span><span class="n">user</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="n">team_id</span><span class="p">:)</span>
+  <span class="k">else</span> <span class="n">user</span> <span class="c1"># a violation: rolls back, then returns it</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A transaction belongs to the fiber that opened it. Ruby copies fiber storage into child fibers and threads, so a task started inside the block would otherwise share its connection. Skyward ORM raises if one tries to use it: “this transaction belongs to another fiber; start your own, or return the result to the block”. <code>Skyward.transaction?</code> tells you whether you’re inside one.</p>
+
+<p>Each database has its own transactions, and no transaction spans two. Inside <code>Skyward.transaction</code>, a <code>Skyward.using(REPLICA)</code> block’s queries run on the replica, outside the transaction, and <code>Skyward.transaction?</code> in the block is false unless it opens one of its own there.</p>
+
+<hr />
+
+<h2 id="types">Types</h2>
+
+<p>Skyward ORM reads the same RBS as Steep, whether it’s written inline or in <code>sig/</code>. It reads the <code>.rbs</code> files, and the CLI regenerates <code>sig/generated</code> from your inline types before it reads them, so you never run rbs-inline yourself. Here’s what gets checked, and when:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>When</th>
+      <th>What’s checked</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>As you type (Steep)</strong></td>
+      <td>The row type of every query. <code>Todo.where(...)</code> is a <code>Skyward::ORM::Query[Todo]</code>, <code>.to_a</code> is an <code>Array[Todo]</code>, <code>.into(TodoTitle)</code> is a <code>Projection[TodoTitle]</code>, <code>insert</code> and <code>insert_all</code> return <code>Integer \| Skyward::ORM::Violation</code>, <code>.into(Todo).insert</code> returns <code>Todo \| Skyward::ORM::Violation</code>, and <code>.into(Todo).insert_all</code> returns <code>Array[Todo] \| Skyward::ORM::Violation</code>. No annotations are needed.</td>
+    </tr>
+    <tr>
+      <td><strong>When you generate a migration</strong></td>
+      <td>Column types, nullability and enum values all come from your types.</td>
+    </tr>
+    <tr>
+      <td><strong>At connect</strong></td>
+      <td>Every table class against the live schema, which catches migrations you haven’t run.</td>
+    </tr>
+    <tr>
+      <td><strong>When a query is built</strong></td>
+      <td>Column names exist, and values match their column’s type. <code>where(dnoe: false)</code> and <code>where(done: "yes")</code> both raise immediately, so your first test run catches them.</td>
+    </tr>
+    <tr>
+      <td><strong>In the database</strong></td>
+      <td>Constraints, which come back as <code>Skyward::ORM::Violation</code> values.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Types are what Skyward ORM generates migrations from. Leave them off and queries still work, rows still come back as instances of your class, holding whatever values the driver returns, and you write the SQL for those columns yourself.</p>
+
+<h3 id="how-types-map">How types map</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>RBS</th>
+      <th>PostgreSQL</th>
+      <th>Also compatible on PostgreSQL</th>
+      <th>SQLite</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Integer</code></td>
+      <td><code>bigint</code></td>
+      <td><code>integer</code>, <code>smallint</code></td>
+      <td><code>INTEGER</code></td>
+    </tr>
+    <tr>
+      <td><code>int32</code></td>
+      <td><code>integer</code></td>
+      <td> </td>
+      <td><code>INTEGER</code></td>
+    </tr>
+    <tr>
+      <td><code>int16</code></td>
+      <td><code>smallint</code></td>
+      <td> </td>
+      <td><code>INTEGER</code></td>
+    </tr>
+    <tr>
+      <td><code>Float</code></td>
+      <td><code>double precision</code></td>
+      <td><code>real</code></td>
+      <td><code>REAL</code></td>
+    </tr>
+    <tr>
+      <td><code>BigDecimal</code></td>
+      <td><code>numeric</code></td>
+      <td><code>numeric(p,s)</code></td>
+      <td><code>TEXT</code></td>
+    </tr>
+    <tr>
+      <td><code>String</code></td>
+      <td><code>text</code></td>
+      <td><code>varchar</code>, <code>uuid</code>, <code>citext</code></td>
+      <td><code>TEXT</code></td>
+    </tr>
+    <tr>
+      <td><code>uuid</code></td>
+      <td><code>uuid</code></td>
+      <td> </td>
+      <td><code>TEXT</code></td>
+    </tr>
+    <tr>
+      <td><code>bool</code></td>
+      <td><code>boolean</code></td>
+      <td> </td>
+      <td><code>INTEGER</code> (0/1)</td>
+    </tr>
+    <tr>
+      <td><code>Date</code></td>
+      <td><code>date</code></td>
+      <td> </td>
+      <td><code>TEXT</code> (ISO 8601)</td>
+    </tr>
+    <tr>
+      <td><code>Time</code></td>
+      <td><code>timestamptz</code></td>
+      <td><code>timestamp</code></td>
+      <td><code>TEXT</code> (ISO 8601)</td>
+    </tr>
+    <tr>
+      <td><code>:low \| :high</code></td>
+      <td><code>text</code> with a check, read back as Symbols</td>
+      <td><code>varchar</code></td>
+      <td><code>TEXT</code> with a check</td>
+    </tr>
+    <tr>
+      <td><code>T?</code></td>
+      <td>a nullable column</td>
+      <td> </td>
+      <td>a nullable column</td>
+    </tr>
+    <tr>
+      <td><code>Hash[String, untyped]</code></td>
+      <td><code>jsonb</code></td>
+      <td><code>json</code></td>
+      <td><code>TEXT</code> (JSON)</td>
+    </tr>
+    <tr>
+      <td><code>Array[T]</code></td>
+      <td><code>T[]</code></td>
+      <td>a compatible <code>T</code>, with <code>[]</code></td>
+      <td><code>TEXT</code> (JSON)</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The PostgreSQL and SQLite columns are the types a generated migration writes. Edit a column in one to a compatible type and Skyward ORM keeps it: <code>Skyward.connect</code> accepts it, and <code>skyward migration</code> leaves it as it is. On PostgreSQL, that’s a type in the compatible column, with any length or precision, and on SQLite any type with the same affinity, such as <code>bigint</code> or <code>varchar(255)</code>. <code>bool</code>, <code>Date</code> and <code>Time</code> are also compatible with <code>BOOLEAN</code>, <code>DATE</code> and <code>DATETIME</code>, the names Rails writes, which SQLite gives <code>NUMERIC</code> affinity. Only these three, because <code>NUMERIC</code> turns text that looks like a number into one, so <code>"1.10"</code> in a <code>String</code> column would come back as <code>1.1</code>. A boolean is already a number, and a date or time is never a well-formed number. A value a compatible type can’t hold, such as <code>"nope"</code> for a <code>uuid</code> column typed <code>String</code>, raises the database’s error, where typing it <code>uuid</code> raises an <code>ArgumentError</code> before any SQL runs. These mappings match Skyward API’s, so a <code>Todo</code> read from the database and a <code>Todo</code> sent as JSON are the same thing.</p>
+
+<p>A <code>Hash[String, untyped]</code> column holds JSON, for settings, metadata or a webhook’s payload:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">settings</span><span class="p">,</span> <span class="n">payload</span>
+<span class="nb">attr_reader</span> <span class="ss">:settings</span>  <span class="c1">#:</span> <span class="no">Hash</span><span class="p">[</span><span class="no">String</span><span class="p">,</span> <span class="kt">untyped</span><span class="p">]</span>
+<span class="nb">attr_reader</span> <span class="ss">:payload</span>   <span class="c1">#:</span> <span class="no">Hash</span><span class="p">[</span><span class="no">String</span><span class="p">,</span> <span class="kt">untyped</span><span class="p">]</span><span class="o">?</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Its value is a Hash with String keys, whose values are <code>nil</code>, <code>true</code>, <code>false</code>, an Integer, a finite Float, a String, an Array of these or such a Hash, at every level, so the row reads back <code>==</code> to the one written. Anything else, such as a Symbol key or value, a <code>Time</code>, a <code>Date</code>, a <code>BigDecimal</code>, <code>NaN</code> or <code>Infinity</code>, would read back as something else, so a write refuses it with an <code>ArgumentError</code> naming where it is: <code>Webhook.payload is Hash[String, untyped]?, not :pending (Symbol) at payload["status"]</code>. A row holds the Hash frozen, and everything in it. <code>jsonb</code> doesn’t keep the order of an object’s keys, which a Hash’s <code>==</code> ignores. Only <code>Hash[String, untyped]</code> is a column type: any other <code>Hash[String, T]</code> raises <code>Skyward::Core::BootError</code> saying to use it, since its values would need checking and reading by type inside the JSON.</p>
+
+<p>A <code>BigDecimal</code> column holds an exact decimal, for a price or a measurement a <code>Float</code> would round:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">price</span><span class="p">,</span> <span class="n">discount</span>
+<span class="nb">attr_reader</span> <span class="ss">:price</span>     <span class="c1">#:</span> <span class="no">BigDecimal</span>
+<span class="nb">attr_reader</span> <span class="ss">:discount</span>  <span class="c1">#:</span> <span class="no">BigDecimal</span><span class="o">?</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Its value is a <code>BigDecimal</code> or an Integer, which is exact too and is written as the <code>BigDecimal</code> it is, so <code>2</code> and <code>BigDecimal("2")</code> are both <code>2.0</code>. A <code>Float</code> is refused, since <code>0.1</code> is already inexact before it reaches the column, and so is <code>NaN</code>, which never equals itself, each with an <code>ArgumentError</code> before any SQL runs: <code>Product.price is BigDecimal, not 0.1 (Float)</code>. <code>Infinity</code> is stored as it is. A row reads it back as a <code>BigDecimal</code>, with every digit. SQLite stores it as <code>TEXT</code>, because a <code>NUMERIC</code> or <code>DECIMAL(10,2)</code> column would store <code>1.10</code> as the <code>REAL</code> <code>1.1</code> and lose every digit past the 15th, so only a type with TEXT affinity is compatible there. <code>=</code> and <code>IN</code> compare that text, which is exact, since Skyward ORM always writes a value the same way, without an exponent. As text, <code>"10.5"</code> sorts before <code>"9.0"</code>, so on SQLite a range in <code>where</code> and <code>order</code> compare <code>CAST(price AS REAL)</code>, which is exact to 15 significant digits. PostgreSQL compares <code>numeric</code> as it is. It rounds a value to a hand-edited <code>numeric(10,2)</code> column’s scale, or raises <code>numeric field overflow</code>, and the row holds what it stored. On SQLite, text other SQL wrote, such as <code>'1.50'</code>, doesn’t equal the <code>1.5</code> Skyward ORM binds, while the rows Skyward ORM writes always match. A default, such as <code>default price: BigDecimal("1.5")</code>, is written unquoted, as <code>1.5</code>, as both databases read it back. On SQLite, a default is stored through a <code>REAL</code>, so one with more than 15 significant digits keeps only 15, and a stored <code>Infinity</code> or <code>-Infinity</code> compares and sorts as 0 in a range or <code>order</code>.</p>
+
+<p>An <code>Array[T]</code> column holds a list, such as a todo’s tags, its reminders or the weekdays it repeats on, without a join table:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">tags</span><span class="p">,</span> <span class="n">reminders</span><span class="p">,</span> <span class="n">weekdays</span>
+<span class="nb">attr_reader</span> <span class="ss">:tags</span>       <span class="c1">#:</span> <span class="no">Array</span><span class="p">[</span><span class="no">String</span><span class="p">]</span>
+<span class="nb">attr_reader</span> <span class="ss">:reminders</span>  <span class="c1">#:</span> <span class="no">Array</span><span class="p">[</span><span class="no">Time</span><span class="p">]</span><span class="o">?</span>
+<span class="nb">attr_reader</span> <span class="ss">:weekdays</span>   <span class="c1">#:</span> <span class="no">Array</span><span class="p">[</span><span class="ss">:mon</span> <span class="o">|</span> <span class="ss">:tue</span> <span class="o">|</span> <span class="ss">:wed</span> <span class="o">|</span> <span class="ss">:thu</span> <span class="o">|</span> <span class="ss">:fri</span><span class="p">]</span>
+</code></pre></div>  </div>
+</div>
+
+<p><code>T</code> is <code>Integer</code>, <code>Float</code>, <code>BigDecimal</code>, <code>String</code>, <code>bool</code>, <code>Date</code>, <code>Time</code> or a union of symbols, and the column may be nullable. PostgreSQL stores it as an array of <code>T</code>’s type, as <code>bigint[]</code>, <code>double precision[]</code>, <code>numeric[]</code>, <code>text[]</code>, <code>boolean[]</code>, <code>date[]</code> or <code>timestamptz[]</code>, and a union of symbols as <code>text[]</code>, with no check on its items, and takes an array of any type compatible with <code>T</code>, such as <code>integer[]</code> or <code>varchar(20)[]</code>. Each item keeps its type, so <code>where("? = ANY(tags)", "milk")</code> finds a row by one bound value. SQLite stores it as a JSON array in <code>TEXT</code>, each item as it stores <code>T</code>: a number as a number, <code>true</code> and <code>false</code> as JSON’s, a <code>Date</code> as <code>YYYY-MM-DD</code>, a <code>Time</code> as UTC text to the microsecond, a <code>BigDecimal</code> as its digits in a string, and a Symbol as its name. Its value is an Array whose every item <code>T</code> takes, as a column of <code>T</code> that isn’t nullable would, so a write refuses a <code>nil</code> item, a Symbol outside the union, and <code>Infinity</code> or <code>NaN</code> in an <code>Array[Float]</code>, which SQLite’s JSON can’t hold, though a <code>Float</code> column can, each with an <code>ArgumentError</code> naming the first item that doesn’t fit: <code>Todo.tags is Array[String], not 3 (Integer) at tags[1]</code>. A row holds the Array frozen, and each item in it. <code>Array[T?]</code>, an Array of Arrays, and an Array of a Hash, a record, a class or <code>untyped</code> raise <code>Skyward::Core::BootError</code> saying what an item can be, and an Array of <code>uuid</code>, <code>int32</code> or <code>int16</code> saying it isn’t a column type yet. A default, such as <code>default tags: []</code>, is written as the database stores the Array, <code>'{}'</code> on PostgreSQL and <code>'[]'</code> on SQLite.</p>
+
+<hr />
+
+<h2 id="testing">Testing</h2>
+
+<p>Test against a real database. In-memory SQLite or a local PostgreSQL is fast enough, and it’s the only way to know your SQL works.</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># test/test_helper.rb</span>
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'TEST_DATABASE_URL'</span><span class="p">),</span> <span class="ss">check: </span><span class="kp">false</span><span class="p">)</span>
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">migrate</span><span class="p">(</span><span class="s1">'db/migrate'</span><span class="p">)</span> <span class="c1"># runs any migration the test database hasn't had, then checks the schema</span>
+</code></pre></div>  </div>
+</div>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">describe</span> <span class="no">Todo</span> <span class="k">do</span>
+  <span class="kp">include</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Transactional</span> <span class="c1"># each test runs in a transaction that's rolled back afterwards</span>
+
+  <span class="n">let</span><span class="p">(</span><span class="ss">:list</span><span class="p">)</span> <span class="p">{</span> <span class="no">List</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">List</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'Home'</span><span class="p">)</span> <span class="p">}</span>
+
+  <span class="n">describe</span> <span class="s1">'.overdue'</span> <span class="k">do</span>
+    <span class="n">it</span> <span class="s1">'skips todos that are done'</span> <span class="k">do</span>
+      <span class="n">late</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="ss">due_on: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+      <span class="no">Todo</span><span class="p">.</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="ss">due_on: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>
+
+      <span class="n">assert_equal</span> <span class="p">[</span><span class="n">late</span><span class="p">],</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">overdue</span><span class="p">(</span><span class="ss">today: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">18</span><span class="p">)).</span><span class="nf">to_a</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Rows are values, so assertions compare them directly with <code>==</code>.</p>
+
+<p><code>Skyward::ORM::Transactional</code> opens the transaction before setup and rolls it back after teardown, whether the test passed, failed or raised, so the rows <code>let</code> and <code>before</code> write go with it. A <code>Skyward.transaction</code> in the test is a savepoint, so a violation it returns rolls back only its own writes, and the test can still assert on what came before. <code>Skyward.transaction?</code> is false in the test itself and true only inside a <code>Skyward.transaction</code>, so code that branches on it behaves as it does in production.</p>
+
+<p>The test’s transaction belongs to the test’s fiber. A thread or fiber the test starts that queries raises <code>FiberError</code>, as it would inside a <code>Skyward.transaction</code> in production, so return its result to the test instead.</p>
+
+<p>When a test switches to another database with <code>Skyward.using</code>, <code>Skyward::ORM::Transactional</code> holds a transaction on that one too, the first time it does, and rolls it back with the rest. Each database is its own connection, so the second doesn’t see rows the test wrote to the first and hasn’t committed. A test environment with only one database can make the replica the database <code>Skyward.connect</code> kept, so <code>Skyward.using</code> changes nothing.</p>
+
+<hr />
+
+<h2 id="performance">Performance</h2>
+
+<ul>
+  <li><strong>Rows are values.</strong> Skyward ORM has no identity map, dirty tracking, callbacks or per-row bookkeeping. Each row is one frozen object and its values.</li>
+  <li><strong>Decoding is compiled.</strong> Skyward ORM compiles a decoder for each row class, written as Ruby, that turns database values straight into rows, with no per-row hash in between and no call for each column.</li>
+  <li><strong>SQL is cached by shape.</strong> <code>where(id: 1)</code> and <code>where(id: 2)</code> share one SQL string and one prepared statement. Building a query’s SQL is a cache lookup plus binding values.</li>
+  <li><strong>Pooled connections, safe across threads and fibers.</strong> The pool works under Puma or Falcon.</li>
+  <li><strong>No hidden queries.</strong> Skyward ORM has no lazy loading, so every query is one you wrote.</li>
+</ul>
+
+<hr />
+
+<h2 id="cli">CLI</h2>
+
+<p>Skyward ORM and Skyward API share one <code>skyward</code> command. Each adds its own commands to it. The executable comes with Skyward Core, which every Skyward gem depends on. The ORM’s commands live in <code>lib/skyward/orm/commands.rb</code>, which registers each with <code>Skyward::Core::CLI.register</code>.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Command</th>
+      <th>Does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>skyward migration add_notes_to_todos</code></td>
+      <td>compares your table classes with the database and writes the migration</td>
+    </tr>
+    <tr>
+      <td><code>skyward migration --empty backfill</code></td>
+      <td>writes an empty migration for SQL you write yourself</td>
+    </tr>
+    <tr>
+      <td><code>skyward migrate</code></td>
+      <td>runs pending migrations</td>
+    </tr>
+    <tr>
+      <td><code>skyward rollback</code></td>
+      <td>runs the <code>-- down</code> section of the latest migration</td>
+    </tr>
+    <tr>
+      <td><code>skyward status</code></td>
+      <td>lists migrations, and any differences between your classes and the database, and exits 1 if anything needs doing</td>
+    </tr>
+    <tr>
+      <td><code>skyward scaffold todos</code></td>
+      <td>prints a table class for an existing table, for adopting a database Skyward ORM didn’t create</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The CLI runs in your app’s directory and requires its <code>boot.rb</code>, which loads your table classes and calls <code>Skyward.connect</code>. First it regenerates <code>sig/generated</code> from your inline types, when rbs-inline is in your bundle, so it compares the types your Ruby has now. The migration commands turn the schema check off before they require it, because they’re what fixes a mismatch. <code>skyward migration --empty</code> compares nothing, so it skips <code>boot.rb</code> and works before your app can connect.</p>
+
+<p><code>skyward scaffold todos &gt; app/todo.rb</code> prints a whole file for one table, to save where your app keeps its classes: <code># rbs_inline: enabled</code>, then a class named after the table, made singular (<code>todos</code> is <code>Todo</code>, <code>categories</code> is <code>Category</code>), with its declarations and an <code>attr_reader</code> for each column. Each type is the one <a href="#how-types-map">How types map</a> gives the column’s SQL type, so the class passes <code>Skyward.connect</code>’s check, and <code>skyward migration</code> finds nothing to write but what a comment in the class says it will. It doesn’t guess from names or data: on SQLite an <code>INTEGER</code> column is an <code>Integer</code> and a <code>TEXT</code> one a <code>String</code>, though a migration stores <code>bool</code>, <code>Date</code> and <code>Time</code> in those too, unless it’s declared <code>BOOLEAN</code>, <code>DATE</code> or <code>DATETIME</code>, and a column named <code>created_at</code> isn’t taken to be a <code>Time</code>. A column no type maps to, such as <code>jsonb</code>, is <code>untyped</code>, and what a class can’t declare, such as a check on two columns or an index on an expression, is a comment below <code>table</code>, since <code>skyward migration</code> will drop it. A default SQLite keeps as a literal that no Ruby value writes back the same, such as <code>1.50</code> or <code>TRUE</code>, is the value the column’s type reads it as, <code>1.5</code> or <code>true</code>, with a comment saying <code>skyward migration</code> will rewrite it once, as that value, and one no value of the column’s type reads as written, such as <code>'x'</code> or <code>'5'</code> on an <code>INTEGER</code> column, is listed with what it will drop. It refuses a table without a one-column primary key, and one a class already declares.</p>
+
+<hr />
+
+<h2 id="coming-from-other-libraries">Coming from other libraries</h2>
+
+<ul>
+  <li><strong>ActiveRecord.</strong> <code>Todo.where</code> works the way you expect, and <code>insert</code>/<code>insert!</code> work like <code>save</code>/<code>save!</code>. A row is data, with no lifecycle: it has no callbacks, validations or associations. The columns are written in the class, where you can see them, and the migrations are written from them.</li>
+  <li><strong>Sequel.</strong> Queries are values here too. The rows are instances of your own typed classes, not hashes or models.</li>
+  <li><strong>Django or Prisma.</strong> The same declare-then-generate approach to migrations, in plain Ruby with RBS types.</li>
+  <li><strong>Raw SQL.</strong> Use it whenever you like (<code>Skyward.query</code>), and keep typed results and bound parameters.</li>
+</ul>
+
+<hr />
+
+<h2 id="design-principles">Design principles</h2>
+
+<ol>
+  <li><strong>A class is a table, and its rows are values.</strong> You query the class, and you get back frozen instances of it that you can use anywhere.</li>
+  <li><strong>The class is the schema.</strong> Columns, types and constraints are declared once, in Ruby, where Steep and Skyward ORM can both read them. Migrations follow from them.</li>
+  <li><strong>A query is a value.</strong> It’s immutable, composable and printable, and nothing runs until you ask for rows.</li>
+  <li><strong>SQL stays in view.</strong> Skyward ORM builds the SQL you’d write yourself, writes migrations as SQL you can read, and lets you write your own when that’s clearer.</li>
+  <li><strong>Outcomes are values.</strong> When the database says no, you get a <code>Skyward::ORM::Violation</code> to match on with <code>case</code>/<code>when</code>.</li>
+  <li><strong>No hidden work.</strong> Skyward ORM has no lazy loading and no callbacks. Every query is one you can see.</li>
+</ol>
+
+<hr />
+
+<h2 id="status">Status</h2>
+
+<p>This README is the spec, and this section lists each part of it that’s built, as it lands. Anything it describes that isn’t listed here isn’t built yet.</p>
+
+<ul>
+  <li><strong>Tables.</strong> A table class subclasses <code>Skyward::ORM::Record</code>, and each <code>attr_reader</code> adds a column, in order. Skyward ORM registers its signatures with Skyward Core, so an app’s signatures can subclass <code>Skyward::ORM::Record</code> too. <code>table</code>, <code>primary_key</code> (<code>:id</code> by default), <code>references</code> (with an optional <code>on_delete:</code> of <code>:cascade</code>, <code>:restrict</code>, <code>:set_null</code>, <code>:set_default</code> or <code>:no_action</code>), <code>default</code>, <code>unique</code>, <code>check</code> and <code>index</code> build one frozen schema for the class, and <code>Skyward.sql('...')</code> wraps an SQL expression for <code>default</code> and <code>check</code>. A malformed declaration raises <code>ArgumentError</code> in the class body: a column declared twice, a table or column name that isn’t a Symbol, <code>unique</code> or <code>index</code> with no columns, <code>references</code> to anything but a table class or with another <code>on_delete:</code>, <code>Skyward.sql</code> given anything but a String, and a <code>check</code> given a plain String, both SQL and <code>length:</code>, neither, or a <code>length:</code> that isn’t a Range of Integers, has no bound or is empty. A declaration can come before the <code>attr_reader</code> it names, so the columns declarations name, the default primary key included, are checked by a validation function that connecting and generating a migration call, which raises <code>Skyward::Core::BootError</code> naming the class and each column it doesn’t have. Each declaration keeps its caller’s file and line, from <code>caller_locations</code>, for each name it gives, beside the schema rather than in it, since the schema is compared as a value. So each column a declaration names that the class doesn’t have gets its own excerpt of the declaration’s line, with carets under the column’s Symbol, or a <code>default</code>’s key, and <code>Did you mean ...?</code> with the closest of the class’s columns when one is close. The default primary key is declared nowhere, and a class from <code>Class.new</code> or eval’d code keeps no lines, so they get neither. A class with no <code>table</code> raises <code>Skyward::Core::BootError</code> when its table name is asked for, saying to add <code>table :name</code>, with an excerpt of its <code>class</code> line, from <code>Object.const_source_location</code>, carets under its name.</li>
+  <li><strong>Rows.</strong> <code>Todo.new(**columns)</code> builds a frozen row, and raises <code>ArgumentError</code> naming the columns left out and the ones the class doesn’t have. A row has <code>to_h</code>, <code>with</code>, <code>deconstruct_keys</code>, <code>==</code>, <code>eql?</code>, <code>hash</code> and <code>inspect</code> (<code>#&lt;Todo id=1, title="Buy milk", done=false&gt;</code>), and two rows are <code>==</code>, or <code>eql?</code>, when they’re of the same class and each of their columns is. A table class’s <code>members</code> are its columns, as a <code>Data</code> class’s are its members. Each <code>attr_reader</code> compiles the class’s row methods for its columns so far, so building, comparing, inspecting and pattern matching a row reads and writes its columns directly, and redefining them never makes Ruby warn. A decoder loads a table class’s row without <code>new</code>, unless the class defines its own <code>initialize</code>, which then runs.</li>
+  <li><strong>Column types.</strong> Each column’s type is read from the class’s RBS through Skyward Core’s reader, once per class for the signatures it loaded: <code>Integer</code>, <code>Float</code>, <code>BigDecimal</code>, <code>String</code>, <code>bool</code>, <code>Date</code>, <code>Time</code>, a union of symbols, keeping its symbols, <code>uuid</code>, <code>int32</code> and <code>int16</code>, <code>Hash[String, untyped]</code>, and <code>Array[T]</code> of <code>Integer</code>, <code>Float</code>, <code>BigDecimal</code>, <code>String</code>, <code>bool</code>, <code>Date</code>, <code>Time</code> or a union of symbols, an <code>Array</code> column keeping its element’s type, and a union’s symbols, with <code>T?</code> or <code>T | nil</code> nullable and aliases expanded. <code>uuid</code>, <code>int32</code> and <code>int16</code> are aliases of <code>String</code>, <code>Integer</code> and <code>Integer</code> that Skyward ORM declares in <code>Skyward::ORM</code>, and gives Skyward Core’s reader as refinements, so each is its own column type, reached directly or through an app’s alias of it. A column with no type or typed <code>untyped</code>, and every column of a class with no signature, is untyped, so its values will pass through as the driver returns them. A column typed as a record, a class or an <code>Array</code> of <code>uuid</code>, <code>int32</code> or <code>int16</code> raises <code>Skyward::Core::BootError</code> saying it isn’t a column type yet, a <code>Hash[String, T]</code> of anything but <code>untyped</code> saying it isn’t a column type and that a Hash column is <code>Hash[String, untyped]</code>, <code>Array[T?]</code>, an Array of Arrays, and an Array of a Hash, a record, a class or <code>untyped</code> saying it isn’t a column type and what an Array column’s items can be, any other type, such as a literal or a union of other types, saying it isn’t a column type, and a type Skyward Core can’t read with Skyward Core’s explanation, each naming the column (<code>Todo#tags</code>). A table class’s column adds an excerpt of its <code>attr_reader</code> line, with carets under the type in its <code>#:</code> comment, or under the column’s name when its type is in a hand-written <code>.rbs</code>, and the reader’s suggestion for a misspelt class name (<code>Did you mean String?</code>). A row class’s members are read the same way, whether it’s a table class or not.</li>
+  <li><strong>Connecting.</strong> <code>Skyward.connect(url, signatures: "sig", pool: 5, check:, default: true, instrument: nil, prepared_statements: true)</code> loads the signatures under <code>signatures</code>, <code>sig/</code> in the current directory by default, connects through the adapter the URL’s scheme picks, reads the database’s schema, and keeps the database for every query, returning it. With <code>default: false</code> it returns the <code>Skyward::ORM::Database</code> without keeping it, so the one kept before stays, and each database has its own pool, column types and schema. It pools up to <code>pool:</code> connections, opening each only when it’s needed. A query outside a transaction checks one out for the current fiber and returns it when done, and when every one is in use it waits for one to come back, blocking only its own fiber, and after 5 seconds raises <code>Skyward::ORM::PoolTimeout</code>, saying how long it waited for how many and to pass a larger <code>pool:</code>. A connection that comes back with a transaction still open, or on PostgreSQL in any state but idle, is rolled back and reused. One that still isn’t idle, or whose rollback fails, is closed, and the pool opens another in its place when one is next needed, keeping the place for the next checkout if that open fails. Nothing a failed rollback or close raises reaches the code that returned the connection. Each connection prepares the statements of queries, <code>count</code>, <code>exists?</code>, writes with their <code>RETURNING</code>, and <code>Skyward.query</code>, and keeps them by their SQL, up to 1,000, evicting the least recently used, with no lock, since one fiber uses a connection at a time. A connection the pool closes takes them with it, so <code>sqlite://:memory:</code>’s one connection keeps one set, which every fiber, and every test under <code>Skyward::ORM::Transactional</code>, uses in turn. A statement that binds more than 100 values isn’t kept, and neither is any with <code>prepared_statements: false</code>, for PgBouncer before 1.22 in transaction pooling mode. Nor are transaction control, the pool’s <code>ROLLBACK</code>, the schema reads and migrations. A kept statement stays kept through a rollback, and when its run fails, as on a violation, while a statement whose prepare fails, such as one with a typo or any in a transaction already aborted, isn’t kept, and raises as it would if it weren’t kept. A scheme with no adapter raises <code>Skyward::Core::BootError</code> naming the schemes Skyward ORM connects to, and the closest of them when one is close (<code>Did you mean postgres://?</code> for <code>postgress://</code>), without showing the URL. Everything that differs between databases sits behind an adapter: its name, opening a connection, how many it can pool, placeholders and how many values one statement binds, the <code>LIMIT</code> an <code>OFFSET</code> needs before it, the SQL type for each column type and which declared types are compatible with it, the clause that numbers an integer primary key, whether <code>ALTER TABLE</code> can change a column or constraint in place, how a default’s SQL expression is written, encoding and decoding values, reading the schema (each table’s columns with their declared type, nullability and default as a migration writes it, or a generated column’s expression, its indexes with their <code>CREATE INDEX</code>, and its constraints with their names, columns and definitions as table constraints), turning a driver error into a <code>Skyward::ORM::Violation</code>, and beginning and ending a migration’s transaction with its lock and finding the rows a migration left referring to missing ones. A row decoder is compiled into Ruby once for each table class, row class and set of members given expressions, and cached: it reads each member by the row class’s own RBS type, else by its table’s column of that name, with <code>nil</code> as <code>nil</code>, every string frozen, a <code>Hash[String, untyped]</code> member’s JSON read with <code>JSON.parse(value, freeze: true)</code>, frozen at every level, and an <code>Array[T]</code> member read item by item by <code>T</code>, frozen with each item, and passes through a member given an expression, or one its table has no column for, that the row class doesn’t type.</li>
+  <li><strong>Checking the schema.</strong> <code>Skyward.connect</code> checks every loaded table class, each subclass of <code>Skyward::ORM::Record</code> at any depth that declares a <code>table</code>, in order of name. It validates each class’s declarations, then compares its columns with the schema it read: a missing table, a missing column, a typed column whose declared type isn’t compatible with its column type, and one whose nullability differs from its column’s, raise <code>Skyward::ORM::SchemaMismatch</code>, a <code>Skyward::Core::BootError</code>. Its message has a block for each class that doesn’t match, naming the class and its table, then a line for each problem, aligned on the column’s name, and the fix below it. A missing table suggests the closest of the database’s tables, and a missing column the closest of the table’s columns the class doesn’t declare (<code>todos has no column titel. Did you mean title?</code>), so a column added with no migration yet isn’t pointed at another. A mismatch has no excerpt. An untyped column is only checked for presence, and the database’s other columns, its indexes and its constraints are ignored. A generated column is checked as any other. A table class loaded after connect is checked before it’s first queried or written on each database, by <code>count</code>, <code>exists?</code> or when its first row decoder there is built, which every write builds before it runs: once for each class that matches, under a lock so threads check it once, and again each time for one that doesn’t. Raw SQL names no table class, so <code>Skyward.query</code> isn’t checked. <code>check: false</code> skips both. Without <code>check:</code>, it checks unless the process’s session has the check off: <code>Skyward::ORM::Connection::SESSION.without_check { ... }</code> turns it off for its block, and <code>skyward migration</code>, <code>skyward migrate</code>, <code>skyward rollback</code> and <code>skyward status</code> require <code>boot.rb</code> inside it, so they can write, run, undo and report the migration a mismatch needs. <code>Skyward.migrate</code> checks every loaded table class once it has migrated, and <code>skyward migrate</code> every one <code>skyward migration</code> finds, against the schema read again after migrating.</li>
+  <li><strong>Switching databases.</strong> <code>Skyward.using(database) { ... }</code> makes <code>database</code> the current one for its block and returns the block’s value, so every query, write, <code>Skyward.transaction</code>, <code>Skyward.transaction?</code>, <code>Skyward.query</code> and <code>Skyward.migrate</code> in it uses it, each finding the current database when it runs rather than when it’s built. The previous one is current again when the block ends, by returning, raising, <code>throw</code> or <code>break</code>, an inner <code>Skyward.using</code> switches again for its own block, and switching to the current database changes nothing. The switch is held in fiber storage, so a fiber or thread already running keeps its own database, and the fibers and threads the block starts inherit it. Anything but a <code>Skyward::ORM::Database</code> raises <code>ArgumentError</code> naming its class, without showing it, and so does no block.</li>
+  <li><strong>Instrumenting.</strong> <code>Skyward.connect(url, instrument: hook)</code> wraps every connection its pool opens in one that calls the hook around each statement it sends, <code>execute</code>, <code>execute2</code> and <code>execute_batch</code> alike, with a frozen <code>Skyward::ORM::Execution</code> of frozen copies of the statement’s <code>sql</code> and its <code>binds</code> as the adapter encoded them, and the <code>adapter</code>’s name, <code>:postgresql</code> or <code>:sqlite</code>, before the statement is sent. The statement runs when the hook calls its block, which returns how many milliseconds the driver’s call took, as a Float, and raises the driver’s exception when the statement fails, which Skyward ORM then handles as it does without a hook, so a refused constraint still comes back as a <code>Skyward::ORM::Violation</code>. The hook’s return value is ignored, and an exception it raises, before or after its block, raises out of the statement. A hook that never calls its block raises a <code>RuntimeError</code> saying it must call its block once, without running the statement, and so does a second call of the block, which runs nothing. So every statement a pooled connection sends is reported, in order: queries, writes, <code>Skyward.query</code>, transactions and savepoints, <code>Skyward::ORM::Transactional</code>’s <code>BEGIN</code> and <code>ROLLBACK</code>, the pool’s <code>ROLLBACK</code> of a connection returned mid-transaction, migrations and their bookkeeping, and the schema reads at connect and after migrating, but not the session setup that opens a connection. A migration on PostgreSQL sends nothing to end it, since its lock ends with its transaction, so no statement is empty. The hook runs on the statement’s fiber. Without <code>instrument:</code> the pool’s connections are the adapter’s own, and anything without <code>call</code> raises <code>Skyward::Core::BootError</code> naming its class before <code>Skyward.connect</code> connects.</li>
+  <li><strong>Transactions.</strong> <code>Skyward.transaction { ... }</code> checks a connection out and holds it for the whole block. It runs <code>BEGIN</code>, then commits and returns the block’s value, or rolls back if the block raises (raising it again) or returns a <code>Skyward::ORM::Violation</code> (returning it). A block left any other way, such as by <code>throw</code>, rolls back, and so does a commit that fails, and a <code>BEGIN</code> or savepoint that an exception interrupts once it has reached the database, so the connection always goes back to the pool with no transaction open. When rolling back an interrupted <code>BEGIN</code> or savepoint fails, as it does when the start never reached the database, the exception that interrupted it is raised rather than the rollback’s failure. On PostgreSQL, a savepoint’s failed rollback leaves the enclosing transaction aborted until it rolls back too, so a block that rescues that exception and carries on gets PostgreSQL’s “current transaction is aborted”. A nested <code>Skyward.transaction</code> is a savepoint on the same connection, named by its depth, which rolls back only its own writes. The transaction belongs to the fiber that opened it: a child fiber or thread that inherits it through fiber storage and runs a query raises <code>FiberError</code>, “this transaction belongs to another fiber; start your own, or return the result to the block”, and one that calls <code>Skyward.transaction</code> starts its own, on a connection of its own. <code>Skyward.transaction?</code> is true inside the block on the fiber that opened it, and false anywhere else. Each database’s transactions are its own: inside one, a <code>Skyward.using</code> block’s queries run on its database outside it, <code>Skyward.transaction?</code> there is that database’s, and a <code>Skyward.transaction</code> there opens one on it.</li>
+  <li><strong>Testing.</strong> A Minitest test class or <code>describe</code> block that includes <code>Skyward::ORM::Transactional</code> runs each test in a transaction. Its <code>before_setup</code> checks a connection out, holds it for the test’s fiber and runs <code>BEGIN</code>, and its <code>after_teardown</code> rolls back and returns the connection to the pool, whether the test passed, failed or raised, and even when another <code>after_teardown</code> raises, so rows from <code>let</code> and <code>before</code> are rolled back too and the next test starts from a clean database. A <code>Skyward.transaction</code> in the test is a savepoint on that connection, <code>Skyward.transaction?</code> is true only inside one, and a thread or fiber the test starts that queries raises <code>FiberError</code>, as it would inside a <code>Skyward.transaction</code> in production. The first time the test’s fiber switches to another database with <code>Skyward.using</code>, it holds a transaction on that one too, and <code>after_teardown</code> rolls back each, even when one’s rollback raises. A fiber or thread the test starts holds nothing on a database it switches to. It uses Minitest’s hooks without requiring Minitest, which stays out of the gemspec.</li>
+  <li><strong>SQLite.</strong> <code>sqlite://path</code> and <code>sqlite://:memory:</code> connect with the <code>sqlite3</code> gem, which is in the app’s Gemfile rather than Skyward ORM’s gemspec: the adapter requires it on connect, and without it raises <code>Skyward::Core::BootError</code> saying to add <code>gem "sqlite3"</code>. It needs SQLite 3.35 or later, for <code>RETURNING</code>, and turns foreign keys on. Each connection to <code>:memory:</code> opens its own empty database, so it pools one connection whatever <code>pool:</code> says, and a connection to a file waits up to 5 seconds on another’s lock rather than failing at once, letting other threads and fibers run while it waits. Its types, and the types compatible with them, are as <a href="#how-types-map">How types map</a> says. A <code>Time</code> is stored as fixed-width UTC text to the microsecond, so text order is time order and it reads back <code>==</code> to the one written once truncated to microseconds. A <code>BigDecimal</code> is stored as its text, written with <code>to_s("F")</code>, which has no exponent, and read back as a <code>BigDecimal</code> with every digit, and a range or <code>order</code> on its column compares <code>CAST(column AS REAL)</code>. A <code>Hash[String, untyped]</code> column holds its JSON as text, with no check that it’s JSON, since the ORM writes only JSON and PostgreSQL’s <code>jsonb</code> needs none. An <code>Array[T]</code> column holds a JSON array as text, compatible with a declared type of TEXT affinity, each item as SQLite stores <code>T</code> but a <code>bool</code>, which is JSON’s <code>true</code> or <code>false</code>, and an Integer in an <code>Array[Float]</code> reads back as a Float. SQLite takes an <code>OFFSET</code> only after a <code>LIMIT</code>, so an offset with no limit follows <code>LIMIT -1</code>. Constraint names, and their definitions, are read from each table’s <code>CREATE TABLE</code>: a column’s own constraint as the table constraint it’s the same as, such as <code>FOREIGN KEY (list_id) REFERENCES lists</code>. SQLite reads a default back without the parentheses an expression was written in, so the adapter puts them back on anything but a literal. Columns are read with <code>pragma_table_xinfo</code>, which lists generated columns, stored or virtual, but not a virtual table’s hidden ones, and a generated column’s expression is read from the <code>CREATE TABLE</code>. Its connection, <code>Skyward::ORM::Adapters::SQLite::Connection</code>, wraps the <code>SQLite3::Database</code> and keeps each <code>SQLite3::Statement</code> it prepares, binding it, reading every row and resetting it however the run ends, so no kept statement is still running to stop a migration’s <code>DROP TABLE</code> with “database table is locked”. It closes a statement it evicts, and every statement before it closes the database. SQLite prepares a kept statement again on its own once the schema changes.</li>
+  <li><strong>PostgreSQL.</strong> <code>postgres://</code> and <code>postgresql://</code> URLs connect with the <code>pg</code> gem, which is in the app’s Gemfile rather than Skyward ORM’s gemspec: the adapter requires it on connect, and without it raises <code>Skyward::Core::BootError</code> saying to add <code>gem "pg"</code>. A pg older than 1.6, or one built against libpq before 17, has no <code>PG::Connection#close_prepared</code>, so connecting raises <code>Skyward::Core::BootError</code> saying it needs pg 1.6 or later built against libpq 17 or later. Its placeholders are <code>$1</code>, <code>$2</code> and so on, and it pools as many connections as <code>pool:</code> says. Each session runs with <code>TimeZone</code> set to UTC and <code>DateStyle</code> to ISO, whatever the server’s defaults, and with <code>client_min_messages</code> at <code>warning</code>, since libpq prints every notice the server sends. Its types, and the types compatible with them, are the PostgreSQL columns of <a href="#how-types-map">How types map</a>. A <code>Time</code> is written in UTC to the microsecond, as PostgreSQL writes one back, and reads back <code>==</code> to the one written once truncated to microseconds, from a <code>timestamp</code> column as well as a <code>timestamptz</code>, a <code>date</code> reads back as a <code>Date</code>, a <code>boolean</code> as <code>true</code> or <code>false</code>, a <code>numeric</code> as a <code>BigDecimal</code>, sent as its <code>to_s("F")</code> text, a symbol union’s column as Symbols, a <code>jsonb</code> or <code>json</code> column as a Hash, and an array column as a frozen Array. An <code>Array[T]</code> column takes an array, <code>T[]</code>, of any type compatible with <code>T</code>, and is bound as the text <code>PG::TextEncoder::Array</code> writes, which quotes each item that needs it, the string <code>NULL</code> included, from each item as the adapter sends it, a <code>bool</code> as <code>t</code> or <code>f</code>, and read with <code>PG::TextDecoder::Array</code>, each item by <code>T</code>. The driver returns every value as text, so an untyped column’s value, and each value in a hash <code>Skyward.query</code> returns, is a String. The schema is read from <code>pg_catalog</code>: the tables an unqualified name finds, each column’s type, nullability and default, or a generated column’s expression in place of its default, the default as a migration writes it, without the cast PostgreSQL reads a literal back with (<code>'normal'</code> for <code>'normal'::text</code>, <code>'{}'</code> for <code>'{}'::text[]</code>, <code>-1</code> for <code>'-1'::integer</code>), each index but those its constraints make, with its <code>CREATE INDEX</code> as PostgreSQL writes it, and each primary key, unique, foreign key and check constraint by name, with its columns and its definition as PostgreSQL writes it. A migration alters its tables in place, and numbers an <code>Integer</code>, <code>int32</code> or <code>int16</code> primary key <code>GENERATED ALWAYS AS IDENTITY</code>, so an insert that gives that key a value is refused, as SQLite’s <code>INTEGER PRIMARY KEY</code> isn’t. A kept statement is prepared with <code>PG::Connection#prepare</code>, named <code>skyward_&lt;n&gt;</code> from a counter the connection never reuses, so a statement an interrupted <code>prepare</code> left on the server can’t collide with a later one, and runs with <code>exec_prepared</code>, raising the same <code>PG::Error</code> with the same fields when it fails. A new statement is prepared before the one it evicts is deallocated with <code>PG::Connection#close_prepared</code>, the protocol’s Close, so in a transaction already aborted, which refuses the prepare, nothing is evicted. Unlike SQL’s <code>DEALLOCATE</code>, a Close succeeds on a statement <code>DISCARD ALL</code> dropped, so evicting one never fails or aborts a transaction. When PostgreSQL refuses a kept statement because a migration changed a column it returns (“cached plan must not change result type”, SQLSTATE <code>0A000</code>), or has no such statement after <code>DISCARD ALL</code> (<code>26000</code>), the connection forgets every statement it kept, and deallocates them when it’s outside a transaction. Outside a transaction it then prepares the statement again and runs it once more, which never repeats a write, since the first run never executed. Inside one, PostgreSQL has aborted the transaction, so the error raises. After five runs, PostgreSQL may plan a prepared statement generically, which <code>plan_cache_mode = force_custom_plan</code> on the database or role turns off.</li>
+  <li><strong>Violations.</strong> <code>Skyward::ORM::Violation</code> has <code>kind</code> (<code>:unique</code>, <code>:foreign_key</code>, <code>:not_null</code> or <code>:check</code>), <code>constraint</code>, <code>columns</code> and the database’s <code>message</code>. On SQLite the extended result code gives the kind, and the schema read at connect fills in the rest: a unique violation’s constraint or unique index from the columns SQLite names, a check’s columns from its name, and a foreign key’s name and columns from the one foreign key the table written has or that refers to it. Raw SQL doesn’t say which table it writes, so its check is looked for in every table, and its foreign key is the one any table has. SQLite doesn’t say which foreign key failed, so when there’s more than one the violation has neither. A not-null violation names its column and no constraint, and a check with no name has its expression as its constraint and no columns. On PostgreSQL the SQLSTATE gives the kind (<code>23505</code> unique, <code>23503</code> foreign key, <code>23502</code> not null, <code>23514</code> check), the constraint is the one the error names, its columns are that constraint’s or unique index’s in the schema read at connect, or a not-null violation’s column, and the message is the server’s.</li>
+  <li><strong>Raw SQL.</strong> <code>Skyward.query(RowClass, sql, *values)</code> runs the SQL on the current fiber’s connection, inside its transaction if there is one, and returns an <code>Array</code> of the row class, which Steep reads as <code>Array[RowClass]</code>, and <code>Skyward.query(sql, *values)</code> returns an <code>Array</code> of symbol-keyed hashes. Each <code>?</code> outside a string, a quoted name or a comment becomes the adapter’s placeholder, bound to its value as the adapter stores it, and a count of <code>?</code> that doesn’t match the values, or a value that’s an Array or a Hash, raises <code>ArgumentError</code>. A row class’s members are its <code>members</code>, as a <code>Data</code> class, a <code>Struct</code> or a table class has, or else its keyword parameters. They’re matched to the result’s columns by name, so a result column with no member, or a member with no result column, raises <code>ArgumentError</code> naming it, even when no rows come back. Each member is read by its RBS type, so a SQLite date comes back a <code>Date</code>, with <code>nil</code> as <code>nil</code> and an untyped member passed through frozen, while a hash holds each value as the driver returns it. The decoder is compiled once for each row class and the result’s columns, in order, and kept, so the same SQL again compiles nothing. A constraint the SQL breaks raises <code>Skyward::ORM::ViolationError</code>, which carries the <code>Skyward::ORM::Violation</code> and its message, and any other error raises as it is.</li>
+  <li><strong>Keeping types current.</strong> <code>skyward migration</code>, but for <code>--empty</code>, <code>skyward migrate</code>, <code>skyward rollback</code>, <code>skyward status</code> and <code>skyward scaffold</code> regenerate <code>sig/generated</code> before they require <code>boot.rb</code>, with <code>Skyward::Core::Signatures::Inline.generate</code> and the rbs-inline in the bundle <code>skyward</code> runs in, so they read the types the Ruby has now. Without rbs-inline in the bundle, they use <code>sig/generated</code> as it is, and say nothing about it. When rbs-inline fails, they exit 1 with its output, without requiring <code>boot.rb</code>. With no <code>boot.rb</code>, they regenerate nothing.</li>
+  <li><strong>Generating migrations.</strong> <code>skyward migration NAME</code> requires <code>boot.rb</code> from the current directory with the schema check off, eager-loads every Zeitwerk loader, and finds every class below <code>Skyward::ORM::Record</code>, however deep, that declares a <code>table</code>. It checks each class’s declarations name its columns, refuses two classes that declare one table, with an excerpt of each one’s <code>table</code> line, and compares each with the schema read at connect. A table the database doesn’t have is created, after the new tables it references, and then each table that differs from its class is changed to match it. A table with no class is left alone. It writes them to <code>db/migrate/&lt;UTC timestamp&gt;_NAME.sql</code>, with a <code>-- down</code> section that undoes each change in reverse order, and prints what it found, as <a href="#migrations">Migrations</a> shows. Each column has the adapter’s type, <code>NOT NULL</code> unless it’s nullable, its default (a <code>Skyward.sql</code> expression in parentheses on SQLite, a <code>Hash[String, untyped]</code> column’s Hash as its JSON, an <code>Array[T]</code> column’s Array as the database stores it, quoted, and a <code>BigDecimal</code> column’s value unquoted, an Integer as a decimal, as both databases read it back), a one-column <code>unique</code>, its checks, its symbol union’s check and its reference, and multi-column uniques and indexes follow. An <code>Integer</code>, <code>int32</code> or <code>int16</code> primary key is the adapter’s identity column, SQLite’s <code>INTEGER PRIMARY KEY</code>, and any other, such as a <code>uuid</code>, takes its <code>default</code>. Every constraint and index is named after its table, columns and kind: <code>todos_pkey</code>, <code>todos_list_id_fkey</code>, <code>todos_email_key</code>, <code>todos_title_check</code> (<code>todos_title_check1</code> for a column’s second), and <code>todos_list_id_done_index</code>. A column with no type gets <code>-- TODO: todos.notes needs a type</code> in place of its definition, and an added required column with no default gets <code>-- TODO: todos.notes needs a DEFAULT for the rows todos already has</code>. A name that isn’t letters, digits and <code>_</code>, or more than one, shows the usage, and a name a migration already has, or a migration in <code>db/migrate</code> whose version isn’t in <code>schema_migrations</code>, stops it, so running it twice can’t write the same change twice. When every table matches its class it says so and writes nothing. Each refusal, and a <code>Skyward::Core::BootError</code> from booting or from a class, exits 1 with only its message. A changed table gets, in this order: its indexes and constraints the class doesn’t declare, but could, dropped, then its columns the class doesn’t have, then its column and constraint renames, its new columns, each column whose type isn’t compatible, whose default differs (a <code>DEFAULT NULL</code> is no default, as PostgreSQL keeps it, and a <code>Hash[String, untyped]</code> or <code>Array[T]</code> column’s default, a string literal, is compared by the value the column reads from it, since PostgreSQL respells <code>jsonb</code>, reading <code>'{"a":1}'</code> back as <code>'{"a": 1}'</code>, and a float in an array, reading <code>'{1.0e+20}'</code> back as <code>'{1e+20}'</code>) or whose <code>NULL</code> does, and then the constraints and indexes the class declares that it doesn’t have. A column that went is asked about each new column of a compatible type, in order, “Did you rename todos.notes to todos.details? [y/N]”, until one is a yes (<code>y</code> or <code>yes</code>, in any case), and a column it’s renamed to isn’t asked about again. Without a terminal it exits 1, writing nothing, with “skyward: did you rename todos.notes to todos.details? There’s no terminal to ask, so nothing was written. Run <code>skyward migration</code> in a terminal to answer.”, naming every rename it would have asked about. An untyped column’s type and <code>NULL</code> aren’t compared. A generated column’s default isn’t compared, and one the class doesn’t declare is never dropped or asked about as a rename. A constraint is matched by its name, or, with no name, as SQLite can have, by its kind and columns, and a unique or reference also by its columns, the table it references and what it does <code>ON DELETE</code>. A unique or reference the class declares that the table has under another name, matched by all of those, is renamed to the class’s name, and when the table has two, the first is renamed and the other dropped. A check is matched by its name alone, since PostgreSQL rewrites its expression, so a check whose rule changes keeps its name and isn’t noticed: write that migration with <code>--empty</code>. An index is matched by its columns, so one under another name is kept. What a class can’t declare is left alone, neither dropped nor added: an index whose <code>CREATE INDEX</code> is unique or has an expression, a <code>WHERE</code>, a method other than <code>btree</code> or an <code>INCLUDE</code>, a check on no column or on more than one that has no name the class declares, and a foreign key on more than one column or whose <code>REFERENCES</code> names columns other than its table’s primary key. A new column’s own constraints are part of its <code>ADD COLUMN</code>. On PostgreSQL, each change is an <code>ALTER TABLE</code>: <code>DROP INDEX</code> and <code>CREATE INDEX</code>, <code>ADD</code>/<code>DROP CONSTRAINT</code> and <code>RENAME CONSTRAINT old TO new</code> by name, <code>DROP</code>/<code>RENAME</code>/<code>ADD COLUMN</code>, and <code>ALTER COLUMN</code> with <code>TYPE ... USING col::type</code>, <code>SET</code>/<code>DROP DEFAULT</code> and <code>SET</code>/<code>DROP NOT NULL</code>, each undone by its opposite in reverse order. SQLite does in place only what its <code>ALTER TABLE</code> can: add a column that isn’t a key and whose default isn’t an expression, drop or rename one, and drop or create an index. Anything else rebuilds the table, as <a href="#migrations">Migrations</a> says, keeping the type an untyped column has, each constraint the class can’t declare, as a table constraint, and each index it can’t, from its <code>CREATE INDEX</code>, and the down section rebuilds it as it was read, with its constraints as table constraints and its indexes’ own <code>CREATE INDEX</code>. A table with a generated column isn’t rebuilt, since the rebuild would lose the column: <code>skyward migration</code> raises <code>Skyward::Core::BootError</code>, writing nothing, with a line for each such table naming it and its generated columns and saying to write the migration with <code>skyward migration --empty</code>. A dropped column comes back in the down section with <code>-- todos.notes comes back empty: dropping it lost its data</code>, and a <code>DEFAULT</code> TODO when it’s required with none, and a column made <code>NOT NULL</code> gets <code>-- TODO: backfill the NULLs in todos.due_on before it becomes NOT NULL</code>. PostgreSQL’s migrations are written with its adapter’s types and DDL, and run in the tests on a real PostgreSQL.</li>
+  <li><strong>Empty migrations.</strong> <code>skyward migration --empty NAME</code>, with <code>--empty</code> before or after the name, writes <code>db/migrate/&lt;UTC timestamp&gt;_NAME.sql</code> holding an empty up section and a <code>-- down</code> line, for SQL you write yourself, and prints its path. Its file name sorts among generated ones, so it’ll run in order with them. It takes a name by the same rules, refuses a name a migration already has, and shows the usage given any other flag. It compares nothing, so it doesn’t require <code>boot.rb</code> and works before the app can connect, and a migration that hasn’t run doesn’t stop it.</li>
+  <li><strong>Running migrations.</strong> <code>Skyward.migrate(directory)</code> runs each pending <code>.sql</code> file in the directory on the current database, in filename order, and returns the versions it ran. Only the part before a <code>-- down</code> line runs. <code>schema_migrations</code>, created if it’s missing, records each version with a SHA-256 checksum of its up section, line endings normalised, and when it ran. Each migration runs on one connection in its own transaction with its version’s row, which first takes a lock one migrator holds at a time and then checks again that the version hasn’t run, so two deploys migrating at once run each file once, and a crashed one can’t leave the lock behind. On SQLite it turns foreign keys off and checks them before committing, as <a href="#migrations">Migrations</a> describes, and a migration that leaves a row referring to a missing one rolls back, naming each. SQLite’s lock is <code>BEGIN IMMEDIATE</code>, and PostgreSQL’s is <code>pg_advisory_xact_lock</code>, which a second migrator waits on until the first commits, and then sees what it ran. On PostgreSQL foreign keys are checked as each statement writes. A migration that fails rolls back, nothing after it runs, and <code>Skyward::ORM::MigrationError</code> names the file with the database’s message. So does a migration that can’t take the lock, which on SQLite means waiting more than 5 seconds, and on PostgreSQL only a <code>lock_timeout</code> the server or session sets, and its connection is left with no transaction open. Before running anything, it raises <code>Skyward::ORM::MigrationError</code> naming each migration whose up section changed after it ran. Changing a <code>-- down</code> section is fine, and a migration that ran but whose file is gone doesn’t stop the rest, so old migrations can be squashed. Once it has migrated, even with nothing pending, it reads the schema again on the same connection and checks the table classes against it, raising <code>Skyward::ORM::SchemaMismatch</code> for one that doesn’t match. <code>skyward migrate</code> requires <code>boot.rb</code> from the current directory with the schema check off, as <code>skyward migration</code> does, runs <code>db/migrate</code>, prints <code>Migrated &lt;version&gt;</code> for each or <code>No pending migrations.</code>, and then checks. A failed or refused migration, a mismatch, and a <code>Skyward::Core::BootError</code> from booting, exits 1 with only its message.</li>
+  <li><strong>Rolling back.</strong> <code>skyward rollback</code> requires <code>boot.rb</code> with the schema check off, as <code>skyward migrate</code> does, and undoes the latest migration, the greatest version in <code>schema_migrations</code>, one migration a run. It takes the same lock in its own transaction, checks again that the version is still the latest, runs the migration’s <code>-- down</code> section, with foreign keys off and checked before it commits on SQLite, and checked as each statement writes on PostgreSQL, and deletes its row, then prints <code>Rolled back &lt;version&gt;</code>. It rolls back nothing, and exits 1 with only its reason, when no migration has run, when the latest one’s file is gone, when its <code>-- down</code> section is blank, when it can’t take the lock, or when another migrator ran or rolled back a migration while it waited for the lock. A <code>-- down</code> section that fails is undone, and it names the file with the database’s message. It reads the schema again afterwards, as migrating does.</li>
+  <li><strong>Migration status.</strong> <code>skyward status</code> requires <code>boot.rb</code> with the schema check off, and lists each migration in <code>db/migrate</code> in order, as ran, pending, or edited after it ran (its up section’s checksum differs), with each version that ran but whose file is gone among them. Then it shows how each table class <code>skyward migration</code> finds differs from the database, as <code>skyward migration</code> summarises it, except that a column that may have been renamed shows as one dropped and one added, since it doesn’t ask. Then, under each table, it names each index and constraint the table keeps that its class can’t declare, as “kept: not declared by Todo”, and then each table no class declares, other than <code>schema_migrations</code>, saying to run <code>skyward scaffold TABLE</code> for one. When there’s nothing to report, it says so. It only reads, so it doesn’t create <code>schema_migrations</code>. It exits 1 when a migration is pending, edited or gone, a class differs from its table, or a table has no class, but not for what a table keeps, so CI can gate on it, and with only its message for a <code>Skyward::Core::BootError</code>.</li>
+  <li><strong>Scaffolding.</strong> <code>skyward scaffold TABLE</code> boots as <code>skyward status</code> does, finds the app’s table classes as <code>skyward migration</code> does, and prints a table class for the table to stdout, reading only. It takes exactly one table, and shows the usage given none, more than one, or a flag. It exits 1 with only its message, printing nothing, for a table the database doesn’t have, suggesting one that’s close (“skyward: there’s no table todo. Did you mean todos?”), for <code>schema_migrations</code>, for a table a loaded class declares, for one with no primary key or one on more than one column, and for a column that isn’t a lowercase Ruby method name or is one a row already has (<code>to_h</code>, <code>hash</code>, <code>with</code>, <code>members</code> and the like). The file starts with <code># rbs_inline: enabled</code>, and <code># @rbs use Skyward::ORM::*</code> when a column is a <code>uuid</code>, <code>int32</code> or <code>int16</code>. The class is the table’s name camel-cased with a trailing <code>s</code> dropped (<code>ies</code> becomes <code>y</code>, <code>sses</code> becomes <code>ss</code>, and <code>ss</code> stays), and declares, in order: <code>table</code>, <code>primary_key</code> for a key other than <code>id</code>, <code>references</code>, <code>default</code>, <code>unique</code>, <code>check</code> and <code>index</code>, then a <code># @dynamic</code> line and an <code>attr_reader</code> for each column in the table’s order, its <code>#:</code> comment aligned. Each adapter’s <code>column_type</code> reads a column’s SQL type back as the narrowest column type <code>compatible?</code> accepts for it: on PostgreSQL <code>bigint</code>, <code>integer</code> and <code>smallint</code> as <code>Integer</code>, <code>int32</code> and <code>int16</code>, <code>double precision</code> and <code>real</code> as <code>Float</code>, <code>numeric</code> as <code>BigDecimal</code>, <code>text</code>, <code>character varying</code> and <code>citext</code> as <code>String</code>, <code>uuid</code> as <code>uuid</code>, <code>boolean</code> as <code>bool</code>, <code>jsonb</code> and <code>json</code> as <code>Hash[String, untyped]</code>, <code>date</code> as <code>Date</code> and either <code>timestamp</code> as <code>Time</code>, with any length or precision, and on SQLite <code>BOOLEAN</code>, <code>DATE</code> and <code>DATETIME</code> as <code>bool</code>, <code>Date</code> and <code>Time</code>, and any other type by its affinity, <code>INTEGER</code> as <code>Integer</code>, <code>REAL</code> as <code>Float</code> and <code>TEXT</code> as <code>String</code>. A <code>text</code> or <code>varchar</code> column with a check that lists only strings, as SQLite keeps <code>IN (...)</code> and PostgreSQL rewrites it as <code>= ANY (ARRAY[...])</code>, is a symbol union, and the check is left to the type. A nullable column is <code>T?</code>, and a nullable union <code>(:a | :b)?</code>. Any other column is <code>untyped</code>, with a comment above it naming its SQL type, or saying it has none. A default the column’s type reads as a literal written back the same, such as <code>0</code>, <code>1.5</code>, <code>"x"</code>, <code>false</code>, <code>:normal</code>, <code>Date.new(2026, 1, 1)</code> or, on SQLite, <code>Time.utc(2026, 1, 2, 3, 4, 5)</code>, is that value, and any other is <code>Skyward.sql(...)</code> holding it as the catalog reads it, without the parentheses SQLite’s adapter puts back. SQLite keeps a literal as it was written, even in parentheses, so one that no value writes back the same, such as <code>1.50</code>, <code>TRUE</code>, <code>010</code> or <code>'2026-01-02 03:04:05'</code>, is instead the value the column’s type reads it as (<code>1.5</code>, <code>true</code>, <code>10</code>, <code>Time.utc(2026, 1, 2, 3, 4, 5)</code>), and a comment above <code>default</code> names its column as one <code>skyward migration</code> will rewrite once, as that value. One no value of the column’s type reads as written, such as <code>'x'</code> or <code>'5'</code> on an <code>INTEGER</code> column, <code>0</code> on a <code>TEXT</code> one or <code>'2026-02-30 03:04:05'</code> on a <code>DATETIME</code> one, even where SQLite converts it, is left out of <code>default</code> and listed below <code>table</code> as its column and default (<code>count DEFAULT 'x'</code>), with what <code>skyward migration</code> will drop. A one-column foreign key to the referenced table’s primary key is <code>references</code>, with <code>on_delete:</code> from its <code>ON DELETE</code> unless that’s <code>NO ACTION</code>, naming the loaded class that declares the referenced table, or else the class <code>skyward scaffold</code> would print for it, with a comment above saying to scaffold that table too. A unique constraint is <code>unique</code>, and so is a unique btree index on columns alone, with a comment that <code>skyward migration</code> will replace the index with a constraint. A check on one column is <code>check :column, Skyward.sql(...)</code>, holding what’s inside its <code>CHECK (...)</code>, and a btree index on columns alone is <code>index</code>. A foreign key on more than one column or to another column, a check on more than one column or none, and an index on an expression, with a <code>WHERE</code>, or by another method, are listed below <code>table</code>, each with its definition, under a comment saying <code>skyward migration</code> will drop them. Every line of a comment that holds a definition, name or type the database keeps starts with <code>#</code>, so one that spans several lines stays a comment.</li>
+  <li><strong>Reading.</strong> <code>Todo.all</code> is a query of every row on the current database, and <code>Todo.join</code>, <code>Todo.left_join</code>, <code>Todo.where</code>, <code>Todo.exclude</code>, <code>Todo.order</code> and <code>Todo.find_by</code> start from it, so Steep types each as a <code>Skyward::ORM::Query[Todo]</code> with no annotations. <code>Todo.into</code> starts a <code>Skyward::ORM::Projection</code> of every row that, unlike <code>Todo.all</code>, can’t update or delete every row. A query is frozen, and <code>join</code>, <code>left_join</code>, <code>where</code>, <code>exclude</code>, <code>or</code>, <code>order</code>, <code>group</code>, <code>limit</code> and <code>offset</code> each return a new one. <code>where(column: value)</code> is <code>=</code>, <code>nil</code> is <code>IS NULL</code> and an array is <code>IN</code>: an empty array matches nothing without emitting <code>IN ()</code>, and an array holding <code>nil</code> matches <code>IS NULL</code> too. A range compares with its ends, <code>&gt;=</code> its beginning and <code>&lt;=</code> its end, or <code>&lt;</code> an excluded end, leaving out an end it doesn’t have, and a range with neither end raises <code>ArgumentError</code>. <code>where("sql", *values)</code> adds the SQL in parentheses, each <code>?</code> in it becoming the adapter’s placeholder, numbered on from the query’s other values, while a <code>?</code> inside a quoted string, a quoted name or a comment is left as it is. A count of <code>?</code> that doesn’t match the values, or an <code>Array</code> or <code>Hash</code> value, which the driver would spread across several placeholders, raises <code>ArgumentError</code> when the query runs or shows its SQL. <code>exclude</code> takes what <code>where</code> takes and adds <code>NOT (...)</code>, keeping the <code>NULL</code> rows of a nullable or untyped column, which SQL’s <code>NOT</code> would leave out, with <code>OR column IS NULL</code>, unless the condition matches <code>NULL</code> itself: an SQL string’s columns can’t be known, so it’s a plain <code>NOT</code>. <code>or</code> takes what <code>where</code> takes too, and joins it to everything before it, so <code>where(a).where(b).or(c).where(d)</code> is <code>((a AND b) OR c) AND d</code>, and on a query with no conditions, or given nothing, it raises <code>ArgumentError</code>, while an <code>exclude</code> given nothing keeps the query’s conditions but no longer counts as an explicit <code>Todo.all</code>. Repeated <code>where</code>s and <code>exclude</code>s are joined with <code>AND</code>, and <code>order(:title, created_at: :desc)</code> and <code>group</code> append to what’s there. A column the table doesn’t have raises <code>ArgumentError</code> as the query is built, with a “did you mean” suggestion when one is close, and so does an order direction other than <code>:asc</code> or <code>:desc</code>. Each value given to <code>where</code>, <code>exclude</code>, <code>or</code> or <code>find_by</code> as a hash condition is checked against its column’s type from the cached column types as the query is built, and one the type doesn’t take raises <code>ArgumentError</code> naming the class, column, declared type and value: <code>Todo.done is bool, not "yes" (String)</code>. <code>Integer</code> takes Integers, <code>int32</code> and <code>int16</code> Integers in their range, <code>Float</code> Integers and Floats but <code>NaN</code>, which SQLite stores as <code>NULL</code>, <code>BigDecimal</code> BigDecimals and Integers but <code>NaN</code>, which never equals itself, <code>String</code> Strings, <code>uuid</code> Strings of 8-4-4-4-12 hex digits, in either case, <code>bool</code> <code>true</code> and <code>false</code>, <code>Date</code> Dates but not DateTimes, <code>Time</code> Times, and a union of symbols only its own Symbols, while <code>nil</code> passes only for a nullable column. A <code>Hash[String, untyped]</code> column is matched only to <code>nil</code>, which is <code>IS NULL</code>, and any other value, a Range included, raises <code>ArgumentError</code> saying to match its contents with an SQL string, since PostgreSQL compares <code>jsonb</code> by value and SQLite compares the JSON’s text. So is an <code>Array[T]</code> column, where an Array, an empty one included, would otherwise mean <code>IN</code>. Each element of an array is checked, and so is each end of a range, with an open end left unchecked. An Integer for a <code>BigDecimal</code> column, in a condition or a write, is bound as the <code>BigDecimal</code> it is, so <code>2</code> is <code>2.0</code>, as SQLite’s text comparison needs. An untyped column takes any value but a Hash, or an Array inside the array or at an end of a range, since the driver would spread either across several placeholders. <code>insert</code> and <code>update</code> check their values against the same types, each as one value, so an Array or a Range is refused rather than unpacked, but for an <code>Array[T]</code> column’s Array. <code>limit(n)</code> and <code>offset(n)</code> take a non-negative Integer, raising <code>ArgumentError</code> for anything else as the query is built, and a later call replaces the earlier value. Both are bound as parameters, so every page of a query shares one SQL string. <code>first</code> runs with <code>LIMIT 1</code> in place of the query’s limit, keeping its offset, ordered by the primary key when nothing else orders it, so both databases return the same row, and returns a row or <code>nil</code>. <code>find_by(**conditions)</code> is <code>where(...).first</code>. <code>count</code> runs <code>COUNT(*)</code> without the query’s order, and counts the groups of a grouped query, and the rows a limited or offset query’s page holds, through a subquery. <code>exists?</code> runs <code>SELECT 1</code> with <code>LIMIT 1</code>, keeping the offset but not the order, and returns <code>true</code> or <code>false</code>, <code>false</code> for a limit of 0. <code>each</code> and every <code>Enumerable</code> method run the query once per call, and <code>each</code> without a block returns an <code>Enumerator</code>. <code>to_sql</code> returns the SQL, frozen, and the encoded values it binds, in the connected adapter’s placeholder style, without running anything. Every table and column name is quoted, with an embedded double quote doubled, so a column named <code>order</code>, <code>group</code> or <code>user</code> can be queried. Rows are decoded with the cached decoder. <code>into(RowClass, **expressions)</code> returns a <code>Skyward::ORM::Projection[RowClass]</code>, a query whose writes return rows, with every other clause kept, every clause after it keeps it one, and calling it again replaces the projection. The row class’s members are found as <code>Skyward.query</code> finds them. A member with no expression selects the table’s column of that name, and one with an expression selects it as <code>expr AS "member"</code>, written into the SQL as given. A member that’s neither a column nor given an expression, and an expression for a name that isn’t a member, raise <code>ArgumentError</code> as the query is built. <code>where</code>, <code>exclude</code>, <code>or</code>, <code>order</code> and <code>group</code> still name the table’s columns, and the values of <code>where</code>, <code>exclude</code> and <code>or</code> are still checked against those columns’ types. <code>join(List, list_id: :id)</code> adds <code>JOIN "lists" ON "todos"."list_id" = "lists"."id"</code>, and <code>left_join</code> takes the same and adds <code>LEFT JOIN</code>: each key names a column of the starting table and its value a column of the joined one, and more than one pair is joined with <code>AND</code>. A class that isn’t a table class, a table already in the query, since aliases aren’t supported, no pairs, and a column either table doesn’t have, with a “did you mean” suggestion, raise <code>ArgumentError</code> as the query is built. Once a query has a join, every column it names itself is qualified with its table: each member it selects without an expression, and the columns of <code>where</code>, <code>exclude</code>, <code>or</code>, <code>order</code>, <code>group</code> and <code>first</code>’s primary key, which all mean the starting table’s. A joined table’s columns are read through an expression, such as <code>list_name: "lists.name"</code>, and matched with an SQL string, such as <code>where("lists.archived = ?", false)</code>. Without <code>into</code>, a joined query returns rows of the starting table, one for each row it matches, and a member filled from a <code>left_join</code> is <code>nil</code> when no row matches. <code>count</code>, <code>exists?</code> and running the query check each table class it joins, as they check the one it starts from. <code>merge(other)</code> takes a <code>Skyward::ORM::Query</code> of the same table class and returns a new query, as if each of <code>other</code>’s clauses had been called after the query’s own, so Steep types it as the query it’s called on: a <code>Projection</code> stays one, with its row class and expressions. <code>other</code>’s conditions follow with <code>AND</code>, and a side holding an <code>or</code> is parenthesised, so <code>where(a).merge(where(b).or(c))</code> is <code>a AND (b OR c)</code>, <code>where(a).or(b).merge(where(c))</code> is <code>(a OR b) AND c</code>, and a later <code>or</code> joins to everything before it. Placeholders are numbered as the merged query renders, so an SQL string on either side binds its values in order. <code>other</code>’s <code>order</code> and <code>group</code> append, its <code>limit</code> and <code>offset</code> replace the query’s when it has them, and its joins are added after the query’s, with a join identical to one the query has (same table, kind and columns) kept once, and every column qualified once the merged query has a join. The merged query is narrowed when either was, and is an explicit <code>Todo.all</code>, which may update or delete every row, only when both were. A query of a different table class, naming both, a <code>Projection</code>, a different join of a table already in the query, and anything that isn’t a query raise <code>ArgumentError</code> as the query is built. SQL is cached by shape, on each database. A query’s shape is its table class, joins, row class and expressions, each condition’s column and operator, whether its value is <code>nil</code>, one value or an Array, with how many of the Array’s values aren’t <code>nil</code> and whether one is, each SQL string and its count of values, how its conditions nest in <code>exclude</code> and <code>or</code>, its orders and groups, and whether it has a limit and an offset. <code>to_a</code>, <code>each</code>, <code>first</code>, <code>count</code>, <code>exists?</code>, <code>to_sql</code>, <code>update</code> and <code>delete</code> look their SQL up by the query’s shape and by what they run, a select, a count, an exists, an update of which columns or a delete, and which <code>RETURNING</code> members, rendering it only when the lookup misses, and bind the query’s values, encoding and checking each on every call. <code>insert</code>’s SQL is cached by its table class, the columns given, in order, and a projection’s <code>RETURNING</code> members, and <code>Skyward.query</code>’s, its <code>?</code> rewritten, by the SQL and its count of values. A count of <code>?</code> that doesn’t match its values raises before anything is cached, so it raises on every call. Each database caches at most 1,000 shapes, and adding one to a full cache drops the oldest. A lookup takes no lock, and a miss renders outside the lock and adds the SQL under it. Queries of one shape share one frozen String, so <code>Todo.where(id: 1).to_sql</code> and <code>Todo.where(id: 2).to_sql</code> return the same frozen String.</li>
+  <li><strong>Writing.</strong> <code>Todo.insert(**values)</code> inserts a row and returns how many rows it inserted, 1, or a <code>Skyward::ORM::Violation</code>, so Steep types it as <code>Integer | Skyward::ORM::Violation</code> with no annotations, and given no values it inserts <code>DEFAULT VALUES</code>. A column the class doesn’t have, or a required one left out (one that isn’t nullable, has no <code>default</code> and isn’t the primary key), raises <code>ArgumentError</code> naming it before any SQL runs, as does a value its column’s type doesn’t take. An Array or a Range is never one value, for any column but an <code>Array[T]</code> one, so a write refuses it rather than unpacking it as <code>where</code> does. A Hash for a <code>Hash[String, untyped]</code> column is one value, bound to one placeholder as <code>JSON.generate</code> writes it, once each value in it is checked: its keys must be Strings, and its values <code>nil</code>, <code>true</code>, <code>false</code>, Integers, finite Floats, Strings, and Arrays and Hashes of these, at every level. The first that isn’t raises <code>ArgumentError</code> naming the column, its type, the value and where it is, as <code>Webhook.payload is Hash[String, untyped]?, not :pending (Symbol) at payload["status"]</code>, or <code>as a key of payload</code> for a key. Only the column says to encode a Hash, so a Hash bound to a <code>?</code> in SQL, or written to an untyped column, is still refused. An Array for an <code>Array[T]</code> column is one value, bound to one placeholder as the adapter writes an array, once each item is checked as a value for a column of <code>T</code> that isn’t nullable: the first that isn’t raises <code>ArgumentError</code> naming the column, its type, the item and its index, as <code>Todo.tags is Array[String], not 3 (Integer) at tags[1]</code>, so a <code>nil</code> item is refused, and so is <code>Infinity</code> or <code>NaN</code> in an <code>Array[Float]</code>. An Integer in an <code>Array[BigDecimal]</code> is written as the <code>BigDecimal</code> it is. Only the column says an Array is one value, so an Array bound to a <code>?</code> in SQL, or written to any other column, is still refused. A column with no type, like one the class doesn’t declare, is left to the database. A column the schema read at connect says is generated isn’t required, and a write given it raises <code>ArgumentError</code> naming it before any SQL runs. <code>update(**values)</code> on a query sets the values on the rows it matches and returns how many it changed, or a violation, checking each value’s type the same way, and raises <code>ArgumentError</code> given no values. <code>delete</code> on a query deletes the rows it matches and returns how many it deleted, or a violation, usually a foreign key whose <code>on_delete</code> is <code>:restrict</code> or unset, whose <code>constraint</code> and <code>columns</code> are the referencing table’s foreign key, since that’s the one that failed. Each write is one statement with no <code>RETURNING</code>, and its count is the one the driver gives for it, which leaves out rows a cascade changed. On a <code>Skyward::ORM::Projection</code>, from <code>into(RowClass)</code> anywhere before the write, each write returns rows of the row class instead, through <code>RETURNING</code> of just its members’ columns, or every column for the table class itself: <code>insert(**values)</code> its one row, and <code>update</code> and <code>delete</code> an <code>Array</code>, so Steep types them as <code>RowClass | Skyward::ORM::Violation</code> and <code>Array[RowClass] | Skyward::ORM::Violation</code>. <code>insert</code> on a projection raises <code>ArgumentError</code> before any SQL runs, naming each clause, unless the query has nothing but <code>into</code>: conditions, even from a <code>where</code> or <code>exclude</code> given nothing, <code>into</code> expressions, a <code>join</code> or <code>left_join</code>, <code>order</code>, <code>group</code>, <code>limit</code> or <code>offset</code>. Each write checks its table class against the schema, as a query does, and runs inside the fiber’s transaction if there is one. <code>update</code> and <code>delete</code> raise <code>ArgumentError</code> on a query <code>into</code> a class with expressions, or with a <code>join</code> or <code>left_join</code>, <code>order</code>, <code>group</code>, <code>limit</code> or <code>offset</code>, which PostgreSQL and SQLite don’t both support there, and on one with no conditions from <code>where</code>, <code>exclude</code> or <code>or</code>, which would change every row, unless it’s an explicit <code>Todo.all</code> that no <code>where</code> or <code>exclude</code> has narrowed, even one given nothing, so <code>Todo.all.into(Id).delete</code> deletes every row while <code>Todo.into(Id).delete</code> raises. <code>Todo.insert_all(rows)</code> inserts an <code>Array</code> of symbol-keyed hashes in one <code>INSERT ... VALUES (...), (...)</code> with no <code>RETURNING</code>, and returns the driver’s count of the rows it inserted, or a violation, which inserts none of them and doesn’t say which row broke it, so Steep types it as <code>Integer | Skyward::ORM::Violation</code>, and on a projection, which takes nothing but <code>into</code> as <code>insert</code> does, it returns the rows through <code>RETURNING</code>, in no promised order, typed <code>Array[RowClass] | Skyward::ORM::Violation</code>. The first row’s keys are the statement’s columns, in its order, and a row whose keys differ, in any order, raises <code>ArgumentError</code> naming its index and the columns it has that the first row doesn’t, and those it lacks. Each row is checked as <code>insert</code> checks one, before any SQL runs, each message naming its index: <code>Todo.insert_all row 3: Todo.done is bool, not "yes" (String)</code>, and a required column left out names the method and row, as <code>Todo.insert_all row 3 needs title</code>, where <code>insert</code> says <code>Todo.insert needs title</code>. A first row with no columns raises <code>ArgumentError</code> saying to use <code>insert</code> for a row of defaults, since neither database takes <code>DEFAULT VALUES</code> for more than one row, and so do more rows times columns than the adapter’s limit on bound values, 65535 on PostgreSQL, the protocol’s, and 32766 on SQLite, its default since 3.32, naming the limit and saying to split the rows, in a <code>Skyward.transaction</code> if they must land together. A SQLite built with a lower limit refuses with its own error, since the <code>sqlite3</code> gem can’t read it. <code>insert_all([])</code> returns 0, or <code>[]</code> on a projection, without checking out a connection. <code>insert!</code>, <code>insert_all!</code>, <code>update!</code> and <code>delete!</code> return the same count or rows, or raise <code>Skyward::ORM::ViolationError</code>, which carries the violation and its message. A violation the plain methods return rolls back the <code>Skyward.transaction</code> block it’s returned from.</li>
+</ul>
+
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="/guides/api/"><small>Previous · The gems</small><b>Skyward API</b></a>
+          <a rel="next" href="/guides/skyward/"><small>Next · The gems</small><b>Skyward</b></a>
+        </nav>
+      </main>
+
+      <nav class="toc" aria-label="On this page">
+        <p class="cap">On this page</p>
+        <ul class="plain-list">
+  <li><a href="#contents">Contents</a></li>
+  <li><a href="#install">Install</a></li>
+  <li><a href="#tables">Tables</a></li>
+  <li><a href="#migrations">Migrations</a></li>
+  <li><a href="#connecting">Connecting</a></li>
+  <li><a href="#reading">Reading</a></li>
+  <li><a href="#projections-joins-and-aggregates">Projections, joins and aggregates</a></li>
+  <li><a href="#raw-sql">Raw SQL</a></li>
+  <li><a href="#writing">Writing</a></li>
+  <li><a href="#transactions">Transactions</a></li>
+  <li><a href="#types">Types</a></li>
+  <li><a href="#testing">Testing</a></li>
+  <li><a href="#performance">Performance</a></li>
+  <li><a href="#cli">CLI</a></li>
+  <li><a href="#coming-from-other-libraries">Coming from other libraries</a></li>
+  <li><a href="#design-principles">Design principles</a></li>
+  <li><a href="#status">Status</a></li>
+</ul>
+      </nav>
+    </div>
+  </body>
+</html>
