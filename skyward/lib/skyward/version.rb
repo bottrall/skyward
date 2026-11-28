@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module Skyward
-  VERSION = '0.4.1' #: String
+  VERSION = '0.4.2' #: String
 end

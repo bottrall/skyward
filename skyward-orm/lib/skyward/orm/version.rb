@@ -4,7 +4,7 @@ module Skyward
   module ORM
     # x-release-please-start-version
 
-    VERSION = '0.4.1' #: String
+    VERSION = '0.4.2' #: String
 
     # x-release-please-end
   end
