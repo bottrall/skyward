@@ -1,0 +1,77 @@
+<%- hero = <<~RUBY
+  class TodosAPI < Skyward::API
+    get  '/todos/:id', to: :show
+    post '/todos',     to: :create
+
+    # @rbs id: Integer
+    # @rbs return: Todo | Responses::NotFound
+    def show(id:)
+      Todo.find_by(id:) || not_found
+    end
+
+    # @rbs body: NewTodo
+    # @rbs return: Responses::Created[Todo]
+    def create(body:)
+      created Todo.into(Todo).insert!(**body.to_h)
+    end
+  end
+RUBY
+-%>
+<%- featured = pages.find(&:featured) -%>
+<!doctype html>
+<html lang="en">
+  <head>
+    <%= render.call('head', title: site.name, description: site.summary, canonical: "#{site.url}/") -%>
+  </head>
+  <body>
+    <%= render.call('masthead') -%>
+
+    <main class="land">
+      <section class="hero">
+        <div class="pitch">
+          <h1>Typed JSON APIs in Ruby.</h1>
+          <p class="summary">You write the RBS types, and Skyward validates requests against them, publishes them as OpenAPI and writes your database migrations from them.</p>
+          <p class="actions">
+            <a class="start" href="<%= featured.url %>">Get started</a>
+            <a href="#guides">All <%= pages.size %> guides</a>
+          </p>
+          <pre class="install"><span class="prompt">$</span> gem install skyward
+<span class="prompt">$</span> skyward new todos
+<span class="prompt">$</span> cd todos &amp;&amp; bin/setup
+<span class="prompt">$</span> bundle exec skyward serve   <span class="c1"># http://localhost:9292/docs</span></pre>
+        </div>
+        <figure class="contract">
+          <figcaption><span>modules/todos/api.rb</span><span>the signature is the contract</span></figcaption>
+          <div class="highlight"><pre class="highlight"><code><%= Rouge::Formatters::HTML.new.format(RbsInlineLexer.new.lex(hero)) %></code></pre></div>
+          <pre class="response"><span class="prompt">$</span> curl --json '{"title": "Ship it", "priority": "urgent"}' localhost:9292/todos
+<b>422</b>  body.priority: expected :low | :normal | :high, got "urgent"</pre>
+        </figure>
+      </section>
+
+      <section id="guides" class="guides">
+        <h2 class="cap">The guides, in reading order</h2>
+        <div class="groups">
+          <%- groups.each do |group| -%>
+          <div class="group">
+            <h3><%= group.label %></h3>
+            <ol class="plain-list">
+              <%- group.pages.each_with_index do |page, index| -%>
+              <li>
+                <a href="<%= page.url %>"><span class="num"><%= format('%02d', index + 1) %></span> <%= ERB::Util.h(page.title) %></a>
+                <p><%= ERB::Util.h(page.description) %></p>
+              </li>
+              <%- end -%>
+            </ol>
+          </div>
+          <%- end -%>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span>Skyward is pre-1.0. Any release may change the API; don't run it in production yet.</span>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="<%= site.repo %>">GitHub</a>
+      </footer>
+    </main>
+  </body>
+</html>

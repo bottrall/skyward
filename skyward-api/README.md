@@ -314,7 +314,9 @@ Mixing typed and untyped is fine. An endpoint without a signature behaves exactl
 ## OpenAPI docs
 
 ```ruby
-Skyward.app(docs: true) { ... }
+Skyward.app(docs: true) do |app|
+  # mount the app's APIs here
+end
 ```
 
 | Path            | Serves                       |
@@ -340,7 +342,9 @@ App = Skyward.app(
   title: 'Best Todos Ever',
   version: '1.0.0',
   description: 'Lists of things to do, and the todos on them.'
-) { ... }
+) do |app|
+  # mount the app's APIs here
+end
 
 class TodosAPI < Skyward::API
   description 'Things to do, and the satisfaction of ticking them off.'
@@ -351,8 +355,13 @@ class TodosAPI < Skyward::API
     response is the same.
   TEXT
 
-  def index(done: nil, limit: 50) = ...
-  def complete(id:) = ...
+  def index(done: nil, limit: 50)
+    # list the todos
+  end
+
+  def complete(id:)
+    # mark the todo as done
+  end
 end
 ```
 
@@ -385,7 +394,9 @@ A client generated from the document takes its names from it, so every name is o
 To name a schema yourself, pass `schema_names:`. It needs no change to the class, so it works for Skyward ORM records and other gems' classes too:
 
 ```ruby
-Skyward.app(docs: true, schema_names: { Statuses::Record => 'Status' }) { ... }
+Skyward.app(docs: true, schema_names: { Statuses::Record => 'Status' }) do |app|
+  # mount the app's APIs here
+end
 ```
 
 A schema name has only letters, digits, `.`, `-` and `_`, as OpenAPI requires, and no two schemas share one, including `Problem`. Skyward API refuses to boot otherwise.

@@ -15,6 +15,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | `bin/generate [--watch]`      | Regenerate the generated files; `--watch` keeps them current                    |
 | `bin/build`                   | Build what the repo ships                                                       |
 | `bin/bench [names]`           | Run the benchmarks; pass names to run only those whose names start with one     |
+| `bin/docs [--serve\|--check]` | Build the docs site; `--serve` serves it, `--check` checks it                   |
 | `bin/check`                   | `bin/lint --fix`, `bin/typecheck`, `bin/test`: run before calling a change done |
 | `bin/ci`                      | Run exactly what CI runs, without fixes: run before pushing                     |
 
@@ -24,6 +25,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - Tests are Minitest spec style (`describe`/`it`) and mirror the code they test. Each gem's tests run in that gem's own bundle (its `Gemfile`), so they can't load a gem it doesn't depend on.
 - Each gem, each example and the benchmarks has its own `sig/`: `sig/generated` from `bin/generate`, `sig/manual` mirroring where its Ruby is (`lib/` in a gem and the benchmarks; an example's root, which holds its `lib/` and `modules/`), and `sig/_private` for other gems' gaps. `rbs:lint_manual`, part of `bin/typecheck`, fails on a `sig/manual` file with no Ruby counterpart.
 - Each gem ships a copy of the root `LICENSE`; `bin/build` fails when one no longer matches it.
+- The docs site is built by bearings from the guides `docs-site/manifest.yml` lists: `docs/` and each gem's and example's `README.md`. `docs-site/` holds the manifest, the layout and its assets; `tooling/lib/rbs_inline_lexer.rb` highlights the RBS in a `ruby` block's rbs-inline comments.
 
 ### Where a module goes
 
@@ -70,7 +72,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 ## Releasing
 
 - The gems release in lockstep: one version, and each pins the others exactly.
-- release-please keeps a release PR open that bumps every gem's version, adds the changelog section and updates the lockfiles. Merging it tags the release. `release.yml` then builds the gems once, in an unprivileged job, and publishes exactly those files from the `release` environment with RubyGems trusted publishing; it doesn't re-run CI. Never edit a version or `CHANGELOG.md` by hand.
+- release-please keeps a release PR open that bumps every gem's version, adds the changelog section and updates the lockfiles. Merging it tags the release, and once the gems are published `release.yml` calls `docs.yml`, which deploys the docs site to the `gh-pages` branch; run that workflow by hand to redeploy between releases. `release.yml` then builds the gems once, in an unprivileged job, and publishes exactly those files from the `release` environment with RubyGems trusted publishing; it doesn't re-run CI. Never edit a version or `CHANGELOG.md` by hand.
 
 ## Ruby
 

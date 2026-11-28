@@ -4,6 +4,7 @@
 /examples/*/db/*.sqlite3
 /coverage/
 /pkg/
+/_site/
 /tmp/
 /vendor/
 /*/vendor/

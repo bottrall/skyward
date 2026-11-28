@@ -23,6 +23,7 @@ Everything runs through `bin/`, never a tool directly.
 | `bin/generate [--watch]`   | regenerates each gem's and example's `sig/generated`, and the benchmarks', from its inline annotations; `--watch` regenerates them on every change                                                    |
 | `bin/build`                | builds the gems into `pkg/`, installs and loads them, and runs the `bin/ci` of the app `skyward new` writes with them                                                                                 |
 | `bin/bench [names]`        | times requests through Skyward API and rows through Skyward ORM; `bin/bench api` runs only the benchmarks whose names start with `api`. [`benchmarks/`](benchmarks/README.md) says what each measures |
+| `bin/docs [--serve\|--check]` | builds the docs site into `_site/` with bearings; `--serve` serves it at `http://localhost:8000` and rebuilds it on every change, and `--check` checks every link, anchor and example in it |
 | `bin/check`                | `bin/lint --fix`, then `bin/typecheck`, then `bin/test`: run it before calling a change done                                                                                                          |
 | `bin/ci`                   | runs exactly what CI runs, without fixing anything: run it before you push                                                                                                                            |
 

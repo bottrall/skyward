@@ -29,6 +29,10 @@ jobs:
             run: bin/lint
           - name: tooling
             run: bin/test tooling/test
+          # Builds the docs site and checks every link, anchor and example in
+          # the guides it lists.
+          - name: docs
+            run: bin/docs --check
           # Builds every gem, installs them into an empty GEM_HOME, loads them
           # and runs skyward, which catches a file the gemspec leaves out, then
           # runs skyward new and the new app's own bin/ci with them.

@@ -1,0 +1,19 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= ERB::Util.h(title) %></title>
+<meta name="description" content="<%= ERB::Util.h(description) %>">
+<%- if canonical -%>
+<link rel="canonical" href="<%= canonical %>">
+<%- end -%>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script>
+  // Before the first paint, so a dark-mode reader never sees the light theme flash.
+  try {
+    document.documentElement.dataset.theme =
+      localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  } catch {}
+</script>
+<script src="/site.js" defer></script>
