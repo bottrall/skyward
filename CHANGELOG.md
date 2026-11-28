@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/bottrall/skyward/compare/v0.4.1...v0.4.2) (2026-11-28)
+
+
+### Documentation
+
+* build the docs site with bearings ([#248](https://github.com/bottrall/skyward/issues/248)) ([f926d89](https://github.com/bottrall/skyward/commit/f926d896aa488d010c3f44ad336ea95f24335cf0))
+
 ## [0.4.1](https://github.com/bottrall/skyward/compare/v0.4.0...v0.4.1) (2026-11-15)
 
 
