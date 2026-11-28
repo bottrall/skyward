@@ -45,7 +45,7 @@ CI runs both suites both ways, on every supported Ruby. Each example runs on its
 
 ## Pull requests
 
-PR titles are [Conventional Commits](https://www.conventionalcommits.org/) with a scope naming the gem they change (`feat(api): add providers`, `fix(orm): quote column names`), because each becomes a squash commit on `main` and the changelog is built from them. Fill in the PR template.
+PR titles are [Conventional Commits](https://www.conventionalcommits.org/) with a scope naming the gem they change (`feat(api): add providers`, `fix(orm): quote column names`), because each becomes a squash commit on `main` and the changelog is built from them. A `feat`, `fix`, `perf`, `revert` or `docs` commit, or any breaking one, opens a release PR; other types wait for the next release. Fill in the PR template.
 
 ## Releasing
 
