@@ -1,0 +1,17 @@
+D = Steep::Diagnostic
+target :core do
+  unreferenced!
+  signature "skyward-core/sig/generated", "skyward-core/sig/manual", "skyward-core/sig/_private"
+  check "skyward-core/lib"
+  collection_config 'rbs_collection.yaml'
+  configure_code_diagnostics(D::Ruby.all_error)
+end
+
+target :other do
+  unreferenced!
+  signature "skyward-api/sig/generated", "skyward-api/sig/manual", "skyward-api/sig/_private"
+  check "skyward-api/lib"
+  library 'skyward-core'
+  collection_config 'rbs_collection.yaml'
+  configure_code_diagnostics(D::Ruby.all_error)
+end
