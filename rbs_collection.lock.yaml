@@ -66,7 +66,7 @@ gems:
   source:
     type: stdlib
 - name: prism
-  version: 2.1.0
+  version: 2.2.0
   source:
     type: rubygems
 - name: rake
@@ -82,7 +82,7 @@ gems:
   source:
     type: stdlib
 - name: rbs
-  version: 4.2.0
+  version: 4.3.0
   source:
     type: rubygems
 - name: rdoc
