@@ -29,7 +29,7 @@ module Skyward::ORM::Migrations::Status
     gone = (ran.keys - migrations.map(&:version)).map do |version|
       [version, :gone] #: [String, state]
     end
-    [*files, *gone].sort_by(&:first)
+    (files + gone).sort_by(&:first)
   end
 
   # schema_migrations is Skyward ORM's own, so it never needs a class.
@@ -53,7 +53,7 @@ module Skyward::ORM::Migrations::Status
       next unless table
 
       indexes, constraints = Skyward::ORM::Migrations::Diff.kept(klass, column_types.columns(klass), table, tables)
-      names = [*indexes.map(&:name), *constraints.map { |constraint| constraint.name || 'unnamed' }]
+      names = indexes.map(&:name) + constraints.map { |constraint| constraint.name || 'unnamed' }
       [klass, names] unless names.empty?
     end
   end

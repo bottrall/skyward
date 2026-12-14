@@ -45,7 +45,8 @@ class Skyward::Core::Signatures::Loader
   rescue RBS::GenericParameterMismatchError => e
     location = e.decl.location
     message = e.message.delete_prefix("#{RBS::Location.to_string(location)}: ")
-    raise Skyward::Core::BootError, failure(message, [location&.[](:name)].compact)
+    name_location = location&.[](:name)
+    raise Skyward::Core::BootError, failure(message, name_location.nil? ? [] : [name_location])
   end
 
   private

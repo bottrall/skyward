@@ -28,7 +28,7 @@ module Skyward::ORM::Migrations::Script
     problems = changes.filter_map do |change|
       case change
       when Skyward::ORM::Migrations::AlterTable
-        generated = change.table.columns.select(&:generated).map(&:name)
+        generated = change.table.columns.filter_map { |column| column.name if column.generated }
         next if generated.empty? || in_place?(change, adapter)
 
         "Changing table :#{change.table.name} rebuilds it, which would lose its generated " \
@@ -177,12 +177,9 @@ module Skyward::ORM::Migrations::Script
     end
     name_width = had.columns.map { |column| column.name.length }.max || 0
     type_width = had.columns.map { |column| column.type.length }.max || 0
-    lines = [
-      *had.columns.map do |column|
-        "#{column.name.name.ljust(name_width)}  #{column.type.ljust(type_width)} #{clauses(column)}".rstrip
-      end,
-      *had.constraints.map { |constraint| table_constraint(constraint) }
-    ]
+    lines = had.columns.map do |column|
+      "#{column.name.name.ljust(name_width)}  #{column.type.ljust(type_width)} #{clauses(column)}".rstrip
+    end + had.constraints.map { |constraint| table_constraint(constraint) }
     [
       *restored,
       "CREATE TABLE #{table}_new (\n#{lines.map { |line| "  #{line}" }.join(",\n")}\n);\n",
@@ -234,12 +231,12 @@ module Skyward::ORM::Migrations::Script
       [true, "#{column.name.name.ljust(name_width)}  #{spec.ljust(type_width)} #{clauses}".rstrip]
     end #: Array[[bool, String]]
     multi_column = constraints.reject { |constraint| constraint.columns.one? }
-    table_constraints = [*multi_column, *undeclared].map do |constraint|
+    table_constraints = (multi_column + undeclared).map do |constraint|
       [true, table_constraint(constraint)]
     end #: Array[[bool, String]]
-    entries = [*lines, *table_constraints]
+    entries = lines + table_constraints
     last = entries.rindex { |definition, _| definition }
-    body = entries.each_with_index.map do |(definition, text), index|
+    body = entries.map.with_index do |(definition, text), index|
       "  #{text}#{',' if definition && index != last}\n"
     end
     ["CREATE TABLE #{name} (\n", *body, ");\n"].join
@@ -283,8 +280,9 @@ module Skyward::ORM::Migrations::Script
     clauses = [
       ('NOT NULL' unless (typed ? column.nullable : kept&.nullable) || generated),
       ("DEFAULT #{default}" if default),
-      *constraints.select { |constraint| constraint.columns == [name] }
-                  .map { |constraint| Skyward::ORM::Migrations::Definitions.inline(constraint) }
+      *constraints.filter_map do |constraint|
+        Skyward::ORM::Migrations::Definitions.inline(constraint) if constraint.columns == [name]
+      end
     ].compact
     [[sql_type, (adapter.identity if generated)].compact.join(' '), clauses.join(' ')]
   end

@@ -381,7 +381,7 @@ module Skyward::ORM::Adapters::SQLite
     table, columns = failed_columns(message)
     written = tables.select { |candidate| candidate.name == table }
     constraints = written.flat_map(&:constraints).select { |constraint| UNIQUE_KINDS.include?(constraint.kind) }
-    keys = [*constraints, *written.flat_map(&:indexes).select(&:unique)]
+    keys = constraints + written.flat_map(&:indexes).select(&:unique)
     key = keys.find { |candidate| candidate.columns.sort == columns.sort }
     Skyward::ORM::Violation.new(kind: :unique, constraint: key&.name, columns:, message:)
   end

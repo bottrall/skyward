@@ -75,7 +75,7 @@ module Skyward::ORM::Adapters::SQLite::Constraints
     tokens = texts.each_with_index.filter_map { |text, index| token(text, starts.fetch(index)) }
     body = tokens.drop_while { |token| token.first != :open }.drop(1)
     depths = body.each_with_object([0]) { |token, levels| levels << (levels.fetch(-1) + DEPTH.fetch(token.first, 0)) }
-    paired = body.each_with_index.map { |token, index| [token, depths.fetch(index)] } #: Array[[token, Integer]]
+    paired = body.map.with_index { |token, index| [token, depths.fetch(index)] } #: Array[[token, Integer]]
     paired.take_while { |token, depth| !(depth.zero? && token.first == :close) }
           .chunk { |token, depth| depth.zero? && token.first == :comma ? :_separator : true }
           .map { |_, definition| definition }

@@ -47,7 +47,7 @@ module Skyward::ORM::Migrations::Diff
       table = existing[klass.table_name]
       altered(klass, column_types.columns(klass), table, tables, adapter, rename) if table
     end
-    [*parents_first(created), *altered]
+    parents_first(created) + altered
   end
 
   # The indexes and constraints the table has that the class can't declare,
@@ -106,20 +106,17 @@ module Skyward::ORM::Migrations::Diff
     dropped_constraints, renamed_constraints, added_constraints =
       constraints(klass, columns, compared, renamed, new_columns)
     dropped_columns = removed.reject { |column| renamed.key?(column.name) }
-    edits = [
-      *dropped_indexes,
-      *dropped_constraints,
-      *dropped_columns.map { |column| Skyward::ORM::Migrations::DropColumn.new(column:) },
-      *renamed.map { |from, to| Skyward::ORM::Migrations::RenameColumn.new(from:, to:) },
-      *renamed_constraints,
-      *new_columns.map { |column| Skyward::ORM::Migrations::AddColumn.new(column:) },
-      *columns.flat_map do |column|
-        found = table.columns.find { |kept| renamed.fetch(kept.name, kept.name) == column.name }
-        found ? changed(klass, column, found, adapter) : []
-      end,
-      *added_constraints,
-      *added_indexes
-    ] #: Array[Skyward::ORM::Migrations::edit]
+    edits = dropped_indexes + dropped_constraints +
+            dropped_columns.map { |column| Skyward::ORM::Migrations::DropColumn.new(column:) } +
+            renamed.map { |from, to| Skyward::ORM::Migrations::RenameColumn.new(from:, to:) } +
+            renamed_constraints +
+            new_columns.map { |column| Skyward::ORM::Migrations::AddColumn.new(column:) } +
+            columns.flat_map do |column|
+              found = table.columns.find { |kept| renamed.fetch(kept.name, kept.name) == column.name }
+              found ? changed(klass, column, found, adapter) : []
+            end +
+            added_constraints +
+            added_indexes #: Array[Skyward::ORM::Migrations::edit]
     return if edits.empty?
 
     Skyward::ORM::Migrations::AlterTable.new(klass:, columns:, table:, edits:, kept_indexes:, kept_constraints:)

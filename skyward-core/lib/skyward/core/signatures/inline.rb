@@ -46,7 +46,7 @@ module Skyward::Core::Signatures::Inline
   def sources(directory)
     roots = Dir.glob('*/', base: directory).map { |root| root.delete_suffix('/') } - UNCHECKED
     files = Dir.glob('*.rb', base: directory)
-    [*files, *roots.reject { |root| Dir.glob("#{root}/**/*.rb", base: directory).empty? }].sort
+    (files + roots.reject { |root| Dir.glob("#{root}/**/*.rb", base: directory).empty? }).sort
   end
 
   # @rbs directory: String

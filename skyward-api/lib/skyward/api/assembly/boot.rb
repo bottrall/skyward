@@ -238,7 +238,8 @@ module Skyward::API::Assembly::Boot
     read = signed.to_h { |name, required, type| [name, keyword(name, required, type, pattern, providers, reader)] }
     name, problem = read.find { |_, keyword| keyword.is_a?(Refusal) }
     if name && problem.is_a?(Refusal)
-      return problem.with(spots: [Skyward::Core::Diagnostics::Spots.keyword_parameter(method, name)].compact)
+      parameter_spot = Skyward::Core::Diagnostics::Spots.keyword_parameter(method, name)
+      return problem.with(spots: parameter_spot.nil? ? [] : [parameter_spot])
     end
 
     keywords = read.values.grep(Skyward::API::Routing::Router::Keyword) #: Array[Skyward::API::Routing::Router::Keyword]
@@ -246,7 +247,8 @@ module Skyward::API::Assembly::Boot
 
     returns = returns(function&.return_type || ANY, reader)
     if returns.is_a?(Refusal)
-      return returns.with(spots: [Skyward::Core::Diagnostics::Spots.method_name(method)].compact)
+      method_spot = Skyward::Core::Diagnostics::Spots.method_name(method)
+      return returns.with(spots: method_spot.nil? ? [] : [method_spot])
     end
 
     inputs = Skyward::API::Inputs.new(keywords, providers: provided, max_body_size:)
@@ -653,7 +655,7 @@ module Skyward::API::Assembly::Boot
     provided = endpoint.providers.filter_map do |provider|
       "`#{provider.name}:`" if untyped_type?(params.fetch(provider.name).type)
     end
-    named = [*keywords, *provided]
+    named = keywords + provided
     found = endpoint.returns.include?(any) ? [*named, 'the return type'] : named
     return if found.empty?
 

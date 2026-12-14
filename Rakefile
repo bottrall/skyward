@@ -36,8 +36,7 @@ def requested_in(dir)
 
   prefix = File.expand_path(dir) + File::SEPARATOR
   REQUESTED_TESTS.map { |file| File.expand_path(file) }
-                 .select { |path| path.start_with?(prefix) }
-                 .map { |path| path.delete_prefix(prefix) }
+                 .filter_map { |path| path.delete_prefix(prefix) if path.start_with?(prefix) }
 end
 
 # A gem's Ruby is under lib/; an example's is also in modules/ and beside its app.rb, where its boot.rb loads it from.

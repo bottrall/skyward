@@ -139,7 +139,7 @@ module Skyward::API::Inputs::Coercer
       object(fields(type, strings, member, unions), limit, expected) { |values| klass.new(**values) }
     when Skyward::Core::Types::Refined then build(type.type, strings, member, unions)
     # Equal unions share one coercer, which is what lets one remember its results.
-    else unions[[type, member]] ||= union(type.types.map { |one| build(one, strings, true, unions) }, member, expected)
+    else unions[[type, member]] ||= union(type.types.map { |one| build(one, strings, true, unions) }, member, expected) # rubocop:disable Bottrall/NoArgumentMutation -- the memo is what equal unions share
     end
   end
 

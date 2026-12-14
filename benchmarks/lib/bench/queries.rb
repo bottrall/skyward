@@ -65,7 +65,7 @@ module Bench::Queries
       Bench::Scenario.new(
         name: "#{group}.find_by",
         run: -> { Bench::Task.find_by(id: 500) },
-        answer: ->(task) { summary([task].compact) },
+        answer: ->(task) { summary(task.nil? ? [] : [task]) },
         expected: { rows: 1, first_id: 500 },
         unit: nil,
         per_iteration: 1

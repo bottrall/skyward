@@ -325,7 +325,8 @@ module Skyward::ORM::Adapters::PostgreSQL
       kind:,
       constraint:,
       columns: if kind == :not_null
-                 [result.error_field(PG::PG_DIAG_COLUMN_NAME)].compact.map(&:to_sym)
+                 column = result.error_field(PG::PG_DIAG_COLUMN_NAME)
+                 column.nil? ? [] : [column.to_sym]
                else
                  constrained(tables, result.error_field(PG::PG_DIAG_TABLE_NAME), constraint)
                end,
@@ -399,6 +400,6 @@ module Skyward::ORM::Adapters::PostgreSQL
     found = tables.find { |candidate| candidate.name.name == table }
     return [] unless found
 
-    [*found.constraints, *found.indexes].find { |key| key.name == name }&.columns || []
+    (found.constraints + found.indexes).find { |key| key.name == name }&.columns || []
   end
 end

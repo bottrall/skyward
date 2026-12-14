@@ -377,7 +377,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         integer: '{1,NULL}', float: '{Infinity,1.5}', decimal: '{1.5}', string: '{"a,b",NULL}', bool: '{t,f}',
         date: '{2026-10-18}', time: '{"2026-10-18 09:30:00"}', enum: '{mon,fri}'
       }.map { |element, text| [TestDatabase.column(:array, element:), text] }
-      values = [*texts, *items]
+      values = texts + items
 
       assert_equal(
         values.map { |column, text| postgresql.decode(column, text) },

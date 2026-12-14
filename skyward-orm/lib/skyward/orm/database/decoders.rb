@@ -15,7 +15,7 @@ module Skyward::ORM::Database::Decoders
   # @rbs (Class row, Array[Skyward::ORM::Tables::Column] columns, Array[Integer] positions,
   #   Skyward::ORM::_Adapter adapter) -> String
   def source(row, columns, positions, adapter)
-    values = columns.each_with_index.map do |column, index|
+    values = columns.map.with_index do |column, index|
       value = "value#{index}"
       # Only names go into the source, and the adapter's own decodings.
       "(#{value} = values[#{positions.fetch(index)}]).nil? ? nil : #{adapter.decoding(column, value)}"

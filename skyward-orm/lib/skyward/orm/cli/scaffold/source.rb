@@ -93,7 +93,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     defaults = table.columns.filter_map { |column| default(column, types[column.name], adapter) }
     declared, unread = defaults.partition { |_, value| value }
     rewritten = declared.reject(&:last).map { |column, _| column.name }
-    undeclared = [*unread.map(&:first), *unreferenced, *unchecked, *unindexed].map do |undeclarable|
+    undeclared = (unread.map(&:first) + unreferenced + unchecked + unindexed).map do |undeclarable|
       comment(definition(undeclarable), '  #   ')
     end
     [
@@ -103,7 +103,7 @@ module Skyward::ORM::CLI::Scaffold::Source
       *references.flat_map { |reference| reference(table.name, reference, classes) },
       (comment("#{REWRITTEN}#{rewritten.join(', ')}") unless rewritten.empty?),
       ("  default #{declared.map { |column, value| "#{column.name}: #{value}" }.join(', ')}\n" unless declared.empty?),
-      *table.constraints.select { |constraint| constraint.kind == :unique }.map { |unique| columns('unique', unique) },
+      *table.constraints.filter_map { |constraint| columns('unique', constraint) if constraint.kind == :unique },
       *unique_indexes.flat_map do |index|
         [
           comment(
