@@ -82,6 +82,6 @@ class Skyward::ORM::Adapters::SQLite::Connection
     statement.bind_params(binds)
     statement.to_a
   ensure
-    statement.reset!
+    statement.reset! # rubocop:disable Bottrall/NoArgumentMutation -- a kept statement is reset so it can run again
   end
 end

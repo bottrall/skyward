@@ -3,6 +3,7 @@
 module Skyward::API::Test
   extend self
 
-  # @rbs (Skyward::API::_RackApp app) -> Client
+  # @rbs app: Skyward::API::_RackApp
+  # @rbs return: Client
   def client(app) = Client.new(app)
 end

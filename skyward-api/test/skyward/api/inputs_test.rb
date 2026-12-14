@@ -271,7 +271,7 @@ describe Skyward::API::Inputs do
       max = Skyward::API::Inputs::Coercer::MAX_ERRORS
       integers = types::ArrayOf.new(type: integer)
       all = inputs(keyword(:a, :query, integers), keyword(:b, :query, integers))
-      query = [*Array.new(max, 'a=x'), *Array.new(max, 'b=x')].join('&')
+      query = (Array.new(max, 'a=x') + Array.new(max, 'b=x')).join('&')
 
       assert_equal max, all.call(env(query:), {}).errors.size
     end

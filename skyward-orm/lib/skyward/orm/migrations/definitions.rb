@@ -35,7 +35,7 @@ module Skyward::ORM::Migrations::Definitions
         *references.map { |reference| reference(table, reference) }
       ].compact
     end
-    [*on_columns, *schema.uniques.reject(&:one?).map { |columns| unique(table, columns) }]
+    on_columns + schema.uniques.reject(&:one?).map { |columns| unique(table, columns) }
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -125,10 +125,10 @@ module Skyward::ORM::Migrations::Definitions
     symbols = column.symbols.map { |symbol| literal(symbol.name) }.join(', ')
     rules = [
       *("#{name} IN (#{symbols})" if column.type == :enum),
-      *checks.select { |check| check.column == name }.map { |check| rule(name, check.rule) }
+      *checks.filter_map { |check| rule(name, check.rule) if check.column == name }
     ]
     # PostgreSQL numbers a column's second check the same way.
-    rules.each_with_index.map do |rule, index|
+    rules.map.with_index do |rule, index|
       constraint("#{table}_#{name}_check#{index unless index.zero?}", :check, [name], "CHECK (#{rule})")
     end
   end

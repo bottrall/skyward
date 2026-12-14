@@ -85,7 +85,7 @@ describe Skyward::ORM::Migrations::Diff do
   end
 
   def items_with(indexes: [], constraints: [])
-    items { |had| had.with(indexes: [*had.indexes, *indexes], constraints: [*had.constraints, *constraints]) }
+    items { |had| had.with(indexes: had.indexes + indexes, constraints: had.constraints + constraints) }
   end
 
   # The owners and items tables made for Item on the database, with unique

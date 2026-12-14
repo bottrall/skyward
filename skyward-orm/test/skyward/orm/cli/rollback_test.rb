@@ -36,7 +36,7 @@ describe Skyward::ORM::CLI::Rollback do
   end
 
   def run_in(directory, generate: -> {})
-    Skyward::ORM::CLI::Rollback.run(directory:, out:, kernel:, session: Skyward::ORM::Connection::SESSION, generate:)
+    Skyward::ORM::CLI::Rollback.run(directory:, output: out, kernel:, session: Skyward::ORM::Connection::SESSION, generate:)
   end
 
   describe '.run' do

@@ -98,7 +98,7 @@ module Skyward::API::CLI::Serve
     end
 
     apis.select { |api| reloaded_api?(directory, api) }.each(&:clear_declarations)
-    features.reject! { |feature| reloaded?(directory, feature) }
+    features.reject! { |feature| reloaded?(directory, feature) } # rubocop:disable Bottrall/NoArgumentMutation -- features is $LOADED_FEATURES, which require reads
     # config.ru sets the app's loaders up again, and Zeitwerk refuses a second
     # loader for a directory one still manages, so each is dropped for good.
     # unregister is experimental, but it's what unload is documented to go with.

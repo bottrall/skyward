@@ -44,8 +44,11 @@ module Skyward::ORM::CLI::Scaffold::Source
   REWRITTEN = '`skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each ' \
               'as it was written: ' #: String
 
-  # @rbs (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables,
-  #   Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes) -> String
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: String
   def text(table, tables, adapter, classes)
     checks = table.constraints.select { |constraint| constraint.kind == :check }
     unions = table.columns.to_h { |column| [column.name, union(column, checks, adapter)] }.compact
@@ -79,10 +82,13 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # Each line below `table`, in the README's order, with what the class can't
   # declare first, as a comment.
-  # @rbs (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables,
-  #   Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes,
-  #   Array[Skyward::ORM::Catalog::Constraint] checks, Hash[Symbol, Skyward::ORM::Tables::column_type?] types)
-  #   -> Array[String]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs types: Hash[Symbol, Skyward::ORM::Tables::column_type?]
+  # @rbs return: Array[String]
   def declarations(table, tables, adapter, classes, checks, types)
     key = primary_key(table).fetch(0)
     references, unreferenced = table.constraints.select { |constraint| constraint.kind == :foreign_key }
@@ -93,7 +99,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     defaults = table.columns.filter_map { |column| default(column, types[column.name], adapter) }
     declared, unread = defaults.partition { |_, value| value }
     rewritten = declared.reject(&:last).map { |column, _| column.name }
-    undeclared = [*unread.map(&:first), *unreferenced, *unchecked, *unindexed].map do |undeclarable|
+    undeclared = (unread.map(&:first) + unreferenced + unchecked + unindexed).map do |undeclarable|
       comment(definition(undeclarable), '  #   ')
     end
     [
@@ -103,7 +109,7 @@ module Skyward::ORM::CLI::Scaffold::Source
       *references.flat_map { |reference| reference(table.name, reference, classes) },
       (comment("#{REWRITTEN}#{rewritten.join(', ')}") unless rewritten.empty?),
       ("  default #{declared.map { |column, value| "#{column.name}: #{value}" }.join(', ')}\n" unless declared.empty?),
-      *table.constraints.select { |constraint| constraint.kind == :unique }.map { |unique| columns('unique', unique) },
+      *table.constraints.filter_map { |constraint| columns('unique', constraint) if constraint.kind == :unique },
       *unique_indexes.flat_map do |index|
         [
           comment(
@@ -150,8 +156,10 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # A text column whose check lists only strings is a symbol union, and its
   # type makes that check.
-  # @rbs (Skyward::ORM::Catalog::Column column, Array[Skyward::ORM::Catalog::Constraint] checks,
-  #   Skyward::ORM::_Adapter adapter) -> [Skyward::ORM::Catalog::Constraint, Array[Symbol]]?
+  # @rbs column: Skyward::ORM::Catalog::Column
+  # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [Skyward::ORM::Catalog::Constraint, Array[Symbol]]?
   def union(column, checks, adapter)
     return unless adapter.column_type(column.type) == :string && adapter.compatible?(ENUM, column.type)
 
@@ -174,8 +182,10 @@ module Skyward::ORM::CLI::Scaffold::Source
   # in parentheses, so one no value writes back the same, such as 1.50, is the
   # value it reads as, which a migration rewrites it as once, or nil when it
   # reads as none.
-  # @rbs (Skyward::ORM::Catalog::Column column, Skyward::ORM::Tables::column_type? type,
-  #   Skyward::ORM::_Adapter adapter) -> [Skyward::ORM::Catalog::Column, String?, bool]?
+  # @rbs column: Skyward::ORM::Catalog::Column
+  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [Skyward::ORM::Catalog::Column, String?, bool]?
   def default(column, type, adapter)
     sql = column.default
     return if sql.nil? || sql == Skyward::ORM::Migrations::Diff::NULL

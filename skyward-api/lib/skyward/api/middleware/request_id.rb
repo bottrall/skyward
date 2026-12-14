@@ -7,7 +7,9 @@ class Skyward::API::Middleware::RequestId
   # @rbs @app: Skyward::API::_RackApp
   # @rbs @generate: ^() -> String
 
-  # @rbs (Skyward::API::_RackApp app, generate: ^() -> String) -> void
+  # @rbs app: Skyward::API::_RackApp
+  # @rbs generate: ^() -> String
+  # @rbs return: void
   def initialize(app, generate:)
     @app = app
     @generate = generate

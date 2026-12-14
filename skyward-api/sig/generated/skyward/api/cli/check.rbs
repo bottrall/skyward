@@ -33,8 +33,13 @@ module Skyward::API::CLI::Check
 
   INSTALL_STEEP: String
 
-  # @rbs (String directory, out: _Writer, capture: capture, rbs_inline: String?, steep: String?) -> Integer
-  def run: (String directory, out: _Writer, capture: capture, rbs_inline: String?, steep: String?) -> Integer
+  # @rbs directory: String
+  # @rbs out: _Writer
+  # @rbs capture: capture
+  # @rbs rbs_inline: String?
+  # @rbs steep: String?
+  # @rbs return: Integer
+  def run: (String directory, out: untyped, capture: capture, rbs_inline: String?, steep: String?) -> Integer
 
   # @rbs directory: String
   # @rbs capture: capture

@@ -11,9 +11,19 @@ class Skyward::API
 end
 
 module Skyward
-  # @rbs (?signatures: String, ?strict: bool, ?docs: bool, ?title: String, ?version: String, ?description: String?,
-  #   ?schema_names: Hash[Class, String], ?scalar_url: String, ?logger: API::_Logger?, ?on_error: API::_OnError?,
-  #   ?max_body_size: Integer) { (API::Assembly::Builder) -> void } -> API::Assembly::Application
+  # @rbs signatures: String
+  # @rbs strict: bool
+  # @rbs docs: bool
+  # @rbs title: String
+  # @rbs version: String
+  # @rbs description: String?
+  # @rbs schema_names: Hash[Class, String]
+  # @rbs scalar_url: String
+  # @rbs logger: API::_Logger?
+  # @rbs on_error: API::_OnError?
+  # @rbs max_body_size: Integer
+  # @rbs &: (API::Assembly::Builder) -> void
+  # @rbs return: API::Assembly::Application
   def self.app: (?signatures: String, ?strict: bool, ?docs: bool, ?title: String, ?version: String, ?description: String?, ?schema_names: Hash[Class, String], ?scalar_url: String, ?logger: API::_Logger?, ?on_error: API::_OnError?, ?max_body_size: Integer) { (API::Assembly::Builder) -> void } -> API::Assembly::Application
 
   # These response helpers are public here, for code outside an API class, such as a provider.

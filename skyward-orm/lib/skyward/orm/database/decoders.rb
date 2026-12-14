@@ -3,8 +3,11 @@
 module Skyward::ORM::Database::Decoders
   extend self
 
-  # @rbs (Class row, Array[Skyward::ORM::Tables::Column] columns, Array[Integer] positions,
-  #   Skyward::ORM::_Adapter adapter) -> ^(Array[untyped]) -> untyped
+  # @rbs row: Class
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs positions: Array[Integer]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: ^(Array[untyped]) -> untyped
   def compile(row, columns, positions, adapter)
     # Evaluated in the row class, so the lambda calls its new or allocate.
     row.instance_eval(source(row, columns, positions, adapter), __FILE__, __LINE__)
@@ -12,10 +15,13 @@ module Skyward::ORM::Database::Decoders
 
   private
 
-  # @rbs (Class row, Array[Skyward::ORM::Tables::Column] columns, Array[Integer] positions,
-  #   Skyward::ORM::_Adapter adapter) -> String
+  # @rbs row: Class
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs positions: Array[Integer]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def source(row, columns, positions, adapter)
-    values = columns.each_with_index.map do |column, index|
+    values = columns.map.with_index do |column, index|
       value = "value#{index}"
       # Only names go into the source, and the adapter's own decodings.
       "(#{value} = values[#{positions.fetch(index)}]).nil? ? nil : #{adapter.decoding(column, value)}"

@@ -67,7 +67,7 @@ class Skyward::Core::Types::Reader
   # @rbs suggestion: String?
   # @rbs return: String
   def explain(message, location, suggestion = nil)
-    spots = [location].compact.map { |found| Skyward::Core::Diagnostics::Spots.rbs(found) }
+    spots = location.nil? ? [] : [Skyward::Core::Diagnostics::Spots.rbs(location)]
     hint = "Did you mean #{suggestion}?" if suggestion
     [[message, Skyward::Core::Diagnostics::Excerpt.render(spots)].compact.join("\n\n"), hint].compact.join("\n")
   end
@@ -77,8 +77,8 @@ class Skyward::Core::Types::Reader
   # @rbs return: String?
   def closest(type_name)
     env = @builder.env
-    names = [*env.class_decls.keys, *env.class_alias_decls.keys, *env.interface_decls.keys, *env.type_alias_decls.keys]
-    declared = names.select { |name| name.kind == type_name.kind }.map { |name| written(name) }
+    names = env.class_decls.keys + env.class_alias_decls.keys + env.interface_decls.keys + env.type_alias_decls.keys
+    declared = names.filter_map { |name| written(name) if name.kind == type_name.kind }
     Skyward::Core::Diagnostics::Suggestion.closest(written(type_name), declared)
   end
 
@@ -260,7 +260,7 @@ class Skyward::Core::Types::Reader
   # @rbs types: Array[Skyward::Core::Types::t]
   # @rbs return: Array[Skyward::Core::Types::Field]
   def fields(keys, types)
-    keys.each_with_index.map do |(name, required), index|
+    keys.map.with_index do |(name, required), index|
       Skyward::Core::Types::Field.new(name:, type: types.fetch(index), required:)
     end
   end
@@ -291,6 +291,7 @@ class Skyward::Core::Types::Reader
     Skyward::Core::Types::Unreadable.new(type: written(type), at: nil, instead:, suggestion:)
   end
 
-  # @rbs (_ToS name) -> String
+  # @rbs name: _ToS
+  # @rbs return: String
   def written(name) = name.to_s.gsub(/(?<!\w)::/, '')
 end

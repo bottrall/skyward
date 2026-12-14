@@ -14,9 +14,13 @@ module Release
 
   ASSIGNMENT = /VERSION = (['"])(.*?)\1/
 
+  # @rbs source: String
+  # @rbs return: String?
   def version(source) = source[ASSIGNMENT, 2]
 
   # The version every source agrees on, or nil when they disagree.
+  # @rbs sources: Array[String]
+  # @rbs return: String?
   def shared(sources)
     versions = sources.map { |source| version(source) }.uniq
     versions.first if versions.size == 1

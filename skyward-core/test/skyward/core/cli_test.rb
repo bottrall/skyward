@@ -38,7 +38,7 @@ describe Skyward::Core::CLI do
 
     def run_with(argv, registry: self.registry)
       out = StringIO.new
-      status = Skyward::Core::CLI.run(argv, registry:, out:)
+      status = Skyward::Core::CLI.run(argv, registry:, output: out)
       [out.string, status]
     end
 

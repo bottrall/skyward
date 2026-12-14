@@ -7,13 +7,17 @@ module Skyward::API::CLI::AppFile
 
   ASSIGNMENT = 'App = Skyward.app { ... }' #: String
 
-  # @rbs (String directory, out: _Writer, kernel: singleton(Kernel), generate: ^() -> String?)
-  #   { (Skyward::API::Assembly::Application) -> String } -> void
-  def run(directory, out:, kernel:, generate:, &)
+  # @rbs directory: String
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs generate: ^() -> String?
+  # @rbs &: (Skyward::API::Assembly::Application) -> String
+  # @rbs return: void
+  def run(directory, output:, kernel:, generate:, &)
     app = load(directory, generate)
     case app
     when String then kernel.abort(app)
-    else out.write(yield app)
+    else output.write(yield app)
     end
   # Booting the app raises it, and so can what's made from the app, such as
   # an OpenAPI document with two operations of one ID.

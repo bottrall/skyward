@@ -45,13 +45,13 @@ module Skyward::ORM::Tables::Declarations
   def attr_reader(*names)
     # Steep doesn't look up super in the Class this module extends.
     readers = super # steep:ignore UnexpectedSuper
-    columns = [*schema.columns, *readers]
+    columns = schema.columns + readers
     repeated = columns.find { |column| columns.count(column) > 1 }
     raise ArgumentError, "#{self} already has a column #{repeated}" if repeated
 
     declare(:attr_reader, readers, columns: columns.freeze)
     # Ruby warns when a method is redefined, so the old ones are removed first.
-    (Skyward::ORM::Tables::Rows::METHODS & [*instance_methods(false), *private_instance_methods(false)])
+    (Skyward::ORM::Tables::Rows::METHODS & (instance_methods(false) + private_instance_methods(false)))
       .each { |method| remove_method(method) }
     class_eval(Skyward::ORM::Tables::Rows.source(columns), __FILE__, __LINE__)
     readers

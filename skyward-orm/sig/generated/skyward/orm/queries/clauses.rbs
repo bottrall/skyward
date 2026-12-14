@@ -193,10 +193,8 @@ module Skyward::ORM::Queries::Clauses[R]
 
   # Ordered by the primary key when nothing else orders it, so both databases
   # return the same row.
-  # @rbs () -> R?
-  #    | (Integer count) -> Array[R]
-  def first: () -> R?
-           | (Integer count) -> Array[R]
+  # @rbs return: R?
+  def first: (?untyped count) -> R?
 
   # @rbs **conditions: untyped
   # @rbs return: R?
@@ -205,7 +203,9 @@ module Skyward::ORM::Queries::Clauses[R]
   # PostgreSQL refuses an ORDER BY beside COUNT(*), so the count leaves it out.
   # A LIMIT beside it would limit the one row COUNT(*) returns, so a page is
   # counted through a subquery, as the groups of a grouped query are.
-  # @rbs (*untyped args) ?{ (R) -> boolish } -> Integer
+  # @rbs *args: untyped
+  # @rbs &block: ? (R) -> boolish
+  # @rbs return: Integer
   def count: (*untyped args) ?{ (R) -> boolish } -> Integer
 
   # Order can't change whether the query has a row, so it's left out, and a
@@ -213,10 +213,9 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: bool
   def exists?: () -> bool
 
-  # @rbs () { (R) -> void } -> self
-  #    | () -> Enumerator[R, self]
+  # @rbs &block: (R) -> void
+  # @rbs return: self
   def each: () { (R) -> void } -> self
-          | () -> Enumerator[R, self]
 
   # @rbs return: [String, Array[untyped]]
   def to_sql: () -> [ String, Array[untyped] ]

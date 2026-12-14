@@ -38,6 +38,12 @@ Bottrall/NoMocking:
   Include:
     - '**/test/**/*_test.rb'
 
+# The record shapes this cop enforces are for what Steep and rbs-inline type, which
+# never includes a test.
+Bottrall/DataDefine:
+  Exclude:
+    - '**/test/**/*'
+
 Local/NoRawSql:
   Enabled: true
   Exclude:
@@ -62,3 +68,25 @@ Style/ClassAndModuleChildren:
 Style/OneClassPerFile:
   AllowedClasses:
     - Skyward
+
+# AGENTS.md keeps a why at the line it explains, which this cop forbids.
+Bottrall/NoComments:
+  Enabled: false
+
+# Skyward.app assembles the app, so it is where the process's clock and environment are read.
+Bottrall/AmbientState:
+  EntryPoints:
+    - 'skyward-api/lib/skyward/api.rb'
+
+Style/StaticClass:
+  Exclude:
+    # Skyward::API is a class that apps subclass, and the gemspec loads version.rb before the namespace exists.
+    - '*/lib/skyward/api/version.rb'
+
+Bottrall/RequireTestFile:
+  Exclude:
+    # Data definitions have no behaviour to test, as AGENTS.md says.
+    - 'skyward-api/lib/skyward/api/responses/*.rb'
+    # Their tests mirror lib/ under test/lib/, which this cop doesn't map.
+    - 'benchmarks/lib/**/*.rb'
+    - 'examples/*/lib/**/*.rb'

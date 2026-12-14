@@ -167,15 +167,14 @@ describe Skyward::Core::Signatures::Loader do
       assert_raises_with_message(Skyward::Core::BootError, expected) { loader.load(File.join(fixtures, 'generic')) }
     end
 
-    it 'raises again on the next load of signatures that failed' do
-      broken = File.join(fixtures, 'broken')
-      begin
-        loader.load(broken)
-      rescue Skyward::Core::BootError
-        # The tests above pin the first load's error.
-      end
+    describe 'after a load of signatures that failed' do
+      let(:broken) { File.join(fixtures, 'broken') }
 
-      assert_raises(Skyward::Core::BootError) { loader.load(broken) }
+      before { assert_raises(Skyward::Core::BootError) { loader.load(broken) } }
+
+      it 'raises again on the next load' do
+        assert_raises(Skyward::Core::BootError) { loader.load(broken) }
+      end
     end
   end
 end

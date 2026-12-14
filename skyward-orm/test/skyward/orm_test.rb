@@ -236,7 +236,8 @@ describe Skyward do
         adapter = empty.adapter
         foreign_key_check = recorded { |connection| adapter.foreign_key_violations(connection) }
         lock = execution(adapter.begin_migration)
-        unlock = [adapter.end_migration].compact.map { |sql| execution(sql) }
+        ending = adapter.end_migration
+        unlock = ending.nil? ? [] : [execution(ending)]
         create = 'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, checksum TEXT NOT NULL, ' \
                  "ran_at #{adapter.sql_type(TestDatabase.column(:time))} NOT NULL DEFAULT CURRENT_TIMESTAMP)"
         pending = shown('SELECT 1 FROM schema_migrations WHERE version = ?', migration.version)

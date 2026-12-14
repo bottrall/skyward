@@ -29,7 +29,7 @@ module Skyward::ORM::Migrations::Status
     gone = (ran.keys - migrations.map(&:version)).map do |version|
       [version, :gone] #: [String, state]
     end
-    [*files, *gone].sort_by(&:first)
+    (files + gone).sort_by(&:first)
   end
 
   # schema_migrations is Skyward ORM's own, so it never needs a class.
@@ -53,7 +53,7 @@ module Skyward::ORM::Migrations::Status
       next unless table
 
       indexes, constraints = Skyward::ORM::Migrations::Diff.kept(klass, column_types.columns(klass), table, tables)
-      names = [*indexes.map(&:name), *constraints.map { |constraint| constraint.name || 'unnamed' }]
+      names = indexes.map(&:name) + constraints.map { |constraint| constraint.name || 'unnamed' }
       [klass, names] unless names.empty?
     end
   end
@@ -66,9 +66,12 @@ module Skyward::ORM::Migrations::Status
     migrations.all? { |_, state| state == :ran } && changes.empty? && unowned.empty?
   end
 
-  # @rbs (Array[[String, state]] migrations, Array[Skyward::ORM::Migrations::change] changes,
-  #   Array[[singleton(Skyward::ORM::Record), Array[String]]] kept, Array[Symbol] unowned,
-  #   Skyward::ORM::_Adapter adapter) -> String
+  # @rbs migrations: Array[[String, state]]
+  # @rbs changes: Array[Skyward::ORM::Migrations::change]
+  # @rbs kept: Array[[singleton(Skyward::ORM::Record), Array[String]]]
+  # @rbs unowned: Array[Symbol]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def text(migrations, changes, kept, unowned, adapter)
     [
       listing(migrations),

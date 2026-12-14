@@ -161,7 +161,7 @@ module Skyward::ORM::Statements
   # @rbs return: Array[Symbol]
   def generated(tables, table)
     found = tables.find { |candidate| candidate.name == table.table_name }
-    found ? found.columns.select(&:generated).map(&:name) : []
+    found ? found.columns.filter_map { |column| column.name if column.generated } : []
   end
 
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
