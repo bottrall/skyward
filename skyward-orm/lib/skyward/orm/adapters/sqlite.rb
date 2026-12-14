@@ -234,7 +234,8 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: untyped
   def decode(column, value) = Skyward::ORM::Adapters.decode(self, column, value)
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables(connection)
     index_rows = connection.execute(INDEXES).group_by(&:first)
     connection.execute(COLUMNS).group_by(&:first).map do |name, rows|
@@ -268,7 +269,8 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def begin_migration = 'PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE'
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[String]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[String]
   def foreign_key_violations(connection)
     connection.execute('PRAGMA foreign_key_check').map do |table, rowid, parent, key|
       "#{table} row #{rowid} refers to a missing #{parent} row (foreign key #{key})"

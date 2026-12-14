@@ -291,6 +291,7 @@ class Skyward::Core::Types::Reader
     Skyward::Core::Types::Unreadable.new(type: written(type), at: nil, instead:, suggestion:)
   end
 
-  # @rbs (_ToS name) -> String
+  # @rbs name: _ToS
+  # @rbs return: String
   def written(name) = name.to_s.gsub(/(?<!\w)::/, '')
 end

@@ -153,7 +153,8 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: untyped
   def decode: (Skyward::ORM::Tables::Column column, untyped value) -> untyped
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables: (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
 
   # @rbs (StandardError error, Array[Skyward::ORM::Catalog::Table] tables, Symbol? _table)

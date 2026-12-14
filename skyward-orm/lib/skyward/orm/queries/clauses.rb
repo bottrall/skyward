@@ -200,6 +200,7 @@ module Skyward::ORM::Queries::Clauses
 
   # Ordered by the primary key when nothing else orders it, so both databases
   # return the same row.
+  # rubocop:disable-next Bottrall/RbsInlineForm -- an overloaded method has no per-parameter form
   # @rbs () -> R?
   #    | (Integer count) -> Array[R]
   def first(count = nil)
@@ -215,7 +216,9 @@ module Skyward::ORM::Queries::Clauses
   # PostgreSQL refuses an ORDER BY beside COUNT(*), so the count leaves it out.
   # A LIMIT beside it would limit the one row COUNT(*) returns, so a page is
   # counted through a subquery, as the groups of a grouped query are.
-  # @rbs (*untyped args) ?{ (R) -> boolish } -> Integer
+  # @rbs *args: untyped
+  # @rbs &block: ? (R) -> boolish
+  # @rbs return: Integer
   def count(*args, &block)
     return super if block || !args.empty?
 
@@ -239,6 +242,7 @@ module Skyward::ORM::Queries::Clauses
     !database.execute(sql, binds).empty?
   end
 
+  # rubocop:disable-next Bottrall/RbsInlineForm -- an overloaded method has no per-parameter form
   # @rbs () { (R) -> void } -> self
   #    | () -> Enumerator[R, self]
   def each(&block)

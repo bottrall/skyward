@@ -10,5 +10,5 @@ Skyward::Core::CLI.register(
   # Gemfile skyward runs under, not the app's.
   # RBS doesn't declare Bundler.unbundled_env.
   env = defined?(Bundler) ? Bundler.unbundled_env : ENV.to_h # steep:ignore NoMethod
-  Skyward::Generator::CLI::New.run(args, directory: Dir.pwd, env:, out: $stdout, kernel: Kernel)
+  Skyward::Generator::CLI::New.run(args, directory: Dir.pwd, env:, output: $stdout, kernel: Kernel)
 end

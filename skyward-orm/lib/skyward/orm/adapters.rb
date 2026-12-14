@@ -12,8 +12,10 @@ module Skyward::ORM::Adapters
   # What comes before "://" is shown only when it's a scheme: in a malformed URL it can hold a password.
   SCHEME = /\A[a-z][a-z0-9+.-]*\z/i #: Regexp
 
-  # @rbs (String url, schemes: Hash[String, Skyward::ORM::_Adapter], requirer: ^(String) -> void)
-  #   -> [Skyward::ORM::_Adapter, String]
+  # @rbs url: String
+  # @rbs schemes: Hash[String, Skyward::ORM::_Adapter]
+  # @rbs requirer: ^(String) -> void
+  # @rbs return: [Skyward::ORM::_Adapter, String]
   def resolve(url, schemes:, requirer:)
     scheme, location = url.split('://', 2)
     adapter = schemes[scheme.to_s] if location
@@ -33,7 +35,10 @@ module Skyward::ORM::Adapters
     [adapter, location]
   end
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::Column column, untyped value) -> untyped
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs value: untyped
+  # @rbs return: untyped
   def decode(adapter, column, value)
     source = "->(value) { #{adapter.decoding(column, 'value')} }"
     instance_eval(source, __FILE__, __LINE__).call(value)
@@ -42,7 +47,9 @@ module Skyward::ORM::Adapters
   private
 
   # The URL can hold a password, so only its scheme is shown.
-  # @rbs (String? scheme, Hash[String, Skyward::ORM::_Adapter] schemes) -> String
+  # @rbs scheme: String?
+  # @rbs schemes: Hash[String, Skyward::ORM::_Adapter]
+  # @rbs return: String
   def unsupported(scheme, schemes)
     url = scheme ? "a #{scheme}:// URL" : 'a URL with no scheme'
     suggestion = Skyward::Core::Diagnostics::Suggestion.closest(scheme, schemes.keys) if scheme

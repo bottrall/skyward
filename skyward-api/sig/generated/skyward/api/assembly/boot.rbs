@@ -30,23 +30,30 @@ module Skyward::API::Assembly::Boot
     def members: () -> [ :problem, :spots, :hint ]
   end
 
-  # @rbs (Array[Skyward::API::Assembly::Builder::Mount] mounts,
-  #       providers: Hash[Symbol, Skyward::API::_Provider & Object], reader: Skyward::Core::Types::Reader,
-  #       max_body_size: Integer, strict: bool) ->
-  #       Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs mounts: Array[Skyward::API::Assembly::Builder::Mount]
+  # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs max_body_size: Integer
+  # @rbs strict: bool
+  # @rbs return: Array[Skyward::API::Routing::Router::Endpoint]
   def endpoints: (Array[Skyward::API::Assembly::Builder::Mount] mounts, providers: Hash[Symbol, Skyward::API::_Provider & Object], reader: Skyward::Core::Types::Reader, max_body_size: Integer, strict: bool) -> Array[Skyward::API::Routing::Router::Endpoint]
 
   private
 
-  # @rbs (Skyward::API::_Provider & Object callable) -> Method
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: Method
   def call_method: (Skyward::API::_Provider & Object callable) -> Method
 
   # The reader finds a signature only for an instance method of a class.
-  # @rbs (Symbol name, Skyward::API::_Provider & Object callable) -> String?
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: String?
   def single_object: (Symbol name, Skyward::API::_Provider & Object callable) -> String?
 
-  # @rbs (Symbol name, Skyward::API::_Provider & Object callable, Skyward::Core::Types::Reader reader) ->
-  #       Skyward::API::Routing::Router::Provider
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Skyward::API::Routing::Router::Provider
   def provider: (Symbol name, Skyward::API::_Provider & Object callable, Skyward::Core::Types::Reader reader) -> Skyward::API::Routing::Router::Provider
 
   # @rbs mount: Skyward::API::Assembly::Builder::Mount

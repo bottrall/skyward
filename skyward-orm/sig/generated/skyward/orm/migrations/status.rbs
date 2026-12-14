@@ -36,9 +36,12 @@ module Skyward::ORM::Migrations::Status
   # @rbs return: bool
   def clean?: (Array[[ String, state ]] migrations, Array[Skyward::ORM::Migrations::change] changes, Array[Symbol] unowned) -> bool
 
-  # @rbs (Array[[String, state]] migrations, Array[Skyward::ORM::Migrations::change] changes,
-  #   Array[[singleton(Skyward::ORM::Record), Array[String]]] kept, Array[Symbol] unowned,
-  #   Skyward::ORM::_Adapter adapter) -> String
+  # @rbs migrations: Array[[String, state]]
+  # @rbs changes: Array[Skyward::ORM::Migrations::change]
+  # @rbs kept: Array[[singleton(Skyward::ORM::Record), Array[String]]]
+  # @rbs unowned: Array[Symbol]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def text: (Array[[ String, state ]] migrations, Array[Skyward::ORM::Migrations::change] changes, Array[[ singleton(Skyward::ORM::Record), Array[String] ]] kept, Array[Symbol] unowned, Skyward::ORM::_Adapter adapter) -> String
 
   private

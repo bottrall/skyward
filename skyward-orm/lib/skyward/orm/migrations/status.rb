@@ -66,9 +66,12 @@ module Skyward::ORM::Migrations::Status
     migrations.all? { |_, state| state == :ran } && changes.empty? && unowned.empty?
   end
 
-  # @rbs (Array[[String, state]] migrations, Array[Skyward::ORM::Migrations::change] changes,
-  #   Array[[singleton(Skyward::ORM::Record), Array[String]]] kept, Array[Symbol] unowned,
-  #   Skyward::ORM::_Adapter adapter) -> String
+  # @rbs migrations: Array[[String, state]]
+  # @rbs changes: Array[Skyward::ORM::Migrations::change]
+  # @rbs kept: Array[[singleton(Skyward::ORM::Record), Array[String]]]
+  # @rbs unowned: Array[Symbol]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def text(migrations, changes, kept, unowned, adapter)
     [
       listing(migrations),

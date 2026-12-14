@@ -291,7 +291,8 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: untyped
   def decode(column, value) = Skyward::ORM::Adapters.decode(self, column, value)
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables(connection)
     index_rows = connection.execute(INDEXES).group_by(&:first)
     constraint_rows = connection.execute(CONSTRAINTS).group_by(&:first)

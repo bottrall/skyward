@@ -32,9 +32,12 @@ module Skyward::ORM::Migrations::Diff
   # New tables come first, each after the tables it references, so a changed
   # table can reference a new table too. A table with no class is left alone:
   # a class that isn't loaded looks the same.
-  # @rbs (Array[singleton(Skyward::ORM::Record)] classes, Skyward::ORM::Tables::ColumnTypes column_types,
-  #   Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
-  #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Array[Skyward::ORM::Migrations::change]
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Array[Skyward::ORM::Migrations::change]
   def changes(classes, column_types, tables, adapter, rename)
     classes.each { |klass| Skyward::ORM::Tables::Validation.validate(klass) }
     refuse_shared(classes)
@@ -88,9 +91,13 @@ module Skyward::ORM::Migrations::Diff
 
   # Indexes and constraints go before the columns they're on, and come back
   # after the columns they need.
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
-  #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Skyward::ORM::Migrations::AlterTable?
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Skyward::ORM::Migrations::AlterTable?
   def altered(klass, columns, table, tables, adapter, rename)
     names = columns.map(&:name)
     had = table.columns.map(&:name)
@@ -146,10 +153,12 @@ module Skyward::ORM::Migrations::Diff
   # foreign key or unique constraint the class declares that the table has
   # under another name is renamed, from the first one if it has two, and the
   # other is dropped. A new column's own constraints are part of its definition.
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Catalog::Table table, Hash[Symbol, Symbol] renamed, Array[Skyward::ORM::Tables::Column] new_columns)
-  #   -> [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit],
-  #   Array[Skyward::ORM::Migrations::edit]]
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs renamed: Hash[Symbol, Symbol]
+  # @rbs new_columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs return: [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit]]
   def constraints(klass, columns, table, renamed, new_columns)
     wanted = Skyward::ORM::Migrations::Definitions.constraints(klass, columns)
     pairs = table.constraints.map do |constraint|
@@ -175,8 +184,12 @@ module Skyward::ORM::Migrations::Diff
 
   # Each column that went is asked about each new one of a compatible type, in
   # order, until one is a rename. A column it renames to isn't asked about again.
-  # @rbs (Symbol table, Array[Skyward::ORM::Catalog::Column] removed, Array[Skyward::ORM::Tables::Column] added,
-  #   Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Hash[Symbol, Symbol]
+  # @rbs table: Symbol
+  # @rbs removed: Array[Skyward::ORM::Catalog::Column]
+  # @rbs added: Array[Skyward::ORM::Tables::Column]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Hash[Symbol, Symbol]
   def renames(table, removed, added, adapter, rename)
     none = {} #: Hash[Symbol, Symbol]
     removed.reduce(none) do |renamed, gone|
@@ -214,7 +227,11 @@ module Skyward::ORM::Migrations::Diff
   # PostgreSQL respells a jsonb default, as '{"a": 1}' for '{"a":1}', and a
   # float array's, as '{1e+20}' for '{1.0e+20}', so a JSON or Array column's
   # default is compared by value.
-  # @rbs (Skyward::ORM::Tables::Column column, String had, String wanted, Skyward::ORM::_Adapter adapter) -> bool
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: bool
   def same_default?(column, had, wanted, adapter)
     return true if had == wanted
     return false unless BY_VALUE.include?(column.type)
@@ -226,7 +243,10 @@ module Skyward::ORM::Migrations::Diff
   # The value a string literal holds as the column reads it, in an Array so
   # that JSON's null isn't taken for no value, or nil when it's an expression
   # or the column can't read it.
-  # @rbs (Skyward::ORM::Tables::Column column, String default, Skyward::ORM::_Adapter adapter) -> [untyped]?
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs default: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [untyped]?
   def value(column, default, adapter)
     text = default[QUOTED, 1]
     [adapter.decode(column, text.gsub("''", "'"))] if text

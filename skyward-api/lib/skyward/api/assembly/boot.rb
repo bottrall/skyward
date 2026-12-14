@@ -29,10 +29,12 @@ module Skyward::API::Assembly::Boot
     :hint #: String?
   )
 
-  # @rbs (Array[Skyward::API::Assembly::Builder::Mount] mounts,
-  #       providers: Hash[Symbol, Skyward::API::_Provider & Object], reader: Skyward::Core::Types::Reader,
-  #       max_body_size: Integer, strict: bool) ->
-  #       Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs mounts: Array[Skyward::API::Assembly::Builder::Mount]
+  # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs max_body_size: Integer
+  # @rbs strict: bool
+  # @rbs return: Array[Skyward::API::Routing::Router::Endpoint]
   def endpoints(mounts, providers:, reader:, max_body_size:, strict:)
     single = providers.filter_map { |name, callable| single_object(name, callable) }.first
     raise Skyward::Core::BootError, single if single
@@ -55,11 +57,14 @@ module Skyward::API::Assembly::Boot
 
   private
 
-  # @rbs (Skyward::API::_Provider & Object callable) -> Method
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: Method
   def call_method(callable) = callable.is_a?(Method) ? callable : callable.method(:call)
 
   # The reader finds a signature only for an instance method of a class.
-  # @rbs (Symbol name, Skyward::API::_Provider & Object callable) -> String?
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: String?
   def single_object(name, callable)
     method = call_method(callable)
     return unless method.receiver.is_a?(Module) || method.owner.singleton_class?
@@ -68,8 +73,10 @@ module Skyward::API::Assembly::Boot
       "and Skyward API can't read the signature of those. Provide an instance of a class."
   end
 
-  # @rbs (Symbol name, Skyward::API::_Provider & Object callable, Skyward::Core::Types::Reader reader) ->
-  #       Skyward::API::Routing::Router::Provider
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Skyward::API::Routing::Router::Provider
   def provider(name, callable, reader)
     label = "The :#{name} provider"
     method = call_method(callable)

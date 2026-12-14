@@ -36,7 +36,7 @@ describe Skyward::Generator::CLI::New do
 
   after { FileUtils.rm_rf(directory) }
 
-  def run_new(*args) = Skyward::Generator::CLI::New.run(args, directory:, env:, out:, kernel:)
+  def run_new(*args) = Skyward::Generator::CLI::New.run(args, directory:, env:, output: out, kernel:)
 
   def written
     root = File.join(directory, 'todos')

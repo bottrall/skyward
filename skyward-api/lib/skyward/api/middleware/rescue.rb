@@ -8,8 +8,11 @@ class Skyward::API::Middleware::Rescue
   # @rbs @on_error: Skyward::API::_OnError?
   # @rbs @development: bool
 
-  # @rbs (Skyward::API::_RackApp app, logger: Skyward::API::_Logger?, on_error: Skyward::API::_OnError?,
-  #       development: bool) -> void
+  # @rbs app: Skyward::API::_RackApp
+  # @rbs logger: Skyward::API::_Logger?
+  # @rbs on_error: Skyward::API::_OnError?
+  # @rbs development: bool
+  # @rbs return: void
   def initialize(app, logger:, on_error:, development:)
     @app = app
     @logger = logger

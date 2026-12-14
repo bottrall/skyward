@@ -3,13 +3,22 @@
 module Skyward::ORM::CLI::Migrate
   NOTHING: String
 
-  # @rbs (directory: String, out: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session,
-  #   discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
-  def run: (directory: String, out: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
+  # @rbs directory: String
+  # @rbs out: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs generate: ^() -> String?
+  # @rbs return: void
+  def run: (directory: String, out: untyped, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
 
   private
 
-  # @rbs (Skyward::ORM::Database database, directory: String, out: _Writer, kernel: singleton(Kernel),
-  #   discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
-  def migrate: (Skyward::ORM::Database database, directory: String, out: _Writer, kernel: singleton(Kernel), discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
+  # @rbs database: Skyward::ORM::Database
+  # @rbs directory: String
+  # @rbs out: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: void
+  def migrate: (Skyward::ORM::Database database, directory: String, out: untyped, kernel: singleton(Kernel), discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
 end

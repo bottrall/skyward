@@ -38,6 +38,12 @@ Bottrall/NoMocking:
   Include:
     - '**/test/**/*_test.rb'
 
+# The record shapes this cop enforces are for what Steep and rbs-inline type, which
+# never includes a test.
+Bottrall/DataDefine:
+  Exclude:
+    - '**/test/**/*'
+
 Local/NoRawSql:
   Enabled: true
   Exclude:

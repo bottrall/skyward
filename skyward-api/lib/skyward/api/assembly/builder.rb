@@ -50,7 +50,11 @@ class Skyward::API::Assembly::Builder
     @mounts = [*@mounts, Mount.new(api:, at:)]
   end
 
-  # @rbs (Skyward::API::_Middleware middleware, *untyped args, **untyped kwargs) ?{ (?) -> untyped } -> void
+  # @rbs middleware: Skyward::API::_Middleware
+  # @rbs *args: untyped
+  # @rbs **kwargs: untyped
+  # @rbs &block: ? (?) -> untyped
+  # @rbs return: void
   def use(middleware, *args, **kwargs, &block)
     @middleware = [*@middleware, Use.new(middleware:, args:, kwargs:, block:)]
   end
@@ -67,7 +71,9 @@ class Skyward::API::Assembly::Builder
     @statics = [*@statics, Static.new(prefix:, from: directory)]
   end
 
-  # @rbs (Symbol name, Skyward::API::_Provider & Object provider) -> void
+  # @rbs name: Symbol
+  # @rbs provider: Skyward::API::_Provider & Object
+  # @rbs return: void
   def provide(name, provider)
     if %i[body request].include?(name)
       raise Skyward::Core::BootError,

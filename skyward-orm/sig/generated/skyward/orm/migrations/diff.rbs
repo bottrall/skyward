@@ -28,9 +28,12 @@ module Skyward::ORM::Migrations::Diff
   # New tables come first, each after the tables it references, so a changed
   # table can reference a new table too. A table with no class is left alone:
   # a class that isn't loaded looks the same.
-  # @rbs (Array[singleton(Skyward::ORM::Record)] classes, Skyward::ORM::Tables::ColumnTypes column_types,
-  #   Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
-  #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Array[Skyward::ORM::Migrations::change]
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Array[Skyward::ORM::Migrations::change]
   def changes: (Array[singleton(Skyward::ORM::Record)] classes, Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Array[Skyward::ORM::Migrations::change]
 
   # The indexes and constraints the table has that the class can't declare,
@@ -51,9 +54,13 @@ module Skyward::ORM::Migrations::Diff
 
   # Indexes and constraints go before the columns they're on, and come back
   # after the columns they need.
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
-  #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Skyward::ORM::Migrations::AlterTable?
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Skyward::ORM::Migrations::AlterTable?
   def altered: (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns, Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Skyward::ORM::Migrations::AlterTable?
 
   # The indexes to drop and to add. One is compared by the columns it will
@@ -68,16 +75,22 @@ module Skyward::ORM::Migrations::Diff
   # foreign key or unique constraint the class declares that the table has
   # under another name is renamed, from the first one if it has two, and the
   # other is dropped. A new column's own constraints are part of its definition.
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Catalog::Table table, Hash[Symbol, Symbol] renamed, Array[Skyward::ORM::Tables::Column] new_columns)
-  #   -> [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit],
-  #   Array[Skyward::ORM::Migrations::edit]]
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs renamed: Hash[Symbol, Symbol]
+  # @rbs new_columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs return: [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit]]
   def constraints: (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns, Skyward::ORM::Catalog::Table table, Hash[Symbol, Symbol] renamed, Array[Skyward::ORM::Tables::Column] new_columns) -> [ Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit] ]
 
   # Each column that went is asked about each new one of a compatible type, in
   # order, until one is a rename. A column it renames to isn't asked about again.
-  # @rbs (Symbol table, Array[Skyward::ORM::Catalog::Column] removed, Array[Skyward::ORM::Tables::Column] added,
-  #   Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Hash[Symbol, Symbol]
+  # @rbs table: Symbol
+  # @rbs removed: Array[Skyward::ORM::Catalog::Column]
+  # @rbs added: Array[Skyward::ORM::Tables::Column]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Hash[Symbol, Symbol]
   def renames: (Symbol table, Array[Skyward::ORM::Catalog::Column] removed, Array[Skyward::ORM::Tables::Column] added, Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Hash[Symbol, Symbol]
 
   # An untyped column has no type or nullability to compare, and a generated
@@ -92,13 +105,20 @@ module Skyward::ORM::Migrations::Diff
   # PostgreSQL respells a jsonb default, as '{"a": 1}' for '{"a":1}', and a
   # float array's, as '{1e+20}' for '{1.0e+20}', so a JSON or Array column's
   # default is compared by value.
-  # @rbs (Skyward::ORM::Tables::Column column, String had, String wanted, Skyward::ORM::_Adapter adapter) -> bool
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: bool
   def same_default?: (Skyward::ORM::Tables::Column column, String had, String wanted, Skyward::ORM::_Adapter adapter) -> bool
 
   # The value a string literal holds as the column reads it, in an Array so
   # that JSON's null isn't taken for no value, or nil when it's an expression
   # or the column can't read it.
-  # @rbs (Skyward::ORM::Tables::Column column, String default, Skyward::ORM::_Adapter adapter) -> [untyped]?
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs default: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [untyped]?
   def value: (Skyward::ORM::Tables::Column column, String default, Skyward::ORM::_Adapter adapter) -> [ untyped ]?
 
   # Constraints are matched by name. SQLite can hold one with no name, which
