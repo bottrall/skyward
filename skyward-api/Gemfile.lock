@@ -79,6 +79,7 @@ GEM
       rbs (~> 4.0)
     regexp_parser (2.13.4)
     securerandom (0.4.1)
+    simplecov (1.3.2)
     simpleidn (0.3.0)
     steep (2.1.0)
       concurrent-ruby (>= 1.1.10)
@@ -123,6 +124,7 @@ DEPENDENCIES
   rack-cors (~> 3.0)
   rake (~> 13.4)
   rbs-inline (~> 0.14)
+  simplecov (~> 1.3)
   skyward-api!
   skyward-core!
   steep (~> 2.1)
@@ -172,6 +174,7 @@ CHECKSUMS
   rbs-inline (0.14.0) sha256=eaf47b46690d63acddab1f6804c9cc205a4bc78e637cfc421a0b1239874ef51c
   regexp_parser (2.13.4) sha256=1d0547814f57e6f00946957bd0ca201bc42f42cfb08eee89df60998aedcd8a3b
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1
+  simplecov (1.3.2) sha256=2a22ec1759f1b8db60881a2e038758956fc69ef93ed669be0bde0678de6d0e85
   simpleidn (0.3.0) sha256=12ca730bed2f3db04d11e9bfd1bca3e11fb37f55b21eb2e9793fb5814bf54d03
   skyward-api (0.4.2)
   skyward-core (0.4.2)

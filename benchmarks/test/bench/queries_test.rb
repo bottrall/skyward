@@ -88,6 +88,12 @@ describe Bench::Queries do
 
       on_postgresql { assert_equal scenarios.map(&:expected), answers(scenarios) }
     end
+
+    it 'answers no rows when find_by finds none' do
+      find_by = queries.scenarios('x').find { |scenario| scenario.name == 'x.find_by' }
+
+      assert_equal({ rows: 0, first_id: nil }, find_by.answer.call(nil))
+    end
   end
 
   describe '.rows_scenario' do

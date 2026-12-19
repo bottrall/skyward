@@ -4,7 +4,6 @@ require 'bearings/rake'
 require 'bundler'
 require 'fileutils'
 require 'open3'
-require 'rake/testtask'
 require 'rubocop/rake_task'
 require 'tmpdir'
 require_relative 'tooling/lib/rbs_inline_lexer'
@@ -16,6 +15,7 @@ GEMS_IN_DEPENDENCY_ORDER = %w[skyward-core skyward-api skyward-orm skyward].free
 EXAMPLES = %w[examples/todos examples/todos_postgres].freeze
 BENCHMARKS = 'benchmarks'
 BUNDLES = [*GEMS_IN_DEPENDENCY_ORDER, *EXAMPLES, BENCHMARKS].freeze
+TOOLING = 'tooling'
 
 PKG = 'pkg'
 
@@ -70,11 +70,11 @@ def check_database_url(dir)
   "sqlite://#{file}"
 end
 
-bundle_test_tasks = BUNDLES.filter_map do |dir|
+test_tasks = [*BUNDLES, TOOLING].filter_map do |dir|
   files = requested_in(dir)
   next if files == []
 
-  desc "Run #{dir}'s tests in its own bundle"
+  desc "Run #{dir}'s tests"
   task "test:#{dir}" do
     arguments = { 'TEST' => files&.join(','), 'TESTOPTS' => ENV.fetch('TESTOPTS', nil) }
     Bundler.with_unbundled_env do
@@ -85,17 +85,8 @@ bundle_test_tasks = BUNDLES.filter_map do |dir|
   "test:#{dir}"
 end
 
-tooling_tests = requested_in('tooling') || Dir.glob('test/**/*_test.rb', base: 'tooling')
-unless tooling_tests.empty?
-  Rake::TestTask.new('test:tooling') do |t|
-    t.libs = %w[tooling/lib tooling/test]
-    t.test_files = tooling_tests.map { |file| File.expand_path(file, 'tooling') }
-    t.warning = false
-  end
-end
-
 desc "Run every gem's, example's and the benchmarks' tests, each in its own bundle, and the tooling's"
-task test: [*bundle_test_tasks, *('test:tooling' unless tooling_tests.empty?)]
+task test: test_tasks
 
 desc "Run the benchmarks whose names start with one of BENCH_ARGS's, or every one, in their own bundle"
 task :bench do
