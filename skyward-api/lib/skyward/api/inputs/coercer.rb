@@ -11,6 +11,7 @@ module Skyward::API::Inputs::Coercer
   #   type t = ^(untyped raw, String at) -> result
   #   type seen = Hash[[Integer, Integer], result]
   #   type coercer = ^(untyped raw, String at, seen seen) -> result
+  #   type unions = Hash[[Skyward::Core::Types::Union, bool], coercer]
 
   Error = Data.define(
     :at, #: String
@@ -71,7 +72,7 @@ module Skyward::API::Inputs::Coercer
   # @rbs strings: bool
   # @rbs return: t
   def compile(type, strings:)
-    coercer = build(type, strings, false, {})
+    coercer, = build(type, strings, false, {})
     ->(raw, at) { coercer.call(raw, at, {}) }
   end
 
@@ -101,36 +102,81 @@ module Skyward::API::Inputs::Coercer
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: coercer
+  # @rbs unions: unions
+  # @rbs return: [coercer, unions]
   def build(type, strings, member, unions)
     expected = expectation(type) unless member
     limit = member ? 1 : MAX_ERRORS
     case type
-    when Skyward::Core::Types::Scalar then scalar(parser(type.name, strings), expected)
-    when Skyward::Core::Types::Literal then literal(type.value, strings, expected)
-    when Skyward::Core::Types::Enum then enum(type.symbols, expected)
-    when Skyward::Core::Types::Nullable then nullable(build(type.type, strings, member, unions))
-    when Skyward::Core::Types::ArrayOf then array(build(type.type, strings, member, unions), strings, limit, expected)
+    when Skyward::Core::Types::Scalar then [scalar(parser(type.name, strings), expected), unions]
+    when Skyward::Core::Types::Literal then [literal(type.value, strings, expected), unions]
+    when Skyward::Core::Types::Enum then [enum(type.symbols, expected), unions]
+    when Skyward::Core::Types::Nullable then wrap(type.type, strings, member, unions) { |inner| nullable(inner) }
+    when Skyward::Core::Types::ArrayOf
+      wrap(type.type, strings, member, unions) { |item| array(item, strings, limit, expected) }
     when Skyward::Core::Types::HashOf
-      value = AS_PARSED.include?(type.type) ? as_parsed : build(type.type, strings, member, unions)
-      hash_of(value, limit, expected)
-    when Skyward::Core::Types::Record then object(fields(type, strings, member, unions), limit, expected, &:itself)
+      return [hash_of(as_parsed, limit, expected), unions] if AS_PARSED.include?(type.type)
+
+      wrap(type.type, strings, member, unions) { |value| hash_of(value, limit, expected) }
+    when Skyward::Core::Types::Record
+      fields(type, strings, member, unions) { |typed| object(typed, limit, expected, &:itself) }
     when Skyward::Core::Types::Named
       klass = type.klass
-      object(fields(type, strings, member, unions), limit, expected) { |values| klass.new(**values) }
+      fields(type, strings, member, unions) { |typed| object(typed, limit, expected) { |values| klass.new(**values) } }
     when Skyward::Core::Types::Refined then build(type.type, strings, member, unions)
-    else unions[[type, member]] ||= union(type.types.map { |one| build(one, strings, true, unions) }, member, expected)
+    else union_of(type, strings, member, unions, expected)
     end
+  end
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs &: (coercer) -> coercer
+  # @rbs return: [coercer, unions]
+  def wrap(type, strings, member, unions)
+    coercer, built = build(type, strings, member, unions)
+    [yield(coercer), built]
   end
 
   # @rbs type: Skyward::Core::Types::Record | Skyward::Core::Types::Named
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: Array[[Skyward::Core::Types::Field, coercer]]
+  # @rbs unions: unions
+  # @rbs &: (Array[[Skyward::Core::Types::Field, coercer]]) -> coercer
+  # @rbs return: [coercer, unions]
   def fields(type, strings, member, unions)
-    type.fields.map { |field| [field, build(field.type, strings, member, unions)] }
+    coercers, built = build_all(type.fields.map(&:type), strings, member, unions)
+    [yield(type.fields.map.with_index { |field, index| [field, coercers.fetch(index)] }), built]
+  end
+
+  # @rbs type: Skyward::Core::Types::Union
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs expected: String?
+  # @rbs return: [coercer, unions]
+  def union_of(type, strings, member, unions, expected)
+    key = [type, member] #: [Skyward::Core::Types::Union, bool]
+    cached = unions[key]
+    return [cached, unions] if cached
+
+    coercers, built = build_all(type.types, strings, true, unions)
+    coercer = union(coercers, member, expected)
+    [coercer, built.merge(key => coercer)]
+  end
+
+  # @rbs types: Array[Skyward::Core::Types::t]
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs return: [Array[coercer], unions]
+  def build_all(types, strings, member, unions)
+    none = [[], unions] #: [Array[coercer], unions]
+    types.reduce(none) do |(coercers, so_far), type|
+      coercer, built = build(type, strings, member, so_far)
+      [coercers + [coercer], built]
+    end
   end
 
   # @rbs parse: ^(untyped) -> Ok?

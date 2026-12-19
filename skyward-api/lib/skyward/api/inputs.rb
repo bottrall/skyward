@@ -80,7 +80,7 @@ class Skyward::API::Inputs
   # @rbs return: Coercer::result
   def arguments(params, query, body, given)
     coerced = @keywords.filter_map { |keyword, coercer| argument(keyword, coercer, params, query, body) }
-    results = [*coerced, *given.map { |name, value| [name, Coercer::Ok.new(value:)] }]
+    results = coerced + given.map { |name, value| [name, Coercer::Ok.new(value:)] }
     combined = Coercer.combine(results.to_h)
     case combined
     when Coercer::Invalid

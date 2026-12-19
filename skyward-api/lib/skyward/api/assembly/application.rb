@@ -7,8 +7,10 @@ class Skyward::API::Assembly::Application
   # @dynamic endpoints
   attr_reader :endpoints #: Array[Skyward::API::Routing::Router::Endpoint]
 
-  # @rbs (Skyward::API::_RackApp app, endpoints: Array[Skyward::API::Routing::Router::Endpoint],
-  #       openapi: ^() -> Skyward::API::OpenAPI::schema) -> void
+  # @rbs app: Skyward::API::_RackApp
+  # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs openapi: ^() -> Skyward::API::OpenAPI::schema
+  # @rbs return: void
   def initialize(app, endpoints:, openapi:)
     @app = app
     @endpoints = endpoints

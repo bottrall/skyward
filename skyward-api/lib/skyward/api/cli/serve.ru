@@ -13,7 +13,7 @@ run Skyward::API::CLI::Serve.reloader(
   build: ->(config) { Rack::Builder.parse_file(config) },
   clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) },
   apis: -> { ObjectSpace.each_object(Skyward::API.singleton_class).to_a },
-  features: $LOADED_FEATURES,
+  drop_features: ->(&loaded) { $LOADED_FEATURES.reject!(&loaded) },
   loaders: registered_loaders,
   generate:,
   every: lambda do |interval, &tick|
