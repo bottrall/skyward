@@ -17,8 +17,6 @@ module Skyward::ORM::Tables::Sources
     end
   end
 
-  # A type in a hand-written .rbs leaves the reader's line with no type to
-  # point at, so the carets go under the column's name.
   # @rbs klass: Class
   # @rbs column: Symbol
   # @rbs return: Skyward::Core::Diagnostics::Spot?
@@ -33,14 +31,11 @@ module Skyward::ORM::Tables::Sources
       Skyward::Core::Diagnostics::Spots.symbol(path, line, call: :attr_reader, value: column)
   end
 
-  # Only a `class` keyword's line is pointed at, so a class from Class.new
-  # keeps its message even once a constant names it, as its declarations do.
   # @rbs klass: Module
   # @rbs return: Skyward::Core::Diagnostics::Spot?
   def class_name(klass)
     name = klass.name
-    # A class in an anonymous module has a temporary name, which const_source_location refuses.
-    path, line = Object.const_source_location(name) if name && !name.start_with?('#<')
+    path, line = Object.const_source_location(name) if name && !temporary?(name)
     return unless name && path && line && File.file?(path)
 
     text = File.readlines(path).fetch(line - 1, '').chomp
@@ -60,4 +55,10 @@ module Skyward::ORM::Tables::Sources
   # @rbs problems: Array[String]
   # @rbs return: String
   def join(problems) = problems.join(problems.any? { |problem| problem.include?("\n") } ? "\n\n" : "\n")
+
+  private
+
+  # @rbs name: String
+  # @rbs return: bool
+  def temporary?(name) = name.start_with?('#<')
 end

@@ -31,8 +31,6 @@ class Skyward::ORM::Connection::Pool
     end
   end
 
-  # Thread::Queue and Thread::Mutex block only the waiting fiber under a fiber
-  # scheduler, so under Falcon a fiber waiting for a connection lets others run.
   # @rbs return: Skyward::ORM::_Connection
   def checkout
     take(@idle.pop(timeout: 0)) || open || take(@idle.pop(timeout: @timeout)) || raise(
@@ -42,9 +40,6 @@ class Skyward::ORM::Connection::Pool
     )
   end
 
-  # A connection can still come back mid-transaction when an exception also
-  # interrupts its rollback. This runs in #with's ensure, so a rollback or
-  # close that fails raises nothing to replace the block's own exception.
   # @rbs connection: Skyward::ORM::_Connection
   # @rbs return: void
   def checkin(connection)
@@ -88,8 +83,6 @@ class Skyward::ORM::Connection::Pool
     raise
   end
 
-  # The place is taken under the lock but the connection opened outside it, so a
-  # slow connect holds up no other checkout.
   # @rbs return: Skyward::ORM::_Connection?
   def open
     return unless @mutex.synchronize { (@opened += 1) if @opened < @size }

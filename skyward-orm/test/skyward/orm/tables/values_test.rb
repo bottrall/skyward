@@ -204,7 +204,7 @@ describe Skyward::ORM::Tables::Values do
       assert_nil mismatch(column(:bool), true)
     end
 
-    it 'refuses a DateTime for a Date column' do
+    it 'refuses a DateTime for a Date column, since it encodes with its time and never equals a stored date' do
       date_time = DateTime.new(2026, 10, 20)
 
       assert_equal "#{todo}.value is Date, not #{date_time.inspect} (DateTime)", mismatch(column(:date), date_time)
@@ -287,7 +287,7 @@ describe Skyward::ORM::Tables::Values do
         'Infinity' => Float::INFINITY,
         '-Infinity' => -Float::INFINITY
       }.each do |name, refused|
-        it "refuses #{name}, naming the first value JSON doesn't hold and where it is" do
+        it "refuses #{name}, which JSON wouldn't read back as it was written, naming the first and where it is" do
           value = { 'ok' => 1, 'events' => [{ 'at' => 1 }, { 'at' => refused, 'then' => :later }] }
 
           assert_equal "#{json}, not #{refused.inspect} (#{refused.class}) at value[\"events\"][1][\"at\"]",

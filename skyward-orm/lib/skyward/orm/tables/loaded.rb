@@ -3,7 +3,6 @@
 module Skyward::ORM::Tables::Loaded
   extend self
 
-  # A subclass with no table is a shared base class or a row class, not a table.
   # @rbs root: singleton(Skyward::ORM::Record)
   # @rbs return: Array[singleton(Skyward::ORM::Record)]
   def table_classes(root)

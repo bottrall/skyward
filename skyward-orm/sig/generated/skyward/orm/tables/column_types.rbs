@@ -13,15 +13,12 @@ class Skyward::ORM::Tables::ColumnTypes
 
   ELEMENT_TYPES: String
 
-  # The aliases Skyward ORM declares, for its reader to keep as the column type each names.
   REFINEMENTS: Hash[String, Skyward::ORM::Tables::refinement]
 
   # @rbs reader: Skyward::Core::Types::Reader
   # @rbs return: void
   def initialize: (Skyward::Core::Types::Reader reader) -> void
 
-  # A class's types are resolved once for the signatures the reader loaded, so
-  # no query reads RBS.
   # @rbs klass: Class
   # @rbs return: Array[Skyward::ORM::Tables::Column]
   def columns: (Class klass) -> Array[Skyward::ORM::Tables::Column]

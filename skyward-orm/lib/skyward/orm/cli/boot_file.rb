@@ -23,8 +23,6 @@ module Skyward::ORM::CLI::BootFile
     session.database
   end
 
-  # The migration commands are what fixes a schema that doesn't match, so they
-  # boot the app with the check off.
   # @rbs directory: String
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs kernel: singleton(Kernel)

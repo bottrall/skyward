@@ -3,8 +3,6 @@
 module Skyward::ORM::Tables::Validation
   extend self
 
-  # A declaration can come before the attr_reader that defines its column, so
-  # the columns it names are checked once the class has loaded.
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: void
   def validate(klass)
@@ -24,7 +22,6 @@ module Skyward::ORM::Tables::Validation
     problems = unknown.map do |declaration, column|
       message = "#{klass} has no column #{column}, which its #{declaration} names. " \
                 "Add `attr_reader :#{column}`, or fix the name."
-      # A column declared nowhere, as the default primary key is, has no line to point at.
       if klass.declared_at(declaration, column)
         spot = Skyward::ORM::Tables::Sources.declaration(klass, declaration, column)
         suggestion = Skyward::Core::Diagnostics::Suggestion.closest(column.to_s, columns)

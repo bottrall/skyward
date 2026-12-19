@@ -21,8 +21,6 @@ module Skyward::ORM::Tables::Declarations
   # @rbs return: Skyward::ORM::Tables::Schema
   def schema = @schema || EMPTY
 
-  # The schema is compared as a value, so where each name was declared is kept
-  # beside it, by the declaration and the column or table it names.
   # @rbs declaration: Symbol
   # @rbs name: Symbol
   # @rbs return: [String, Integer]?
@@ -39,18 +37,15 @@ module Skyward::ORM::Tables::Declarations
     )
   end
 
-  # Every attr_reader is a column, so each one compiles the row's methods again.
   # @rbs *names: interned
   # @rbs return: Array[Symbol]
   def attr_reader(*names)
-    # Steep doesn't look up super in the Class this module extends.
     readers = super # steep:ignore UnexpectedSuper
     columns = [*schema.columns, *readers]
     repeated = columns.find { |column| columns.count(column) > 1 }
     raise ArgumentError, "#{self} already has a column #{repeated}" if repeated
 
     declare(:attr_reader, readers, columns: columns.freeze)
-    # Ruby warns when a method is redefined, so the old ones are removed first.
     (Skyward::ORM::Tables::Rows::METHODS & [*instance_methods(false), *private_instance_methods(false)])
       .each { |method| remove_method(method) }
     class_eval(Skyward::ORM::Tables::Rows.source(columns), __FILE__, __LINE__)
@@ -120,21 +115,18 @@ module Skyward::ORM::Tables::Declarations
 
   private
 
-  # Only a declaration calls this, so its caller's caller is the class body.
-  # An anonymous class, from Class.new, keeps no location, and eval'd code has
-  # no file to point at.
   # @rbs declaration: Symbol
   # @rbs names: Array[Symbol]
   # @rbs **changes: untyped
   # @rbs return: void
   def declare(declaration, names, **changes)
     @schema = schema.with(**changes)
-    site = caller_locations(2, 1)&.first
-    path = site&.absolute_path
-    return unless name && site && path
+    class_body = caller_locations(2, 1)&.first
+    path = class_body&.absolute_path
+    return unless name && class_body && path
 
     located = names.to_h do |named|
-      [[declaration, named], [path, site.lineno]] #: [[Symbol, Symbol], [String, Integer]]
+      [[declaration, named], [path, class_body.lineno]] #: [[Symbol, Symbol], [String, Integer]]
     end
     @locations = (@locations || {}).merge(located)
   end

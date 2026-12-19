@@ -60,7 +60,7 @@ describe Skyward::ORM::Tables::Sources do
       assert_nil sources.class_name(TablesFixtures::Pair)
     end
 
-    it 'is nil for a class in an anonymous module' do
+    it 'is nil for a class in an anonymous module, whose temporary name const_source_location refuses' do
       namespace = Module.new
       namespace.const_set(:Inner, Class.new)
 
