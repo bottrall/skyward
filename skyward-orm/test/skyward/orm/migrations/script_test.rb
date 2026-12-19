@@ -354,7 +354,6 @@ describe Skyward::ORM::Migrations::Script do
       end
     end
 
-    # What running a migration does on every database, so each runs these.
     running = proc do
       def section(changes, part) = write(changes, adapter).split("-- down\n").fetch(part == :up ? 0 : 1)
 
@@ -370,7 +369,6 @@ describe Skyward::ORM::Migrations::Script do
         )
       end
 
-      # Columns come back in another order once one is dropped and added back.
       def schema
         adapter.tables(connection).map do |table|
           table.with(
@@ -509,7 +507,6 @@ describe Skyward::ORM::Migrations::Script do
       let(:adapter) { postgres }
       let(:connection) { TestDatabase.empty('postgresql').connect }
 
-      # Every statement in one transaction, as `skyward migrate` runs it.
       def migrate(sql)
         connection.execute('BEGIN')
         connection.execute_batch(sql)
@@ -530,9 +527,6 @@ describe Skyward::ORM::Migrations::Script do
       let(:adapter) { sqlite }
       let(:connection) { sqlite.connect(':memory:') }
 
-      # As `skyward migrate` runs a migration on SQLite: with foreign keys off,
-      # since SQLite can't turn them off inside a transaction, and checked before
-      # it commits.
       def migrate(sql)
         connection.execute('PRAGMA foreign_keys = OFF')
         connection.execute('BEGIN')

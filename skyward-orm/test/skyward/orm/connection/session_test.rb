@@ -7,7 +7,6 @@ describe Skyward::ORM::Connection::Session do
   sqlite = Skyward::ORM::Adapters::SQLite
   reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(File.expand_path('missing', __dir__)))
 
-  # Records each call, for a database whose hold or release raises.
   recording = Data.define(:calls, :raises) do
     def hold = record(:hold)
 
@@ -20,12 +19,10 @@ describe Skyward::ORM::Connection::Session do
   end
 
   let(:session) { Skyward::ORM::Connection::Session.new }
-  let(:database) { connected }
-  let(:other) { connected }
+  let(:database) { one_connection_database }
+  let(:other) { one_connection_database }
 
-  # One connection, so a database held twice would wait for a second one, and
-  # its in-memory database keeps what's written while that connection is open.
-  define_method(:connected) do
+  define_method(:one_connection_database) do
     Skyward::ORM::Database.new(
       sqlite,
       Skyward::ORM::Connection::Pool.new(1, -> { sqlite.connect(':memory:') }, timeout: 0.1),
@@ -108,7 +105,7 @@ describe Skyward::ORM::Connection::Session do
     end
 
     it 'nests, making the outer one current again after the inner block' do
-      inner = connected
+      inner = one_connection_database
       seen = session.using(other) { [session.using(inner) { session.database }, session.database] }
 
       assert_equal [inner, other], seen

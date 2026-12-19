@@ -21,7 +21,6 @@ describe Skyward::ORM::Migrations::Summary do
 
   def create(klass) = Skyward::ORM::Migrations::CreateTable.new(klass:, columns: column_types.columns(klass))
 
-  # A summary needs only the class and its edits.
   def alter(klass, edits)
     table = Skyward::ORM::Catalog::Table.new(name: klass.table_name, columns: [], indexes: [], constraints: [])
     Skyward::ORM::Migrations::AlterTable.new(
@@ -36,7 +35,6 @@ describe Skyward::ORM::Migrations::Summary do
 
   def text(changes, adapter = Skyward::ORM::Adapters::SQLite) = Skyward::ORM::Migrations::Summary.text(changes, adapter)
 
-  # The README's examples name the class Todo, and each ends with the line that names the file.
   def example(readme, command) = readme[/^\$ skyward migration #{command}\n(.*?)^Wrote /m, 1]
 
   describe '.text' do

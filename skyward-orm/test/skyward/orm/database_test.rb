@@ -33,7 +33,6 @@ describe Skyward::ORM::Database do
     def encode(value) = @adapter.encode(value)
   end
 
-  # Once closed, each comparison waits, inside the database's lock, until the gate opens.
   gated_adapter = Class.new do
     attr_reader :entered
 
@@ -67,21 +66,18 @@ describe Skyward::ORM::Database do
       raise IOError, "raised at #{sql}"
     end
 
-    # So the pool never rolls back what the database left open: that's the pool's own test's concern.
     def transaction_active? = false
   end
 
   let(:empty) { TestDatabase.empty }
   let(:connection) do
     empty.connect.tap do |connection|
-      # lists.name allows NULL, which TablesFixtures::List#name doesn't.
-      create_lists(connection)
+      create_lists_with_nullable_name(connection)
       connection.execute("INSERT INTO lists (name) VALUES ('Home')")
-      # Todo's own types, so todos matches it.
-      columns = column_types.columns(todo).map do |column|
+      columns_typed_as_todo = column_types.columns(todo).map do |column|
         "#{column.name} #{empty.adapter.sql_type(column)}#{' NOT NULL' unless column.nullable}"
       end
-      connection.execute("CREATE TABLE todos (#{columns.join(', ')}, PRIMARY KEY (id))")
+      connection.execute("CREATE TABLE todos (#{columns_typed_as_todo.join(', ')}, PRIMARY KEY (id))")
     end
   end
   let(:adapter) { empty.adapter }
@@ -101,7 +97,7 @@ describe Skyward::ORM::Database do
   let(:todo) { TablesFixtures::Todo }
   let(:list) { TablesFixtures::List }
 
-  def create_lists(connection)
+  def create_lists_with_nullable_name(connection)
     connection.execute("CREATE TABLE lists (id #{empty.primary_key}, name TEXT CONSTRAINT lists_name_key UNIQUE)")
   end
 
@@ -137,7 +133,7 @@ describe Skyward::ORM::Database do
   end
 
   def shared
-    two_connections.tap { |database| database.connection { |connection| create_lists(connection) } }
+    two_connections.tap { |database| database.connection { |connection| create_lists_with_nullable_name(connection) } }
   end
 
   describe '#connection' do
@@ -271,12 +267,12 @@ describe Skyward::ORM::Database do
       assert_raises_with_message(IOError, 'raised at BEGIN') { pooled(-> { interrupted }).transaction { :begun } }
     end
 
-    it "keeps the enclosing savepoint's writes when a savepoint never reached the database" do
+    it "keeps the enclosing savepoint's writes when a savepoint never reached the database and the level between " \
+       'rolls back' do
       database = pooled(-> { faulty.new(connection:, statement: 'SAVEPOINT skyward_3', reached: false) })
       database.transaction do
         database.transaction do
           insert(database, 'Work')
-          # Rescued two levels up, so the level between rolls back what PostgreSQL's refused rollback aborted.
           database.transaction { database.transaction { :begun } }
         rescue IOError
           nil
@@ -693,8 +689,7 @@ describe Skyward::ORM::Database do
         created_at: Time.utc(2026, 10, 18, 9, 30)
       )
     end
-    # Milk's values as the driver returns them.
-    let(:values) do
+    let(:milk_from_driver) do
       placeholders = Array.new(milk.to_h.size) { |index| adapter.placeholder(index + 1) }
       connection.execute(
         "INSERT INTO todos VALUES (#{placeholders.join(', ')})",
@@ -708,7 +703,7 @@ describe Skyward::ORM::Database do
     end
 
     it "reads each value by its table's column type, into a row" do
-      assert_equal milk, database.decoder(todo, todo, []).call(values)
+      assert_equal milk, database.decoder(todo, todo, []).call(milk_from_driver)
     end
 
     it "builds a table's decoder once" do
@@ -734,14 +729,14 @@ describe Skyward::ORM::Database do
 
     it "reads an expressed member by the row class's own type" do
       assert_equal TablesFixtures::Progress.new(list_id: 1, finished: false),
-                   database.decoder(todo, TablesFixtures::Progress, [:finished]).call(values.values_at(1, 5))
+                   database.decoder(todo, TablesFixtures::Progress, [:finished]).call(milk_from_driver.values_at(1, 5))
     end
 
     it "reads a member the row class doesn't type by its table's column of that name" do
       summary = Data.define(:title, :done)
 
       assert_equal summary.new(title: 'Buy milk', done: false),
-                   database.decoder(todo, summary, []).call(values.values_at(2, 5))
+                   database.decoder(todo, summary, []).call(milk_from_driver.values_at(2, 5))
     end
 
     it "passes through an expressed member the row class doesn't type, even one named like a column" do

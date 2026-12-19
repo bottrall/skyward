@@ -20,7 +20,6 @@ describe Skyward::ORM::Queries::Clauses do
   let(:empty) { TestDatabase.empty }
   let(:adapter) { empty.adapter }
   let(:numbered) { empty.numbered }
-  # Taking an OFFSET with no LIMIT before it, as PostgreSQL does, on every database.
   let(:offset_alone) do
     offsetting = empty.adapter
     Module.new do
@@ -75,7 +74,6 @@ describe Skyward::ORM::Queries::Clauses do
   end
   let(:eggs) { milk.with(id: 2, title: 'Buy eggs', priority: :normal, due_on: Date.new(2026, 10, 20), done: true) }
   let(:home) { list.new(id: 1, name: 'Home') }
-  # Prices whose text sorts 10.5 and 100 before 9.
   let(:products) do
     decimal = adapter.sql_type(TestDatabase.column(:decimal))
     connection.execute(
@@ -935,11 +933,10 @@ describe Skyward::ORM::Queries::Clauses do
     it "selects the README's OpenCount, with an expression AS its member" do
       insert(milk.with(list_id: 1), eggs.with(list_id: 1), milk.with(id: 3, list_id: 2), milk.with(id: 4, list_id: 2))
       counts = query.where(done: false).group(:list_id).into(open_count, open: 'count(*)')
-      # OpenCount is untyped, so each count is as the driver returns it.
-      one, two = connection.execute('SELECT 1, 2').fetch(0)
+      driver_one, driver_two = connection.execute('SELECT 1, 2').fetch(0)
       expected = [
         empty.shown(%(SELECT "list_id", count(*) AS "open" FROM "todos" WHERE "done" = ? GROUP BY "list_id"), [false]),
-        [open_count.new(list_id: 1, open: one), open_count.new(list_id: 2, open: two)]
+        [open_count.new(list_id: 1, open: driver_one), open_count.new(list_id: 2, open: driver_two)]
       ]
 
       assert_equal expected, [counts.to_sql, counts.sort_by(&:list_id)]

@@ -19,8 +19,6 @@ describe Skyward::ORM::Record do
       Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__))
     )
     todo = TablesFixtures::Todo
-    # The SQL beside each violation breaks it the same way, so the database
-    # gives its message.
     violations = {
       unique: [
         Skyward::ORM::Violation.new(kind: :unique, constraint: 'todos_title_key', columns: [:title], message: nil),
@@ -41,16 +39,14 @@ describe Skyward::ORM::Record do
         "INSERT INTO todos (list_id, title) VALUES (1, '')", :todos
       ]
     }
-    # A typed column refuses a nil it can't hold before any SQL runs, so only a
-    # column with no type reaches the database's NOT NULL.
-    draft = Class.new(Skyward::ORM::Record) do
+    untyped_draft = Class.new(Skyward::ORM::Record) do
       table :drafts
       attr_reader :id, :body
     end
     breaking = {
       unique: [todo, { list_id: 1, title: 'Buy milk' }],
       foreign_key: [todo, { list_id: 9, title: 'Buy eggs' }],
-      not_null: [draft, { body: nil }],
+      not_null: [untyped_draft, { body: nil }],
       check: [todo, { list_id: 1, title: '' }]
     }
 

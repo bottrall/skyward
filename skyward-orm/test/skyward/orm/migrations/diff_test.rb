@@ -27,7 +27,6 @@ describe Skyward::ORM::Migrations::Diff do
   let(:asked) { [] }
   let(:yes) { [] }
 
-  # Keeps each question, and says yes to the renames in yes.
   def rename
     lambda do |table, from, to|
       asked.push([table, from, to])
@@ -50,8 +49,6 @@ describe Skyward::ORM::Migrations::Diff do
     )
   end
 
-  # The owners and items tables as a migration creates them for Item, read
-  # back from SQLite, with the items table changed by the block.
   def items(&change)
     connection = Skyward::ORM::Adapters::SQLite.connect(':memory:')
     created = [ChangesFixtures::Owner, ChangesFixtures::Item].map do |klass|
@@ -88,9 +85,6 @@ describe Skyward::ORM::Migrations::Diff do
     items { |had| had.with(indexes: [*had.indexes, *indexes], constraints: [*had.constraints, *constraints]) }
   end
 
-  # The owners and items tables made for Item on the database, with unique
-  # indexes on owners for a foreign key to reference, the table constraints
-  # given in items's CREATE TABLE, and then the SQL run.
   def made(kind, constraints, sql)
     database = TestDatabase.empty(kind)
     adapter = database.adapter
@@ -382,8 +376,6 @@ describe Skyward::ORM::Migrations::Diff do
     end
 
     describe 'for an Array column' do
-      # The shelves table as the adapter reads back what a migration wrote,
-      # but with the floats column's default had.
       def redefaulted(adapter, had)
         columns = column_types.columns(MigrationsFixtures::Shelf).map do |column|
           written = Skyward::ORM::Migrations::Definitions.default(MigrationsFixtures::Shelf, column, adapter)

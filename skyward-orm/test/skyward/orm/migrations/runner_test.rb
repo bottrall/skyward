@@ -27,7 +27,6 @@ describe Skyward::ORM::Migrations::Runner do
     let(:empty) { TestDatabase.empty('postgresql') }
     let(:adapter) { Skyward::ORM::Adapters::PostgreSQL }
 
-    # As another session sees it, which tells an open transaction from none.
     def idle?
       pid = connection.execute('SELECT pg_backend_pid()').dig(0, 0)
       empty.connect.execute('SELECT state FROM pg_stat_activity WHERE pid = $1', [pid]) == [['idle']]
@@ -102,7 +101,6 @@ describe Skyward::ORM::Migrations::Runner do
   end
 
   describe '.run' do
-    # What running migrations does on every database, so each runs these.
     running = proc do
       # Runs create_a for the other migrator, after this one has read
       # schema_migrations: the first lock it takes is for making that table.
@@ -440,9 +438,7 @@ describe Skyward::ORM::Migrations::Runner do
   describe '.rollback' do
     create_d = runner.parse('20261004000000_create_d.sql', "CREATE TABLE d (id INTEGER);\n\n-- down\nDROP TABLE d;\n")
 
-    # What rolling back does on every database, so each runs these.
     rolling_back = proc do
-      # Rolls create_d back for the other migrator, after this one has read the latest version.
       let(:racing) do
         racing_on = adapter
         Module.new do

@@ -16,7 +16,6 @@ describe 'skyward/orm/commands.rb' do
     [output, status.exitstatus]
   end
 
-  # A copy, so the database and migrations it writes go away with it.
   define_method(:app) do |&block|
     Dir.mktmpdir do |directory|
       FileUtils.cp_r("#{fixture}/.", directory)
@@ -80,7 +79,7 @@ describe 'skyward/orm/commands.rb' do
       end
     end
 
-    it 'fails without a backtrace, and exits 1, when a migration fails' do
+    it 'fails without a backtrace, and exits 1, when a migration fails, ending the message with one newline' do
       app do |directory|
         FileUtils.mkdir_p(File.join(directory, 'db/migrate'))
         File.write(File.join(directory, 'db/migrate/20261001000000_broken.sql'), "INSERT INTO nowhere VALUES (1);\n")
@@ -88,7 +87,6 @@ describe 'skyward/orm/commands.rb' do
         message = '20261001000000_broken.sql failed, so it was rolled back and no later migration ran: ' \
                   "#{empty.error("INSERT INTO nowhere VALUES (1);\n")}"
 
-        # abort ends the line, unless the message already does.
         assert_equal ["#{message.chomp}\n", 1], skyward('migrate', chdir: directory)
       end
     end
@@ -146,22 +144,19 @@ describe 'skyward/orm/commands.rb' do
   describe 'scaffold' do
     nothing = ["Every table matches its class. Nothing to write.\n", 0]
 
-    # rbs-inline isn't in this bundle, so the class's signature is written from
-    # its #: comments, as rbs-inline would write it.
-    def signature(source)
+    def signature_as_rbs_inline_writes_it(source)
       uses = source.scan(/^# @rbs (use .*)$/).map { |(use)| "#{use}\n" }
       readers = source.scan(/^  attr_reader :(\w+) +#: (.*)$/).map { |name, type| "  attr_reader #{name}: #{type}\n" }
       [*uses, "class #{source[/^class (\w+)/, 1]} < ::Skyward::ORM::Record\n", *readers, "end\n"].join
     end
 
-    # Todo's class goes, and the scaffolded one takes its place.
     def replace_todo(directory)
       File.delete(File.join(directory, 'app/todo.rb'))
       app_rbs = File.join(directory, 'sig/app.rbs')
       File.write(app_rbs, File.read(app_rbs)[/\Aclass List\b.*?^end\n/m])
       output, status = skyward('scaffold', 'todos', chdir: directory)
       File.write(File.join(directory, 'app/todo.rb'), output)
-      File.write(File.join(directory, 'sig/todo.rbs'), signature(output))
+      File.write(File.join(directory, 'sig/todo.rbs'), signature_as_rbs_inline_writes_it(output))
       status
     end
 

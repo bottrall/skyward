@@ -18,7 +18,6 @@ describe Skyward::ORM::Connection::Pool do
   let(:opened) { [] }
   let(:opener) { -> { connection_class.new(false, [], false).tap { |connection| opened << connection } } }
 
-  # Checking it in leaves a vacancy.
   def lose(connection)
     connection.active = true
     def connection.execute(_sql) = raise(IOError, 'connection lost')
