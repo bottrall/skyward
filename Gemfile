@@ -8,7 +8,7 @@ gem 'skyward-core', path: 'skyward-core'
 gem 'skyward-orm', path: 'skyward-orm'
 
 group :development, :test do
-  gem 'bearings', '~> 0.3', require: false
+  gem 'bearings', '~> 0.5', require: false
   gem 'minitest', '~> 6.0'
   gem 'rake', '~> 13.4'
 
