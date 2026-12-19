@@ -7,7 +7,7 @@ require 'weakref'
 class Skyward::Core::Signatures::Loader
   # @rbs @gems: Array[String]
   # @rbs @key: Hash[String, Hash[String, String]]?
-  # @rbs @builder: WeakRef?
+  # @rbs @builder: _WeakBuilder?
 
   # @rbs return: void
   def initialize
