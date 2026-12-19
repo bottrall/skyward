@@ -6,14 +6,11 @@ gem 'skyward-api', path: '../../skyward-api'
 gem 'skyward-core', path: '../../skyward-core'
 gem 'skyward-orm', path: '../../skyward-orm'
 
-# Skyward ORM requires the driver for the database it connects to.
 gem 'pg', '~> 1.7'
 
-# Falcon serves the app in development (skyward serve) and in production.
 gem 'falcon', '~> 0.57', require: false
 
 group :development, :test do
-  # skyward check runs both.
   gem 'rbs-inline', '~> 0.14', require: false
   gem 'steep', '~> 2.1', require: false
 end

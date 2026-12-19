@@ -6,7 +6,6 @@ gem 'skyward-api', path: '../skyward-api'
 gem 'skyward-core', path: '../skyward-core'
 gem 'skyward-orm', path: '../skyward-orm'
 
-# Skyward ORM requires the driver for each database the benchmarks run on.
 gem 'pg', '~> 1.7'
 gem 'sqlite3', '~> 2.10'
 

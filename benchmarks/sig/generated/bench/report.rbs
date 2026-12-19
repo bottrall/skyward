@@ -1,7 +1,6 @@
 # Generated from lib/bench/report.rb with RBS::Inline
 
 module Bench
-  # skipped holds each group that didn't run, and why.
   class Report < Data
     attr_reader environment(): Hash[Symbol, untyped]
 

@@ -38,7 +38,6 @@ class Bench::TodosAPI < Skyward::API
     @todos[id] || not_found
   end
 
-  # Nothing is kept, so timing millions of posts doesn't grow the store.
   # @rbs body: NewTodo
   # @rbs return: Responses::Created[Todo]
   def create(body:)
