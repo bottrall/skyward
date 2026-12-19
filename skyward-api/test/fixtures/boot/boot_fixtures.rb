@@ -233,16 +233,6 @@ module BootFixtures
     end
   end
 
-  Continued = Class.new(Skyward::API) do
-    get '/:id', to: :show
-
-    # rubocop:disable-next Layout/FirstMethodParameterLineBreak -- an app can still write this layout, and that it gets no hint is tested.
-    def show(todo_id: nil,
-             limit: 10)
-      { todo_id:, limit: }
-    end
-  end
-
   Opened = Class.new(Skyward::API) do
     get '/:id', to: :show
 

@@ -50,7 +50,16 @@ class Skyward::Core::Types::Reader
   # @rbs error: RBS::DefinitionError
   # @rbs return: String
   def definition_failure(error)
-    location = error.location if error.respond_to?(:location) # steep:ignore NoMethod
+    location =
+      case error
+      when RBS::InvalidTypeApplicationError, RBS::RecursiveAncestorError, RBS::NoTypeFoundError,
+           RBS::NoSuperclassFoundError, RBS::NoSelfTypeFoundError, RBS::NoMixinFoundError,
+           RBS::DuplicatedMethodDefinitionError, RBS::DuplicatedInterfaceMethodDefinitionError,
+           RBS::VariableDuplicationError, RBS::UnknownMethodAliasError, RBS::InvalidOverloadMethodError,
+           RBS::InvalidVarianceAnnotationError, RBS::RecursiveAliasDefinitionError, RBS::MixinClassError,
+           RBS::InheritModuleError, RBS::TypeParamDefaultReferenceError
+        error.location
+      end
     case location
     when RBS::Location
       message = error.message.delete_prefix("#{RBS::Location.to_string(location)}: ")
