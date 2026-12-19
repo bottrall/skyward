@@ -1,20 +1,18 @@
 # Generated from lib/skyward/api/responses/redirect.rb with RBS::Inline
 
-class Skyward::API::Responses::Redirect
-  STATUSES: Array[Integer]
+module Skyward::API::Responses
+  class Redirect < Data
+    attr_reader to(): String
 
-  # @dynamic to
-  attr_reader to: String
+    attr_reader status(): Integer
 
-  # @dynamic status
-  attr_reader status: Integer
+    attr_reader headers(): Hash[String, String]
 
-  # @dynamic headers
-  attr_reader headers: Hash[String, String]
+    def self.new: (String to, Integer status, Hash[String, String] headers) -> instance
+                | (to: String, status: Integer, headers: Hash[String, String]) -> instance
 
-  # @rbs to: String
-  # @rbs status: Integer
-  # @rbs headers: Hash[String, String]
-  # @rbs return: void
-  def initialize: (to: String, status: Integer, headers: Hash[String, String]) -> void
+    def self.members: () -> [ :to, :status, :headers ]
+
+    def members: () -> [ :to, :status, :headers ]
+  end
 end

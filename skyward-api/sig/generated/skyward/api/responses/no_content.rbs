@@ -1,10 +1,14 @@
 # Generated from lib/skyward/api/responses/no_content.rb with RBS::Inline
 
-class Skyward::API::Responses::NoContent
-  # @dynamic headers
-  attr_reader headers: Hash[String, String]
+module Skyward::API::Responses
+  class NoContent < Data
+    attr_reader headers(): Hash[String, String]
 
-  # @rbs headers: Hash[String, String]
-  # @rbs return: void
-  def initialize: (headers: Hash[String, String]) -> void
+    def self.new: (Hash[String, String] headers) -> instance
+                | (headers: Hash[String, String]) -> instance
+
+    def self.members: () -> [ :headers ]
+
+    def members: () -> [ :headers ]
+  end
 end
