@@ -2,9 +2,13 @@
 
 require 'test_helper'
 
+module AdaptersFixtures
+  Adapter = Data.define(:driver)
+end
+
 describe Skyward::ORM::Adapters do
   adapters = Skyward::ORM::Adapters
-  adapter = Data.define(:driver).new(driver: 'fakedb')
+  adapter = AdaptersFixtures::Adapter.new(driver: 'fakedb')
   schemes = { 'fake' => adapter, 'other' => adapter }.freeze
   requirer = ->(_feature) {}
 
@@ -65,7 +69,7 @@ describe Skyward::ORM::Adapters do
 
   describe '.decode' do
     it "evaluates the adapter's decoding of the column on the value" do
-      reading = Data.define(:driver) { def decoding(_column, value) = "#{value} * 2" }.new(driver: 'fakedb')
+      reading = Class.new { def decoding(_column, value) = "#{value} * 2" }.new
 
       assert_equal 42, adapters.decode(reading, nil, 21)
     end

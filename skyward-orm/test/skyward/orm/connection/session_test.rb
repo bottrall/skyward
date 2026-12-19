@@ -7,14 +7,21 @@ describe Skyward::ORM::Connection::Session do
   sqlite = Skyward::ORM::Adapters::SQLite
   reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(File.expand_path('missing', __dir__)))
 
-  recording = Data.define(:calls, :raises) do
+  recording = Class.new do
+    attr_reader :calls
+
+    def initialize(raises:)
+      @raises = raises
+      @calls = []
+    end
+
     def hold = record(:hold)
 
     def release = record(:release)
 
     def record(call)
-      calls << call
-      raise IOError, "raised at #{call}" if raises == call
+      @calls << call
+      raise IOError, "raised at #{call}" if @raises == call
     end
   end
 
@@ -181,7 +188,7 @@ describe Skyward::ORM::Connection::Session do
     end
 
     describe 'a database whose hold raises' do
-      let(:failing) { recording.new(calls: [], raises: :hold) }
+      let(:failing) { recording.new(raises: :hold) }
 
       before { session.connect(failing) }
 
@@ -208,7 +215,7 @@ describe Skyward::ORM::Connection::Session do
     end
 
     describe "when one database's release raises" do
-      let(:failing) { recording.new(calls: [], raises: :release) }
+      let(:failing) { recording.new(raises: :release) }
 
       before do
         session.connect(database)

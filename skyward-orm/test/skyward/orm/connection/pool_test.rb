@@ -4,19 +4,28 @@ require 'test_helper'
 
 describe Skyward::ORM::Connection::Pool do
   pool_class = Skyward::ORM::Connection::Pool
-  connection_class = Struct.new(:active, :sent, :closed) do
+  connection_class = Class.new do
+    attr_accessor :active
+    attr_reader :sent, :closed
+
+    def initialize
+      @active = false
+      @sent = []
+      @closed = false
+    end
+
     def transaction_active? = active
 
     def execute(sql)
-      sent << sql
-      self.active = false
+      @sent << sql
+      @active = false
     end
 
-    def close = self.closed = true
+    def close = @closed = true
   end
 
   let(:opened) { [] }
-  let(:opener) { -> { connection_class.new(false, [], false).tap { |connection| opened << connection } } }
+  let(:opener) { -> { connection_class.new.tap { |connection| opened << connection } } }
 
   def lose(connection)
     connection.active = true

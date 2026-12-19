@@ -3,6 +3,11 @@
 require 'test_helper'
 require_relative '../../fixtures/tables/tables_fixtures'
 
+module DatabaseFixtures
+  Done = Data.define(:done)
+  Summary = Data.define(:title, :done)
+end
+
 describe Skyward::ORM::Database do
   signatures = File.expand_path('../../fixtures/tables/sig', __dir__)
   reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures))
@@ -56,13 +61,18 @@ describe Skyward::ORM::Database do
     def sql_type(column) = @adapter.sql_type(column)
   end
 
-  faulty = Data.define(:connection, :statement, :reached) do
-    def initialize(connection:, statement:, reached: true) = super
+  faulty = Class.new do
+    def initialize(connection:, statement:, reached: true)
+      @connection = connection
+      @statement = statement
+      @reached = reached
+      freeze
+    end
 
     def execute(sql, binds = [])
-      return connection.execute(sql, binds) unless sql == statement
+      return @connection.execute(sql, binds) unless sql == @statement
 
-      connection.execute(sql, binds) if reached
+      @connection.execute(sql, binds) if @reached
       raise IOError, "raised at #{sql}"
     end
 
@@ -728,7 +738,7 @@ describe Skyward::ORM::Database do
     end
 
     it 'builds one for each set of expressed members' do
-      summary = Data.define(:done)
+      summary = DatabaseFixtures::Done
 
       refute_same database.decoder(todo, summary, []), database.decoder(todo, summary, [:done])
     end
@@ -744,14 +754,14 @@ describe Skyward::ORM::Database do
     end
 
     it "reads a member the row class doesn't type by its table's column of that name" do
-      summary = Data.define(:title, :done)
+      summary = DatabaseFixtures::Summary
 
       assert_equal summary.new(title: 'Buy milk', done: false),
                    database.decoder(todo, summary, []).call(milk_from_driver.values_at(2, 5))
     end
 
     it "passes through an expressed member the row class doesn't type, even one named like a column" do
-      summary = Data.define(:done)
+      summary = DatabaseFixtures::Done
 
       assert_equal summary.new(done: 3), database.decoder(todo, summary, [:done]).call([3])
     end

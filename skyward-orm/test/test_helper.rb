@@ -10,8 +10,17 @@ require_relative 'assertions'
 module TestDatabase
   extend self
 
-  Empty = Data.define(:url, :adapter, :location) do
-    def connect = adapter.connect(location)
+  class Empty
+    attr_reader :url, :adapter
+
+    def initialize(url:, adapter:, location:)
+      @url = url
+      @adapter = adapter
+      @location = location
+      freeze
+    end
+
+    def connect = adapter.connect(@location)
 
     def primary_key
       [adapter.sql_type(TestDatabase.column(:integer)), adapter.identity, 'PRIMARY KEY'].compact.join(' ')
@@ -47,38 +56,50 @@ module TestDatabase
     end
   end
 
-  Recording = Data.define(:connection, :sent) do
+  class Recording
+    def initialize(connection:, sent:)
+      @connection = connection
+      @sent = sent
+      freeze
+    end
+
     def execute(sql, binds = [], prepare: false)
-      sent << [sql, binds]
-      connection.execute(sql, binds, prepare:)
+      @sent << [sql, binds]
+      @connection.execute(sql, binds, prepare:)
     end
 
     def execute2(sql, *binds, prepare: false)
-      sent << [sql, binds]
-      connection.execute2(sql, *binds, prepare:)
+      @sent << [sql, binds]
+      @connection.execute2(sql, *binds, prepare:)
     end
 
-    def changes = connection.changes
+    def changes = @connection.changes
 
-    def transaction_active? = connection.transaction_active?
+    def transaction_active? = @connection.transaction_active?
   end
 
-  Preparing = Data.define(:connection, :prepared) do
+  class Preparing
+    def initialize(connection:, prepared:)
+      @connection = connection
+      @prepared = prepared
+      freeze
+    end
+
     def execute(sql, binds = [], prepare: false)
-      prepared << [sql, prepare]
-      connection.execute(sql, binds, prepare:)
+      @prepared << [sql, prepare]
+      @connection.execute(sql, binds, prepare:)
     end
 
     def execute2(sql, *binds, prepare: false)
-      prepared << [sql, prepare]
-      connection.execute2(sql, *binds, prepare:)
+      @prepared << [sql, prepare]
+      @connection.execute2(sql, *binds, prepare:)
     end
 
-    def execute_batch(sql) = connection.execute_batch(sql)
+    def execute_batch(sql) = @connection.execute_batch(sql)
 
-    def changes = connection.changes
+    def changes = @connection.changes
 
-    def transaction_active? = connection.transaction_active?
+    def transaction_active? = @connection.transaction_active?
   end
 
   DIRECTORY = Dir.mktmpdir('skyward-orm-test')
