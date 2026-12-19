@@ -23,9 +23,19 @@ class Skyward::API
 end
 
 module Skyward
-  # @rbs (?signatures: String, ?strict: bool, ?docs: bool, ?title: String, ?version: String, ?description: String?,
-  #   ?schema_names: Hash[Class, String], ?scalar_url: String, ?logger: API::_Logger?, ?on_error: API::_OnError?,
-  #   ?max_body_size: Integer) { (API::Assembly::Builder) -> void } -> API::Assembly::Application
+  # @rbs signatures: String
+  # @rbs strict: bool
+  # @rbs docs: bool
+  # @rbs title: String
+  # @rbs version: String
+  # @rbs description: String?
+  # @rbs schema_names: Hash[Class, String]
+  # @rbs scalar_url: String
+  # @rbs logger: API::_Logger?
+  # @rbs on_error: API::_OnError?
+  # @rbs max_body_size: Integer
+  # @rbs &: (API::Assembly::Builder) -> void
+  # @rbs return: API::Assembly::Application
   def self.app(
     signatures: 'sig',
     strict: false,
@@ -50,7 +60,7 @@ module Skyward
       providers: builder.providers,
       reader: Core::Types::Reader.new(Core::Signatures.load(signatures)),
       max_body_size:,
-      strict: strict || ENV.fetch('SKYWARD_STRICT', nil) == '1'
+      strict:
     )
     static = API::Assembly::Static.new(builder.statics)
     openapi = -> { API::OpenAPI.document(endpoints, title:, version:, description:, schema_names:) }
@@ -69,20 +79,9 @@ module Skyward
     app = API::Middleware::Rescue.new(
       API::Assembly::Dispatcher.new(API::Routing::Router.new(endpoints), static, builder.middleware, documents),
       logger:,
-      on_error:,
-      development: ENV.fetch('RACK_ENV') { ENV.fetch('APP_ENV', nil) } == 'development'
+      on_error:
     )
-    logged =
-      if logger
-        API::Middleware::RequestLog.new(
-          app,
-          logger:,
-          now: -> { Time.now },
-          clock_ms: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :float_millisecond) }
-        )
-      else
-        app
-      end
+    logged = logger ? API::Middleware::RequestLog.new(app, logger:) : app
     API::Assembly::Application.new(
       API::Middleware::RequestId.new(logged, generate: -> { SecureRandom.uuid }),
       endpoints:,
@@ -110,7 +109,7 @@ module Skyward
   # @rbs headers: Hash[String, String]
   # @rbs return: API::Responses::Redirect
   def self.redirect(to, status: 303, headers: {})
-    statuses = API::Responses::Redirect::STATUSES
+    statuses = [301, 302, 303, 307, 308]
     unless statuses.include?(status)
       raise ArgumentError, "A redirect's status must be one of #{statuses.join(', ')}, not #{status}"
     end

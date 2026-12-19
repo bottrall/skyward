@@ -201,7 +201,8 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: untyped
   def decode(column, value) = Skyward::ORM::Adapters.decode(self, column, value)
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables(connection)
     index_rows = connection.execute(INDEXES).group_by(&:first)
     connection.execute(COLUMNS).group_by(&:first).map do |name, rows|
@@ -228,7 +229,8 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def begin_migration = 'PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE'
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[String]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[String]
   def foreign_key_violations(connection)
     connection.execute('PRAGMA foreign_key_check').map do |table, rowid, parent, key|
       "#{table} row #{rowid} refers to a missing #{parent} row (foreign key #{key})"
@@ -331,7 +333,7 @@ module Skyward::ORM::Adapters::SQLite
     table, columns = failed_columns(message)
     written = tables.select { |candidate| candidate.name == table }
     constraints = written.flat_map(&:constraints).select { |constraint| UNIQUE_KINDS.include?(constraint.kind) }
-    keys = [*constraints, *written.flat_map(&:indexes).select(&:unique)]
+    keys = constraints + written.flat_map(&:indexes).select(&:unique)
     key = keys.find { |candidate| candidate.columns.sort == columns.sort }
     Skyward::ORM::Violation.new(kind: :unique, constraint: key&.name, columns:, message:)
   end

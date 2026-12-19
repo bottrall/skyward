@@ -114,7 +114,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs **conditions: untyped
   # @rbs return: self
   def where(sql = nil, *values, **conditions)
-    with(scope: :narrowed, conditions: [*@conditions, *build(sql, values, conditions)])
+    with(scope: :narrowed, conditions: @conditions + build(sql, values, conditions))
   end
 
   # @rbs sql: String?
@@ -143,18 +143,19 @@ module Skyward::ORM::Queries::Clauses
   # @rbs **directions: direction
   # @rbs return: self
   def order(*columns, **directions)
-    Skyward::ORM::Statements.require_columns(@table, [*columns, *directions.keys])
+    Skyward::ORM::Statements.require_columns(@table, columns + directions.keys)
     column, direction = directions.find { |_, candidate| !DIRECTIONS.include?(candidate) }
     raise ArgumentError, "#{@table} can't order #{column} by #{direction.inspect}, only :asc or :desc" if column
 
-    with(orders: [*@orders, *columns.map { |name| [name, :asc] }, *directions.to_a])
+    ascending = columns.map { |name| [name, :asc] } #: Array[[Symbol, direction]]
+    with(orders: @orders + ascending + directions.to_a)
   end
 
   # @rbs *columns: Symbol
   # @rbs return: self
   def group(*columns)
     Skyward::ORM::Statements.require_columns(@table, columns)
-    with(groups: [*@groups, *columns])
+    with(groups: @groups + columns)
   end
 
   # @rbs count: Integer
@@ -175,9 +176,9 @@ module Skyward::ORM::Queries::Clauses
     with(
       joins: merged_joins(joins),
       scope: merged_scope(scope),
-      conditions: [*@conditions, *conditions],
-      orders: [*@orders, *orders],
-      groups: [*@groups, *groups],
+      conditions: @conditions + conditions,
+      orders: @orders + orders,
+      groups: @groups + groups,
       limit: limit || @limit,
       offset: offset || @offset
     )
@@ -190,8 +191,7 @@ module Skyward::ORM::Queries::Clauses
     with(query: Skyward::ORM::Projection, row: klass, expressions:)
   end
 
-  # @rbs () -> R?
-  #    | (Integer count) -> Array[R]
+  # @rbs override
   def first(count = nil)
     return super if count
 
@@ -202,7 +202,9 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: R?
   def find_by(**conditions) = where(**conditions).first
 
-  # @rbs (*untyped args) ?{ (R) -> boolish } -> Integer
+  # @rbs *args: untyped
+  # @rbs &block: ? (R) -> boolish
+  # @rbs return: Integer
   def count(*args, &block)
     return super if block || !args.empty?
 
@@ -310,7 +312,7 @@ module Skyward::ORM::Queries::Clauses
             "since #{conflict.table.table_name} is already in the query"
     end
 
-    [*@joins, *added]
+    @joins + added
   end
 
   # @rbs scope: scope
@@ -427,7 +429,7 @@ module Skyward::ORM::Queries::Clauses
     joins = @joins.map { |join| [join.keyword, join.table, join.on.to_a] }
     key = [kind, @table, joins, orders, @groups, limit.nil?, @offset.nil?, shapes]
     sql = database.cached_sql(key) { yield from(database, shapes, orders, limit) }
-    [sql, [*binds, *[limit, @offset].compact]]
+    [sql, binds + [limit, @offset].compact]
   end
 
   # @rbs database: Skyward::ORM::Database
@@ -462,7 +464,7 @@ module Skyward::ORM::Queries::Clauses
     when Disjunction
       left, left_binds = shaped(adapter, columns, condition.left)
       right, right_binds = shaped(adapter, columns, condition.right)
-      [Disjunction.new(left:, right:), [*left_binds, *right_binds]]
+      [Disjunction.new(left:, right:), left_binds + right_binds]
     end
   end
 
@@ -589,8 +591,9 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: [String, Integer]
   def negation(database, shapes, position)
     sql, count = conjunction(database, shapes, position)
-    nullable = database.column_types.columns(@table).select { |column| column.nullable || column.type == :untyped }
-                       .map(&:name)
+    nullable = database.column_types.columns(@table).filter_map do |column|
+      column.name if column.nullable || column.type == :untyped
+    end
     unknowable = shapes.filter_map do |shape|
       next unless shape.is_a?(Comparison) && nullable.include?(shape.column)
 
@@ -668,7 +671,7 @@ module Skyward::ORM::Queries::Clauses
     columns = values.keys
     set = Skyward::ORM::Statements.binds(database.adapter, column_types, @table, values)
     changing(:update, columns, set, returned_row) do
-      assignments = columns.each.with_index(1).map do |column, position|
+      assignments = columns.map.with_index(1) do |column, position|
         "#{Skyward::ORM::Statements.quote(column)} = #{database.adapter.placeholder(position)}"
       end
       "UPDATE #{Skyward::ORM::Statements.quote(@table.table_name)} SET #{assignments.join(', ')}"
@@ -695,7 +698,7 @@ module Skyward::ORM::Queries::Clauses
       where, = filter(database, shapes, set.size + 1)
       [yield, where, (Skyward::ORM::Statements.returning(returned_row) if returned_row)].compact.join(' ')
     end
-    [sql, [*set, *binds]]
+    [sql, set + binds]
   end
 
   # @rbs [T] (T | Skyward::ORM::Violation written) -> T

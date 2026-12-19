@@ -40,7 +40,7 @@ describe Skyward::API::CLI::AppFile do
     end
     let(:out) { StringIO.new }
 
-    def run_in(directory, &output) = Skyward::API::CLI::AppFile.run(directory, out:, kernel:, generate:, &output)
+    def run_in(directory, &output) = Skyward::API::CLI::AppFile.run(directory, output: out, kernel:, generate:, &output)
 
     it "fails with what's wrong when app.rb has no App to load" do
       directory(nil) do |path|

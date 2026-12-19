@@ -125,7 +125,7 @@ module Skyward::API::Serializer::Writers
     checked(
       "Array[#{item.name}]",
       ->(value) { value.is_a?(Array) },
-      ->(value, at) { items(value.each_with_index.map { |entry, index| item.write.call(entry, "#{at}[#{index}]") }) }
+      ->(value, at) { items(value.map.with_index { |entry, index| item.write.call(entry, "#{at}[#{index}]") }) }
     )
   end
 
@@ -202,7 +202,7 @@ module Skyward::API::Serializer::Writers
     when Time then time(value)
     when BigDecimal then value.finite? ? decimal(value) : misfit('BigDecimal', value, at)
     when Hash then object(value.map { |key, item| [key, untyped(item, "#{at}.#{key}")] })
-    when Array then items(value.each_with_index.map { |item, index| untyped(item, "#{at}[#{index}]") })
+    when Array then items(value.map.with_index { |item, index| untyped(item, "#{at}[#{index}]") })
     else value.respond_to?(:to_h) ? untyped(value.to_h, at) : misfit('something with to_h', value, at)
     end
   end

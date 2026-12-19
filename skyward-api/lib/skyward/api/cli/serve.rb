@@ -47,16 +47,16 @@ module Skyward::API::CLI::Serve
   # @rbs build: ^(String config) -> Skyward::API::_RackApp
   # @rbs clock: ^() -> Float
   # @rbs apis: ^() -> Array[singleton(Skyward::API)]
-  # @rbs features: Array[String]
+  # @rbs drop_features: ^() { (String feature) -> bool } -> void
   # @rbs loaders: ^() -> Array[Zeitwerk::Loader]
   # @rbs generate: (^() -> String?)?
   # @rbs every: ^(Float interval) { () -> void } -> void
   # @rbs return: Reloader
-  def reloader(directory, build:, clock:, apis:, features:, loaders:, generate:, every:)
+  def reloader(directory, build:, clock:, apis:, drop_features:, loaders:, generate:, every:)
     reloader = Reloader.new(
       watch: -> { watch(directory) },
       load: lambda do
-        unload(directory, apis: apis.call, features:, loaders: loaders.call)
+        unload(directory, apis: apis.call, drop_features:, loaders: loaders.call)
         build.call(File.join(directory, CONFIG))
       end,
       generate: generate || -> {},
@@ -76,10 +76,10 @@ module Skyward::API::CLI::Serve
 
   # @rbs directory: String
   # @rbs apis: Array[singleton(Skyward::API)]
-  # @rbs features: Array[String]
+  # @rbs drop_features: ^() { (String feature) -> bool } -> void
   # @rbs loaders: Array[Zeitwerk::Loader]
   # @rbs return: void
-  def unload(directory, apis:, features:, loaders:)
+  def unload(directory, apis:, drop_features:, loaders:)
     app_loaders, other_loaders = loaders.partition do |loader|
       dirs = loader.dirs
       dirs.any? && dirs.all? { |dir| reloaded?(directory, dir) }
@@ -92,7 +92,7 @@ module Skyward::API::CLI::Serve
     end
 
     apis.select { |api| reloaded_api?(directory, api) }.each(&:clear_declarations)
-    features.reject! { |feature| reloaded?(directory, feature) }
+    drop_features.call { |feature| reloaded?(directory, feature) }
     app_loaders.each do |loader|
       loader.setup
       loader.unload

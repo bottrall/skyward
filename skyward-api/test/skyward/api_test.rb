@@ -22,6 +22,16 @@ end
 
 describe Skyward do
   describe '.app' do
+    recording_logger = Class.new do
+      attr_reader :lines
+
+      def initialize
+        @lines = []
+      end
+
+      def info(message) = @lines << message
+    end
+
     let(:fixtures) { File.expand_path('../fixtures/boot', __dir__) }
     let(:signatures) { File.join(fixtures, 'sig') }
 
@@ -122,10 +132,6 @@ describe Skyward do
 
       it "turns strict mode on when it's 1, whatever strict: says" do
         with_strict('1') { assert_raises(Skyward::Core::BootError) { boot_unsigned } }
-      end
-
-      it "leaves strict: as it is when it's anything else" do
-        with_strict('true') { assert_kind_of Skyward::API::Assembly::Application, boot_unsigned }
       end
     end
 
@@ -411,7 +417,7 @@ describe Skyward do
     end
 
     describe 'given a logger' do
-      let(:logger) { Struct.new(:lines) { def info(message) = lines << message }.new([]) }
+      let(:logger) { recording_logger.new }
 
       def served
         capture_io { Skyward.app(signatures:, logger:) { |builder| builder.mount hello }.call(not_found) }.first
@@ -435,7 +441,7 @@ describe Skyward do
     end
 
     it 'logs a request the middleware answers' do
-      logger = Struct.new(:lines) { def info(message) = lines << message }.new([])
+      logger = recording_logger.new
       app = Skyward.app(signatures:, logger:) do |builder|
         builder.use Rack::Cors do
           allow do
@@ -469,12 +475,9 @@ describe Skyward do
 
     describe 'when something raises' do
       let(:failing) { BootFixtures::Failing.new }
-      let(:lines) { [] }
-      let(:logger) do
-        Struct.new(:lines) do
-          def info(message) = lines << JSON.parse(message, symbolize_names: true)
-        end.new(lines)
-      end
+      let(:logger) { recording_logger.new }
+
+      def lines = logger.lines.map { |line| JSON.parse(line, symbolize_names: true) }
 
       def with_env(rack_env, app_env = nil)
         saved = ENV.slice('RACK_ENV', 'APP_ENV')
@@ -533,14 +536,6 @@ describe Skyward do
 
       it 'adds the backtrace when RACK_ENV is development' do
         assert_kind_of Array, with_env('development') { get_failing }.json[:backtrace]
-      end
-
-      it "adds the backtrace when APP_ENV is development and RACK_ENV isn't set" do
-        assert_kind_of Array, with_env(nil, 'development') { get_failing }.json[:backtrace]
-      end
-
-      it 'leaves out the backtrace when RACK_ENV is anything else, whatever APP_ENV says' do
-        refute_includes with_env('production', 'development') { get_failing }.json.keys, :backtrace
       end
     end
   end

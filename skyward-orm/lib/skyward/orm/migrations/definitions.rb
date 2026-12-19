@@ -27,7 +27,7 @@ module Skyward::ORM::Migrations::Definitions
         *references.map { |reference| reference(table, reference) }
       ].compact
     end
-    [*on_columns, *schema.uniques.reject(&:one?).map { |columns| unique(table, columns) }]
+    on_columns + schema.uniques.reject(&:one?).map { |columns| unique(table, columns) }
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -116,9 +116,9 @@ module Skyward::ORM::Migrations::Definitions
   def checks(table, column, checks)
     name = column.name
     symbols = column.symbols.map { |symbol| literal(symbol.name) }.join(', ')
-    type_rule = ("#{name} IN (#{symbols})" if column.type == :enum)
-    declared_rules = checks.select { |check| check.column == name }.map { |check| rule(name, check.rule) }
-    [*type_rule, *declared_rules].each_with_index.map do |rule, index|
+    type_rules = column.type == :enum ? ["#{name} IN (#{symbols})"] : [] #: Array[String]
+    declared_rules = checks.filter_map { |check| rule(name, check.rule) if check.column == name }
+    (type_rules + declared_rules).map.with_index do |rule, index|
       constraint("#{table}_#{name}_check#{index unless index.zero?}", :check, [name], "CHECK (#{rule})")
     end
   end

@@ -8,8 +8,11 @@ module Skyward::ORM::Database::SchemaCheck
 
   MIGRATE = "Run `skyward migrate`, or `skyward migration` if you haven't generated one." #: String
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter) -> String?
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String?
   def mismatch(klass, columns, tables, adapter)
     name = klass.table_name
     table = tables.find { |candidate| candidate.name == name }
@@ -25,8 +28,12 @@ module Skyward::ORM::Database::SchemaCheck
 
   private
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Catalog::Table table,
-  #   Skyward::ORM::Tables::Column column, Array[Symbol] undeclared, Skyward::ORM::_Adapter adapter) -> Array[problem]
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs undeclared: Array[Symbol]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: Array[problem]
   def column_problems(klass, table, column, undeclared, adapter)
     name = column.name
     found = table.columns.find { |candidate| candidate.name == name }

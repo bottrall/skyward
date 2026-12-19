@@ -41,12 +41,12 @@ module Skyward::ORM::Tables::Declarations
   # @rbs return: Array[Symbol]
   def attr_reader(*names)
     readers = super # steep:ignore UnexpectedSuper
-    columns = [*schema.columns, *readers]
+    columns = schema.columns + readers
     repeated = columns.find { |column| columns.count(column) > 1 }
     raise ArgumentError, "#{self} already has a column #{repeated}" if repeated
 
     declare(:attr_reader, readers, columns: columns.freeze)
-    (Skyward::ORM::Tables::Rows::METHODS & [*instance_methods(false), *private_instance_methods(false)])
+    (Skyward::ORM::Tables::Rows::METHODS & (instance_methods(false) + private_instance_methods(false)))
       .each { |method| remove_method(method) }
     class_eval(Skyward::ORM::Tables::Rows.source(columns), __FILE__, __LINE__)
     readers

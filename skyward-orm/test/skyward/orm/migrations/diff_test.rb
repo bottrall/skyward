@@ -82,7 +82,7 @@ describe Skyward::ORM::Migrations::Diff do
   end
 
   def items_with(indexes: [], constraints: [])
-    items { |had| had.with(indexes: [*had.indexes, *indexes], constraints: [*had.constraints, *constraints]) }
+    items { |had| had.with(indexes: had.indexes + indexes, constraints: had.constraints + constraints) }
   end
 
   def made(kind, items_constraints, sql)

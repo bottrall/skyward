@@ -39,8 +39,11 @@ module Skyward::ORM::CLI::Scaffold::Source
     :round_trips #: bool
   )
 
-  # @rbs (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables,
-  #   Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes) -> String
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: String
   def text(table, tables, adapter, classes)
     checks = table.constraints.select { |constraint| constraint.kind == :check }
     unions = table.columns.to_h { |column| [column.name, symbol_union(column, checks, adapter)] }.compact
@@ -72,10 +75,13 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   private
 
-  # @rbs (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables,
-  #   Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes,
-  #   Array[Skyward::ORM::Catalog::Constraint] checks, Hash[Symbol, Skyward::ORM::Tables::column_type?] types)
-  #   -> Array[String]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs types: Hash[Symbol, Skyward::ORM::Tables::column_type?]
+  # @rbs return: Array[String]
   def declarations(table, tables, adapter, classes, checks, types)
     key = primary_key(table).fetch(0)
     references, unreferenced = table.constraints.select { |constraint| constraint.kind == :foreign_key }
@@ -87,7 +93,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     declared, unread = defaults.partition(&:ruby)
     rewritten = declared.reject(&:round_trips).map { |default| default.column.name }
     assignments = declared.map { |default| "#{default.column.name}: #{default.ruby}" }
-    undeclared = [*unread.map(&:column), *unreferenced, *unchecked, *unindexed].map do |undeclarable|
+    undeclared = (unread.map(&:column) + unreferenced + unchecked + unindexed).map do |undeclarable|
       comment(definition(undeclarable), '  #   ')
     end
     [
@@ -97,7 +103,7 @@ module Skyward::ORM::CLI::Scaffold::Source
       *references.flat_map { |reference| reference(table.name, reference, classes) },
       (comment("#{REWRITTEN}#{rewritten.join(', ')}") unless rewritten.empty?),
       ("  default #{assignments.join(', ')}\n" unless declared.empty?),
-      *table.constraints.select { |constraint| constraint.kind == :unique }.map { |unique| columns('unique', unique) },
+      *table.constraints.filter_map { |constraint| columns('unique', constraint) if constraint.kind == :unique },
       *unique_indexes.flat_map do |index|
         [
           comment(
@@ -142,8 +148,10 @@ module Skyward::ORM::CLI::Scaffold::Source
     end
   end
 
-  # @rbs (Skyward::ORM::Catalog::Column column, Array[Skyward::ORM::Catalog::Constraint] checks,
-  #   Skyward::ORM::_Adapter adapter) -> [Skyward::ORM::Catalog::Constraint, Array[Symbol]]?
+  # @rbs column: Skyward::ORM::Catalog::Column
+  # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [Skyward::ORM::Catalog::Constraint, Array[Symbol]]?
   def symbol_union(column, checks, adapter)
     return unless adapter.column_type(column.type) == :string && adapter.compatible?(ENUM, column.type)
 
@@ -159,8 +167,10 @@ module Skyward::ORM::CLI::Scaffold::Source
     [found, symbols]
   end
 
-  # @rbs (Skyward::ORM::Catalog::Column column, Skyward::ORM::Tables::column_type? type,
-  #   Skyward::ORM::_Adapter adapter) -> Default?
+  # @rbs column: Skyward::ORM::Catalog::Column
+  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: Default?
   def default(column, type, adapter)
     sql = column.default
     return if sql.nil? || sql == Skyward::ORM::Migrations::Diff::NULL
