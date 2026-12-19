@@ -68,14 +68,9 @@ module Skyward::ORM::Functions
   # @rbs directory: String
   # @rbs return: Array[String]
   def migrate(directory)
+    runner = Skyward::ORM::Migrations::Runner
     database = Skyward::ORM::Connection::SESSION.database
-    migrated = database.migrate(Skyward::ORM::Migrations::Runner.read(directory))
-    case migrated
-    when Array
-      database.check(Skyward::ORM::Tables::Loaded.table_classes(Skyward::ORM::Record))
-      migrated
-    else raise Skyward::ORM::MigrationError, Skyward::ORM::Migrations::Runner.message(migrated)
-    end
+    runner.migrate(database, runner.read(directory), Skyward::ORM::Tables::Loaded.table_classes(Skyward::ORM::Record))
   end
 
   # @rbs expression: String

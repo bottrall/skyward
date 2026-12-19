@@ -68,6 +68,12 @@ describe Skyward::ORM::Functions do
       assert_equal ["Note doesn't match the notes table\n", 0], run_without_other_tests_table_classes(script)
     end
 
+    it "refuses with check: true when this process's loaded table classes don't match the database" do
+      assert_raises(Skyward::Core::BootError) do
+        Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: true, default: false)
+      end
+    end
+
     it "connects with the check off inside the session's without_check" do
       database = Skyward::ORM::Connection::SESSION.without_check do
         Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'))
@@ -460,18 +466,11 @@ describe Skyward::ORM::Functions do
       end
     end
 
-    it "raises what went wrong when it can't migrate" do
+    it "checks this process's loaded table classes once it has migrated" do
       Dir.mktmpdir do |directory|
-        File.write(File.join(directory, '20261001000000_broken.sql'), "INSERT INTO nowhere VALUES (1);\n")
         Skyward.connect(empty.url, signatures: File.expand_path('missing', __dir__), check: false)
-        expected = Skyward::ORM::Migrations::Runner.message(
-          Skyward::ORM::Migrations::Runner::Failed.new(
-            file: '20261001000000_broken.sql',
-            message: empty.error("INSERT INTO nowhere VALUES (1);\n")
-          )
-        )
 
-        assert_raises_with_message(Skyward::ORM::MigrationError, expected) { Skyward.migrate(directory) }
+        assert_raises(Skyward::Core::BootError) { Skyward.migrate(directory) }
       end
     end
   end

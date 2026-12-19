@@ -85,7 +85,9 @@ class Skyward::ORM::Adapters::PostgreSQL::Connection
   # @rbs error: PG::Error
   # @rbs return: bool
   def stale?(error)
-    error.is_a?(PG::InvalidSqlStatementName) ||
-      error.result&.error_field(PG::PG_DIAG_SOURCE_FUNCTION) == RESULT_CHANGED_SOURCE_FUNCTION
+    return true if error.is_a?(PG::InvalidSqlStatementName)
+
+    result = error.result #: PG::Result
+    result.error_field(PG::PG_DIAG_SOURCE_FUNCTION) == RESULT_CHANGED_SOURCE_FUNCTION
   end
 end

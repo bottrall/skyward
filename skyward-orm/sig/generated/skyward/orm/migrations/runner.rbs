@@ -34,6 +34,12 @@ module Skyward::ORM::Migrations::Runner
   # @rbs return: rolled_back
   def rollback: (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Array[Migration] migrations) -> rolled_back
 
+  # @rbs database: Skyward::ORM::Database
+  # @rbs migrations: Array[Migration]
+  # @rbs tables: Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: Array[String]
+  def migrate: (Skyward::ORM::Database database, Array[Migration] migrations, Array[singleton(Skyward::ORM::Record)] tables) -> Array[String]
+
   # @rbs failure: Edited | Locked | Failed
   # @rbs return: String
   def message: (Edited | Locked | Failed failure) -> String

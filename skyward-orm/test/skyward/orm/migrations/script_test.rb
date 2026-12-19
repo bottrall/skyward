@@ -687,6 +687,27 @@ describe Skyward::ORM::Migrations::Script do
         SQL
       end
 
+      it 'rebuilds a table to rename a column and make it nullable, copying it across with nothing to backfill' do
+        migrate(section(diff([changed::Owner, changed::Required]), :up))
+
+        assert_equal <<~SQL, section(diff([changed::Owner, changed::Renamed]), :up)
+          CREATE TABLE items_new (
+            id        INTEGER CONSTRAINT items_pkey PRIMARY KEY,
+            owner_id  INTEGER NOT NULL CONSTRAINT items_owner_id_fkey REFERENCES owners ON DELETE CASCADE,
+            title     TEXT    NOT NULL CONSTRAINT items_title_check CHECK (length(title) BETWEEN 1 AND 100),
+            code      TEXT    NOT NULL CONSTRAINT items_code_key UNIQUE,
+            status    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT items_status_check CHECK (status IN ('open', 'closed')),
+            remark    TEXT,
+            rank      INTEGER
+          );
+          INSERT INTO items_new (id, owner_id, title, code, status, remark, rank) SELECT id, owner_id, title, code, status, note, rank FROM items;
+          DROP TABLE items;
+          ALTER TABLE items_new RENAME TO items;
+          CREATE INDEX items_owner_id_index ON items (owner_id);
+
+        SQL
+      end
+
       it "rebuilds to add a unique column, or one whose default is an expression, which ALTER TABLE can't" do
         items
         rebuilt = [changed::Added, changed::Serialed, changed::Stamped].map do |variant|

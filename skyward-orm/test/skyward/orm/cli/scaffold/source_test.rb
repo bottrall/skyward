@@ -410,6 +410,15 @@ describe Skyward::ORM::CLI::Scaffold::Source do
                       "  default a: :'two words'"
     end
 
+    it "writes a symbol union's default that isn't a quoted string as SQL" do
+      check = constraint(nil, :check, [:a], "CHECK (a IN ('low', 'high'))")
+
+      columns = [column(:a, 'TEXT', default: "(lower('LOW'))")]
+
+      assert_includes declarations(columns, adapter: sqlite, constraints: [check]),
+                      %(  default a: Skyward.sql("lower('LOW')"))
+    end
+
     it "writes any other default as SQL, without the parentheses SQLite's adapter puts back" do
       defaults = [
         ['timestamp with time zone', 'now()', postgresql], ['integer', "nextval('todos_id_seq'::regclass)", postgresql],

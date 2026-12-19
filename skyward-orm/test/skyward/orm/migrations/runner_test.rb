@@ -581,6 +581,38 @@ describe Skyward::ORM::Migrations::Runner do
     end
   end
 
+  describe '.migrate' do
+    let(:empty) { TestDatabase.empty }
+    let(:database) do
+      Skyward.connect(empty.url, signatures: File.expand_path('missing', __dir__), check: false, default: false)
+    end
+
+    it "raises what went wrong when it can't migrate" do
+      broken = runner.parse('20261001000000_broken.sql', "INSERT INTO nowhere VALUES (1);\n")
+      expected = runner.message(runner::Failed.new(file: broken.file, message: empty.error(broken.up)))
+
+      assert_raises_with_message(Skyward::ORM::MigrationError, expected) { runner.migrate(database, [broken], []) }
+    end
+
+    it "raises SchemaMismatch for a table class given that doesn't match once it has migrated" do
+      note = Class.new(Skyward::ORM::Record) do
+        table :notes
+        attr_reader :id, :body
+      end
+
+      assert_raises(Skyward::ORM::SchemaMismatch) { runner.migrate(database, [create_a], [note]) }
+    end
+
+    it 'returns the versions it ran, once the table classes given match' do
+      a = Class.new(Skyward::ORM::Record) do
+        table :a
+        attr_reader :id
+      end
+
+      assert_equal [create_a.version], runner.migrate(database, [create_a], [a])
+    end
+  end
+
   describe '.message' do
     it 'names each migration that changed after it ran' do
       expected = <<~MESSAGE.chomp
