@@ -1,10 +1,15 @@
 # Generated from lib/skyward/orm/statements/placeholders.rb with RBS::Inline
 
 module Skyward::ORM::Statements::Placeholders
-  # A ? in a string, a quoted name or a comment is the SQL's own, so those
-  # match whole and are kept. SQL escapes a quote by doubling it, which reads
-  # here as two strings side by side.
-  MARKS: Regexp
+  STRING: Regexp
+
+  QUOTED_NAME: Regexp
+
+  LINE_COMMENT: Regexp
+
+  BLOCK_COMMENT: Regexp
+
+  SQL_OWN_OR_MARK: Regexp
 
   # @rbs sql: String
   # @rbs count: Integer
@@ -12,8 +17,6 @@ module Skyward::ORM::Statements::Placeholders
   # @rbs return: String
   def replace: (String sql, Integer count) { (Integer position) -> String } -> String
 
-  # The driver spreads an Array or Hash across several placeholders, or none,
-  # moving every value after it to another `?`.
   # @rbs binds: Array[untyped]
   # @rbs subject: String
   # @rbs return: void

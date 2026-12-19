@@ -171,7 +171,7 @@ describe Skyward do
         executions
       end
 
-      it 'refuses anything without call, before it connects' do
+      it 'refuses anything without call, which untyped code can pass, before it connects' do
         expected = "Skyward.connect's instrument: takes something that responds to call, such as a lambda, " \
                    'not a Symbol'
 
@@ -382,7 +382,7 @@ describe Skyward do
       end
     end
 
-    it 'refuses anything but a database' do
+    it 'refuses anything but a database, which untyped code can pass' do
       assert_raises_with_message(
         ArgumentError,
         'Skyward.using takes a database Skyward.connect returned, not a String'
@@ -519,7 +519,7 @@ describe Skyward do
       assert_predicate Skyward.sql(+'now()').expression, :frozen?
     end
 
-    it 'refuses anything but a String' do
+    it 'refuses anything but a String, which untyped code can pass' do
       assert_raises_with_message(ArgumentError, 'Skyward.sql takes the SQL as a String, not :now') { Skyward.sql(:now) }
     end
   end

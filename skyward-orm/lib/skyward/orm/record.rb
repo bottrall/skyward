@@ -3,7 +3,6 @@
 class Skyward::ORM::Record
   extend Skyward::ORM::Tables::Declarations
 
-  # Each table class defines these for its columns, from Skyward::ORM::Tables::Rows.source.
   # @rbs!
   #   private def initialize_columns: (Hash[Symbol, untyped] columns) -> void
   #   private def load_columns: (*untyped values) -> self
@@ -99,8 +98,6 @@ class Skyward::ORM::Record
   # @rbs return: Array[Symbol]
   def self.members = schema.columns
 
-  # Ruby warns whenever initialize is removed, so a table class redefines
-  # initialize_columns instead, each time it gains a column.
   # @rbs **columns: untyped
   # @rbs return: void
   def initialize(**columns)

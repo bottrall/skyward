@@ -330,6 +330,17 @@ describe Skyward::ORM::Database do
       end
     end
 
+    it 'rolls back when throw leaves the block, which raises nothing to rescue' do
+      catch(:left) do
+        database.transaction do
+          insert(database, 'Work')
+          throw :left
+        end
+      end
+
+      assert_equal [['Home']], names
+    end
+
     it 'rolls back and returns a violation the block returns' do
       value = database.transaction do
         insert(database, 'Work')
@@ -453,7 +464,7 @@ describe Skyward::ORM::Database do
       assert(database.transaction { database.transaction? })
     end
 
-    it 'is false in a held transaction' do
+    it 'is false in a held transaction, so code that branches on it behaves as it would outside a test' do
       database.hold
 
       refute_predicate database, :transaction?
@@ -525,7 +536,7 @@ describe Skyward::ORM::Database do
   end
 
   describe '#release' do
-    it 'does nothing when nothing is held' do
+    it 'does nothing when nothing is held, as when #hold raised before it took a connection' do
       assert_nil database.release
     end
 
