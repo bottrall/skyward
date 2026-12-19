@@ -87,12 +87,12 @@ describe Skyward::API::CLI::Check do
       ]
       app(files.to_h { |file| [file, ''] }) do |directory|
         signatures(directory)
-        # The --output= path is a random tmpdir.
-        run = calls.map do |env, command, chdir|
+        run_without_its_random_output_directory = calls.map do |env, command, chdir|
           [env, command.map { |arg| arg.start_with?('--output=') ? '--output=' : arg }, chdir]
         end
 
-        assert_equal [[{}, [Gem.ruby, '/gems/rbs-inline', '--output=', 'app', 'app.rb', 'lib'], directory]], run
+        assert_equal [[{}, [Gem.ruby, '/gems/rbs-inline', '--output=', 'app', 'app.rb', 'lib'], directory]],
+                     run_without_its_random_output_directory
       end
     end
 
