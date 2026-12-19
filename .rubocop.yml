@@ -1,4 +1,5 @@
 require:
+  - ./lint/rubocop/cop/local
   - ./lint/rubocop/cop/local/no_raw_sql
   - ./lint/rubocop/cop/local/typed_constant_alias
 
@@ -47,9 +48,6 @@ Style/ClassAndModuleChildren:
   Exclude:
     # The gemspec loads version.rb before the namespace exists.
     - '*/lib/skyward/*/version.rb'
-    # The cop files define the `Local` department itself, which the compact
-    # form can't open.
-    - 'lint/rubocop/**/*'
 
 # A gem's entry file opens Skyward beside its own class to add the gem's
 # methods on Skyward itself (Skyward.app, Skyward.connect).
