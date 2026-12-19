@@ -65,9 +65,9 @@ describe Skyward::ORM::Tables::Declarations do
       assert_nil table.declared_at(:index, :done)
     end
 
-    it "keeps none for eval'd code, which has no file" do
+    it "keeps none for eval'd code, whose lines have no absolute path" do
       table.define_singleton_method(:name) { 'Named' }
-      table.instance_eval('index :done') # rubocop:disable Style/EvalWithLocation -- eval'd code with no file is what's tested
+      table.instance_eval('index :done', __FILE__, __LINE__)
 
       assert_nil table.declared_at(:index, :done)
     end

@@ -1,0 +1,3 @@
+class Data
+  def self.members: () -> Array[Symbol]
+end

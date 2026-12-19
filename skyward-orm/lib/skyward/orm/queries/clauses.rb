@@ -244,7 +244,7 @@ module Skyward::ORM::Queries::Clauses
 
   private
 
-  # @rbs query: Class
+  # @rbs query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection)
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
@@ -256,7 +256,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs offset: Integer?
   # @rbs return: untyped
   def with(
-    query: self.class, # steep:ignore IncompatibleAssignment
+    query: instance_of?(Skyward::ORM::Projection) ? Skyward::ORM::Projection : Skyward::ORM::Query,
     joins: @joins,
     row: @row,
     expressions: @expressions,
