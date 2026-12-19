@@ -60,14 +60,16 @@ module Skyward
     default ? ORM::Connection::SESSION.connect(database) : database
   end
 
-  # @rbs [T] (Object database) { () -> T } -> T
+  # @rbs [T] (ORM::Database database) { () -> T } -> T
   def self.using(database, &)
-    unless database.is_a?(ORM::Database)
-      raise ArgumentError, "Skyward.using takes a database Skyward.connect returned, not a #{database.class}"
-    end
-    raise ArgumentError, 'Skyward.using takes a block to run on the database' unless block_given?
+    given = database #: top
+    case given
+    when ORM::Database
+      raise ArgumentError, 'Skyward.using takes a block to run on the database' unless block_given?
 
-    ORM::Connection::SESSION.using(database, &)
+      ORM::Connection::SESSION.using(given, &)
+    else raise ArgumentError, "Skyward.using takes a database Skyward.connect returned, not a #{database.class}"
+    end
   end
 
   # @rbs [T] () { () -> T } -> T
@@ -93,13 +95,13 @@ module Skyward
     end
   end
 
-  # @rbs expression: Object
+  # @rbs expression: String
   # @rbs return: ORM::Tables::SQL
   def self.sql(expression)
-    unless expression.is_a?(String)
-      raise ArgumentError, "Skyward.sql takes the SQL as a String, not #{expression.inspect}"
+    given = expression #: top
+    case given
+    when String then ORM::Tables::SQL.new(expression: given.dup.freeze)
+    else raise ArgumentError, "Skyward.sql takes the SQL as a String, not #{expression.inspect}"
     end
-
-    ORM::Tables::SQL.new(expression: expression.dup.freeze)
   end
 end
