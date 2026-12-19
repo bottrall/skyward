@@ -8,6 +8,7 @@ require 'rubocop/rake_task'
 require 'tmpdir'
 require_relative 'tooling/lib/rbs_inline_lexer'
 require_relative 'tooling/lib/release'
+require_relative 'tooling/lib/sig_check'
 
 Bearings::Rake.install(lexers: { 'ruby' => RbsInlineLexer })
 
@@ -28,6 +29,8 @@ def requested_in(dir)
   REQUESTED_TESTS.map { |file| File.expand_path(file) }
                  .filter_map { |path| path.delete_prefix(prefix) if path.start_with?(prefix) }
 end
+
+def signature_files(pattern) = Dir[pattern].to_h { |path| [path, File.read(path)] }
 
 def ruby_sources(dir) = Dir.glob(%w[lib/**/*.rb modules/**/*.rb *.rb], base: dir)
 
@@ -158,6 +161,41 @@ namespace :rbs do
     end - SHIPPED_STUBS
     abort "sig/manual files without a Ruby counterpart: #{stale.join(', ')}" unless stale.empty?
   end
+
+  desc "Fail if a class a bundle's sig/ declares `< Data` is declared again anywhere in that sig/"
+  task :lint_data do
+    offences = BUNDLES.flat_map { |dir| SigCheck.reopened_data_classes(signature_files("#{dir}/sig/**/*.rbs")) }
+    abort offences.join("\n") unless offences.empty?
+  end
+
+  desc "Fail if a bundle's sig/generated has a parameter `untyped` although its # @rbs tag gives it a type"
+  task :lint_tags do
+    offences = BUNDLES.flat_map do |dir|
+      SigCheck.untyped_tagged_parameters(signature_files("#{dir}/sig/generated/**/*.rbs"))
+    end
+    abort offences.join("\n") unless offences.empty?
+  end
+
+  desc 'Fail if a signature a gem ships names a type that only its sig/_private declares'
+  task :validate_shipped do
+    require 'steep'
+
+    steepfile = Pathname('Steepfile').expand_path
+    project = Steep::Project.new(steepfile_path: steepfile)
+    Steep::Project::DSL.parse(project, steepfile.read, filename: steepfile.to_s)
+    errors = GEMS_IN_DEPENDENCY_ORDER.flat_map do |gem|
+      target = project.targets.find { |candidate| candidate.signature_pattern.patterns.include?("#{gem}/sig/manual") }
+      SigCheck.shipped_errors(target.new_env_loader, %W[#{gem}/sig/generated #{gem}/sig/manual])
+    end
+    next if errors.empty?
+
+    abort [
+      *errors,
+      'A project that installs the gem loads sig/generated and sig/manual, not sig/_private: declare the type ' \
+      'in sig/manual, as an interface of the methods used, an empty module when a signature extends or ' \
+      'includes it, or an empty class when one inherits from it'
+    ].join("\n")
+  end
 end
 
 namespace :steep do
@@ -181,8 +219,12 @@ namespace :examples do
   end
 end
 
-desc "Check the RBS signatures and collection are current, run Steep, then run each example's skyward check"
-task typecheck: %w[rbs:check rbs:collection_check rbs:lint_manual steep:check examples:check]
+desc 'Check the RBS signatures and collection are current, lint the signatures, run Steep, then run each ' \
+     "example's skyward check"
+task typecheck: %w[
+  rbs:check rbs:collection_check rbs:lint_manual rbs:lint_data rbs:lint_tags rbs:validate_shipped steep:check
+  examples:check
+]
 
 desc "Build every gem into #{PKG}/, install them into an empty GEM_HOME, load them and run skyward, then check " \
      'the app skyward new writes passes its own bin/ci, as a user would'
