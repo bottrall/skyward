@@ -3,14 +3,10 @@
 module Skyward::Generator::CLI::New::Template
   DIRECTORY: String
 
-  # Every file there ends in it, so none of the tools that read the gem's own
-  # Ruby, signatures and Steepfile takes the app's for the gem's.
   SUFFIX: String
 
   PLACEHOLDER: Regexp
 
-  # FNM_DOTMATCH, so the app gets its .gitignore, and the .keep files that make
-  # git keep its empty directories.
   FILES: Hash[String, String]
 
   # @rbs name: String

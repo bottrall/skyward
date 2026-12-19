@@ -26,7 +26,6 @@ describe 'skyward/generator/commands.rb' do
         File.write(File.join(bin, 'bundle'), "#!/bin/sh\necho \"bundle $1 sees BUNDLE_GEMFILE=$BUNDLE_GEMFILE\"\n")
         File.chmod(0o755, File.join(bin, 'bundle'))
         path = [bin, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
-        # Bundler restores PATH from BUNDLER_ORIG_PATH, which the bundle exec running the tests set.
         env = {
           'BUNDLE_GEMFILE' => File.expand_path('../../../Gemfile', __dir__),
           'RUBYOPT' => '-rbundler/setup',
