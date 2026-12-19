@@ -34,19 +34,13 @@ class Skyward::API::CLI::Serve::Reloader
     @app = attempt
   end
 
-  # The app is taken under the lock but called outside it, so a request in
-  # flight finishes on the app it started with.
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response
   def call(env) = @mutex.synchronize { current }.call(env)
 
-  # Leaves the reload to the next request, which still sees the change.
   # @rbs return: void
   def regenerate
     @mutex.synchronize { generate(@watch.call) }
-  # Runs on a thread of its own, which an exception would end. A file removed
-  # between listing and reading it raises, and a generate that raised is run
-  # again by the next reload, which answers with its error.
   rescue StandardError
     nil
   end
@@ -72,13 +66,10 @@ class Skyward::API::CLI::Serve::Reloader
     return failed(Skyward::Core::BootError.new(failure)) if failure
 
     @load.call
-  # A SyntaxError or LoadError is a ScriptError, not a StandardError.
   rescue StandardError, ScriptError => e
     failed(e)
   end
 
-  # Runs rbs-inline once for the .rb files as they are, whether regenerate or
-  # a reload sees them first.
   # @rbs files: Hash[String, Time]
   # @rbs return: String?
   def generate(files)
@@ -96,20 +87,16 @@ class Skyward::API::CLI::Serve::Reloader
     ->(env) { failure(error, env) } #: ^(Hash[String, untyped]) -> Skyward::API::rack_response
   end
 
-  # The development 500 that Skyward::API::Middleware::Rescue answers, without a request
-  # ID: the app that assigns them is the one that failed to load.
   # @rbs error: Exception
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response
   def failure(error, env)
-    # A message can quote a source line's bytes, and JSON.generate raises on invalid UTF-8.
     message = String.new(error.message, encoding: Encoding::UTF_8).scrub
     problem = {
       type: 'about:blank',
       title: 'Internal Server Error',
       status: 500,
       detail: "#{error.class}: #{message}",
-      # rbs-inline's failure is never raised, so has no backtrace.
       backtrace: error.backtrace || []
     }
     body = env['REQUEST_METHOD'] == 'HEAD' ? [] : [JSON.generate(problem)] #: Array[String]

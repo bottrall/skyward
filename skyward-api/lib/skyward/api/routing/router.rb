@@ -10,7 +10,6 @@ class Skyward::API::Routing::Router
     :type #: Skyward::Core::Types::t
   )
 
-  # Skyward::API::Responses::Created[T], which the reader can't read, so its value's type is read on its own.
   Created = Data.define(
     :type #: Skyward::Core::Types::t
   )
@@ -21,7 +20,6 @@ class Skyward::API::Routing::Router
 
   Rack = Data.define
 
-  # A provider without a signature has no value to check, so its value is nil.
   Provider = Data.define(
     :name, #: Symbol
     :callable, #: Skyward::API::_Provider
@@ -60,12 +58,11 @@ class Skyward::API::Routing::Router
     :params #: Array[[Symbol, Integer]]
   )
 
-  # First is the lowest index in or below the node, so a search can skip a node that can't beat what it has found.
   Node = Data.define(
     :literals, #: Hash[String, Node]
     :param, #: Node?
     :target, #: Target?
-    :first #: Integer
+    :earliest #: Integer
   )
 
   METHODS = %w[GET HEAD POST PUT PATCH DELETE OPTIONS].freeze #: Array[String]
@@ -122,12 +119,11 @@ class Skyward::API::Routing::Router
     ending, deeper = targets.partition { |target| target.endpoint.pattern.length == depth }
     params, literals = deeper.partition { |target| target.endpoint.pattern.fetch(depth).is_a?(Symbol) }
     by_segment = literals.group_by { |target| target.endpoint.pattern.fetch(depth).to_s }
-    # Targets come in index order, so a node's first target is its earliest.
     Node.new(
       literals: by_segment.transform_values { |group| build(group, depth + 1) }.freeze,
       param: params.empty? ? nil : build(params, depth + 1),
       target: ending.first,
-      first: targets.fetch(0).index
+      earliest: targets.fetch(0).index
     )
   end
 
@@ -137,7 +133,7 @@ class Skyward::API::Routing::Router
   # @rbs best: Target?
   # @rbs return: Target?
   def search(node, segments, depth, best)
-    return best unless node && (best.nil? || node.first < best.index)
+    return best unless node && (best.nil? || node.earliest < best.index)
     return earlier(node.target, best) if depth == segments.length
 
     segment = segments[depth]

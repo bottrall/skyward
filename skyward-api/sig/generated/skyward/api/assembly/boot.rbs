@@ -11,8 +11,6 @@ module Skyward::API::Assembly::Boot
 
   REQUEST_TYPE: Skyward::Core::Types::Named
 
-  # A method with no signature is read as if each keyword and the return were
-  # untyped, which is what rbs-inline writes for a method with no annotations.
   ANY: RBS::Types::Bases::Any
 
   class Refusal < Data
@@ -41,7 +39,6 @@ module Skyward::API::Assembly::Boot
   # @rbs (Skyward::API::_Provider & Object callable) -> Method
   def call_method: (Skyward::API::_Provider & Object callable) -> Method
 
-  # The reader finds a signature only for an instance method of a class.
   # @rbs (Symbol name, Skyward::API::_Provider & Object callable) -> String?
   def single_object: (Symbol name, Skyward::API::_Provider & Object callable) -> String?
 
@@ -58,12 +55,14 @@ module Skyward::API::Assembly::Boot
   # @rbs return: Skyward::API::Routing::Router::Endpoint
   def boot: (Skyward::API::Assembly::Builder::Mount mount, Skyward::API::Endpoints::Route route, Array[[ Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint ]] built, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader, Integer max_body_size) -> Skyward::API::Routing::Router::Endpoint
 
-  # Core's own errors carry their excerpt in their message, already indented,
-  # so every line but an excerpt's is indented under the label.
   # @rbs label: String
   # @rbs refusal: Refusal
   # @rbs return: String
   def explained: (String label, Refusal refusal) -> String
+
+  # @rbs line: String
+  # @rbs return: bool
+  def blank_or_excerpt?: (String line) -> bool
 
   # @rbs problem: String
   # @rbs spots: Array[Skyward::Core::Diagnostics::Spot?]
@@ -101,7 +100,6 @@ module Skyward::API::Assembly::Boot
   # @rbs return: Refusal?
   def shadowing: (Skyward::API::Endpoints::Route route, String verb, Array[String | Symbol] pattern, Array[[ Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint ]] built) -> Refusal?
 
-  # A path parameter matches any segment but an empty one, which only the root path has.
   # @rbs pattern: Array[String | Symbol]
   # @rbs other: Array[String | Symbol]
   # @rbs return: bool
@@ -124,8 +122,6 @@ module Skyward::API::Assembly::Boot
   # @rbs return: RBS::MethodType | Refusal | nil
   def method_type: (Class klass, Skyward::API::Endpoints::Route route, Skyward::Core::Types::Reader reader) -> (RBS::MethodType | Refusal | nil)
 
-  # Only the class's own methods, so that a method it inherits, as from
-  # Skyward::API or Kernel, is never suggested.
   # @rbs klass: Class
   # @rbs to: Symbol
   # @rbs return: String?
@@ -170,16 +166,11 @@ module Skyward::API::Assembly::Boot
   # @rbs return: Refusal
   def no_keyword: (Skyward::API::Endpoints::Route route, UnboundMethod method, Symbol parameter, Array[Symbol] query) -> Refusal
 
-  # A nested resource's renamed parameter, as `todo_id:` for `/:id`, isn't a
-  # misspelling DidYouMean would find, so a keyword that ends in the parameter,
-  # or that the parameter ends in, is meant too, when it's the only one.
   # @rbs parameter: Symbol
   # @rbs query: Array[Symbol]
   # @rbs return: Symbol?
   def meant: (Symbol parameter, Array[Symbol] query) -> Symbol?
 
-  # Core's spot of a parameter list that runs onto another line stops at the end
-  # of its first, so only a list written whole on the `def` line is rewritten.
   # @rbs method: UnboundMethod
   # @rbs parameters: Skyward::Core::Diagnostics::Spot
   # @rbs keyword: Skyward::Core::Diagnostics::Spot
@@ -206,8 +197,6 @@ module Skyward::API::Assembly::Boot
   # @rbs return: Skyward::API::Routing::Router::Keyword | Refusal
   def request: (bool required, RBS::Types::t type) -> (Skyward::API::Routing::Router::Keyword | Refusal)
 
-  # A provided keyword's type is the provider's to give, so it's compared, never
-  # read, except that an untyped keyword is left unchecked, as untyped code is.
   # @rbs name: Symbol
   # @rbs type: RBS::Types::t
   # @rbs provider: Skyward::API::Routing::Router::Provider
@@ -218,11 +207,10 @@ module Skyward::API::Assembly::Boot
   # @rbs return: bool
   def untyped_type?: (RBS::Types::t type) -> bool
 
-  # A union means the same in any order.
   # @rbs types: Array[RBS::Types::t]
   # @rbs others: Array[RBS::Types::t]
   # @rbs return: bool
-  def same?: (Array[RBS::Types::t] types, Array[RBS::Types::t] others) -> bool
+  def same_union?: (Array[RBS::Types::t] types, Array[RBS::Types::t] others) -> bool
 
   # @rbs name: Symbol
   # @rbs source: :path | :query | :body | :request
@@ -235,7 +223,6 @@ module Skyward::API::Assembly::Boot
   # @rbs return: String?
   def uncarried: (Skyward::Core::Types::t type, :path | :query | :array within) -> String?
 
-  # Response values are found in the signature, because the reader can't read them.
   # @rbs type: RBS::Types::t
   # @rbs reader: Skyward::Core::Types::Reader
   # @rbs return: Array[Skyward::API::Routing::Router::returned] | Refusal
@@ -269,8 +256,6 @@ module Skyward::API::Assembly::Boot
   # @rbs return: String?
   def untyped: (Skyward::API::Routing::Router::Endpoint endpoint, Skyward::Core::Types::Reader reader) -> String?
 
-  # Only a keyword's whole type, nullable or not, or a member of the return type
-  # counts, so strict: true lets through untyped inside a type, as in Array[untyped].
   # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
   # @rbs function: RBS::Types::Function
   # @rbs return: String?

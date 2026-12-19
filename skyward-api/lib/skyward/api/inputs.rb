@@ -38,7 +38,6 @@ class Skyward::API::Inputs
     freeze
   end
 
-  # Providers run first, so a caller they turn away learns nothing from the inputs' problems.
   # @rbs env: Hash[String, untyped]
   # @rbs params: Hash[Symbol, String]
   # @rbs return: Coercer::result | refusal | Skyward::API::rack
@@ -84,8 +83,6 @@ class Skyward::API::Inputs
     results = [*coerced, *given.map { |name, value| [name, Coercer::Ok.new(value:)] }]
     combined = Coercer.combine(results.to_h)
     case combined
-    # A malformed query string is every query keyword's error, but one problem,
-    # and each keyword can find up to MAX_ERRORS.
     when Coercer::Invalid
       combined.with(errors: combined.errors.uniq.first(Coercer::MAX_ERRORS))
     else combined
@@ -132,7 +129,6 @@ class Skyward::API::Inputs
     URI.decode_www_form(string).group_by(&:first).transform_values do |named|
       named.size == 1 ? named.fetch(0).last : named.map(&:last)
     end
-  # URI.decode_www_form raises for a byte outside ASCII, which a client can send unescaped.
   rescue ArgumentError
     MALFORMED_QUERY
   end
@@ -142,7 +138,6 @@ class Skyward::API::Inputs
   def body(env)
     return :content_too_large if env['CONTENT_LENGTH'].to_i > @max_body_size
 
-    # One byte past the limit shows the body runs past it, without reading the rest.
     text = env['rack.input']&.read(@max_body_size + 1).to_s
     return :content_too_large if text.bytesize > @max_body_size
     return if text.empty?
@@ -154,7 +149,6 @@ class Skyward::API::Inputs
   # @rbs text: String
   # @rbs return: Coercer::result
   def parse(text)
-    # JSON.parse lets through bytes that aren't UTF-8, which JSON forbids.
     return INVALID_JSON unless text.valid_encoding?
 
     Coercer::Ok.new(value: JSON.parse(text))

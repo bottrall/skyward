@@ -1,7 +1,6 @@
 # Generated from lib/skyward/api/middleware/request_id.rb with RBS::Inline
 
 class Skyward::API::Middleware::RequestId
-  # Visible ASCII only, so a client can't put a space or a line break in the logs.
   VALID: Regexp
 
   @app: Skyward::API::_RackApp

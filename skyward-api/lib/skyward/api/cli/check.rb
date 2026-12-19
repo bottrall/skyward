@@ -16,11 +16,6 @@ module Skyward::API::CLI::Check
 
   STEEPFILE = 'Steepfile' #: String
 
-  # The strict boot's own Ruby runs it, so the forced strict mode, the app's
-  # side effects and an exit or crash stay out of skyward check. The require
-  # lives here because a `-r` on the command line runs before RUBYOPT's
-  # `-rbundler/setup` on newer Rubies, before the bundle's gems are loadable.
-  # skyward check writes nothing, so the boot doesn't regenerate sig/generated.
   BOOT = 'require "skyward/api"; ' \
          'Skyward::API::CLI::AppFile.run(Dir.pwd, out: $stdout, kernel: Kernel, generate: -> {}) { "" }' #: String
 
@@ -98,8 +93,6 @@ module Skyward::API::CLI::Check
       )
     end
 
-    # Steep otherwise checks through any language server it finds running,
-    # which can report stale results.
     output, ok = capture.call({}, [Gem.ruby, steep, 'check', '--no-daemon'], directory)
     Outcome.new(passed: ok, detail: output)
   end

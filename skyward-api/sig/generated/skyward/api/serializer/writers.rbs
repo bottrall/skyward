@@ -89,23 +89,18 @@ module Skyward::API::Serializer::Writers
   # @rbs return: [Symbol, untyped]?
   def entry: (Skyward::Core::Types::Field field, Writer writer, Hash[untyped, untyped] hash, String at) -> [ Symbol, untyped ]?
 
-  # Only declared readers are called, never to_h, so nothing else the object holds is written.
   # @rbs type: Skyward::Core::Types::Named
   # @rbs return: Writer
   def named: (Skyward::Core::Types::Named type) -> Writer
 
-  # strftime rather than iso8601, which writes a DateTime with its time.
   # @rbs value: Date
   # @rbs return: String
   def date: (Date value) -> String
 
-  # Six fractional digits, so a time read back from JSON equals the one written.
   # @rbs value: Time
   # @rbs return: String
   def time: (Time value) -> String
 
-  # A String, so a client that reads JSON numbers as doubles keeps every digit,
-  # and "F" so it never has an exponent.
   # @rbs value: BigDecimal
   # @rbs return: String
   def decimal: (BigDecimal value) -> String
@@ -123,7 +118,6 @@ module Skyward::API::Serializer::Writers
   # @rbs return: untyped
   def object: (Array[[ untyped, untyped ]] pairs) -> untyped
 
-  # Names a value by its class unless it's a scalar, so a message never carries a String or an object's fields.
   # @rbs expected: String
   # @rbs value: untyped
   # @rbs at: String

@@ -16,7 +16,6 @@ module Skyward
   #   ?max_body_size: Integer) { (API::Assembly::Builder) -> void } -> API::Assembly::Application
   def self.app: (?signatures: String, ?strict: bool, ?docs: bool, ?title: String, ?version: String, ?description: String?, ?schema_names: Hash[Class, String], ?scalar_url: String, ?logger: API::_Logger?, ?on_error: API::_OnError?, ?max_body_size: Integer) { (API::Assembly::Builder) -> void } -> API::Assembly::Application
 
-  # These response helpers are public here, for code outside an API class, such as a provider.
   # @rbs detail: String
   # @rbs headers: Hash[String, String]
   # @rbs return: API::Responses::BadRequest

@@ -22,8 +22,7 @@ module Skyward::API::OpenAPI
     Docs::PATH => 'the API reference'
   }.freeze #: Hash[String, String]
 
-  # OpenAPI's pattern for the name of a component.
-  NAME = /\A[A-Za-z0-9._-]+\z/ #: Regexp
+  COMPONENT_NAME = /\A[A-Za-z0-9._-]+\z/ #: Regexp
 
   JSON_TYPE = 'application/json' #: String
 
@@ -65,7 +64,6 @@ module Skyward::API::OpenAPI
 
   NO_CONTENT = Answer.new(status: '204', media_type: nil, schema: nil) #: Answer
 
-  # A redirect's status is chosen when it's made, so it's documented as the range.
   REDIRECT = Answer.new(status: '3XX', media_type: nil, schema: nil) #: Answer
 
   RACK = Answer.new(status: 'default', media_type: nil, schema: nil) #: Answer
@@ -89,7 +87,6 @@ module Skyward::API::OpenAPI
     'default' => "A Rack response, whose status and content are known only when it's sent"
   }.freeze #: Hash[String, String]
 
-  # Takes the document unbuilt, so a route or static file at /openapi.json or /docs is refused first.
   # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
   # @rbs static: Skyward::API::Assembly::Static
   # @rbs document: ^() -> schema
@@ -101,7 +98,6 @@ module Skyward::API::OpenAPI
     JSON.generate(document.call)
   end
 
-  # Only serving the documents needs /openapi.json and /docs free, so this doesn't check them.
   # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
   # @rbs title: String
   # @rbs version: String
@@ -119,7 +115,6 @@ module Skyward::API::OpenAPI
 
   private
 
-  # The request: keyword is Skyward's, not part of the HTTP contract.
   # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
   # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
   def described(endpoint) = endpoint.keywords.reject { |keyword| keyword.source == :request }
@@ -191,7 +186,7 @@ module Skyward::API::OpenAPI
   # @rbs return: Hash[Class, String] | String
   def names(types, schema_names)
     chosen = types.to_h { |type| [type.klass, schema_names.fetch(type.klass) { dotted(type.name) }] }
-    invalid, name = chosen.find { |_, named| !NAME.match?(named) }
+    invalid, name = chosen.find { |_, named| !COMPONENT_NAME.match?(named) }
     if invalid
       return "#{invalid}'s schema name, #{name.inspect}, isn't one OpenAPI allows: use only letters, digits, " \
              '., - and _. Name it with Skyward.app(schema_names:).'
@@ -243,8 +238,6 @@ module Skyward::API::OpenAPI
     }.compact
   end
 
-  # A path or query value can't be null, so its schema leaves null out, and it's
-  # always a String, so an untyped one is a string.
   # @rbs keyword: Skyward::API::Routing::Router::Keyword
   # @rbs names: Hash[Class, String]
   # @rbs return: schema
@@ -305,7 +298,6 @@ module Skyward::API::OpenAPI
     end
   end
 
-  # Every answer with one status has the same media type, because the status says what's sent.
   # @rbs status: String
   # @rbs answers: Array[Answer]
   # @rbs return: schema
@@ -370,7 +362,6 @@ module Skyward::API::OpenAPI
     }
   end
 
-  # A request may leave out a nullable value, which arrives as nil, but a response always writes it.
   # @rbs required: bool
   # @rbs type: Skyward::Core::Types::t
   # @rbs form: form

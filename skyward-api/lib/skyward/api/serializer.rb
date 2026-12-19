@@ -19,7 +19,6 @@ class Skyward::API::Serializer
     Skyward::API::Responses::Unprocessable => Problem.new(status: 422, title: 'Unprocessable Content')
   }.freeze #: Hash[Class, Problem]
 
-  # Every response value but Skyward::API::Responses::Created, which carries a type of its own.
   RESPONSES = [
     Skyward::API::Responses::NoContent,
     *PROBLEMS.keys,
@@ -40,7 +39,6 @@ class Skyward::API::Serializer
     freeze
   end
 
-  # The whole body is written before anything is answered, so a value that doesn't fit sends none of it.
   # @rbs value: untyped
   # @rbs return: Skyward::API::rack
   def call(value)
@@ -65,7 +63,6 @@ class Skyward::API::Serializer
     end
   end
 
-  # Untyped code can return any response value, or a Rack triple.
   # @rbs return: Writers::Writer
   def untyped
     writer = Writers.writer(UNTYPED)
@@ -108,7 +105,6 @@ class Skyward::API::Serializer
     rack_writer(->(given) { given.is_a?(Array) && given.size == 3 && given[0].is_a?(Integer) && given[1].is_a?(Hash) })
   end
 
-  # Nothing typed says an untyped value is a triple, so it must have a status HTTP has and a body Rack can send.
   # @rbs return: Writers::Writer
   def untyped_rack
     rack_writer(->(given) { triple?(given) })

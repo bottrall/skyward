@@ -81,7 +81,7 @@ describe Skyward::API::Inputs do
         assert_equal ok({}), inputs(keyword(:limit, :query, integer, required: false)).call(env, {})
       end
 
-      it "refuses a query string with bytes outside ASCII once, beside the other keywords' problems" do
+      it 'refuses once, among other problems, a query with bytes outside ASCII, which URI.decode_www_form raises on' do
         all = inputs(keyword(:id, :path, integer), keyword(:limit, :query, integer), keyword(:page, :query, integer))
         expected = invalid(['path.id', 'expected Integer, got "x"'], ['query', 'is not a valid query string'])
 
@@ -159,7 +159,7 @@ describe Skyward::API::Inputs do
         assert_equal ok({ body: { title: 'Go' } }), body.call(json, {})
       end
 
-      it "refuses a body that isn't UTF-8" do
+      it "refuses a body that isn't UTF-8, which JSON.parse lets through" do
         assert_equal invalid(['body', 'is not valid JSON']), body.call(env(body: "\"\xFF\"".b), {})
       end
 

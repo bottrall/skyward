@@ -42,7 +42,6 @@ class Skyward::API::Assembly::Builder
   # @rbs at: String
   # @rbs return: void
   def mount(api, at: '/')
-    # Steep proves a typed caller passes an API, but an untyped one can pass anything.
     unless api.is_a?(Skyward::API) # steep:ignore UnreachableBranch
       raise Skyward::Core::BootError, "mount takes a Skyward::API instance, got #{api.inspect}"
     end

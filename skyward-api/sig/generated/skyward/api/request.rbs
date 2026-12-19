@@ -1,17 +1,14 @@
 # Generated from lib/skyward/api/request.rb with RBS::Inline
 
 class Skyward::API::Request
-  # Rack passes these two headers without the HTTP_ prefix the others get.
   UNPREFIXED: Hash[String, String]
 
   OCTET: String
 
-  # Rack's trusted proxies: loopback, the private ranges and Unix sockets.
   TRUSTED_PROXY: Regexp
 
   IPV6: Regexp
 
-  # Rack's authority grammar: a bracketed IPv6 address or an RFC 3986 host, then an optional port.
   AUTHORITY: Regexp
 
   # @dynamic env
@@ -47,13 +44,10 @@ class Skyward::API::Request
   # @rbs return: Array[String]
   def addresses: (String? header) -> Array[String]
 
-  # Rack wraps a bare IPv6 address, which clients send without brackets.
   # @rbs entry: String
   # @rbs return: String?
   def bare: (String entry) -> String?
 
-  # As Rack does, a forwarded address is trusted only from a trusted proxy,
-  # and the client is the last address that isn't one.
   # @rbs remote: Array[String?]
   # @rbs forwarded: Array[String?]
   # @rbs return: String?

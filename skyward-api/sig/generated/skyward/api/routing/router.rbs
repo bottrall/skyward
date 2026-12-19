@@ -20,7 +20,6 @@ class Skyward::API::Routing::Router
     def members: () -> [ :name, :source, :required, :type ]
   end
 
-  # Skyward::API::Responses::Created[T], which the reader can't read, so its value's type is read on its own.
   class Created < Data
     attr_reader type(): Skyward::Core::Types::t
 
@@ -52,7 +51,6 @@ class Skyward::API::Routing::Router
     def members: () -> [ ]
   end
 
-  # A provider without a signature has no value to check, so its value is nil.
   class Provider < Data
     attr_reader name(): Symbol
 
@@ -141,7 +139,6 @@ class Skyward::API::Routing::Router
     def members: () -> [ :index, :endpoint, :params ]
   end
 
-  # First is the lowest index in or below the node, so a search can skip a node that can't beat what it has found.
   class Node < Data
     attr_reader literals(): Hash[String, Node]
 
@@ -149,14 +146,14 @@ class Skyward::API::Routing::Router
 
     attr_reader target(): Target?
 
-    attr_reader first(): Integer
+    attr_reader earliest(): Integer
 
-    def self.new: (Hash[String, Node] literals, Node? param, Target? target, Integer first) -> instance
-                | (literals: Hash[String, Node], param: Node?, target: Target?, first: Integer) -> instance
+    def self.new: (Hash[String, Node] literals, Node? param, Target? target, Integer earliest) -> instance
+                | (literals: Hash[String, Node], param: Node?, target: Target?, earliest: Integer) -> instance
 
-    def self.members: () -> [ :literals, :param, :target, :first ]
+    def self.members: () -> [ :literals, :param, :target, :earliest ]
 
-    def members: () -> [ :literals, :param, :target, :first ]
+    def members: () -> [ :literals, :param, :target, :earliest ]
   end
 
   METHODS: Array[String]

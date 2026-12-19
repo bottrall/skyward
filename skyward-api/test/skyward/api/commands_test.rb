@@ -41,7 +41,7 @@ describe 'skyward/api/commands.rb' do
       [output, status, output.lines.grep(/\A(Signatures|Strict boot|Steep): /)]
     end
 
-    it 'passes an app with current signatures that boots in strict mode and that Steep passes' do
+    it "passes an app that's current, strict and well-typed, requiring skyward/api after RUBYOPT's bundler/setup" do
       _output, status, reports = check('passing')
 
       assert_equal [0, ["Signatures: passed\n", "Strict boot: passed\n", "Steep: passed\n"]], [status, reports]
