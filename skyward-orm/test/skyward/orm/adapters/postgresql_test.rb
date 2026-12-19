@@ -726,6 +726,13 @@ describe Skyward::ORM::Adapters::PostgreSQL do
                    violation('INSERT INTO lists (id, name) VALUES (2, NULL)')
     end
 
+    it 'has no columns for a not-null violation that names none, as a domain\'s does' do
+      connection.execute('CREATE DOMAIN required_text AS text NOT NULL')
+
+      assert_equal violation_of(:not_null, nil, [], 'domain required_text does not allow null values'),
+                   violation('SELECT NULL::required_text')
+    end
+
     it 'names a check, with its columns' do
       message = 'new row for relation "todos" violates check constraint "todos_title_check"'
 
@@ -737,6 +744,13 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       expected = violation_of(:unique, 'lists_name_key', [], format(unique, 'lists_name_key'))
 
       assert_equal expected, violation("INSERT INTO lists (id, name) VALUES (2, 'Home')", [])
+    end
+
+    it "has no columns for a constraint its table in the schema it was given doesn't have" do
+      expected = violation_of(:unique, 'lists_name_key', [], format(unique, 'lists_name_key'))
+      bare = tables.map { |table| table.with(constraints: [], indexes: []) }
+
+      assert_equal expected, violation("INSERT INTO lists (id, name) VALUES (2, 'Home')", bare)
     end
   end
 end

@@ -461,7 +461,7 @@ module Skyward::ORM::Queries::Clauses
     when Negation
       shapes, binds = shaped(adapter, columns, condition.conditions)
       [Negation.new(conditions: shapes), binds]
-    when Disjunction
+    else
       left, left_binds = shaped(adapter, columns, condition.left)
       right, right_binds = shaped(adapter, columns, condition.right)
       [Disjunction.new(left:, right:), left_binds + right_binds]
@@ -496,7 +496,7 @@ module Skyward::ORM::Queries::Clauses
     where, count = filter(database, shapes, 1)
     columns = Skyward::ORM::Statements.by_name(database.column_types, @table)
     ordered = orders.map do |column, direction|
-      "#{adapter.comparable(columns[column]&.type || :untyped, qualified(column))} #{direction.upcase}"
+      "#{adapter.comparable(columns.fetch(column).type, qualified(column))} #{direction.upcase}"
     end
     paging = [limit, @offset].compact
     [
@@ -548,7 +548,7 @@ module Skyward::ORM::Queries::Clauses
     when Comparison then comparison(database, shape, position)
     when Fragment then fragment(database.adapter, shape, position)
     when Negation then negation(database, shape.conditions, position)
-    when Disjunction
+    else
       left, left_count = alternative(database, shape.left, position)
       right, right_count = alternative(database, shape.right, position + left_count)
       ["#{left} OR #{right}", left_count + right_count]

@@ -266,14 +266,16 @@ module Skyward::ORM::Migrations::Script
   # @rbs return: [String, String]?
   def definition(klass, column, adapter, constraints, kept)
     typed = adapter.sql_type(column)
-    sql_type = typed || kept&.type
-    return unless sql_type
+    declared = typed ? [typed, column.nullable] : kept && [kept.type, kept.nullable] #: [String, bool]?
+    return unless declared
+
+    sql_type, nullable = declared
 
     name = column.name
     generated = generated?(klass.schema, column)
     default = Skyward::ORM::Migrations::Definitions.default(klass, column, adapter)
     clauses = [
-      ('NOT NULL' unless (typed ? column.nullable : kept&.nullable) || generated),
+      ('NOT NULL' unless nullable || generated),
       ("DEFAULT #{default}" if default),
       *constraints.filter_map do |constraint|
         Skyward::ORM::Migrations::Definitions.inline(constraint) if constraint.columns == [name]

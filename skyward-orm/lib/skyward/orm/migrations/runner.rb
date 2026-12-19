@@ -96,6 +96,20 @@ module Skyward::ORM::Migrations::Runner
     end
   end
 
+  # @rbs database: Skyward::ORM::Database
+  # @rbs migrations: Array[Migration]
+  # @rbs tables: Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: Array[String]
+  def migrate(database, migrations, tables)
+    migrated = database.migrate(migrations)
+    case migrated
+    when Array
+      database.check(tables)
+      migrated
+    else raise Skyward::ORM::MigrationError, message(migrated)
+    end
+  end
+
   # @rbs failure: Edited | Locked | Failed
   # @rbs return: String
   def message(failure)

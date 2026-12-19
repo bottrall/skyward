@@ -32,7 +32,10 @@ class Skyward::ORM::Adapters::StatementCache
   # @rbs return: S?
   def store(sql, statement)
     @statements[sql] = statement
-    @statements.shift&.last if @statements.size > @limit
+    return unless @statements.size > @limit
+
+    _sql, evicted = @statements.shift
+    evicted
   end
 
   # @rbs return: Array[S]

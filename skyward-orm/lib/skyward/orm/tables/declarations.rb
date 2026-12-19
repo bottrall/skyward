@@ -121,9 +121,10 @@ module Skyward::ORM::Tables::Declarations
   # @rbs return: void
   def declare(declaration, names, **changes)
     @schema = schema.with(**changes)
-    class_body = caller_locations(2, 1)&.first
-    path = class_body&.absolute_path
-    return unless name && class_body && path
+    locations = caller_locations(2, 1) #: Array[Thread::Backtrace::Location]
+    class_body = locations.fetch(0)
+    path = class_body.absolute_path
+    return unless name && path
 
     located = names.to_h do |named|
       [[declaration, named], [path, class_body.lineno]] #: [[Symbol, Symbol], [String, Integer]]
