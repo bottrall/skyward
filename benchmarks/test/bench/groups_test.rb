@@ -54,16 +54,16 @@ describe Bench::Groups do
   end
 
   describe '.skipped' do
-    it "skips PostgreSQL's group without TEST_POSTGRES_URL" do
-      assert_equal({ 'orm.postgresql' => "TEST_POSTGRES_URL isn't set" }, groups.skipped(%w[orm.postgresql], nil))
-    end
-
     it 'skips nothing with TEST_POSTGRES_URL' do
       assert_empty groups.skipped(%w[orm.postgresql], 'postgres://localhost/bench')
     end
 
     it "skips nothing when PostgreSQL's group isn't selected" do
       assert_empty groups.skipped(%w[api], nil)
+    end
+
+    it "skips PostgreSQL's group without TEST_POSTGRES_URL" do
+      assert_equal({ 'orm.postgresql' => "TEST_POSTGRES_URL isn't set" }, groups.skipped(%w[orm.postgresql], nil))
     end
   end
 

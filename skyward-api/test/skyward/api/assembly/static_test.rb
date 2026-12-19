@@ -67,12 +67,12 @@ describe Skyward::API::Assembly::Static do
   end
 
   describe '#call' do
-    it 'serves a file under the prefix with its type, size, modification time, ETag and no-cache' do
-      assert_equal served('text/css', 'body {}'), request('/assets/style.css')
-    end
-
     it 'answers nothing to a method other than GET or HEAD' do
       assert_nil request('/assets/style.css', method: 'POST')
+    end
+
+    it 'serves a file under the prefix with its type, size, modification time, ETag and no-cache' do
+      assert_equal served('text/css', 'body {}'), request('/assets/style.css')
     end
 
     it 'answers HEAD like GET, leaving the app to drop the body' do

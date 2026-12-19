@@ -2,10 +2,8 @@
 
 require 'minitest/autorun'
 require 'skyward/core'
+require_relative '../../tooling/lib/assert_raises_with_message'
+require_relative '../../tooling/lib/test_order'
+require_relative '../../tooling/lib/test_order/reporter'
 
-module Minitest::Assertions
-  def assert_raises_with_message(klass, message, &)
-    error = assert_raises(klass, &)
-    message.is_a?(Regexp) ? assert_match(message, error.message) : assert_equal(message, error.message)
-  end
-end
+Minitest.register_plugin(TestOrder) if ENV.key?('TEST_ORDER_REPORT')

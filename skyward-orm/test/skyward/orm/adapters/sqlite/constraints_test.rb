@@ -135,6 +135,10 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
   describe '.generated' do
     def generated(sql) = Skyward::ORM::Adapters::SQLite::Constraints.generated(sql)
 
+    it 'reads none from a table that has none' do
+      assert_empty generated('CREATE TABLE todos (id INTEGER, title TEXT NOT NULL COLLATE NOCASE)')
+    end
+
     it "reads each generated column's expression as written, stored or virtual, but not an AS inside an expression" do
       sql = <<~SQL
         CREATE TABLE todos (
@@ -145,10 +149,6 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
       SQL
 
       assert_equal({ search: "lower(title) || ' (' || id || ')'", length: 'length(title)' }, generated(sql))
-    end
-
-    it 'reads none from a table that has none' do
-      assert_empty generated('CREATE TABLE todos (id INTEGER, title TEXT NOT NULL COLLATE NOCASE)')
     end
   end
 end

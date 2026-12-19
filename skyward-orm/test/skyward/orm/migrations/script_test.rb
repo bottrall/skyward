@@ -354,7 +354,7 @@ describe Skyward::ORM::Migrations::Script do
       end
     end
 
-    running_on_every_database = proc do
+    migrating_on_every_database = proc do
       def section(changes, part) = write(changes, adapter).split("-- down\n").fetch(part == :up ? 0 : 1)
 
       def diff(classes)
@@ -396,7 +396,9 @@ describe Skyward::ORM::Migrations::Script do
       rescue StandardError => e
         adapter.violation(e, adapter.tables(connection), :todos)
       end
+    end
 
+    running_on_every_database = proc do
       it 'runs up, to match each class, and down, to undo it' do
         created = [fixtures::List, fixtures::Todo, fixtures::Attachment, fixtures::Member].map { |klass| create(klass) }
         added = [add(fixtures::NotedTodo, :notes, :rank)]
@@ -510,13 +512,13 @@ describe Skyward::ORM::Migrations::Script do
       let(:adapter) { postgres }
       let(:connection) { TestDatabase.empty('postgresql').connect }
 
+      class_exec(&migrating_on_every_database)
+
       def migrate(sql)
         connection.execute('BEGIN')
         connection.execute_batch(sql)
         connection.execute('COMMIT')
       end
-
-      class_exec(&running_on_every_database)
 
       it 'fills a uuid primary key from its default' do
         migrate(section([create(fixtures::Visit)], :up))
@@ -524,11 +526,17 @@ describe Skyward::ORM::Migrations::Script do
 
         assert_match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/, id)
       end
+
+      describe 'as on every database' do
+        class_exec(&running_on_every_database)
+      end
     end
 
     describe 'on SQLite' do
       let(:adapter) { sqlite }
       let(:connection) { sqlite.connect(':memory:') }
+
+      class_exec(&migrating_on_every_database)
 
       def migrate(sql)
         connection.execute('PRAGMA foreign_keys = OFF')
@@ -544,8 +552,6 @@ describe Skyward::ORM::Migrations::Script do
       ensure
         connection.execute('PRAGMA foreign_keys = ON')
       end
-
-      class_exec(&running_on_every_database)
 
       it 'refuses to rebuild a table with a generated column, which the rebuild would lose' do
         connection.execute(
@@ -753,6 +759,10 @@ describe Skyward::ORM::Migrations::Script do
           DROP TABLE scraps;
           ALTER TABLE scraps_new RENAME TO scraps;
         SQL
+      end
+
+      describe 'as on every database' do
+        class_exec(&running_on_every_database)
       end
     end
   end

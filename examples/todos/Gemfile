@@ -18,4 +18,5 @@ end
 group :test do
   gem 'minitest', '~> 6.0'
   gem 'rake', '~> 13.4'
+  gem 'rubocop-bottrall', '~> 0.4', '>= 0.4.1', require: false
 end

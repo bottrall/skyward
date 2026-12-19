@@ -86,6 +86,14 @@ describe Skyward::API::Assembly::Builder do
       Skyward::API::Assembly::Builder::Static.new(prefix:, from:)
     end
 
+    it "raises a BootError when the directory doesn't exist" do
+      missing = File.join(root, 'missing')
+
+      assert_raises_with_message(Skyward::Core::BootError, %(static "/": no directory at #{missing})) do
+        builder.static '/', from: missing
+      end
+    end
+
     it 'resolves from against the current directory' do
       expected = Dir.chdir(root) do
         builder.static '/', from: 'public'
@@ -93,14 +101,6 @@ describe Skyward::API::Assembly::Builder do
       end
 
       assert_equal expected, builder.statics
-    end
-
-    it "raises a BootError when the directory doesn't exist" do
-      missing = File.join(root, 'missing')
-
-      assert_raises_with_message(Skyward::Core::BootError, %(static "/": no directory at #{missing})) do
-        builder.static '/', from: missing
-      end
     end
 
     it "keeps statics in the order they're declared" do

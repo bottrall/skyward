@@ -40,6 +40,38 @@ describe Skyward::API::Routing::Router do
   end
 
   describe '#match' do
+    it "doesn't match a method no route has" do
+      assert_nil router.match('TRACE', '/todos/42')
+    end
+
+    it "doesn't match another method" do
+      assert_nil router.match('DELETE', '/todos/42')
+    end
+
+    it "doesn't match an empty path" do
+      assert_nil router.match('GET', '')
+    end
+
+    it "doesn't match a path without a leading slash" do
+      assert_nil router.match('GET', 'todos/42')
+    end
+
+    it "doesn't match a path with a trailing slash the route doesn't have" do
+      assert_nil router.match('GET', '/todos/')
+    end
+
+    it "doesn't match a path with more segments" do
+      assert_nil router.match('GET', '/todos/42/complete')
+    end
+
+    it "doesn't match another literal segment" do
+      assert_nil router.match('POST', '/todos/42/undo')
+    end
+
+    it "doesn't match an empty segment to a path parameter" do
+      assert_nil router.match('POST', '/todos//complete')
+    end
+
     it 'matches a route by its method and path' do
       assert_equal found(:complete, id: '42'), router.match('POST', '/todos/42/complete')
     end
@@ -52,14 +84,6 @@ describe Skyward::API::Routing::Router do
 
     it 'matches HEAD to a GET route' do
       assert_equal found(:show, id: '42'), router.match('HEAD', '/todos/42')
-    end
-
-    it "doesn't match a method no route has" do
-      assert_nil router.match('TRACE', '/todos/42')
-    end
-
-    it "doesn't match another method" do
-      assert_nil router.match('DELETE', '/todos/42')
     end
 
     it 'tries endpoints in order' do
@@ -107,30 +131,6 @@ describe Skyward::API::Routing::Router do
       assert_equal found(:inbox), routes.match('GET', '/inbox/todos')
     end
 
-    it "doesn't match an empty path" do
-      assert_nil router.match('GET', '')
-    end
-
-    it "doesn't match a path without a leading slash" do
-      assert_nil router.match('GET', 'todos/42')
-    end
-
-    it "doesn't match a path with a trailing slash the route doesn't have" do
-      assert_nil router.match('GET', '/todos/')
-    end
-
-    it "doesn't match a path with more segments" do
-      assert_nil router.match('GET', '/todos/42/complete')
-    end
-
-    it "doesn't match another literal segment" do
-      assert_nil router.match('POST', '/todos/42/undo')
-    end
-
-    it "doesn't match an empty segment to a path parameter" do
-      assert_nil router.match('POST', '/todos//complete')
-    end
-
     it 'percent-decodes a path parameter, keeping %2F inside it' do
       assert_equal found(:show, id: 'a/b c'), router.match('GET', '/todos/a%2Fb%20c')
     end
@@ -145,6 +145,10 @@ describe Skyward::API::Routing::Router do
   end
 
   describe '#allowed' do
+    it 'lists nothing for a path no route matches' do
+      assert_empty router.allowed('/todos/42/undo')
+    end
+
     it 'lists the methods of every route matching the path, in order, with HEAD for GET and OPTIONS' do
       routes = Skyward::API::Routing::Router.new(
         [
@@ -156,10 +160,6 @@ describe Skyward::API::Routing::Router do
       )
 
       assert_equal %w[GET HEAD PUT DELETE OPTIONS], routes.allowed('/todos/new')
-    end
-
-    it 'lists nothing for a path no route matches' do
-      assert_empty router.allowed('/todos/42/undo')
     end
 
     it 'lists HEAD only for a path with a GET route' do

@@ -197,29 +197,6 @@ describe Skyward::ORM::Record do
     end
 
     describe '.insert' do
-      it "inserts a row with the database's defaults, and returns how many rows it inserted" do
-        inserted = todo.insert(list_id: 1, title: 'Buy milk')
-
-        assert_equal [1, [milk]], [inserted, todo.all.to_a]
-      end
-
-      it 'runs one INSERT, returning nothing' do
-        assert_equal(
-          [empty.shown(%(INSERT INTO "todos" ("list_id", "title") VALUES (?, ?)), [1, 'Buy milk'])],
-          traced { todo.insert(list_id: 1, title: 'Buy milk') }
-        )
-      end
-
-      it 'inserts the defaults given no values' do
-        counter = Class.new(Skyward::ORM::Record) do
-          table :counters
-          attr_reader :id
-        end
-        connection.execute("CREATE TABLE counters (id #{empty.primary_key})")
-
-        assert_equal [1, 1], [counter.insert, counter.all.count]
-      end
-
       it 'refuses a row missing a required column' do
         assert_raises(ArgumentError) { todo.insert(list_id: 1) }
       end
@@ -266,6 +243,29 @@ describe Skyward::ORM::Record do
         assert_empty statements
       end
 
+      it "inserts a row with the database's defaults, and returns how many rows it inserted" do
+        inserted = todo.insert(list_id: 1, title: 'Buy milk')
+
+        assert_equal [1, [milk]], [inserted, todo.all.to_a]
+      end
+
+      it 'runs one INSERT, returning nothing' do
+        assert_equal(
+          [empty.shown(%(INSERT INTO "todos" ("list_id", "title") VALUES (?, ?)), [1, 'Buy milk'])],
+          traced { todo.insert(list_id: 1, title: 'Buy milk') }
+        )
+      end
+
+      it 'inserts the defaults given no values' do
+        counter = Class.new(Skyward::ORM::Record) do
+          table :counters
+          attr_reader :id
+        end
+        connection.execute("CREATE TABLE counters (id #{empty.primary_key})")
+
+        assert_equal [1, 1], [counter.insert, counter.all.count]
+      end
+
       describe 'into a JSON column' do
         webhook = TablesFixtures::Webhook
 
@@ -274,13 +274,6 @@ describe Skyward::ORM::Record do
           connection.execute(
             "CREATE TABLE webhooks (id #{empty.primary_key}, settings #{json} NOT NULL, payload #{json})"
           )
-        end
-
-        it 'binds a Hash as one value, and reads it back ==' do
-          settings = { 'retries' => 3, 'hooks' => [{ 'url' => 'ü', 'at' => 1.5 }, nil, false], 'big' => 2**70,
-                       '{}' => {} }
-
-          assert_equal [1, webhook.new(id: 1, settings:, payload: nil)], [webhook.insert(settings:), webhook.all.first]
         end
 
         it "refuses a value JSON doesn't hold" do
@@ -295,6 +288,13 @@ describe Skyward::ORM::Record do
           end
 
           assert_empty statements
+        end
+
+        it 'binds a Hash as one value, and reads it back ==' do
+          settings = { 'retries' => 3, 'hooks' => [{ 'url' => 'ü', 'at' => 1.5 }, nil, false], 'big' => 2**70,
+                       '{}' => {} }
+
+          assert_equal [1, webhook.new(id: 1, settings:, payload: nil)], [webhook.insert(settings:), webhook.all.first]
         end
       end
 
@@ -322,22 +322,6 @@ describe Skyward::ORM::Record do
           )
         end
 
-        it "binds each Array as one value, and reads back frozen Arrays of each element's type" do
-          inserted = arrayed.insert(**values, tags: nil)
-          row = arrayed.all.first
-          read = arrayed.members.drop(1).filter_map { |name| row.public_send(name) }
-
-          assert_equal [1, arrayed.new(id: 1, **values, tags: nil), [true], [true]],
-                       [inserted, row, read.map(&:frozen?).uniq, read.flatten.map(&:frozen?).uniq]
-        end
-
-        it 'reads an Integer written to an Array of Float or of BigDecimal back as one' do
-          arrayed.insert(**values)
-          row = arrayed.all.first
-
-          assert_equal [[Float, Float], [BigDecimal, BigDecimal]], [row.floats.map(&:class), row.decimals.map(&:class)]
-        end
-
         it "refuses an item that doesn't fit, naming its index" do
           assert_raises_with_message(
             ArgumentError,
@@ -356,6 +340,22 @@ describe Skyward::ORM::Record do
 
           assert_empty statements
         end
+
+        it "binds each Array as one value, and reads back frozen Arrays of each element's type" do
+          inserted = arrayed.insert(**values, tags: nil)
+          row = arrayed.all.first
+          read = arrayed.members.drop(1).filter_map { |name| row.public_send(name) }
+
+          assert_equal [1, arrayed.new(id: 1, **values, tags: nil), [true], [true]],
+                       [inserted, row, read.map(&:frozen?).uniq, read.flatten.map(&:frozen?).uniq]
+        end
+
+        it 'reads an Integer written to an Array of Float or of BigDecimal back as one' do
+          arrayed.insert(**values)
+          row = arrayed.all.first
+
+          assert_equal [[Float, Float], [BigDecimal, BigDecimal]], [row.floats.map(&:class), row.decimals.map(&:class)]
+        end
       end
 
       describe 'into a BigDecimal column' do
@@ -366,6 +366,20 @@ describe Skyward::ORM::Record do
           connection.execute(
             "CREATE TABLE products (id #{empty.primary_key}, price #{decimal} NOT NULL, discount #{decimal})"
           )
+        end
+
+        it "refuses a value a BigDecimal column doesn't hold" do
+          assert_raises(ArgumentError) { product.insert(price: 0.1) }
+        end
+
+        it "refuses a value a BigDecimal column doesn't hold before any SQL runs" do
+          statements = traced do
+            product.insert(price: 0.1)
+          rescue ArgumentError
+            nil
+          end
+
+          assert_empty statements
         end
 
         it 'reads a BigDecimal back with every digit, more than a Float holds' do
@@ -383,20 +397,6 @@ describe Skyward::ORM::Record do
           product.insert(price: 2)
 
           assert_equal([[BigDecimal(2), BigDecimal]], product.all.map { |row| [row.price, row.price.class] })
-        end
-
-        it "refuses a value a BigDecimal column doesn't hold" do
-          assert_raises(ArgumentError) { product.insert(price: 0.1) }
-        end
-
-        it "refuses a value a BigDecimal column doesn't hold before any SQL runs" do
-          statements = traced do
-            product.insert(price: 0.1)
-          rescue ArgumentError
-            nil
-          end
-
-          assert_empty statements
         end
       end
 
@@ -448,22 +448,6 @@ describe Skyward::ORM::Record do
     describe '.insert_all' do
       rows = [{ list_id: 1, title: 'Buy milk' }, { list_id: 1, title: 'Buy eggs' }]
 
-      it "inserts each row with the database's defaults, and returns how many rows it inserted" do
-        inserted = todo.insert_all(rows)
-
-        assert_equal [2, [milk, milk.with(id: 2, title: 'Buy eggs')]], [inserted, todo.order(:id).to_a]
-      end
-
-      it 'runs one INSERT, returning nothing' do
-        assert_equal(
-          [empty.shown(
-            %(INSERT INTO "todos" ("list_id", "title") VALUES (?, ?), (?, ?)),
-            [1, 'Buy milk', 1, 'Buy eggs']
-          )],
-          traced { todo.insert_all(rows) }
-        )
-      end
-
       it 'returns 0 for no rows, without touching the database' do
         inserted = nil
         statements = traced { inserted = todo.insert_all([]) }
@@ -502,6 +486,22 @@ describe Skyward::ORM::Record do
         end
 
         assert_empty statements
+      end
+
+      it "inserts each row with the database's defaults, and returns how many rows it inserted" do
+        inserted = todo.insert_all(rows)
+
+        assert_equal [2, [milk, milk.with(id: 2, title: 'Buy eggs')]], [inserted, todo.order(:id).to_a]
+      end
+
+      it 'runs one INSERT, returning nothing' do
+        assert_equal(
+          [empty.shown(
+            %(INSERT INTO "todos" ("list_id", "title") VALUES (?, ?), (?, ?)),
+            [1, 'Buy milk', 1, 'Buy eggs']
+          )],
+          traced { todo.insert_all(rows) }
+        )
       end
 
       violations.each do |kind, (violation, sql, written)|

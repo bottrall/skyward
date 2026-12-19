@@ -169,20 +169,20 @@ describe Skyward::Core::Diagnostics::Spots do
   end
 
   describe '.reader_type' do
-    it "is under the type in an attr_reader's #: comment" do
-      assert_equal under('attr_reader :list', 'Lisst'), spots.reader_type(path, line_of('attr_reader :list'))
-    end
-
-    it 'is nil for an attr_reader with no #: comment' do
-      assert_nil spots.reader_type(path, line_of('attr_reader :count'))
+    it "is nil for a file that isn't on disk" do
+      assert_nil spots.reader_type(missing, 1)
     end
 
     it 'is nil for a line with no attr_reader' do
       assert_nil spots.reader_type(path, line_of('def show'))
     end
 
-    it "is nil for a file that isn't on disk" do
-      assert_nil spots.reader_type(missing, 1)
+    it "is under the type in an attr_reader's #: comment" do
+      assert_equal under('attr_reader :list', 'Lisst'), spots.reader_type(path, line_of('attr_reader :list'))
+    end
+
+    it 'is nil for an attr_reader with no #: comment' do
+      assert_nil spots.reader_type(path, line_of('attr_reader :count'))
     end
   end
 end

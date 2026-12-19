@@ -30,22 +30,22 @@ describe Bench::Queries do
   end
 
   describe '.forget_last_run' do
-    it 'drops the table' do
-      on_postgresql do
-        queries.forget_last_run(postgresql)
-
-        refute table?('bench_tasks')
-      ensure
-        queries.prepare('postgresql')
-      end
-    end
-
     it "drops only the table on a database that's never been migrated" do
       on_postgresql do
         Skyward.query('DROP TABLE schema_migrations')
         queries.forget_last_run(postgresql)
 
         refute table?('schema_migrations')
+      ensure
+        queries.prepare('postgresql')
+      end
+    end
+
+    it 'drops the table' do
+      on_postgresql do
+        queries.forget_last_run(postgresql)
+
+        refute table?('bench_tasks')
       ensure
         queries.prepare('postgresql')
       end

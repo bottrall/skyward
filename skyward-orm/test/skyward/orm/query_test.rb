@@ -116,6 +116,49 @@ describe Skyward::ORM::Query do
   describe '#update' do
     before { insert(milk, eggs, untyped_draft.new(id: 2, body: 'Cold')) }
 
+    it 'refuses no values' do
+      assert_raises_with_message(
+        ArgumentError,
+        'TablesFixtures::Todo update needs a column to set, such as update(done: true)'
+      ) do
+        query.where(id: 1).update
+      end
+    end
+
+    it "refuses a column the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
+        query.where(id: 1).update(dnoe: true)
+      end
+    end
+
+    it "refuses a value its column's type doesn't take" do
+      assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
+        query.where(id: 1).update(done: 'yes')
+      end
+    end
+
+    it "refuses an order, which PostgreSQL and SQLite don't both support" do
+      expected = "TablesFixtures::Todo can't update a query with order, which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).order(:title).update(done: true) }
+    end
+
+    it 'refuses a join, order, group, limit or offset, naming each' do
+      expected = "TablesFixtures::Todo can't update a query with join, order, group, limit or offset, " \
+                 "which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) do
+        query.join(list, list_id: :id).where(id: 1).order(:title).group(:done).limit(1).offset(1).update(done: true)
+      end
+    end
+
+    it 'refuses a query with no conditions, which would change every row' do
+      expected = "TablesFixtures::Todo can't update a query with no conditions, which would change every row. " \
+                 'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
+
+      assert_raises_with_message(ArgumentError, expected) { query.update(done: true) }
+    end
+
     it 'sets the values on the rows that match, and returns how many it changed' do
       updated = query.where(id: 2).update(title: 'Buy bread', done: false)
 
@@ -141,6 +184,22 @@ describe Skyward::ORM::Query do
       query.where(id: 1).update(title: 'Buy bread')
 
       assert_equal empty.shown(%(UPDATE "todos" SET "title" = ? WHERE "id" = ?), ['Buy bread', 1]), sent.last
+    end
+
+    describe 'with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it "numbers its where's placeholders after the values it sets" do
+        query.where(id: 2, done: true).update(title: 'Buy bread')
+
+        assert_equal [milk, eggs.with(title: 'Buy bread')], query.order(:id).to_a
+      end
+
+      it "numbers an or's and a range's placeholders after the values it sets" do
+        query.where(id: 1..1).or(title: 'Buy eggs').update(title: 'Buy bread', done: false)
+
+        assert_equal [milk.with(title: 'Buy bread'), eggs.with(title: 'Buy bread', done: false)], query.order(:id).to_a
+      end
     end
 
     it 'checks the values of an update whose SQL it has rendered' do
@@ -189,66 +248,6 @@ describe Skyward::ORM::Query do
                    [sent.first, arrays.map { |row| [row.strings, row.weekdays, row.tags] }]
     end
 
-    it 'returns 0 when no row matches' do
-      assert_equal 0, query.where(id: 3).update(done: true)
-    end
-
-    it "updates the rows an explicit all's exclude leaves" do
-      assert_equal(
-        [empty.shown(%(UPDATE "todos" SET "title" = ? WHERE NOT ("done" = ?)), ['Buy bread', true])],
-        traced { Skyward::ORM::Query.new(todo, session, scope: :all).exclude(done: true).update(title: 'Buy bread') }
-      )
-    end
-
-    it "updates the rows a where or an or matches, grouping a range's ends" do
-      assert_equal(
-        [
-          empty.shown(
-            %(UPDATE "todos" SET "done" = ? WHERE ("id" >= ? AND "id" <= ?) OR "title" = ?),
-            [false, 1, 1, 'Buy eggs']
-          )
-        ],
-        traced { query.where(id: 1..1).or(title: 'Buy eggs').update(done: false) }
-      )
-    end
-
-    describe 'with numbered placeholders' do
-      let(:adapter) { numbered }
-
-      it "numbers its where's placeholders after the values it sets" do
-        query.where(id: 2, done: true).update(title: 'Buy bread')
-
-        assert_equal [milk, eggs.with(title: 'Buy bread')], query.order(:id).to_a
-      end
-
-      it "numbers an or's and a range's placeholders after the values it sets" do
-        query.where(id: 1..1).or(title: 'Buy eggs').update(title: 'Buy bread', done: false)
-
-        assert_equal [milk.with(title: 'Buy bread'), eggs.with(title: 'Buy bread', done: false)], query.order(:id).to_a
-      end
-    end
-
-    it 'refuses no values' do
-      assert_raises_with_message(
-        ArgumentError,
-        'TablesFixtures::Todo update needs a column to set, such as update(done: true)'
-      ) do
-        query.where(id: 1).update
-      end
-    end
-
-    it "refuses a column the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
-        query.where(id: 1).update(dnoe: true)
-      end
-    end
-
-    it "refuses a value its column's type doesn't take" do
-      assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
-        query.where(id: 1).update(done: 'yes')
-      end
-    end
-
     describe "an Array, which isn't one value" do
       it 'refuses it' do
         assert_raises(ArgumentError) { query.where(id: 2).update(title: ['c']) }
@@ -287,19 +286,15 @@ describe Skyward::ORM::Query do
       end
     end
 
-    it "refuses an order, which PostgreSQL and SQLite don't both support" do
-      expected = "TablesFixtures::Todo can't update a query with order, which PostgreSQL and SQLite don't both support"
-
-      assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).order(:title).update(done: true) }
+    it 'returns 0 when no row matches' do
+      assert_equal 0, query.where(id: 3).update(done: true)
     end
 
-    it 'refuses a join, order, group, limit or offset, naming each' do
-      expected = "TablesFixtures::Todo can't update a query with join, order, group, limit or offset, " \
-                 "which PostgreSQL and SQLite don't both support"
-
-      assert_raises_with_message(ArgumentError, expected) do
-        query.join(list, list_id: :id).where(id: 1).order(:title).group(:done).limit(1).offset(1).update(done: true)
-      end
+    it "updates the rows an explicit all's exclude leaves" do
+      assert_equal(
+        [empty.shown(%(UPDATE "todos" SET "title" = ? WHERE NOT ("done" = ?)), ['Buy bread', true])],
+        traced { Skyward::ORM::Query.new(todo, session, scope: :all).exclude(done: true).update(title: 'Buy bread') }
+      )
     end
 
     describe 'a join' do
@@ -320,11 +315,16 @@ describe Skyward::ORM::Query do
       end
     end
 
-    it 'refuses a query with no conditions, which would change every row' do
-      expected = "TablesFixtures::Todo can't update a query with no conditions, which would change every row. " \
-                 'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
-
-      assert_raises_with_message(ArgumentError, expected) { query.update(done: true) }
+    it "updates the rows a where or an or matches, grouping a range's ends" do
+      assert_equal(
+        [
+          empty.shown(
+            %(UPDATE "todos" SET "done" = ? WHERE ("id" >= ? AND "id" <= ?) OR "title" = ?),
+            [false, 1, 1, 'Buy eggs']
+          )
+        ],
+        traced { query.where(id: 1..1).or(title: 'Buy eggs').update(done: false) }
+      )
     end
 
     it 'changes every row of an explicit all' do
@@ -369,6 +369,20 @@ describe Skyward::ORM::Query do
   describe '#delete' do
     before { insert(milk.with(list_id: 1), eggs) }
 
+    it 'refuses a limit or offset, naming delete' do
+      expected = "TablesFixtures::Todo can't delete a query with limit or offset, " \
+                 "which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) { query.where(done: true).limit(1).offset(1).delete }
+    end
+
+    it 'refuses a query with no conditions, naming delete' do
+      expected = "TablesFixtures::Todo can't delete a query with no conditions, which would change every row. " \
+                 'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
+
+      assert_raises_with_message(ArgumentError, expected) { query.delete }
+    end
+
     it 'deletes the rows that match, and returns how many it deleted' do
       deleted = query.where(done: true).delete
 
@@ -390,21 +404,6 @@ describe Skyward::ORM::Query do
       assert_equal 0, query.where(id: 3).delete
     end
 
-    it "deletes the rows an explicit all's exclude leaves" do
-      Skyward::ORM::Query.new(todo, session, scope: :all).exclude(done: false).delete
-
-      assert_equal [milk.with(list_id: 1)], query.to_a
-    end
-
-    it "deletes the rows a where or an or matches, grouping a range's ends" do
-      assert_equal(
-        [
-          empty.shown(%(DELETE FROM "todos" WHERE ("id" >= ? AND "id" <= ?) OR "title" = ?), [2, 2, 'Buy bread'])
-        ],
-        traced { query.where(id: 2..2).or(title: 'Buy bread').delete }
-      )
-    end
-
     describe 'a left join' do
       let(:joined_query) { query.left_join(list, list_id: :id).where(id: 1) }
 
@@ -423,18 +422,19 @@ describe Skyward::ORM::Query do
       end
     end
 
-    it 'refuses a limit or offset, naming delete' do
-      expected = "TablesFixtures::Todo can't delete a query with limit or offset, " \
-                 "which PostgreSQL and SQLite don't both support"
+    it "deletes the rows an explicit all's exclude leaves" do
+      Skyward::ORM::Query.new(todo, session, scope: :all).exclude(done: false).delete
 
-      assert_raises_with_message(ArgumentError, expected) { query.where(done: true).limit(1).offset(1).delete }
+      assert_equal [milk.with(list_id: 1)], query.to_a
     end
 
-    it 'refuses a query with no conditions, naming delete' do
-      expected = "TablesFixtures::Todo can't delete a query with no conditions, which would change every row. " \
-                 'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
-
-      assert_raises_with_message(ArgumentError, expected) { query.delete }
+    it "deletes the rows a where or an or matches, grouping a range's ends" do
+      assert_equal(
+        [
+          empty.shown(%(DELETE FROM "todos" WHERE ("id" >= ? AND "id" <= ?) OR "title" = ?), [2, 2, 'Buy bread'])
+        ],
+        traced { query.where(id: 2..2).or(title: 'Buy bread').delete }
+      )
     end
 
     it 'deletes every row of an explicit all' do

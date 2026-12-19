@@ -3,6 +3,9 @@
 require 'minitest/autorun'
 require 'skyward/orm'
 require 'stringio'
+require_relative '../../../tooling/lib/assert_raises_with_message'
+require_relative '../../../tooling/lib/test_order'
+require_relative '../../../tooling/lib/test_order/reporter'
 
 ENV['DATABASE_URL'] = ENV.fetch('TEST_DATABASE_URL', 'sqlite://:memory:')
 
@@ -13,3 +16,5 @@ $stdout = test_report
 Skyward.migrate(File.expand_path('../db/migrate', __dir__))
 
 Minitest::Test.include(Skyward::ORM::Transactional)
+
+Minitest.register_plugin(TestOrder) if ENV.key?('TEST_ORDER_REPORT')
