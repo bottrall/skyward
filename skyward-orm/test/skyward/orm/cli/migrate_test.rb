@@ -43,7 +43,7 @@ describe Skyward::ORM::CLI::Migrate do
   def run_in(directory, discover: -> { [] }, generate: -> {})
     Skyward::ORM::CLI::Migrate.run(
       directory:,
-      out:,
+      output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
       discover:,

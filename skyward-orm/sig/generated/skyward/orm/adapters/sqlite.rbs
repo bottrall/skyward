@@ -121,13 +121,15 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: untyped
   def decode: (Skyward::ORM::Tables::Column column, untyped value) -> untyped
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables: (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
 
   # @rbs return: String
   def begin_migration: () -> String
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[String]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[String]
   def foreign_key_violations: (Skyward::ORM::_Connection connection) -> Array[String]
 
   # @rbs return: String
