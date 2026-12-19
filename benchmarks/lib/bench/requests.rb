@@ -38,7 +38,13 @@ module Bench::Requests
     ]
   end
 
-  # @rbs (String name, _RackApp app, String method, String path, Hash[Symbol, untyped] expected, ?body: String) -> Bench::Scenario
+  # @rbs name: String
+  # @rbs app: _RackApp
+  # @rbs method: String
+  # @rbs path: String
+  # @rbs expected: Hash[Symbol, untyped]
+  # @rbs body: String
+  # @rbs return: Bench::Scenario
   def scenario(name, app, method, path, expected, body: '')
     env = env(method, path, body)
     fields = expected.keys - [:status]
@@ -76,7 +82,10 @@ module Bench::Requests
     }.freeze
   end
 
-  # @rbs (_RackApp app, Hash[String, untyped] env, String body) -> [Integer, String]
+  # @rbs app: _RackApp
+  # @rbs env: Hash[String, untyped]
+  # @rbs body: String
+  # @rbs return: [Integer, String]
   def call(app, env, body)
     status, _headers, response = app.call(env.merge('rack.input' => StringIO.new(body)))
     [status, read(response)]

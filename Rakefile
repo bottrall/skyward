@@ -26,8 +26,7 @@ def requested_in(dir)
 
   prefix = File.expand_path(dir) + File::SEPARATOR
   REQUESTED_TESTS.map { |file| File.expand_path(file) }
-                 .select { |path| path.start_with?(prefix) }
-                 .map { |path| path.delete_prefix(prefix) }
+                 .filter_map { |path| path.delete_prefix(prefix) if path.start_with?(prefix) }
 end
 
 def ruby_sources(dir) = Dir.glob(%w[lib/**/*.rb modules/**/*.rb *.rb], base: dir)
