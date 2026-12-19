@@ -2,8 +2,6 @@
 
 source 'https://rubygems.org'
 
-# Only this gem and the Skyward gems it depends on, so a test that reaches
-# for any other fails here.
 gemspec
 
 gem 'minitest', '~> 6.0'

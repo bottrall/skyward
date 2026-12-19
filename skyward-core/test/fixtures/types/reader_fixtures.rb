@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Orphan deliberately has no Ruby class; the reader never looks up the classes it can't read.
 module ReaderFixtures
   API = Class.new
   Child = Class.new

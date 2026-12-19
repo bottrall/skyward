@@ -3,12 +3,8 @@
 module Skyward::Core::Signatures::Inline
   OUTPUT: String
 
-  # None holds the app's contract: its tests, its installed gems and scratch.
   UNCHECKED: Array[String]
 
-  # rbs-inline writes to scratch, so a file it no longer generates can be
-  # removed, and only a file whose content changed is written: skyward serve
-  # reloads on every .rbs file written.
   # @rbs directory: String
   # @rbs rbs_inline: String?
   # @rbs capture: Skyward::Core::CLI::Executable::capture
