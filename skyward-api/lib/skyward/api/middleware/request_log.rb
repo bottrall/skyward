@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'json'
-# Time#iso8601 is core only from Ruby 3.4.
 require 'time'
 
 class Skyward::API::Middleware::RequestLog
@@ -23,9 +22,7 @@ class Skyward::API::Middleware::RequestLog
   # @rbs return: Skyward::API::rack_response
   def call(env)
     time = @now.call.getutc.iso8601(3)
-    # Read before the app runs, because middleware can rewrite the env in place.
     method = env['REQUEST_METHOD']
-    # Rack's path is raw bytes from the client, and JSON.generate raises on invalid UTF-8.
     path = String.new("#{env['SCRIPT_NAME']}#{env['PATH_INFO']}", encoding: Encoding::UTF_8).scrub
     started = @clock_ms.call
     response = @app.call(env)

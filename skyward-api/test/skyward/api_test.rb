@@ -577,7 +577,7 @@ describe Skyward do
       end
 
       { 'carriage return' => ["/\rx", '"/\\rx"'], 'line feed' => ["/\nx", '"/\\nx"'] }.each do |name, (to, shown)|
-        it "raises for a location with a #{name}" do
+        it "raises for a location with a #{name}, which would smuggle in headers of its own" do
           assert_raises_with_message(ArgumentError, "A redirect's location can't contain a line break: #{shown}") do
             Skyward.redirect(to)
           end

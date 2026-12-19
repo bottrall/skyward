@@ -53,6 +53,10 @@ describe Skyward::API::Inputs::Coercer do
       it 'refuses a Float' do
         assert_equal mismatch('expected Integer, got 4.0'), coerce(integer, 4.0)
       end
+
+      it "refuses bytes that aren't UTF-8, which Regexp#match? raises on" do
+        assert_equal mismatch("expected Integer, got \"1\u{FFFD}\""), coerce(integer, "1\xE9", strings: true)
+      end
     end
 
     describe 'Float' do
@@ -80,7 +84,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal mismatch('expected Float, got "1e400"'), coerce(float, '1e400', strings: true)
       end
 
-      it 'writes an infinite number in its message' do
+      it 'writes an infinite number, which JSON.generate refuses by default, in its message' do
         assert_equal mismatch('expected Float, got Infinity'), coerce(float, Float::INFINITY)
       end
     end
@@ -134,6 +138,10 @@ describe Skyward::API::Inputs::Coercer do
       it "refuses a day that doesn't exist" do
         assert_equal mismatch('expected Date (YYYY-MM-DD), got "2026-02-30"'), coerce(date, '2026-02-30')
       end
+
+      it "refuses bytes that aren't UTF-8, which Regexp#match raises on" do
+        assert_equal mismatch("expected Date (YYYY-MM-DD), got \"2026-02-2\u{FFFD}\""), coerce(date, "2026-02-2\xE9")
+      end
     end
 
     describe 'Time' do
@@ -147,7 +155,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal ok(expected), coerce(time, '2026-10-18T09:30:07.125-05:30')
       end
 
-      it 'cuts a fraction to nanoseconds' do
+      it 'cuts a fraction to nanoseconds, which bounds what converting it costs' do
         expected = Time.utc(2026, 10, 18, 9, 30, Rational(7_123_456_789, 10**9))
 
         assert_equal ok(expected), coerce(time, '2026-10-18T09:30:07.1234567891234Z')
@@ -175,9 +183,14 @@ describe Skyward::API::Inputs::Coercer do
                      coerce(time, '2026-10-18T24:00:00Z')
       end
 
-      it "refuses a day that doesn't exist" do
+      it "refuses a day that doesn't exist, which Time.new would roll into the next month" do
         assert_equal mismatch('expected Time (ISO 8601), got "2026-02-30T09:30:00Z"'),
                      coerce(time, '2026-02-30T09:30:00Z')
+      end
+
+      it "refuses bytes that aren't UTF-8, which Regexp#match raises on" do
+        assert_equal mismatch("expected Time (ISO 8601), got \"2026-10-18T09:30:00\u{FFFD}\""),
+                     coerce(time, "2026-10-18T09:30:00\xE9")
       end
     end
 
@@ -194,11 +207,11 @@ describe Skyward::API::Inputs::Coercer do
         )
       end
 
-      it 'refuses a JSON number, which JSON.parse has already made a Float' do
+      it 'refuses a JSON number, which JSON.parse has already made a Float that may have lost digits' do
         assert_equal mismatch("#{expected}, got 12.5"), coerce(decimal, 12.5)
       end
 
-      it 'refuses an exponent, NaN, Infinity and an empty string' do
+      it 'refuses an exponent, which can stand for a billion digits, NaN, Infinity and an empty string' do
         refused = ['1e3', 'NaN', 'Infinity', ''].map { |raw| coerce(decimal, raw, strings: true) }
 
         assert_equal(['"1e3"', '"NaN"', '"Infinity"', '""'].map { |got| mismatch("#{expected}, got #{got}") }, refused)
@@ -210,7 +223,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal [Skyward::API::Inputs::Coercer::Invalid] * 5, refused
       end
 
-      it "refuses bytes that aren't UTF-8" do
+      it "refuses bytes that aren't UTF-8, which Regexp#match? raises on" do
         assert_equal mismatch("#{expected}, got \"1\u{FFFD}\""), coerce(decimal, "1\xE9", strings: true)
       end
 
@@ -222,7 +235,7 @@ describe Skyward::API::Inputs::Coercer do
     describe 'untyped' do
       untyped = types::Scalar.new(name: :untyped)
 
-      it 'takes the last value of a query key given more than once' do
+      it "takes the last value of a query key given more than once, as Rack's params do" do
         assert_equal ok('b'), coerce(untyped, %w[a b], strings: true)
       end
 
@@ -326,6 +339,12 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal max, coerce(integers, Array.new(max + 1)).errors.size
       end
 
+      it 'costs time linear in its length, which copying the results for each item would make quadratic' do
+        body = Array.new(100_000, 1)
+
+        assert_operator cpu_seconds { coerce(integers, body) }, :<, 1.0
+      end
+
       it "doesn't coerce the items after MAX_ERRORS problems" do
         built = []
         counted = Data.define(:title) do
@@ -398,7 +417,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal mismatch('expected Hash[String, Array[Todo]], got []'), coerce(lists, [])
       end
 
-      it "reports every value that doesn't fit, at its key, quoted as JSON" do
+      it "reports every value that doesn't fit, at its key, quoted as JSON so a dot or bracket in it stays the key's" do
         expected = invalid(
           ['body["home"][0].title', 'expected String, got 1'],
           ['body["a.b[0]\\""]', 'expected Array[Todo], got null']
@@ -661,7 +680,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_match(/\Aexpected \{ .{197}…, got 1\z/, coerce(types::Record.new(fields:), 1).errors.first.message)
       end
 
-      it "write bytes that aren't UTF-8 as replacement characters" do
+      it "write bytes that aren't UTF-8, which JSON.generate raises on, as replacement characters" do
         assert_equal mismatch("expected Integer, got \"caf\u{FFFD}\""), coerce(integer, "caf\xE9", strings: true)
       end
 

@@ -12,7 +12,7 @@ describe Skyward::API::Assembly::Builder do
   end
 
   describe '#mount' do
-    it 'raises a BootError for anything but an API object' do
+    it 'raises a BootError for anything but an API object, which a caller Steep has not checked can pass' do
       api_class = Class.new(Skyward::API)
 
       assert_raises_with_message(

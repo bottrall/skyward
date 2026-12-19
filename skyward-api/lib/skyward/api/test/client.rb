@@ -13,7 +13,6 @@ class Skyward::API::Test::Client
 
   JSON_TYPE = %r{\A[^/;\s]+/(?:[^;\s]+\+)?json\s*(?:;|\z)}i #: Regexp
 
-  # Rack takes these two headers without the HTTP_ prefix the others get.
   UNPREFIXED = %w[CONTENT_TYPE CONTENT_LENGTH].freeze #: Array[String]
 
   # @rbs @app: Skyward::API::_RackApp

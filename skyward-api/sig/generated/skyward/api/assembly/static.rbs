@@ -33,8 +33,6 @@ class Skyward::API::Assembly::Static
   # @rbs return: String
   def etag: (File::Stat stat) -> String
 
-  # If-Modified-Since only counts without If-None-Match (RFC 9110, 13.2.2),
-  # and to the second, the precision of last-modified.
   # @rbs env: Hash[String, untyped]
   # @rbs etag: String
   # @rbs modified: Time

@@ -132,7 +132,7 @@ describe Skyward::API::CLI::Check do
       Skyward::API::CLI::Check.strict_boot(directory, capture: capture({ '-e' => answer }))
     end
 
-    it 'boots app.rb in a Ruby of its own, in the directory, with SKYWARD_STRICT=1' do
+    it 'boots app.rb with SKYWARD_STRICT=1 in a Ruby of its own, in the directory, keeping its side effects there' do
       app do |directory|
         strict_boot(directory)
         command = [Gem.ruby, '-e', Skyward::API::CLI::Check::BOOT]
@@ -173,7 +173,7 @@ describe Skyward::API::CLI::Check do
       end
     end
 
-    it 'runs steep check in the directory, without a daemon' do
+    it 'runs steep check in the directory, without a daemon, whose language server can report stale results' do
       app('Steepfile' => '') do |directory|
         type_check(directory)
 

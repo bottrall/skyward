@@ -14,13 +14,13 @@ describe Skyward::API::OpenAPI::Docs do
       assert_includes page(title: '<Todos> & more'), '<title>&lt;Todos&gt; &amp; more</title>'
     end
 
-    it 'points Scalar at the document by a relative URL, without its default fonts' do
+    it 'points Scalar at the document by a relative URL, found under any prefix, without its default fonts' do
       assert_equal '<script id="api-reference" data-url="openapi.json" ' \
                    "data-configuration='{\"withDefaultFonts\":false}'></script>",
                    scripts(page).first
     end
 
-    it 'loads Scalar from jsDelivr at a pinned version by default, checked by its integrity hash' do
+    it "loads Scalar from jsDelivr at a pinned version by default, checked by the hash of that version's file" do
       expected = '<script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.75.1/dist/browser/standalone.js" ' \
                  'integrity="sha384-G+2Q2i9l3PPfmYkk0b4BAIUrs7xb/DNaTL1wCYYab4c9dIKlCyiqzC0Qx3eq9Wf6" ' \
                  'crossorigin="anonymous"></script>'

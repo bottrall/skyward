@@ -61,11 +61,8 @@ class Skyward::API::Assembly::Static
     rest = path.delete_prefix(static.prefix)
     rest = "#{rest}index.html" if rest.empty? || rest.end_with?('/')
     names = rest.split('/').map { |segment| Skyward::API::Routing::PercentEncoding.decode(segment) }
-    # Each segment is decoded after splitting, so an escaped / stays inside a
-    # name, where joining would make it a separator. File raises on a NUL.
     return if names.any? { |name| name == '..' || name.include?('/') || name.include?("\0") }
 
-    # File.file? follows a symlink under from: whoever deployed it put it there.
     file = File.join(static.from, *names)
     file if File.file?(file)
   end
@@ -91,8 +88,6 @@ class Skyward::API::Assembly::Static
     %("#{nanoseconds.to_s(16)}-#{stat.size.to_s(16)}")
   end
 
-  # If-Modified-Since only counts without If-None-Match (RFC 9110, 13.2.2),
-  # and to the second, the precision of last-modified.
   # @rbs env: Hash[String, untyped]
   # @rbs etag: String
   # @rbs modified: Time

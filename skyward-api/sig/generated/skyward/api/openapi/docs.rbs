@@ -7,7 +7,6 @@ module Skyward::API::OpenAPI::Docs
 
   SCALAR_URL: String
 
-  # Recompute from the file whenever SCALAR_URL's version changes.
   SCALAR_INTEGRITY: String
 
   # @rbs title: String

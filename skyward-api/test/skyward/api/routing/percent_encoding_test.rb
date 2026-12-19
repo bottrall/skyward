@@ -12,7 +12,7 @@ describe Skyward::API::Routing::PercentEncoding do
       assert_equal 'café', Skyward::API::Routing::PercentEncoding.decode('caf%C3%A9')
     end
 
-    it 'leaves a malformed escape as it is' do
+    it 'leaves a malformed escape as it is, unlike URI.decode_uri_component, as servers pass the path on undecoded' do
       assert_equal '100%zz', Skyward::API::Routing::PercentEncoding.decode('100%zz')
     end
   end

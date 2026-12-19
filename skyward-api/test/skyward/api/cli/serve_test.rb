@@ -332,7 +332,7 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
-    it 'leaves out tmp/, log/, vendor/, node_modules/ and hidden directories' do
+    it "leaves out tmp/, log/, vendor/, node_modules/ and hidden directories, where the app's gems can be installed" do
       files = %w[app.rb tmp/a.rb log/a.rb vendor/bundle/a.rb node_modules/a/a.rb .git/a.rb .bundle/a.rb]
 
       watch(*files) { |_directory, watched| assert_equal %w[app.rb], watched.keys }
@@ -446,7 +446,7 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
-    it 'leaves alone an API class with no name, or named under an anonymous module' do
+    it 'leaves alone an API class with no name, or under an anonymous module, which const_source_location refuses' do
       anonymous = Class.new(Skyward::API) { get '/', to: :index }
       nested = Module.new.const_set(:Todos, Class.new(Skyward::API) { get '/', to: :index })
       unload(apis: [anonymous, nested])
@@ -454,7 +454,7 @@ describe Skyward::API::CLI::Serve do
       assert_equal [1, 1], [anonymous.routes.size, nested.routes.size]
     end
 
-    it 'leaves alone an API class whose constant, or its namespace, is gone' do
+    it 'leaves alone an API class whose constant, or its namespace, is gone, which const_source_location raises for' do
       gone = Object.const_set(:ServeUnloadGone, Class.new(Skyward::API) { get '/', to: :index })
       Object.send(:remove_const, :ServeUnloadGone)
       namespace = Object.const_set(:ServeUnloadGone, Module.new)
@@ -480,7 +480,7 @@ describe Skyward::API::CLI::Serve do
       assert_equal ignored, features
     end
 
-    it "unloads and unregisters a Zeitwerk loader whose directories are all the app's" do
+    it "unloads and unregisters a Zeitwerk loader of only the app's directories, so config.ru can set one up again" do
       loader = fake_loader.new(%w[/app /app/lib])
       unload(loaders: [loader])
 

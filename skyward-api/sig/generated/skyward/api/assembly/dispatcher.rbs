@@ -59,7 +59,6 @@ class Skyward::API::Assembly::Dispatcher
   # @rbs return: Skyward::API::rack
   def respond: (Skyward::API::Routing::Router::Match match, Hash[String, untyped] env) -> Skyward::API::rack
 
-  # A server closes the body it sends, so one that's never sent is closed here.
   # @rbs body: untyped
   # @rbs return: Array[String]
   def dropped: (untyped body) -> Array[String]

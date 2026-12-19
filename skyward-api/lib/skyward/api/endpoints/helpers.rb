@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Private, so a route can't name a helper as its method.
 module Skyward::API::Endpoints::Helpers
   private
 

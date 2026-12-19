@@ -190,7 +190,7 @@ describe Skyward::API::CLI::Serve::Reloader do
       assert_equal 500, reloader(world_with(SyntaxError.new('unexpected end'))).call(env).first
     end
 
-    it "shows a message that isn't valid UTF-8 with its bad bytes replaced" do
+    it "shows a message that isn't valid UTF-8, which JSON.generate raises on, with its bad bytes replaced" do
       assert_equal 'RuntimeError: bad � byte', detail(reloader(world_with(RuntimeError.new(+"bad \xFF byte"))))
     end
 
@@ -261,7 +261,7 @@ describe Skyward::API::CLI::Serve::Reloader do
                    [detail(served), world.log]
     end
 
-    it "keeps working after a file is removed while it's watched" do
+    it "keeps working after a file is removed while it's watched, without raising, which would end serve's thread" do
       world = world_with(app('first'))
       served = reloader(world)
       world.files = Errno::ENOENT.new('app.rb')
