@@ -57,7 +57,8 @@ describe Skyward::Generator::CLI::New do
       assert_equal [[[:abort, usage]], []], [kernel.calls, Dir.children(directory)]
     end
 
-    it "fails saying what a name needs when it isn't lowercase, writing nothing" do
+    it "fails saying what a name needs when it isn't lowercase, as only a lowercase name means one directory " \
+       'on every filesystem, writing nothing' do
       message = "skyward: My-App can't name an app. Use lowercase letters, digits and underscores, " \
                 'starting with a letter, as in my_app.'
       run_new('My-App')
@@ -107,7 +108,8 @@ describe Skyward::Generator::CLI::New do
       assert_equal [[], next_step], [kernel.calls, out.string.lines.last]
     end
 
-    it "installs the gems in the app's directory with only the environment it's given, then says what's next" do
+    it "installs the gems in the app's directory with only the environment it's given, which system would " \
+       "otherwise merge into skyward's own, then says what's next" do
       run_new('todos')
       bundle = [:system, env, 'bundle', 'install', { chdir: File.join(directory, 'todos'), unsetenv_others: true }]
 

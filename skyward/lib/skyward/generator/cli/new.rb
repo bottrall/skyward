@@ -7,8 +7,6 @@ module Skyward::Generator::CLI::New
 
   SKIP_BUNDLE = '--skip-bundle' #: String
 
-  # Lowercase, so it names one directory on every filesystem, and a constant
-  # once camelized.
   NAME = /\A[a-z][a-z0-9_]*\z/ #: Regexp
 
   # @rbs (Array[String] args, directory: String, env: Hash[String, String], out: _Writer,
@@ -27,7 +25,6 @@ module Skyward::Generator::CLI::New
       File.chmod(0o755, file) if path.start_with?('bin/')
       out.write("Wrote #{File.join(name, path)}\n")
     end
-    # system merges env into this process's environment unless told to replace it.
     unless args.include?(SKIP_BUNDLE) || kernel.system(env, 'bundle', 'install', chdir: app, unsetenv_others: true)
       return kernel.abort("skyward: bundle install failed in #{name}. Fix what it printed, then run bin/setup there.")
     end

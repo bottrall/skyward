@@ -3,8 +3,6 @@
 module Skyward::Generator::CLI::New
   SKIP_BUNDLE: String
 
-  # Lowercase, so it names one directory on every filesystem, and a constant
-  # once camelized.
   NAME: Regexp
 
   # @rbs (Array[String] args, directory: String, env: Hash[String, String], out: _Writer,
