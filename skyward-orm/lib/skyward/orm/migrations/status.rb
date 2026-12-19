@@ -17,8 +17,6 @@ module Skyward::ORM::Migrations::Status
 
   CLEAN = "Nothing is pending, and every table matches its class.\n" #: String
 
-  # A migration whose file is gone is named by its version, which is all the
-  # database keeps of its name, and sorts among the files as it did.
   # @rbs migrations: Array[Skyward::ORM::Migrations::Runner::Migration]
   # @rbs ran: Hash[String, String]
   # @rbs return: Array[[String, state]]
@@ -32,7 +30,6 @@ module Skyward::ORM::Migrations::Status
     [*files, *gone].sort_by(&:first)
   end
 
-  # schema_migrations is Skyward ORM's own, so it never needs a class.
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[Symbol]
@@ -41,8 +38,6 @@ module Skyward::ORM::Migrations::Status
     tables.map(&:name).reject { |name| owned.include?(name) }
   end
 
-  # Each class whose table has what the class can't declare, with the name of
-  # each such index and constraint. SQLite can hold a constraint with no name.
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]

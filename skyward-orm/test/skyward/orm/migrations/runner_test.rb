@@ -94,7 +94,8 @@ describe Skyward::ORM::Migrations::Runner do
       assert_equal Digest::SHA256.hexdigest("CREATE TABLE a (id INTEGER);\n\n"), create_a.checksum
     end
 
-    it 'sums the same up section the same whatever the line endings, and whatever the down section' do
+    it 'sums the same up section the same whatever the line endings, which a checkout may convert, and whatever the ' \
+       'down section' do
       edited = "CREATE TABLE a (id INTEGER);\r\n\r\n-- down\r\nDROP TABLE IF EXISTS a;\r\n"
 
       assert_equal create_a.checksum, runner.parse(create_a.file, edited).checksum
@@ -153,7 +154,7 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal ['20261002000000'], migrate(create_a, create_b)
       end
 
-      it 'runs the rest when a migration that ran has no file anymore' do
+      it 'runs the rest when a migration that ran has no file anymore, so old migrations can be squashed' do
         migrate(create_a, create_b)
 
         assert_equal ['20261003000000'], migrate(create_b, create_c)
@@ -230,7 +231,8 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal [failed, %w[a schema_migrations], true], [migrate(dropping), tables, idle?]
       end
 
-      it 'runs each migration once when two migrators start together on one database' do
+      it 'runs each migration once when two migrators start together on one database, though two making ' \
+         "schema_migrations at once can collide in PostgreSQL's catalog, even with IF NOT EXISTS" do
         empty.connect.execute('CREATE TABLE runs (version TEXT NOT NULL)')
         counted = (10..19).map do |number|
           runner.parse("#{number}_count.sql", "INSERT INTO runs (version) VALUES ('#{number}');\n")
@@ -297,6 +299,17 @@ describe Skyward::ORM::Migrations::Runner do
 
         assert_equal [[], locked, true, []],
                      [runner.run(sqlite, connection, []), runner.run(sqlite, connection, [create_a]), idle?, tables]
+      end
+
+      it "makes schema_migrations only when it's missing, as SQLite can't commit even nothing under the migration " \
+         'lock while another connection reads' do
+        migrate(create_a)
+        reader = empty.connect
+        reader.execute('BEGIN')
+        reader.execute('SELECT version FROM schema_migrations')
+        connection.execute('PRAGMA busy_timeout = 10')
+
+        assert_equal [], migrate(create_a)
       end
 
       it "runs nothing when it can't take the migration lock, naming the file and the database's message" do

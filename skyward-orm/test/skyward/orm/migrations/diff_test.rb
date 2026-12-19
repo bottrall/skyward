@@ -162,7 +162,8 @@ describe Skyward::ORM::Migrations::Diff do
       assert_equal(%i[cycle_a cycle_b], changes([second, first]).map { |change| change.klass.table_name })
     end
 
-    it 'alters each table that differs from its class after every new table, with its columns and the table it has' do
+    it 'alters each table that differs from its class after every new table, which it may reference, with its ' \
+       'columns and the table it has' do
       todos = table(:todos, %i[id list_id title priority due_on done created_at])
       created, altered = changes([fixtures::NotedTodo, fixtures::Attachment], [todos])
 

@@ -19,7 +19,8 @@ describe Skyward::ORM::Migrations::Definitions do
   end
 
   describe '.constraints' do
-    it 'names each constraint, column by column as each lists them, then the uniques on more than one column' do
+    it 'names each constraint as PostgreSQL names an unnamed one, column by column as each lists them, then the ' \
+       'uniques on more than one column' do
       expected = [
         constraint('members_pkey', :primary_key, [:email], 'PRIMARY KEY (email)'),
         constraint(
