@@ -17,10 +17,9 @@ class Skyward::ORM::Adapters::SQLite::Connection
   # @rbs prepare: bool
   # @rbs return: Array[Array[untyped]]
   def execute(sql, binds = [], prepare: false)
-    statement = kept(sql, binds, prepare)
-    return @database.execute(sql, binds) unless statement
+    return @database.execute(sql, binds) unless kept?(binds, prepare)
 
-    run(statement, binds)
+    bound(sql, binds, &:to_a)
   end
 
   # @rbs sql: String
@@ -28,11 +27,12 @@ class Skyward::ORM::Adapters::SQLite::Connection
   # @rbs prepare: bool
   # @rbs return: Array[Array[untyped]]
   def execute2(sql, *binds, prepare: false)
-    statement = kept(sql, binds, prepare)
-    return @database.execute2(sql, *binds) unless statement
+    return @database.execute2(sql, *binds) unless kept?(binds, prepare)
 
-    rows = run(statement, binds)
-    [Array.new(statement.column_count) { |index| statement.column_name(index) }, *rows]
+    bound(sql, binds) do |statement|
+      rows = statement.to_a
+      [Array.new(statement.column_count) { |index| statement.column_name(index) }, *rows]
+    end
   end
 
   # @rbs sql: String
@@ -55,25 +55,24 @@ class Skyward::ORM::Adapters::SQLite::Connection
 
   private
 
-  # @rbs sql: String
   # @rbs binds: Array[untyped]
   # @rbs prepare: bool
-  # @rbs return: SQLite3::Statement?
-  def kept(sql, binds, prepare)
-    return unless prepare && @statements.keeps?(binds)
+  # @rbs return: bool
+  def kept?(binds, prepare) = prepare && @statements.keeps?(binds)
 
-    @statements.fetch(sql) || @database.prepare(sql).tap do |statement|
-      @statements.store(sql, statement)&.close
-    end
-  end
-
-  # @rbs statement: SQLite3::Statement
+  # @rbs sql: String
   # @rbs binds: Array[untyped]
+  # @rbs &: (SQLite3::Statement) -> Array[Array[untyped]]
   # @rbs return: Array[Array[untyped]]
-  def run(statement, binds)
-    statement.bind_params(binds)
-    statement.to_a
-  ensure
-    statement.reset!
+  def bound(sql, binds)
+    statement = @statements.fetch(sql) || @database.prepare(sql).tap do |prepared|
+      @statements.store(sql, prepared)&.close
+    end
+    begin
+      statement.bind_params(binds)
+      yield statement
+    ensure
+      statement.reset!
+    end
   end
 end

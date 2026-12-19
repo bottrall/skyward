@@ -36,7 +36,7 @@ describe Skyward::ORM::CLI::Scaffold do
     Skyward::ORM::CLI::Scaffold.run(
       args,
       directory:,
-      out:,
+      output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
       discover: -> { classes },

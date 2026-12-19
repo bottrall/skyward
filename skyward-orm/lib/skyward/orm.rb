@@ -18,8 +18,14 @@ dir = __dir__ #: String
 Skyward::Core::Signatures.register(File.expand_path('../../sig', dir))
 
 module Skyward
-  # @rbs (String url, ?signatures: String, ?pool: Integer, ?check: bool, ?default: bool,
-  #   ?instrument: ORM::_Instrument?, ?prepared_statements: bool) -> ORM::Database
+  # @rbs url: String
+  # @rbs signatures: String
+  # @rbs pool: Integer
+  # @rbs check: bool
+  # @rbs default: bool
+  # @rbs instrument: ORM::_Instrument?
+  # @rbs prepared_statements: bool
+  # @rbs return: ORM::Database
   def self.connect(
     url,
     signatures: 'sig',

@@ -184,16 +184,16 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
   def into: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
 
-  # @rbs () -> R?
-  #    | (Integer count) -> Array[R]
-  def first: () -> R?
-           | (Integer count) -> Array[R]
+  # @rbs override
+  def first: ...
 
   # @rbs **conditions: untyped
   # @rbs return: R?
   def find_by: (**untyped conditions) -> R?
 
-  # @rbs (*untyped args) ?{ (R) -> boolish } -> Integer
+  # @rbs *args: untyped
+  # @rbs &block: ? (R) -> boolish
+  # @rbs return: Integer
   def count: (*untyped args) ?{ (R) -> boolish } -> Integer
 
   # @rbs return: bool

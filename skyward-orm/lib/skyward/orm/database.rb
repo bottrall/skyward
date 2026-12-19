@@ -33,9 +33,13 @@ class Skyward::ORM::Database
   # @rbs @held_key: Symbol
   # @rbs @prepared_statements: bool
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::Connection::Pool pool,
-  #   Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, check: bool,
-  #   ?prepared_statements: bool) -> void
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs pool: Skyward::ORM::Connection::Pool
+  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs check: bool
+  # @rbs prepared_statements: bool
+  # @rbs return: void
   def initialize(adapter, pool, column_types, tables, check:, prepared_statements: true)
     @adapter = adapter
     @pool = pool

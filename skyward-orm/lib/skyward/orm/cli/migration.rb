@@ -15,10 +15,17 @@ module Skyward::ORM::CLI::Migration
 
   YES = /\Ay(?:es)?\z/i #: Regexp
 
-  # @rbs (Array[String] args, directory: String, time: Time, input: IO, out: _Writer, kernel: singleton(Kernel),
-  #   session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)],
-  #   generate: ^() -> String?) -> void
-  def run(args, directory:, time:, input:, out:, kernel:, session:, discover:, generate:)
+  # @rbs args: Array[String]
+  # @rbs directory: String
+  # @rbs time: Time
+  # @rbs input: IO
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs generate: ^() -> String?
+  # @rbs return: void
+  def run(args, directory:, time:, input:, output:, kernel:, session:, discover:, generate:)
     flags, names = args.partition { |arg| arg.start_with?('-') }
     name = names.fetch(0) if names.one?
     empty = flags == [EMPTY]
@@ -26,24 +33,35 @@ module Skyward::ORM::CLI::Migration
 
     taken = Skyward::ORM::Migrations::Directory.named(directory, name)
     return kernel.abort("skyward: #{taken} is already named #{name}. Choose another name.") if taken
-    return write_empty(name, directory:, time:, out:) if empty
+    return write_empty(name, directory:, time:, output:) if empty
 
     Skyward::ORM::CLI::BootFile.boot(directory, session, kernel, generate) do |database|
-      write(name, database, directory:, time:, input:, out:, kernel:, discover:)
+      write(name, database, directory:, time:, input:, output:, kernel:, discover:)
     end
   end
 
   private
 
-  # @rbs (String name, directory: String, time: Time, out: _Writer) -> void
-  def write_empty(name, directory:, time:, out:)
+  # @rbs name: String
+  # @rbs directory: String
+  # @rbs time: Time
+  # @rbs output: _Writer
+  # @rbs return: void
+  def write_empty(name, directory:, time:, output:)
     file = Skyward::ORM::Migrations::Directory.write(directory, time, name, "\n-- down\n")
-    out.write("Wrote #{file}. Add your SQL, then run `skyward migrate`.\n")
+    output.write("Wrote #{file}. Add your SQL, then run `skyward migrate`.\n")
   end
 
-  # @rbs (String name, Skyward::ORM::Database database, directory: String, time: Time, input: IO,
-  #   out: _Writer, kernel: singleton(Kernel), discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
-  def write(name, database, directory:, time:, input:, out:, kernel:, discover:)
+  # @rbs name: String
+  # @rbs database: Skyward::ORM::Database
+  # @rbs directory: String
+  # @rbs time: Time
+  # @rbs input: IO
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: void
+  def write(name, database, directory:, time:, input:, output:, kernel:, discover:)
     ran = Skyward::ORM::Migrations::Versions.checksums(database).keys
     pending = Skyward::ORM::Migrations::Directory.pending(directory, ran)
     return kernel.abort(pending(pending)) unless pending.empty?
@@ -51,7 +69,9 @@ module Skyward::ORM::CLI::Migration
     adapter = database.adapter
     unasked = [] #: Array[String]
     rename = if input.tty?
-               ->(table, from, to) { renamed?(input, out, "Did you rename #{table}.#{from} to #{table}.#{to}? [y/N] ") }
+               lambda do |table, from, to|
+                 renamed?(input, output, "Did you rename #{table}.#{from} to #{table}.#{to}? [y/N] ")
+               end
              else
                lambda do |table, from, to|
                  unasked.push("#{table}.#{from} to #{table}.#{to}")
@@ -66,7 +86,7 @@ module Skyward::ORM::CLI::Migration
       rename
     )
     return kernel.abort(unasked(unasked)) unless unasked.empty?
-    return out.write(NOTHING) if changes.empty?
+    return output.write(NOTHING) if changes.empty?
 
     file = Skyward::ORM::Migrations::Directory.write(
       directory,
@@ -74,18 +94,18 @@ module Skyward::ORM::CLI::Migration
       name,
       Skyward::ORM::Migrations::Script.write(changes, adapter)
     )
-    out.write(
+    output.write(
       Skyward::ORM::Migrations::Summary.text(changes, adapter),
       "Wrote #{file}. Review it, then run `skyward migrate`.\n"
     )
   end
 
   # @rbs input: IO
-  # @rbs out: _Writer
+  # @rbs output: _Writer
   # @rbs question: String
   # @rbs return: bool
-  def renamed?(input, out, question)
-    out.write(question)
+  def renamed?(input, output, question)
+    output.write(question)
     input.gets.to_s.strip.match?(YES)
   end
 

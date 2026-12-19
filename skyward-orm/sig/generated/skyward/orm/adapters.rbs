@@ -5,11 +5,16 @@ module Skyward::ORM::Adapters
 
   SCHEME: Regexp
 
-  # @rbs (String url, schemes: Hash[String, Skyward::ORM::_Adapter], requirer: ^(String) -> void)
-  #   -> [Skyward::ORM::_Adapter, String]
+  # @rbs url: String
+  # @rbs schemes: Hash[String, Skyward::ORM::_Adapter]
+  # @rbs requirer: ^(String) -> void
+  # @rbs return: [Skyward::ORM::_Adapter, String]
   def resolve: (String url, schemes: Hash[String, Skyward::ORM::_Adapter], requirer: ^(String) -> void) -> [ Skyward::ORM::_Adapter, String ]
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::Column column, untyped value) -> untyped
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs value: untyped
+  # @rbs return: untyped
   def decode: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::Column column, untyped value) -> untyped
 
   # @rbs decimal: BigDecimal
@@ -18,6 +23,8 @@ module Skyward::ORM::Adapters
 
   private
 
-  # @rbs (String? scheme, Hash[String, Skyward::ORM::_Adapter] schemes) -> String
+  # @rbs scheme: String?
+  # @rbs schemes: Hash[String, Skyward::ORM::_Adapter]
+  # @rbs return: String
   def unsupported: (String? scheme, Hash[String, Skyward::ORM::_Adapter] schemes) -> String
 end

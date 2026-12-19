@@ -40,7 +40,10 @@ module Skyward::ORM::Migrations::Runner
     )
   end
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Array[Migration] migrations) -> outcome
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs migrations: Array[Migration]
+  # @rbs return: outcome
   def run(adapter, connection, migrations)
     refused = create_table(adapter, connection) unless versioned?(adapter, connection)
     if refused
@@ -69,8 +72,10 @@ module Skyward::ORM::Migrations::Runner
     end
   end
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Array[Migration] migrations)
-  #   -> rolled_back
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs migrations: Array[Migration]
+  # @rbs return: rolled_back
   def rollback(adapter, connection, migrations)
     version = latest(connection) if versioned?(adapter, connection)
     return :nothing unless version
@@ -135,7 +140,9 @@ module Skyward::ORM::Migrations::Runner
   # @rbs return: bool
   def versioned?(adapter, connection) = adapter.tables(connection).any? { |table| table.name == TABLE }
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection) -> String?
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: String?
   def create_table(adapter, connection)
     connection.execute_batch(adapter.begin_migration)
   rescue StandardError => e
@@ -158,8 +165,11 @@ module Skyward::ORM::Migrations::Runner
     end_migration(adapter, connection)
   end
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Migration migration)
-  #   { () -> (bool | Failed) } -> (bool | Locked | Failed)
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs migration: Migration
+  # @rbs &: () -> (bool | Failed)
+  # @rbs return: bool | Locked | Failed
   def apply(adapter, connection, migration, &)
     connection.execute_batch(adapter.begin_migration)
   rescue StandardError => e
@@ -171,7 +181,10 @@ module Skyward::ORM::Migrations::Runner
     end_migration(adapter, connection)
   end
 
-  # @rbs (Skyward::ORM::_Connection connection, Migration migration) { () -> (bool | Failed) } -> (bool | Failed)
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs migration: Migration
+  # @rbs &: () -> (bool | Failed)
+  # @rbs return: bool | Failed
   def run_locked(connection, migration)
     settled = false
     begin
@@ -186,29 +199,40 @@ module Skyward::ORM::Migrations::Runner
     end
   end
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection) -> void
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: void
   def end_migration(adapter, connection)
     sql = adapter.end_migration
     connection.execute_batch(sql) if sql
   end
 
-  # @rbs (Skyward::ORM::_Connection connection) -> void
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: void
   def cancel(connection)
     connection.execute('ROLLBACK')
   rescue StandardError
     nil
   end
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Migration migration) -> bool
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs migration: Migration
+  # @rbs return: bool
   def pending?(adapter, connection, migration)
     connection.execute("SELECT 1 FROM #{TABLE} WHERE version = #{adapter.placeholder(1)}", [migration.version]).empty?
   end
 
-  # @rbs (Skyward::ORM::_Connection connection) -> String?
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: String?
   def latest(connection) = connection.execute("SELECT max(version) FROM #{TABLE}").dig(0, 0)
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Migration migration, String section)
-  #   { () -> void } -> (true | Failed)
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs migration: Migration
+  # @rbs section: String
+  # @rbs &: () -> void
+  # @rbs return: true | Failed
   def change(adapter, connection, migration, section)
     connection.execute_batch(section)
     violations = adapter.foreign_key_violations(connection)

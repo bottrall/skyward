@@ -255,7 +255,8 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: untyped
   def decode(column, value) = Skyward::ORM::Adapters.decode(self, column, value)
 
-  # @rbs (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables(connection)
     index_rows = connection.execute(INDEXES).group_by(&:first)
     constraint_rows = connection.execute(CONSTRAINTS).group_by(&:first)
@@ -285,11 +286,12 @@ module Skyward::ORM::Adapters::PostgreSQL
     return unless result && kind
 
     constraint = result.error_field(PG::PG_DIAG_CONSTRAINT_NAME)
+    column = result.error_field(PG::PG_DIAG_COLUMN_NAME)
     Skyward::ORM::Violation.new(
       kind:,
       constraint:,
       columns: if kind == :not_null
-                 [result.error_field(PG::PG_DIAG_COLUMN_NAME)].compact.map(&:to_sym)
+                 column ? [column.to_sym] : []
                else
                  constrained(tables, result.error_field(PG::PG_DIAG_TABLE_NAME), constraint)
                end,
@@ -360,6 +362,6 @@ module Skyward::ORM::Adapters::PostgreSQL
     found = tables.find { |candidate| candidate.name.name == table }
     return [] unless found
 
-    [*found.constraints, *found.indexes].find { |key| key.name == name }&.columns || []
+    (found.constraints + found.indexes).find { |key| key.name == name }&.columns || []
   end
 end

@@ -20,7 +20,7 @@ Skyward::Core::CLI.register(
     directory: Dir.pwd,
     time: Time.now,
     input: $stdin,
-    out: $stdout,
+    output: $stdout,
     kernel: Kernel,
     session: Skyward::ORM::Connection::SESSION,
     discover:,
@@ -31,7 +31,7 @@ end
 Skyward::Core::CLI.register('migrate', 'Run the pending migrations in db/migrate') do |_args|
   Skyward::ORM::CLI::Migrate.run(
     directory: Dir.pwd,
-    out: $stdout,
+    output: $stdout,
     kernel: Kernel,
     session: Skyward::ORM::Connection::SESSION,
     discover:,
@@ -42,7 +42,7 @@ end
 Skyward::Core::CLI.register('rollback', 'Undo the latest migration by running its -- down section') do |_args|
   Skyward::ORM::CLI::Rollback.run(
     directory: Dir.pwd,
-    out: $stdout,
+    output: $stdout,
     kernel: Kernel,
     session: Skyward::ORM::Connection::SESSION,
     generate:
@@ -55,7 +55,7 @@ Skyward::Core::CLI.register(
 ) do |_args|
   Skyward::ORM::CLI::Status.run(
     directory: Dir.pwd,
-    out: $stdout,
+    output: $stdout,
     kernel: Kernel,
     session: Skyward::ORM::Connection::SESSION,
     discover:,
@@ -67,7 +67,7 @@ Skyward::Core::CLI.register('scaffold', 'Print a table class for a table in the 
   Skyward::ORM::CLI::Scaffold.run(
     args,
     directory: Dir.pwd,
-    out: $stdout,
+    output: $stdout,
     kernel: Kernel,
     session: Skyward::ORM::Connection::SESSION,
     discover:,

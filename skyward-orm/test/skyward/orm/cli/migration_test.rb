@@ -57,7 +57,7 @@ describe Skyward::ORM::CLI::Migration do
       directory:,
       time: Time.utc(2026, 10, 18, 9, 30),
       input:,
-      out:,
+      output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
       discover: -> { classes },
