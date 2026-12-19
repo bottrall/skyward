@@ -110,7 +110,7 @@ module Skyward
   # @rbs headers: Hash[String, String]
   # @rbs return: API::Responses::Redirect
   def self.redirect(to, status: 303, headers: {})
-    statuses = API::Responses::Redirect::STATUSES
+    statuses = [301, 302, 303, 307, 308]
     unless statuses.include?(status)
       raise ArgumentError, "A redirect's status must be one of #{statuses.join(', ')}, not #{status}"
     end

@@ -3,8 +3,17 @@
 require 'test_helper'
 
 describe Skyward::API::Middleware::RequestLog do
-  let(:lines) { [] }
-  let(:logger) { Struct.new(:lines) { def info(message) = lines << message }.new(lines) }
+  let(:logger) do
+    Class.new do
+      attr_reader :lines
+
+      def initialize
+        @lines = []
+      end
+
+      def info(message) = @lines << message
+    end.new
+  end
   let(:readings) { [1000.0, 1012.3456] }
 
   def log(app)
@@ -21,7 +30,7 @@ describe Skyward::API::Middleware::RequestLog do
     log(app).call(defaults.merge(env))
   end
 
-  def logged = lines.map { |line| JSON.parse(line, symbolize_names: true) }
+  def logged = logger.lines.map { |line| JSON.parse(line, symbolize_names: true) }
 
   it 'is frozen' do
     assert_predicate log(->(_env) { [204, {}, []] }), :frozen?
@@ -56,7 +65,7 @@ describe Skyward::API::Middleware::RequestLog do
       end
 
       it 'logs the path without the query string' do
-        refute_includes lines.first, 'secret'
+        refute_includes logger.lines.first, 'secret'
       end
     end
 

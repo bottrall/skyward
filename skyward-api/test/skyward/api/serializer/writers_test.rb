@@ -2,6 +2,23 @@
 
 require 'test_helper'
 
+module WritersFixtures
+  class User
+    attr_reader :id, :name, :password_hash
+
+    def initialize(id, name, password_hash)
+      @id = id
+      @name = name
+      @password_hash = password_hash
+      freeze
+    end
+
+    def to_h = raise('to_h must never be called')
+  end
+
+  Point = Data.define(:x, :at)
+end
+
 describe Skyward::API::Serializer::Writers do
   types = Skyward::Core::Types
   integer = types::Scalar.new(name: :integer)
@@ -10,9 +27,7 @@ describe Skyward::API::Serializer::Writers do
   decimal = types::Scalar.new(name: :decimal)
   priority = types::Enum.new(symbols: %i[low high])
 
-  user = Data.define(:id, :name, :password_hash) do
-    def to_h = raise('to_h must never be called')
-  end
+  user = WritersFixtures::User
   named_user = types::Named.new(
     name: 'User',
     klass: user,
@@ -127,9 +142,7 @@ describe Skyward::API::Serializer::Writers do
       end
 
       it 'writes anything else through to_h' do
-        point = Struct.new(:x, :at)
-
-        assert_equal({ x: 1, at: 'low' }, write(untyped, point.new(1, :low)))
+        assert_equal({ x: 1, at: 'low' }, write(untyped, WritersFixtures::Point.new(x: 1, at: :low)))
       end
 
       it 'answers something without to_h with a misfit where it was found' do

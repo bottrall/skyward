@@ -5,8 +5,12 @@ require 'test_helper'
 describe Skyward::API::Middleware::Rescue do
   let(:trail) { [] }
   let(:logger) do
-    Struct.new(:trail) do
-      def info(message) = trail << [:log, JSON.parse(message, symbolize_names: true)]
+    Class.new do
+      def initialize(trail)
+        @trail = trail
+      end
+
+      def info(message) = @trail << [:log, JSON.parse(message, symbolize_names: true)]
     end.new(trail)
   end
   let(:on_error) { ->(exception, env) { trail << [:report, exception, env] } }

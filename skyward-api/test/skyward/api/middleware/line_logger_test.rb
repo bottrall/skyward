@@ -4,11 +4,17 @@ require 'test_helper'
 
 describe Skyward::API::Middleware::LineLogger do
   let(:io) do
-    Struct.new(:calls) do
-      def write(text) = calls << [:write, text]
+    Class.new do
+      attr_reader :calls
 
-      def flush = calls << [:flush]
-    end.new([])
+      def initialize
+        @calls = []
+      end
+
+      def write(text) = @calls << [:write, text]
+
+      def flush = @calls << [:flush]
+    end.new
   end
 
   it 'is frozen' do
