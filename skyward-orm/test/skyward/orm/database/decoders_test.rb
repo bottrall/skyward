@@ -2,8 +2,25 @@
 
 require 'test_helper'
 
+module DecodersFixtures
+  Todo = Data.define(:id, :title)
+  Titled = Data.define(:title)
+  Reserved = Data.define(:end)
+
+  class Keyworded
+    attr_reader :id, :title
+
+    def initialize(id:, title:)
+      @id = id
+      @title = title
+      freeze
+    end
+  end
+end
+
 describe Skyward::ORM::Database::Decoders do
   decoders = Skyward::ORM::Database::Decoders
+  todo = DecodersFixtures::Todo
 
   tagging = Module.new do
     extend self
@@ -18,8 +35,6 @@ describe Skyward::ORM::Database::Decoders do
   define_method(:decode) do |row, values, positions: [0, 1]|
     decoders.compile(row, [column(:id, :integer), column(:title, :string)], positions, tagging).call(values)
   end
-
-  let(:todo) { Data.define(:id, :title) }
 
   describe '.compile' do
     it 'decodes each value by its column' do
@@ -40,7 +55,7 @@ describe Skyward::ORM::Database::Decoders do
 
         def decoding(_column, _value) = "'decoded'"
       end
-      titled = Data.define(:title)
+      titled = DecodersFixtures::Titled
 
       assert_predicate decoders.compile(titled, [column(:title, :string)], [0], literal).call(['Milk']).title, :frozen?
     end
@@ -68,13 +83,13 @@ describe Skyward::ORM::Database::Decoders do
     end
 
     it "builds a class by its members' keywords" do
-      keyworded = Struct.new(:id, :title, keyword_init: true)
+      keyworded = decode(DecodersFixtures::Keyworded, [1, 'Milk'])
 
-      assert_equal keyworded.new(id: [:integer, 1], title: [:string, 'Milk']), decode(keyworded, [1, 'Milk'])
+      assert_equal [[:integer, 1], [:string, 'Milk']], [keyworded.id, keyworded.title]
     end
 
     it 'names a member called after a Ruby keyword' do
-      reserved = Data.define(:end)
+      reserved = DecodersFixtures::Reserved
 
       assert_equal reserved.new(end: [:integer, 2]),
                    decoders.compile(reserved, [column(:end, :integer)], [0], tagging).call([2])

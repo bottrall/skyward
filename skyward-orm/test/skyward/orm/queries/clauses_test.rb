@@ -3,6 +3,10 @@
 require 'test_helper'
 require_relative '../../../fixtures/tables/tables_fixtures'
 
+module ClausesFixtures
+  Done = Data.define(:done)
+end
+
 describe Skyward::ORM::Queries::Clauses do
   reader = Skyward::Core::Types::Reader.new(
     Skyward::Core::Signatures.load(File.expand_path('../../../fixtures/tables/sig', __dir__))
@@ -983,7 +987,7 @@ describe Skyward::ORM::Queries::Clauses do
 
     it "decodes an expressed member as the expression, not as the column it's named like" do
       insert(milk.with(list_id: 1), milk.with(id: 3, list_id: 1))
-      summary = Data.define(:done)
+      summary = ClausesFixtures::Done
       count = connection.execute('SELECT count(*) FROM todos').dig(0, 0)
 
       assert_equal [summary.new(done: count)],
