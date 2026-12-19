@@ -417,10 +417,6 @@ describe Skyward do
       Skyward.query('INSERT INTO todos VALUES (?, ?, ?)', 'Eggs', Date.today + 1, false)
     end
 
-    it 'returns symbol-keyed hashes when the SQL comes first' do
-      assert_equal [{ title: 'Milk' }], Skyward.query('SELECT title FROM todos WHERE due_on < ?', Date.today)
-    end
-
     it "returns the README's Overdue rows, with days_late an Integer" do
       rows = Skyward.query(TablesFixtures::Overdue, <<~SQL, Date.today)
         SELECT title, current_date - due_on AS days_late
@@ -433,12 +429,6 @@ describe Skyward do
         [[TablesFixtures::Overdue, 'Milk', Integer]],
         rows.map { |row| [row.class, row.title, row.days_late.class] }
       )
-    end
-
-    it 'refuses anything else first' do
-      assert_raises_with_message(ArgumentError, 'Skyward.query takes a row class or the SQL as its first argument') do
-        Skyward.query(:todos, 'SELECT 1')
-      end
     end
   end
 

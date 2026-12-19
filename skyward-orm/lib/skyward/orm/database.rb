@@ -157,6 +157,17 @@ class Skyward::ORM::Database
   # @rbs return: Skyward::ORM::Violation?
   def violation(error, table) = @adapter.violation(error, @tables, table)
 
+  # @rbs row: Skyward::ORM::_Row[untyped] | String
+  # @rbs *arguments: untyped
+  # @rbs return: Array[untyped]
+  def query(row, *arguments)
+    case row
+    when String then hashes(row, arguments)
+    when Class then rows(row, arguments.fetch(0), arguments.drop(1))
+    else raise ArgumentError, 'Skyward.query takes a row class or the SQL as its first argument'
+    end
+  end
+
   # @rbs sql: String
   # @rbs values: Array[untyped]
   # @rbs return: Array[Hash[Symbol, untyped]]

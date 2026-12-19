@@ -8,6 +8,20 @@ class Skyward::ORM::Connection::Instrumented
   # @rbs @adapter: Symbol
   # @rbs @clock_ms: ^() -> Float
 
+  # @rbs instrument: Skyward::ORM::_Instrument?
+  # @rbs return: void
+  def self.require_callable(instrument)
+    case instrument
+    when nil then nil
+    when Object
+      unless instrument.respond_to?(:call)
+        raise Skyward::Core::BootError,
+              "Skyward.connect's instrument: takes something that responds to call, such as a lambda, " \
+              "not a #{instrument.class}"
+      end
+    end
+  end
+
   # @rbs connection: Skyward::ORM::_Connection
   # @rbs instrument: Skyward::ORM::_Instrument
   # @rbs adapter: Symbol

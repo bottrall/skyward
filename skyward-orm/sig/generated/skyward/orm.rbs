@@ -11,8 +11,8 @@ module Skyward
   # @rbs return: ORM::Database
   def self.connect: (String url, ?signatures: String, ?pool: Integer, ?check: bool, ?default: bool, ?instrument: ORM::_Instrument?, ?prepared_statements: bool) -> ORM::Database
 
-  # @rbs [T] (ORM::Database database) { () -> T } -> T
-  def self.using: [T] (ORM::Database database) { () -> T } -> T
+  # @rbs [T] (Object database) { () -> T } -> T
+  def self.using: [T] (Object database) { () -> T } -> T
 
   # @rbs [T] () { () -> T } -> T
   def self.transaction: [T] () { () -> T } -> T
@@ -29,7 +29,7 @@ module Skyward
   # @rbs return: Array[String]
   def self.migrate: (String directory) -> Array[String]
 
-  # @rbs expression: String
+  # @rbs expression: Object
   # @rbs return: ORM::Tables::SQL
-  def self.sql: (String expression) -> ORM::Tables::SQL
+  def self.sql: (Object expression) -> ORM::Tables::SQL
 end

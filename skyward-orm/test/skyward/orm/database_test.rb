@@ -879,6 +879,23 @@ describe Skyward::ORM::Database do
     end
   end
 
+  describe '#query' do
+    it 'refuses anything but a row class or the SQL first, which untyped code can pass' do
+      assert_raises_with_message(ArgumentError, 'Skyward.query takes a row class or the SQL as its first argument') do
+        database.query(:lists, 'SELECT 1')
+      end
+    end
+
+    it 'returns symbol-keyed hashes when the SQL comes first' do
+      assert_equal [{ name: 'Home' }], database.query('SELECT name FROM lists WHERE name = ?', 'Home')
+    end
+
+    it 'returns rows of the row class that comes first, from the SQL after it' do
+      assert_equal [TablesFixtures::Overdue.new(title: 'Home', days_late: 3)],
+                   database.query(TablesFixtures::Overdue, 'SELECT ? AS days_late, name AS title FROM lists', 3)
+    end
+  end
+
   describe '#hashes' do
     it 'returns each row as its columns' do
       assert_equal [{ name: 'Home', title: 'Home' }], database.hashes('SELECT name, name AS title FROM lists', [])

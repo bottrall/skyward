@@ -67,14 +67,16 @@ describe Skyward::ORM::Tables::Sources do
       assert_nil sources.class_name(namespace.const_get(:Inner))
     end
 
-    it "is nil for a class from eval'd code, which has no file" do
-      namespace = Module.new
-      Object.const_set(:SourcesEvaled, namespace)
-      namespace.module_eval('class Inner; end') # rubocop:disable Style/EvalWithLocation -- code with no file is what's tested
+    it 'is nil for a class whose file is gone' do
+      Dir.mktmpdir do |directory|
+        file = File.join(directory, 'gone.rb')
+        File.write(file, "module SourcesGone\n  class Inner; end\nend\n")
+        load(file)
+      end
 
-      assert_nil sources.class_name(namespace.const_get(:Inner))
+      assert_nil sources.class_name(Object.const_get(:SourcesGone).const_get(:Inner))
     ensure
-      Object.send(:remove_const, :SourcesEvaled)
+      Object.send(:remove_const, :SourcesGone)
     end
   end
 

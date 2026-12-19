@@ -25,6 +25,26 @@ describe Skyward::ORM::Connection::Instrumented do
 
   def names = connection.execute('SELECT name FROM lists')
 
+  describe '.require_callable' do
+    it 'takes no instrument' do
+      assert_nil instrumented.require_callable(nil)
+    end
+
+    it 'refuses anything without call, which untyped code can pass' do
+      expected = "Skyward.connect's instrument: takes something that responds to call, such as a lambda, not a Symbol"
+
+      assert_raises_with_message(Skyward::Core::BootError, expected) { instrumented.require_callable(:log) }
+    end
+
+    it 'takes anything with call' do
+      assert_nil instrumented.require_callable(passing)
+    end
+
+    it 'takes a BasicObject, which has no respond_to? to ask' do
+      assert_nil instrumented.require_callable(BasicObject.new)
+    end
+  end
+
   describe '#execute' do
     it 'reports the statement, runs it when the instrument calls its block, and returns its rows' do
       insert = empty.shown('INSERT INTO lists (name) VALUES (?)', ['Home']).fetch(0)
