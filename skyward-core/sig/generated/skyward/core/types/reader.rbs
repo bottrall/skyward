@@ -39,7 +39,6 @@ class Skyward::Core::Types::Reader
   # @rbs return: String
   def explain: (String message, RBS::Location[untyped, untyped]? location, ?String? suggestion) -> String
 
-  # Only a declared name of the same kind, as `String` and not `string` for `Strng`.
   # @rbs type_name: RBS::TypeName
   # @rbs return: String?
   def closest: (RBS::TypeName type_name) -> String?

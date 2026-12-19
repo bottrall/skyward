@@ -91,7 +91,6 @@ module Skyward::Core::Diagnostics::Spots
   # @rbs columns: Range[Integer]
   # @rbs return: Skyward::Core::Diagnostics::Spot
   def spot(path, line, text, columns)
-    # A zero-width location, such as the end of a file, still gets a caret.
     finish = [columns.end, columns.begin + 1].max
     Skyward::Core::Diagnostics::Spot.new(path:, line:, text:, columns: columns.begin...finish)
   end
@@ -166,7 +165,6 @@ module Skyward::Core::Diagnostics::Spots
   # @rbs return: bool
   def symbol?(node, value) = node.is_a?(Prism::SymbolNode) && node.unescaped == value.to_s
 
-  # Prism's locations count bytes, so a part is found by its byte offset.
   # @rbs location: Prism::Location
   # @rbs part: String
   # @rbs return: Prism::Location?

@@ -30,7 +30,6 @@ class Skyward::Core::Types::Reader
   # @rbs klass: Module
   # @rbs return: RBS::TypeName?
   def type_name(klass)
-    # An anonymous class has no name, whatever Module#name's signature says.
     return if klass.name.to_s.empty?
 
     type_name = RBS::TypeName.parse("::#{klass.name}")
@@ -51,7 +50,6 @@ class Skyward::Core::Types::Reader
   # @rbs error: RBS::DefinitionError
   # @rbs return: String
   def definition_failure(error)
-    # Not every RBS error has a location, and those that do share no ancestor.
     location = error.location if error.respond_to?(:location) # steep:ignore NoMethod
     case location
     when RBS::Location
@@ -72,7 +70,6 @@ class Skyward::Core::Types::Reader
     [[message, Skyward::Core::Diagnostics::Excerpt.render(spots)].compact.join("\n\n"), hint].compact.join("\n")
   end
 
-  # Only a declared name of the same kind, as `String` and not `string` for `Strng`.
   # @rbs type_name: RBS::TypeName
   # @rbs return: String?
   def closest(type_name)

@@ -89,7 +89,6 @@ describe Skyward::Core::Diagnostics::Spots do
     end
 
     it "is nil for a method whose file isn't on disk" do
-      # A variable, so RuboCop's Style/EvalWithLocation leaves the missing path alone.
       code = 'def gone = nil'
       klass = Class.new { class_eval(code, missing, 1) }
 
