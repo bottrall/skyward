@@ -46,6 +46,7 @@ Don't edit AGENTS.md unless the task asks for it. Its shared sections come from 
 | core | `Skyward::Core::Signatures` | generating, finding and loading RBS files |
 | core | `Skyward::Core::Types` | turning RBS types into values |
 | core | `Skyward::Core::Diagnostics` | pointing a boot error at its source: excerpts of Ruby and RBS files, and Did you mean suggestions |
+| api | `Skyward::API::Functions` | the functions skyward-api adds to `Skyward`, which `Skyward` extends: `Skyward.app` and the response helpers |
 | api | `Skyward::API::Endpoints` | what an API class declares and returns: route declarations and response helpers |
 | api | `Skyward::API::Routing` | matching a request to an endpoint |
 | api | `Skyward::API::Inputs` | reading and coercing an endpoint's keywords |
@@ -54,6 +55,7 @@ Don't edit AGENTS.md unless the task asks for it. Its shared sections come from 
 | api | `Skyward::API::Middleware` | the Rack middleware `Skyward.app` wraps every app in, and the logger they write to |
 | api | `Skyward::API::Assembly` | the parts `Skyward.app` builds the Rack app from, and the app it returns |
 | api | `Skyward::API::CLI` | what the `skyward` commands run; `commands.rb` only registers them |
+| orm | `Skyward::ORM::Functions` | the functions skyward-orm adds to `Skyward`, which `Skyward` extends: `Skyward.connect`, `using`, `transaction`, `query`, `migrate` and `sql` |
 | orm | `Skyward::ORM::Tables` | what a table class declares and the rows it builds: its schema, its column types and its rows' methods |
 | orm | `Skyward::ORM::Catalog` | the database's schema as an adapter reads it: its tables, columns, indexes and constraints |
 | orm | `Skyward::ORM::Adapters` | what differs between databases: each adapter's connection, SQL types, codec, schema reads and violations |

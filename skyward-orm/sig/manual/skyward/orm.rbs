@@ -76,3 +76,7 @@ module Skyward::ORM
     def new: (?) -> T
   end
 end
+
+module Skyward
+  extend Skyward::ORM::Functions
+end

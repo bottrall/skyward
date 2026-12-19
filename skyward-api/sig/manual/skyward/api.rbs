@@ -19,3 +19,7 @@ class Skyward::API
     def call: (StandardError exception, Hash[String, untyped] env) -> void
   end
 end
+
+module Skyward
+  extend Skyward::API::Functions
+end

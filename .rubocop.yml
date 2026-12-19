@@ -34,9 +34,3 @@ Bottrall/NoMocking:
 
 Local/TypedConstantAlias:
   Enabled: true
-
-# A gem's entry file opens Skyward beside its own class to add the gem's
-# methods on Skyward itself (Skyward.app, Skyward.connect).
-Style/OneClassPerFile:
-  AllowedClasses:
-    - Skyward
