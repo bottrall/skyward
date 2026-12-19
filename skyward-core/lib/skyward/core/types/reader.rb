@@ -70,11 +70,11 @@ class Skyward::Core::Types::Reader
   end
 
   # @rbs message: String
-  # @rbs location: RBS::Location[untyped, untyped]?
+  # @rbs location: RBS::Location[untyped, untyped]
   # @rbs suggestion: String?
   # @rbs return: String
   def explain(message, location, suggestion = nil)
-    spots = location ? [Skyward::Core::Diagnostics::Spots.rbs(location)] : [] #: Array[Skyward::Core::Diagnostics::Spot]
+    spots = [Skyward::Core::Diagnostics::Spots.rbs(location)]
     hint = "Did you mean #{suggestion}?" if suggestion
     [[message, Skyward::Core::Diagnostics::Excerpt.render(spots)].compact.join("\n\n"), hint].compact.join("\n")
   end
@@ -248,8 +248,10 @@ class Skyward::Core::Types::Reader
     return found if found.is_a?(Class)
 
     message = "#{name} has an RBS signature, but no Ruby class is loaded with that name"
-    location = @builder.env.class_entry(type_name, normalized: true)&.primary_decl&.location
-    raise Skyward::Core::BootError, explain(message, location&.[](:name))
+    entry = @builder.env.class_entry(type_name, normalized: true) #: RBS::Environment::ClassEntry
+    location = entry.primary_decl.location #: RBS::Location[untyped, untyped]
+    name_location = location[:name] #: RBS::Location[untyped, untyped]
+    raise Skyward::Core::BootError, explain(message, name_location)
   end
 
   # @rbs name: String
@@ -285,8 +287,11 @@ class Skyward::Core::Types::Reader
   # @rbs &: (Array[Skyward::Core::Types::t]) -> Skyward::Core::Types::result
   # @rbs return: Skyward::Core::Types::result
   def all_readable(results)
-    results.find { |result| result.is_a?(Skyward::Core::Types::Unreadable) } ||
-      yield(results.filter_map { |result| result.is_a?(Skyward::Core::Types::Unreadable) ? nil : result })
+    unreadable = results.find { |result| result.is_a?(Skyward::Core::Types::Unreadable) }
+    return unreadable if unreadable
+
+    readable = results #: Array[Skyward::Core::Types::t]
+    yield readable
   end
 
   # @rbs type: RBS::Types::t
