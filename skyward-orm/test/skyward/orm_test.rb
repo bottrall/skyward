@@ -5,8 +5,7 @@ require 'test_helper'
 require_relative '../fixtures/tables/tables_fixtures'
 
 describe Skyward::ORM do
-  it 'loads every file under its own part of the Skyward namespace' do
-    # Eager loading raises if any file's name doesn't match its constant.
+  it 'loads every file under its own part of the Skyward namespace, each named for its constant' do
     Zeitwerk::Loader.eager_load_all
 
     assert_includes Zeitwerk::Loader.all_dirs, File.expand_path('../../lib/skyward', __dir__)
@@ -23,6 +22,11 @@ describe Skyward do
   fixtures = File.expand_path('../fixtures/tables', __dir__)
 
   let(:empty) { TestDatabase.empty }
+
+  def run_without_other_tests_table_classes(script)
+    output, status = Open3.capture2e(Gem.ruby, '-e', script)
+    [output, status.exitstatus]
+  end
 
   describe '.connect' do
     todo = TablesFixtures::Todo
@@ -59,7 +63,6 @@ describe Skyward do
       refute_same outer, inner
     end
 
-    # Its own process: other tests' table classes include ones whose declarations are invalid on purpose.
     it 'checks every loaded table class against the schema' do
       script = <<~RUBY
         require "skyward/orm"
@@ -75,9 +78,8 @@ describe Skyward do
           puts e.message.lines.first
         end
       RUBY
-      output, status = Open3.capture2e(Gem.ruby, '-e', script)
 
-      assert_equal ["Note doesn't match the notes table\n", 0], [output, status.exitstatus]
+      assert_equal ["Note doesn't match the notes table\n", 0], run_without_other_tests_table_classes(script)
     end
 
     it "connects with the check off inside the session's without_check" do
@@ -88,7 +90,6 @@ describe Skyward do
       assert_same database, Skyward::ORM::Connection::SESSION.database
     end
 
-    # Its own process too, for the same reason.
     it "checks a database it doesn't keep" do
       script = <<~RUBY
         require "skyward/orm"
@@ -104,12 +105,10 @@ describe Skyward do
           puts e.message.lines.first
         end
       RUBY
-      output, status = Open3.capture2e(Gem.ruby, '-e', script)
 
-      assert_equal ["Note doesn't match the notes table\n", 0], [output, status.exitstatus]
+      assert_equal ["Note doesn't match the notes table\n", 0], run_without_other_tests_table_classes(script)
     end
 
-    # Its own process too, for the same reason.
     it "doesn't keep a database that doesn't match" do
       signatures = File.expand_path('missing', __dir__).inspect
       script = <<~RUBY
@@ -127,9 +126,8 @@ describe Skyward do
           p Skyward::ORM::Connection::SESSION.database.equal?(kept)
         end
       RUBY
-      output, status = Open3.capture2e(Gem.ruby, '-e', script)
 
-      assert_equal ["true\n", 0], [output, status.exitstatus]
+      assert_equal ["true\n", 0], run_without_other_tests_table_classes(script)
     end
 
     it 'returns a database without keeping it with default: false' do
@@ -151,7 +149,6 @@ describe Skyward do
         end
       end
       let(:database) { Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false, instrument:) }
-      # The SQL the adapter reads the schema with, which is the same whatever the schema holds.
       let(:schema_reads) { recorded { |connection| empty.adapter.tables(connection) } }
 
       def execution(sql, binds = []) = Skyward::ORM::Execution.new(sql:, binds:, adapter: empty.adapter.adapter_name)
@@ -187,7 +184,6 @@ describe Skyward do
       end
 
       it 'reports a query, with its SQL and encoded binds' do
-        # Building a query finds the current database, which another file's test may have left unset.
         database
         query = list.where(id: 1, name: %w[Home Work])
 
@@ -276,8 +272,7 @@ describe Skyward do
       end
     end
 
-    # PostgreSQL lists the statements each session has prepared, which SQLite doesn't.
-    describe 'prepared_statements:' do
+    describe "prepared_statements:, on PostgreSQL, which lists each session's prepared statements" do
       let(:empty) { TestDatabase.empty('postgresql') }
 
       def kept(database)
@@ -365,7 +360,6 @@ describe Skyward do
       assert_equal [['Work'], []], [Skyward.using(switched) { list.all.map(&:name) }, list.all.map(&:name)]
     end
 
-    # Its own process, so no table class is loaded for the migration's check to compare.
     it 'migrates the database' do
       Dir.mktmpdir do |directory|
         File.write(File.join(directory, '20261001000000_create_notes.sql'), "CREATE TABLE notes (id INTEGER);\n")
@@ -376,9 +370,8 @@ describe Skyward do
           switched = Skyward.connect(#{second.url.inspect}, signatures: #{directory.inspect}, check: false, default: false)
           p Skyward.using(switched) { Skyward.migrate(#{directory.inspect}) }, Skyward.migrate(#{directory.inspect})
         RUBY
-        output, status = Open3.capture2e(Gem.ruby, '-e', script)
 
-        assert_equal [%(["20261001000000"]\n["20261001000000"]\n), 0], [output, status.exitstatus]
+        assert_equal [%(["20261001000000"]\n["20261001000000"]\n), 0], run_without_other_tests_table_classes(script)
       end
     end
 
@@ -449,7 +442,6 @@ describe Skyward do
   end
 
   describe '.migrate' do
-    # Its own process, so the only table class loaded is the one the migration makes a table for.
     it "runs the directory's pending migrations, then checks the loaded table classes against them" do
       Dir.mktmpdir do |directory|
         File.write(File.join(directory, '20261001000000_create_notes.sql'), "CREATE TABLE notes (id INTEGER);\n")
@@ -464,13 +456,11 @@ describe Skyward do
           Skyward.connect(#{empty.url.inspect}, signatures: #{directory.inspect}, check: false)
           p Skyward.migrate(#{directory.inspect}), Skyward.migrate(#{directory.inspect})
         RUBY
-        output, status = Open3.capture2e(Gem.ruby, '-e', script)
 
-        assert_equal [%(["20261001000000"]\n[]\n), 0], [output, status.exitstatus]
+        assert_equal [%(["20261001000000"]\n[]\n), 0], run_without_other_tests_table_classes(script)
       end
     end
 
-    # Its own process too: other tests' table classes include ones whose declarations are invalid on purpose.
     it "raises SchemaMismatch for a table class that doesn't match once it has migrated, even with nothing pending" do
       Dir.mktmpdir do |directory|
         script = <<~RUBY
@@ -488,9 +478,8 @@ describe Skyward do
             puts e.message.lines.first
           end
         RUBY
-        output, status = Open3.capture2e(Gem.ruby, '-e', script)
 
-        assert_equal ["Note doesn't match the notes table\n", 0], [output, status.exitstatus]
+        assert_equal ["Note doesn't match the notes table\n", 0], run_without_other_tests_table_classes(script)
       end
     end
 

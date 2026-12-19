@@ -23,7 +23,6 @@ describe Skyward::ORM::Statements do
   end
 
   describe '.insert' do
-    # Nothing here runs SQL, so the pool never opens a connection.
     def database(tables = [])
       Skyward::ORM::Database.new(
         adapter, Skyward::ORM::Connection::Pool.new(1, -> { empty.connect }), column_types, tables, check: false

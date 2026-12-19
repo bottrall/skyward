@@ -19,7 +19,6 @@ describe Skyward::ORM::CLI::Scaffold do
   let(:out) { StringIO.new }
   let(:empty) { TestDatabase.empty }
 
-  # An app whose boot.rb connects to an empty database, which the block can set up first.
   define_method(:app) do |&block|
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)

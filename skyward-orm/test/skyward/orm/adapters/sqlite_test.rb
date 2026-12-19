@@ -348,7 +348,6 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.decoding' do
-    # Its value is the first of a row, an expression decode never writes.
     define_method(:decoder) do |column|
       source = "->(row) { #{sqlite.decoding(column, 'row[0]')} }"
       Object.new.instance_eval(source, __FILE__, __LINE__)

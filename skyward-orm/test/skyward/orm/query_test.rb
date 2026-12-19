@@ -10,8 +10,6 @@ describe Skyward::ORM::Query do
   todo = TablesFixtures::Todo
   list = TablesFixtures::List
 
-  # Each write's tests break a constraint of the database. The SQL beside
-  # each breaks it the same way, so the database gives its message.
   violations = {
     unique: [
       Skyward::ORM::Violation.new(kind: :unique, constraint: 'lists_name_key', columns: [:name], message: nil),
@@ -32,16 +30,14 @@ describe Skyward::ORM::Query do
       "UPDATE todos SET title = '' WHERE id = 2", :todos
     ]
   }
-  # A typed column refuses a nil it can't hold before any SQL runs, so only a
-  # column with no type reaches the database's NOT NULL.
-  draft = Class.new(Skyward::ORM::Record) do
+  untyped_draft = Class.new(Skyward::ORM::Record) do
     table :drafts
     attr_reader :id, :body
   end
   breaking = {
     unique: [TablesFixtures::List, { name: 'Home' }],
     foreign_key: [todo, { list_id: 9 }],
-    not_null: [draft, { body: nil }],
+    not_null: [untyped_draft, { body: nil }],
     check: [todo, { title: '' }]
   }
 
@@ -118,7 +114,7 @@ describe Skyward::ORM::Query do
   end
 
   describe '#update' do
-    before { insert(milk, eggs, draft.new(id: 2, body: 'Cold')) }
+    before { insert(milk, eggs, untyped_draft.new(id: 2, body: 'Cold')) }
 
     it 'sets the values on the rows that match, and returns how many it changed' do
       updated = query.where(id: 2).update(title: 'Buy bread', done: false)

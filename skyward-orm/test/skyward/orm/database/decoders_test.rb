@@ -5,8 +5,6 @@ require 'test_helper'
 describe Skyward::ORM::Database::Decoders do
   decoders = Skyward::ORM::Database::Decoders
 
-  # Decodes a value as its column's type beside it, so a row shows which
-  # column decoded each value.
   tagging = Module.new do
     extend self
 

@@ -11,8 +11,6 @@ describe Skyward::ORM::Projection do
   list = TablesFixtures::List
   title = TablesFixtures::TodoTitle
   columns = %("id", "list_id", "title", "priority", "due_on", "done", "created_at")
-  # The SQL beside each violation breaks it the same way, so the database
-  # gives its message.
   unique = [
     Skyward::ORM::Violation.new(kind: :unique, constraint: 'lists_name_key', columns: [:name], message: nil),
     "INSERT INTO lists VALUES (3, 'Home')", :lists
