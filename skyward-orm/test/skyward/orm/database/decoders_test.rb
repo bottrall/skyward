@@ -36,6 +36,17 @@ describe Skyward::ORM::Database::Decoders do
       assert_equal todo.new(id: nil, title: nil), decode(todo, [nil, nil])
     end
 
+    it "freezes the String literals a decoding writes, so they aren't allocated again for every row" do
+      literal = Module.new do
+        extend self
+
+        def decoding(_column, _value) = "'decoded'"
+      end
+      titled = Data.define(:title)
+
+      assert_predicate decoders.compile(titled, [column(:title, :string)], [0], literal).call(['Milk']).title, :frozen?
+    end
+
     it "loads a table class's row, without new" do
       table = Class.new(Skyward::ORM::Record) do
         attr_reader :id, :title

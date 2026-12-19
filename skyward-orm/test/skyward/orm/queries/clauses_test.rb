@@ -317,7 +317,7 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'matches nothing with an empty array, without IN ()' do
+    it 'matches nothing with an empty array, without the IN () PostgreSQL refuses' do
       assert_equal [%(#{select} WHERE 1 = 0), []], query.where(id: []).to_sql
     end
 
@@ -664,7 +664,7 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'refuses a direction other than :asc or :desc' do
+    it 'refuses a direction other than :asc or :desc, since the direction is written into the SQL' do
       assert_raises_with_message(ArgumentError, "TablesFixtures::Todo can't order title by :up, only :asc or :desc") do
         query.order(title: :up)
       end
@@ -1032,7 +1032,7 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal empty.shown(%(#{select} WHERE "done" = ? ORDER BY "id" ASC LIMIT ?), [false, 1]), sent.last
     end
 
-    it 'orders by the primary key when nothing orders it' do
+    it 'orders by the primary key when nothing orders it, so both databases return the same row' do
       tag = Class.new(Skyward::ORM::Record) do
         table :tags
         primary_key :name
@@ -1368,7 +1368,7 @@ describe Skyward::ORM::Queries::Clauses do
                      )
       end
 
-      it "renders a join's columns apart from the same ones in another order" do
+      it "renders a join's columns apart from the same ones in another order, which a Hash's == ignores" do
         on = %("todos"."title" = "lists"."name" AND "todos"."list_id" = "lists"."id")
 
         assert_equal empty.shown(joined.sub(/ON .*/, "ON #{on}"), []),
