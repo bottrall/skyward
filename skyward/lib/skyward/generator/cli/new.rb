@@ -9,9 +9,13 @@ module Skyward::Generator::CLI::New
 
   NAME = /\A[a-z][a-z0-9_]*\z/ #: Regexp
 
-  # @rbs (Array[String] args, directory: String, env: Hash[String, String], out: _Writer,
-  #       kernel: singleton(Kernel)) -> void
-  def run(args, directory:, env:, out:, kernel:)
+  # @rbs args: Array[String]
+  # @rbs directory: String
+  # @rbs env: Hash[String, String]
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs return: void
+  def run(args, directory:, env:, output:, kernel:)
     names = args - [SKIP_BUNDLE]
     problem = problem(names, directory)
     return kernel.abort(problem) if problem
@@ -23,13 +27,13 @@ module Skyward::Generator::CLI::New
       FileUtils.mkdir_p(File.dirname(file))
       File.write(file, content)
       File.chmod(0o755, file) if path.start_with?('bin/')
-      out.write("Wrote #{File.join(name, path)}\n")
+      output.write("Wrote #{File.join(name, path)}\n")
     end
     unless args.include?(SKIP_BUNDLE) || kernel.system(env, 'bundle', 'install', chdir: app, unsetenv_others: true)
       return kernel.abort("skyward: bundle install failed in #{name}. Fix what it printed, then run bin/setup there.")
     end
 
-    out.write("Next: cd #{name} && bin/setup\n")
+    output.write("Next: cd #{name} && bin/setup\n")
   end
 
   private

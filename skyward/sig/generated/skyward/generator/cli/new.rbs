@@ -5,9 +5,13 @@ module Skyward::Generator::CLI::New
 
   NAME: Regexp
 
-  # @rbs (Array[String] args, directory: String, env: Hash[String, String], out: _Writer,
-  #       kernel: singleton(Kernel)) -> void
-  def run: (Array[String] args, directory: String, env: Hash[String, String], out: _Writer, kernel: singleton(Kernel)) -> void
+  # @rbs args: Array[String]
+  # @rbs directory: String
+  # @rbs env: Hash[String, String]
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs return: void
+  def run: (Array[String] args, directory: String, env: Hash[String, String], output: _Writer, kernel: singleton(Kernel)) -> void
 
   private
 
