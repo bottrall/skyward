@@ -1,4 +1,5 @@
-# config.ru
+# frozen_string_literal: true
+
 require 'skyward/api'
 
 class Hello < Skyward::API
@@ -10,4 +11,4 @@ class Hello < Skyward::API
   end
 end
 
-run Skyward.app { |app| app.mount Hello.new }
+run(Skyward.app { |app| app.mount Hello.new })
