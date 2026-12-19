@@ -7,7 +7,7 @@ module Skyward::API::Endpoints
     :to, #: Symbol
     :summary, #: String?
     :description, #: String?
-    :file, #: String?
-    :line #: Integer?
+    :file, #: String
+    :line #: Integer
   )
 end

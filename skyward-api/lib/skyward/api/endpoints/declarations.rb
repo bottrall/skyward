@@ -93,15 +93,17 @@ module Skyward::API::Endpoints::Declarations
     problem = problem_with(path, to)
     raise ArgumentError, "#{self} #{verb.upcase} #{path.inspect}: #{problem}" if problem
 
-    declared_at = caller_locations(2, 1)&.first
+    locations = caller_locations(2, 1) #: Array[Thread::Backtrace::Location]
+    declared_at = locations.fetch(0)
+    file = declared_at.path #: String
     route = Skyward::API::Endpoints::Route.new(
       verb:,
       path: path.dup.freeze,
       to:,
       summary: summary.dup.freeze,
       description: description.dup.freeze,
-      file: declared_at&.path,
-      line: declared_at&.lineno
+      file:,
+      line: declared_at.lineno
     )
     @routes = [*routes, route].freeze
   end
