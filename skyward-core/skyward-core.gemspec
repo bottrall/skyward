@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-require_relative 'lib/skyward/core/version'
-
 Gem::Specification.new do |spec|
   spec.name = 'skyward-core'
-  spec.version = Skyward::Core::VERSION
+  spec.version = File.read("#{__dir__}/lib/skyward/core/version.rb")[/VERSION = '(.+)'/, 1]
   spec.authors = ['Jake Bottrall']
   spec.email = ['jakebottrall@gmail.com']
 

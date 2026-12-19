@@ -44,11 +44,6 @@ Local/TypedConstantAlias:
     - '*/lib/**/*.rb'
     - 'examples/*/**/*.rb'
 
-Style/ClassAndModuleChildren:
-  Exclude:
-    # The gemspec loads version.rb before the namespace exists.
-    - '*/lib/skyward/*/version.rb'
-
 # A gem's entry file opens Skyward beside its own class to add the gem's
 # methods on Skyward itself (Skyward.app, Skyward.connect).
 Style/OneClassPerFile:

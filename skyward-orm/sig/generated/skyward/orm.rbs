@@ -1,5 +1,8 @@
 # Generated from lib/skyward/orm.rb with RBS::Inline
 
+module Skyward::ORM
+end
+
 module Skyward
   # @rbs url: String
   # @rbs signatures: String
