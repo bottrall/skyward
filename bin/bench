@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs the benchmarks through `rake bench`, or only those whose names start with one of the given names (`bin/bench api`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

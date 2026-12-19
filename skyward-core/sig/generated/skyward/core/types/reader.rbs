@@ -123,6 +123,7 @@ class Skyward::Core::Types::Reader
   # @rbs return: Skyward::Core::Types::Unreadable
   def unreadable: (RBS::Types::t type, ?String instead, ?suggestion: String?) -> Skyward::Core::Types::Unreadable
 
-  # @rbs (_ToS name) -> String
+  # @rbs name: _ToS
+  # @rbs return: String
   def written: (_ToS name) -> String
 end
