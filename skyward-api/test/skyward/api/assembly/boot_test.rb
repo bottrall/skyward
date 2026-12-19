@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'stringio'
+require 'tmpdir'
 require 'test_helper'
 require_relative '../../../fixtures/boot/boot_fixtures'
 
@@ -59,6 +60,13 @@ describe Skyward::API::Assembly::Boot do
   def rbs(type) = RBS::Parser.parse_type(type)
 
   def endpoint(endpoints, to, verb = 'GET') = endpoints.find { |found| found.to == to && found.verb == verb }
+
+  def load_api(path, source)
+    File.write(path, source)
+    namespace = Module.new
+    load(path, namespace)
+    namespace::API
+  end
 
   describe '.endpoints' do
     it 'builds an endpoint for each route, in mount order and then declaration order' do
@@ -476,16 +484,30 @@ describe Skyward::API::Assembly::Boot do
       end
 
       it 'suggests nothing for a parameter list that runs on from the `def` line, with carets under the keyword' do
-        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::Continued.new, '/'])
-          BootFixtures::Continued#show (GET /:id)
-            The route has a path parameter :id, but the method has no `id:` keyword. Add `id:` to the method, or rename the path parameter.
-
-              #{at.call('Continued', 'def ')}
+        Dir.mktmpdir do |directory|
+          path = File.join(directory, 'continued.rb')
+          api = load_api(path, <<~RUBY)
+            API = Class.new(Skyward::API) do
               get '/:id', to: :show
-              ...
+
               def show(todo_id: nil,
-                       ^^^^^^^^^^^^
-        MESSAGE
+                       limit: 10)
+                { todo_id:, limit: }
+              end
+            end
+          RUBY
+
+          assert_equal <<~MESSAGE.chomp, refusal([api.new, '/'])
+            #{api}#show (GET /:id)
+              The route has a path parameter :id, but the method has no `id:` keyword. Add `id:` to the method, or rename the path parameter.
+
+                #{path}:4
+                get '/:id', to: :show
+                ...
+                def show(todo_id: nil,
+                         ^^^^^^^^^^^^
+          MESSAGE
+        end
       end
 
       it 'suggests the name written on the `def` for a routed alias' do
@@ -503,13 +525,15 @@ describe Skyward::API::Assembly::Boot do
       end
 
       it "gives no excerpt or hint for a route and method in a file that isn't on disk" do
-        api = Class.new(Skyward::API)
-        # rubocop:disable-next Style/EvalWithLocation -- the route and method must be in a file that isn't on disk.
-        api.class_eval(<<~RUBY, 'nowhere.rb', 1)
-          get "/:id", to: :show
+        api = Dir.mktmpdir do |directory|
+          load_api(File.join(directory, 'gone.rb'), <<~RUBY)
+            API = Class.new(Skyward::API) do
+              get '/:id', to: :show
 
-          def show(todo_id:) = { todo_id: }
-        RUBY
+              def show(todo_id:) = { todo_id: }
+            end
+          RUBY
+        end
 
         assert_equal "#{api}#show (GET /:id)\n  " \
                      'The route has a path parameter :id, but the method has no `id:` keyword. ' \

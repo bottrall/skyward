@@ -42,11 +42,11 @@ class Skyward::API::Assembly::Builder
   # @rbs at: String
   # @rbs return: void
   def mount(api, at: '/')
-    unless api.is_a?(Skyward::API) # steep:ignore UnreachableBranch
-      raise Skyward::Core::BootError, "mount takes a Skyward::API instance, got #{api.inspect}"
+    mounted = api #: top
+    case mounted
+    when Skyward::API then @mounts = [*@mounts, Mount.new(api: mounted, at:)]
+    else raise Skyward::Core::BootError, "mount takes a Skyward::API instance, got #{api.inspect}"
     end
-
-    @mounts = [*@mounts, Mount.new(api:, at:)]
   end
 
   # @rbs middleware: Skyward::API::_Middleware
