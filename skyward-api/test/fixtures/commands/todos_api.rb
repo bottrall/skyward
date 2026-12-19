@@ -1,10 +1,9 @@
 # frozen_string_literal: true
 
-Todo = Data.define(:id, :title, :priority, :due_on, :done)
-
-NewTodo = Data.define(:title, :priority, :due_on)
-
 class TodosAPI < Skyward::API
+  Todo = Data.define(:id, :title, :priority, :due_on, :done)
+  NewTodo = Data.define(:title, :priority, :due_on)
+
   description 'Things to do, and the satisfaction of ticking them off.'
 
   get    '/',             to: :index,    summary: 'List todos, newest first.'

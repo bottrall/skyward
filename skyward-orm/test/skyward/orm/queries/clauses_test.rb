@@ -81,7 +81,7 @@ describe Skyward::ORM::Queries::Clauses do
       "price #{decimal} NOT NULL, discount #{decimal})"
     )
     prices = %w[10.5 9 100 2].map { |price| BigDecimal(price) }
-    insert(*prices.each.with_index(1).map { |price, id| product.new(id:, price:, discount: nil) })
+    insert(*prices.map.with_index(1) { |price, id| product.new(id:, price:, discount: nil) })
     Skyward::ORM::Query.new(product, session)
   end
 

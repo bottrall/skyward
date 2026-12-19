@@ -363,7 +363,7 @@ describe Skyward::ORM::Adapters::SQLite do
         integer: '[1,2]', float: '[2,1.5]', decimal: '["1.5"]', string: '["a",""]', bool: '[true,false]',
         date: '["2026-10-18"]', time: '["2026-10-18 09:30:00.000000"]', enum: '["mon",null]'
       }.map { |element, value| [TestDatabase.column(:array, element:), value] }
-      values = [*stored, *items]
+      values = stored + items
 
       assert_equal(
         values.map { |column, value| sqlite.decode(column, value) },

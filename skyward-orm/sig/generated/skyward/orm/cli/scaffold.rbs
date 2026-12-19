@@ -7,10 +7,15 @@ module Skyward::ORM::CLI::Scaffold
 
   ROW_METHODS: Array[Symbol]
 
-  # @rbs (Array[String] args, directory: String, out: _Writer, kernel: singleton(Kernel),
-  #   session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)],
-  #   generate: ^() -> String?) -> void
-  def run: (Array[String] args, directory: String, out: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
+  # @rbs args: Array[String]
+  # @rbs directory: String
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs generate: ^() -> String?
+  # @rbs return: void
+  def run: (Array[String] args, directory: String, output: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
 
   private
 

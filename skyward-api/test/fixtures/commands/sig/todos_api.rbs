@@ -1,23 +1,23 @@
 use Skyward::API::*
 
-class Todo
-  attr_reader id: Integer
-  attr_reader title: String
-  attr_reader priority: :low | :normal | :high
-  attr_reader due_on: Date?
-  attr_reader done: bool
-end
-
-class NewTodo
-  attr_reader title: String
-  attr_reader priority: :low | :normal | :high
-  attr_reader due_on: Date?
-end
-
 class TodoStore
 end
 
 class TodosAPI < Skyward::API
+  class Todo
+    attr_reader id: Integer
+    attr_reader title: String
+    attr_reader priority: :low | :normal | :high
+    attr_reader due_on: Date?
+    attr_reader done: bool
+  end
+
+  class NewTodo
+    attr_reader title: String
+    attr_reader priority: :low | :normal | :high
+    attr_reader due_on: Date?
+  end
+
   @todos: TodoStore
 
   def initialize: (todos: TodoStore) -> void

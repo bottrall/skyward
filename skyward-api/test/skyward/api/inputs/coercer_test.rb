@@ -2,6 +2,25 @@
 
 require 'test_helper'
 
+module CoercerFixtures
+  Todo = Data.define(:title)
+  Task = Data.define(:title, :done)
+  Account = Data.define(:settings)
+
+  class CountingTodo
+    attr_reader :built
+
+    def initialize
+      @built = []
+    end
+
+    def new(title:)
+      @built << title
+      Todo.new(title:)
+    end
+  end
+end
+
 describe Skyward::API::Inputs::Coercer do
   types = Skyward::Core::Types
 
@@ -346,31 +365,24 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it "doesn't coerce the items after MAX_ERRORS problems" do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         fields = [types::Field.new(name: :title, type: string, required: true)]
         todos = types::ArrayOf.new(type: types::Named.new(name: 'Todo', klass: counted, fields:))
         coerce(todos, [*Array.new(max, 1), { 'title' => 'late' }])
 
-        assert_empty built
+        assert_empty counted.built
       end
     end
 
     describe 'a Hash' do
-      let(:todo_class) { Data.define(:title) }
       let(:lists) do
         title = [types::Field.new(name: :title, type: string, required: true)]
-        todo = types::Named.new(name: 'Todo', klass: todo_class, fields: title)
+        todo = types::Named.new(name: 'Todo', klass: CoercerFixtures::Todo, fields: title)
         types::HashOf.new(type: types::ArrayOf.new(type: todo))
       end
 
       it 'coerces each value, keeping its String key' do
-        expected = ok({ 'home' => [todo_class.new(title: 'Ship it')], 'work' => [] })
+        expected = ok({ 'home' => [CoercerFixtures::Todo.new(title: 'Ship it')], 'work' => [] })
 
         assert_equal expected, coerce(lists, { 'home' => [{ 'title' => 'Ship it', 'x' => 1 }], 'work' => [] })
       end
@@ -401,11 +413,10 @@ describe Skyward::API::Inputs::Coercer do
         end
 
         it "keeps String keys at every level in a class's reader" do
-          klass = Data.define(:settings)
           fields = [types::Field.new(name: :settings, type: held, required: true)]
-          named = types::Named.new(name: 'Account', klass:, fields:)
+          named = types::Named.new(name: 'Account', klass: CoercerFixtures::Account, fields:)
 
-          assert_equal ok(klass.new(settings:)), coerce(named, { 'settings' => settings })
+          assert_equal ok(CoercerFixtures::Account.new(settings:)), coerce(named, { 'settings' => settings })
         end
 
         it "keeps String keys at every level in an Array's item" do
@@ -475,13 +486,7 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it "doesn't coerce the fields after MAX_ERRORS problems" do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         title = [types::Field.new(name: :title, type: string, required: true)]
         todo = types::Named.new(name: 'Todo', klass: counted, fields: title)
         max = Skyward::API::Inputs::Coercer::MAX_ERRORS
@@ -489,16 +494,15 @@ describe Skyward::API::Inputs::Coercer do
         record = types::Record.new(fields: [*fields, types::Field.new(name: :todo, type: todo, required: true)])
         coerce(record, { 'todo' => { 'title' => 'late' } })
 
-        assert_empty built
+        assert_empty counted.built
       end
     end
 
     describe 'a class with typed readers' do
-      let(:todo_class) { Data.define(:title, :done) }
       let(:todo) do
         types::Named.new(
           name: 'Todo',
-          klass: todo_class,
+          klass: CoercerFixtures::Task,
           fields: [
             types::Field.new(name: :title, type: string, required: true),
             types::Field.new(name: :done, type: types::Nullable.new(type: bool), required: true)
@@ -507,7 +511,7 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it 'builds it with new(**fields)' do
-        assert_equal ok(todo_class.new(title: 'Ship it', done: nil)), coerce(todo, { 'title' => 'Ship it' })
+        assert_equal ok(CoercerFixtures::Task.new(title: 'Ship it', done: nil)), coerce(todo, { 'title' => 'Ship it' })
       end
 
       it "refuses anything but an object, by the class's name" do
@@ -537,28 +541,16 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it 'stops coercing a member at its first problem' do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         fields = [types::Field.new(name: :title, type: string, required: true)]
         todos = types::ArrayOf.new(type: types::Named.new(name: 'Todo', klass: counted, fields:))
         coerce(types::Union.new(types: [todos, string]), [1, { 'title' => 'late' }])
 
-        assert_empty built
+        assert_empty counted.built
       end
 
       it "stops coercing a member's fields at its first problem" do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         title = [types::Field.new(name: :title, type: string, required: true)]
         todo = types::Named.new(name: 'Todo', klass: counted, fields: title)
         note = types::Record.new(
@@ -569,7 +561,7 @@ describe Skyward::API::Inputs::Coercer do
         )
         coerce(types::Union.new(types: [note, string]), { 'todo' => { 'title' => 'late' } })
 
-        assert_empty built
+        assert_empty counted.built
       end
 
       it 'reports the same value at each place no member fits it' do
@@ -582,13 +574,7 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it 'coerces a value once for members that hold equal unions' do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         title = [types::Field.new(name: :title, type: string, required: true)]
         members = %i[due page].map do |name|
           todo = types::Union.new(types: [types::Named.new(name: 'Todo', klass: counted, fields: title), string])
@@ -601,7 +587,8 @@ describe Skyward::API::Inputs::Coercer do
         end
         result = coerce(types::Union.new(types: members), { 'todo' => { 'title' => 'Ship it' }, 'page' => 2 })
 
-        assert_equal [['Ship it'], 'Ship it', 2], [built, result.value.fetch(:todo).title, result.value.fetch(:page)]
+        assert_equal [['Ship it'], 'Ship it', 2],
+                     [counted.built, result.value.fetch(:todo).title, result.value.fetch(:page)]
       end
 
       it 'costs no more for an Array of a union the deeper it nests' do

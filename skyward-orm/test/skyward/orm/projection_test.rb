@@ -191,7 +191,7 @@ describe Skyward::ORM::Projection do
       statements = traced { inserted = all.into(todo).insert_all([milk.to_h, eggs.to_h]) }
       shown = empty.shown(
         %(INSERT INTO "todos" (#{columns}) VALUES (?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?) RETURNING #{columns}),
-        [*milk.to_h.values, *eggs.to_h.values]
+        milk.to_h.values + eggs.to_h.values
       )
 
       assert_equal [[shown], [milk, eggs]], [statements, inserted.sort_by(&:id)]

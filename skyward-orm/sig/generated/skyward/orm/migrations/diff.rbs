@@ -19,9 +19,12 @@ module Skyward::ORM::Migrations::Diff
 
   BY_VALUE: Array[Skyward::ORM::Tables::column_type]
 
-  # @rbs (Array[singleton(Skyward::ORM::Record)] classes, Skyward::ORM::Tables::ColumnTypes column_types,
-  #   Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
-  #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Array[Skyward::ORM::Migrations::change]
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Array[Skyward::ORM::Migrations::change]
   def changes: (Array[singleton(Skyward::ORM::Record)] classes, Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Array[Skyward::ORM::Migrations::change]
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -37,9 +40,13 @@ module Skyward::ORM::Migrations::Diff
   # @rbs return: void
   def refuse_shared: (Array[singleton(Skyward::ORM::Record)] classes) -> void
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
-  #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Skyward::ORM::Migrations::AlterTable?
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Skyward::ORM::Migrations::AlterTable?
   def altered: (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns, Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Skyward::ORM::Migrations::AlterTable?
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -48,14 +55,20 @@ module Skyward::ORM::Migrations::Diff
   # @rbs return: [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit]]
   def indexes: (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Catalog::Table table, Hash[Symbol, Symbol] renamed) -> [ Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit] ]
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Catalog::Table table, Hash[Symbol, Symbol] renamed, Array[Skyward::ORM::Tables::Column] new_columns)
-  #   -> [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit],
-  #   Array[Skyward::ORM::Migrations::edit]]
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs renamed: Hash[Symbol, Symbol]
+  # @rbs new_columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs return: [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit]]
   def constraints: (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns, Skyward::ORM::Catalog::Table table, Hash[Symbol, Symbol] renamed, Array[Skyward::ORM::Tables::Column] new_columns) -> [ Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit] ]
 
-  # @rbs (Symbol table, Array[Skyward::ORM::Catalog::Column] removed, Array[Skyward::ORM::Tables::Column] added,
-  #   Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Hash[Symbol, Symbol]
+  # @rbs table: Symbol
+  # @rbs removed: Array[Skyward::ORM::Catalog::Column]
+  # @rbs added: Array[Skyward::ORM::Tables::Column]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
+  # @rbs return: Hash[Symbol, Symbol]
   def renames: (Symbol table, Array[Skyward::ORM::Catalog::Column] removed, Array[Skyward::ORM::Tables::Column] added, Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Hash[Symbol, Symbol]
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -65,10 +78,17 @@ module Skyward::ORM::Migrations::Diff
   # @rbs return: Array[Skyward::ORM::Migrations::edit]
   def changed: (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Tables::Column column, Skyward::ORM::Catalog::Column had, Skyward::ORM::_Adapter adapter) -> Array[Skyward::ORM::Migrations::edit]
 
-  # @rbs (Skyward::ORM::Tables::Column column, String had, String wanted, Skyward::ORM::_Adapter adapter) -> bool
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: bool
   def same_default?: (Skyward::ORM::Tables::Column column, String had, String wanted, Skyward::ORM::_Adapter adapter) -> bool
 
-  # @rbs (Skyward::ORM::Tables::Column column, String default, Skyward::ORM::_Adapter adapter) -> [untyped]?
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs default: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [untyped]?
   def value: (Skyward::ORM::Tables::Column column, String default, Skyward::ORM::_Adapter adapter) -> [ untyped ]?
 
   # @rbs had: Skyward::ORM::Catalog::Constraint

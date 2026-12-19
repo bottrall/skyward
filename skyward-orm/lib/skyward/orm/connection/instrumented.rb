@@ -8,8 +8,11 @@ class Skyward::ORM::Connection::Instrumented
   # @rbs @adapter: Symbol
   # @rbs @clock_ms: ^() -> Float
 
-  # @rbs (Skyward::ORM::_Connection connection, Skyward::ORM::_Instrument instrument, Symbol adapter,
-  #   clock_ms: ^() -> Float) -> void
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs instrument: Skyward::ORM::_Instrument
+  # @rbs adapter: Symbol
+  # @rbs clock_ms: ^() -> Float
+  # @rbs return: void
   def initialize(connection, instrument, adapter, clock_ms:)
     @connection = connection
     @instrument = instrument

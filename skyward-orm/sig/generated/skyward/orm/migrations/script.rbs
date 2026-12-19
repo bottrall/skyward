@@ -65,9 +65,13 @@ module Skyward::ORM::Migrations::Script
   # @rbs return: String
   def copy: (Symbol table, Array[Symbol] into, Array[Symbol] from) -> String
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::_Adapter adapter, Symbol name, Hash[Symbol, Skyward::ORM::Catalog::Column] kept,
-  #   Array[Skyward::ORM::Catalog::Constraint] undeclared) -> String
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs name: Symbol
+  # @rbs kept: Hash[Symbol, Skyward::ORM::Catalog::Column]
+  # @rbs undeclared: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs return: String
   def create_table: (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns, Skyward::ORM::_Adapter adapter, Symbol name, Hash[Symbol, Skyward::ORM::Catalog::Column] kept, Array[Skyward::ORM::Catalog::Constraint] undeclared) -> String
 
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
@@ -78,12 +82,19 @@ module Skyward::ORM::Migrations::Script
   # @rbs return: String
   def indexes: (singleton(Skyward::ORM::Record) klass) -> String
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Tables::Column column, Skyward::ORM::_Adapter adapter) -> String
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def add_column: (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns, Skyward::ORM::Tables::Column column, Skyward::ORM::_Adapter adapter) -> String
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Tables::Column column, Skyward::ORM::_Adapter adapter,
-  #   Array[Skyward::ORM::Catalog::Constraint] constraints, Skyward::ORM::Catalog::Column? kept) -> [String, String]?
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs constraints: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs kept: Skyward::ORM::Catalog::Column?
+  # @rbs return: [String, String]?
   def definition: (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Tables::Column column, Skyward::ORM::_Adapter adapter, Array[Skyward::ORM::Catalog::Constraint] constraints, Skyward::ORM::Catalog::Column? kept) -> [ String, String ]?
 
   # @rbs schema: Skyward::ORM::Tables::Schema
