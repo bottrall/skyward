@@ -212,7 +212,7 @@ module Skyward::ORM::Queries::Clauses[R]
 
   private
 
-  # @rbs query: Class
+  # @rbs query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection)
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
@@ -223,7 +223,7 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
   # @rbs return: untyped
-  def with: (?query: Class, ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?scope: scope, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> untyped
+  def with: (?query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection), ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?scope: scope, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> untyped
 
   # @rbs keyword: String
   # @rbs table: singleton(Skyward::ORM::Record)

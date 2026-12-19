@@ -11,6 +11,10 @@ class Skyward::ORM::Connection::Instrumented
 
   @clock_ms: ^() -> Float
 
+  # @rbs instrument: Skyward::ORM::_Instrument?
+  # @rbs return: void
+  def self.require_callable: (Skyward::ORM::_Instrument? instrument) -> void
+
   # @rbs connection: Skyward::ORM::_Connection
   # @rbs instrument: Skyward::ORM::_Instrument
   # @rbs adapter: Symbol

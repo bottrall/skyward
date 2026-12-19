@@ -76,8 +76,11 @@ module Skyward::API::Endpoints::Declarations
 
   # @rbs return: Array[Skyward::API::Endpoints::Route]
   def inherited_routes
-    parent = superclass
-    parent.is_a?(Skyward::API::Endpoints::Declarations) ? parent.routes : [] # steep:ignore UnreachableBranch
+    parent = superclass #: top
+    case parent
+    when Skyward::API::Endpoints::Declarations then parent.routes
+    else []
+    end
   end
 
   # @rbs verb: Symbol

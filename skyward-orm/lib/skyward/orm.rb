@@ -35,11 +35,7 @@ module Skyward
     instrument: nil,
     prepared_statements: true
   )
-    unless instrument.nil? || instrument.respond_to?(:call) # steep:ignore NoMethod
-      raise Core::BootError,
-            "Skyward.connect's instrument: takes something that responds to call, such as a lambda, " \
-            "not a #{instrument.class}" # steep:ignore NoMethod
-    end
+    ORM::Connection::Instrumented.require_callable(instrument)
 
     reader = Core::Types::Reader.new(Core::Signatures.load(signatures), refinements: ORM::Tables::ColumnTypes::REFINEMENTS)
     column_types = ORM::Tables::ColumnTypes.new(reader)
@@ -66,12 +62,14 @@ module Skyward
 
   # @rbs [T] (ORM::Database database) { () -> T } -> T
   def self.using(database, &)
-    unless database.is_a?(ORM::Database) # steep:ignore UnreachableBranch
-      raise ArgumentError, "Skyward.using takes a database Skyward.connect returned, not a #{database.class}"
-    end
-    raise ArgumentError, 'Skyward.using takes a block to run on the database' unless block_given?
+    given = database #: top
+    case given
+    when ORM::Database
+      raise ArgumentError, 'Skyward.using takes a block to run on the database' unless block_given?
 
-    ORM::Connection::SESSION.using(database, &)
+      ORM::Connection::SESSION.using(given, &)
+    else raise ArgumentError, "Skyward.using takes a database Skyward.connect returned, not a #{database.class}"
+    end
   end
 
   # @rbs [T] () { () -> T } -> T
@@ -82,14 +80,7 @@ module Skyward
 
   # @rbs [T] (ORM::_Row[T] row, String sql, *untyped values) -> Array[T]
   #    | (String sql, *untyped values) -> Array[Hash[Symbol, untyped]]
-  def self.query(row, *arguments) # steep:ignore DifferentMethodParameterKind
-    database = ORM::Connection::SESSION.database
-    case row
-    when String then database.hashes(row, arguments)
-    when Class then database.rows(row, arguments.fetch(0), arguments.drop(1))
-    else raise ArgumentError, 'Skyward.query takes a row class or the SQL as its first argument'
-    end
-  end
+  def self.query(...) = ORM::Connection::SESSION.database.query(...)
 
   # @rbs directory: String
   # @rbs return: Array[String]
@@ -107,10 +98,10 @@ module Skyward
   # @rbs expression: String
   # @rbs return: ORM::Tables::SQL
   def self.sql(expression)
-    unless expression.is_a?(String) # steep:ignore UnreachableBranch
-      raise ArgumentError, "Skyward.sql takes the SQL as a String, not #{expression.inspect}"
+    given = expression #: top
+    case given
+    when String then ORM::Tables::SQL.new(expression: given.dup.freeze)
+    else raise ArgumentError, "Skyward.sql takes the SQL as a String, not #{expression.inspect}"
     end
-
-    ORM::Tables::SQL.new(expression: expression.dup.freeze)
   end
 end

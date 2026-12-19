@@ -125,6 +125,11 @@ class Skyward::ORM::Database
   # @rbs return: Skyward::ORM::Violation?
   def violation: (StandardError error, Symbol? table) -> Skyward::ORM::Violation?
 
+  # @rbs row: Skyward::ORM::_Row[untyped] | String
+  # @rbs *arguments: untyped
+  # @rbs return: Array[untyped]
+  def query: (Skyward::ORM::_Row[untyped] | String row, *untyped arguments) -> Array[untyped]
+
   # @rbs sql: String
   # @rbs values: Array[untyped]
   # @rbs return: Array[Hash[Symbol, untyped]]

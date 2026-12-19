@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# @rbs module-self Class
+# @rbs module-self Module
 module Skyward::ORM::Tables::Declarations
   EMPTY = Skyward::ORM::Tables::Schema.new(
     table: nil,
@@ -40,7 +40,7 @@ module Skyward::ORM::Tables::Declarations
   # @rbs *names: interned
   # @rbs return: Array[Symbol]
   def attr_reader(*names)
-    readers = super # steep:ignore UnexpectedSuper
+    readers = super
     columns = schema.columns + readers
     repeated = columns.find { |column| columns.count(column) > 1 }
     raise ArgumentError, "#{self} already has a column #{repeated}" if repeated

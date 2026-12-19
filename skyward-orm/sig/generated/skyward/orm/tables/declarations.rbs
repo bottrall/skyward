@@ -1,7 +1,7 @@
 # Generated from lib/skyward/orm/tables/declarations.rb with RBS::Inline
 
-# @rbs module-self Class
-module Skyward::ORM::Tables::Declarations : Class
+# @rbs module-self Module
+module Skyward::ORM::Tables::Declarations : Module
   EMPTY: Skyward::ORM::Tables::Schema
 
   ON_DELETE: Array[Skyward::ORM::Tables::on_delete]
