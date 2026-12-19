@@ -169,13 +169,14 @@ describe Skyward::Core::Signatures::Loader do
 
     it 'raises again on the next load of signatures that failed' do
       broken = File.join(fixtures, 'broken')
-      begin
+      raised = 2.times.count do
         loader.load(broken)
+        false
       rescue Skyward::Core::BootError
-        # The tests above pin the first load's error.
+        true
       end
 
-      assert_raises(Skyward::Core::BootError) { loader.load(broken) }
+      assert_equal 2, raised
     end
   end
 end
