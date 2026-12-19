@@ -43,9 +43,3 @@ Local/TypedConstantAlias:
   Include:
     - '*/lib/**/*.rb'
     - 'examples/*/**/*.rb'
-
-# A gem's entry file opens Skyward beside its own class to add the gem's
-# methods on Skyward itself (Skyward.app, Skyward.connect).
-Style/OneClassPerFile:
-  AllowedClasses:
-    - Skyward

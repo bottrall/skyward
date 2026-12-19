@@ -1,0 +1,35 @@
+# Generated from lib/skyward/orm/functions.rb with RBS::Inline
+
+module Skyward::ORM::Functions
+  # @rbs url: String
+  # @rbs signatures: String
+  # @rbs pool: Integer
+  # @rbs check: bool
+  # @rbs default: bool
+  # @rbs instrument: Skyward::ORM::_Instrument?
+  # @rbs prepared_statements: bool
+  # @rbs return: Skyward::ORM::Database
+  def connect: (String url, ?signatures: String, ?pool: Integer, ?check: bool, ?default: bool, ?instrument: Skyward::ORM::_Instrument?, ?prepared_statements: bool) -> Skyward::ORM::Database
+
+  # @rbs [T] (Skyward::ORM::Database database) { () -> T } -> T
+  def using: [T] (Skyward::ORM::Database database) { () -> T } -> T
+
+  # @rbs [T] () { () -> T } -> T
+  def transaction: [T] () { () -> T } -> T
+
+  # @rbs return: bool
+  def transaction?: () -> bool
+
+  # @rbs [T] (Skyward::ORM::_Row[T] row, String sql, *untyped values) -> Array[T]
+  #    | (String sql, *untyped values) -> Array[Hash[Symbol, untyped]]
+  def query: [T] (Skyward::ORM::_Row[T] row, String sql, *untyped values) -> Array[T]
+           | (String sql, *untyped values) -> Array[Hash[Symbol, untyped]]
+
+  # @rbs directory: String
+  # @rbs return: Array[String]
+  def migrate: (String directory) -> Array[String]
+
+  # @rbs expression: String
+  # @rbs return: Skyward::ORM::Tables::SQL
+  def sql: (String expression) -> Skyward::ORM::Tables::SQL
+end
