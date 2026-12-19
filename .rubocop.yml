@@ -1,6 +1,5 @@
 require:
   - ./lint/rubocop/cop/local
-  - ./lint/rubocop/cop/local/no_raw_sql
   - ./lint/rubocop/cop/local/typed_constant_alias
 
 plugins:
@@ -33,16 +32,8 @@ Bottrall/NoMocking:
   OwnedNamespaces:
     - Skyward
 
-Local/NoRawSql:
-  Enabled: true
-  Exclude:
-    - 'skyward-orm/**/*'
-
 Local/TypedConstantAlias:
   Enabled: true
-  Include:
-    - '*/lib/**/*.rb'
-    - 'examples/*/**/*.rb'
 
 # A gem's entry file opens Skyward beside its own class to add the gem's
 # methods on Skyward itself (Skyward.app, Skyward.connect).

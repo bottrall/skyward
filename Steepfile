@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-D = Steep::Diagnostic
+D = Steep::Diagnostic #: singleton(Steep::Diagnostic)
 
 GEMS = {
   core: { dir: 'skyward-core', depends_on: [] },
