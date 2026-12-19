@@ -5,9 +5,13 @@ module Skyward::API::CLI::AppFile
 
   ASSIGNMENT: String
 
-  # @rbs (String directory, out: _Writer, kernel: singleton(Kernel), generate: ^() -> String?)
-  #   { (Skyward::API::Assembly::Application) -> String } -> void
-  def run: (String directory, out: _Writer, kernel: singleton(Kernel), generate: ^() -> String?) { (Skyward::API::Assembly::Application) -> String } -> void
+  # @rbs directory: String
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs generate: ^() -> String?
+  # @rbs &: (Skyward::API::Assembly::Application) -> String
+  # @rbs return: void
+  def run: (String directory, output: _Writer, kernel: singleton(Kernel), generate: ^() -> String?) { (Skyward::API::Assembly::Application) -> String } -> void
 
   # @rbs directory: String
   # @rbs generate: ^() -> String?

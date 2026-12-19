@@ -27,18 +27,19 @@ describe Skyward::API::Assembly::Boot do
     ]
   )
 
-  define_method(:boot) do |*mounts, providers: {}, strict: false|
+  define_method(:boot) do |*mounts, providers: {}, strict: false, env: {}|
     Skyward::API::Assembly::Boot.endpoints(
       mounts.map { |api, at| Skyward::API::Assembly::Builder::Mount.new(api:, at:) },
       providers:,
       reader:,
       max_body_size: 10,
-      strict:
+      strict:,
+      env:
     )
   end
 
-  define_method(:refusal) do |*mounts, providers: {}, strict: false|
-    assert_raises(Skyward::Core::BootError) { boot(*mounts, providers:, strict:) }.message
+  define_method(:refusal) do |*mounts, providers: {}, strict: false, env: {}|
+    assert_raises(Skyward::Core::BootError) { boot(*mounts, providers:, strict:, env:) }.message
   end
 
   def keyword(name, source, required, type)
@@ -907,6 +908,19 @@ describe Skyward::API::Assembly::Boot do
 
       it 'boots untyped inside a type, as in Array[untyped]' do
         assert_equal 1, boot([BootFixtures::NestedUntyped.new, '/'], strict: true).size
+      end
+
+      describe 'with SKYWARD_STRICT in env:' do
+        it "refuses an untyped endpoint when it's 1, whatever strict: says" do
+          assert_match(
+            /It has no RBS signature/,
+            refusal([BootFixtures::Unsigned.new, '/'], env: { 'SKYWARD_STRICT' => '1' })
+          )
+        end
+
+        it "leaves strict: as it is when it's anything else" do
+          assert_equal 1, boot([BootFixtures::Unsigned.new, '/'], env: { 'SKYWARD_STRICT' => 'true' }).size
+        end
       end
     end
   end

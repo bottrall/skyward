@@ -207,7 +207,7 @@ describe Skyward::API::Routing::Router do
 
     let(:patterns) do
       sequences(['a', 'b', :param], 1..3).map do |parts|
-        ['', *parts.each_with_index.map { |part, position| part == :param ? :"p#{position}" : part }]
+        ['', *parts.map.with_index { |part, position| part == :param ? :"p#{position}" : part }]
       end
     end
 

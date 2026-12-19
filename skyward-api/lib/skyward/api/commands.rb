@@ -24,7 +24,7 @@ Skyward::Core::CLI.register('check', 'Check signatures, boot app.rb in strict mo
   $stdout.sync = true
   exit Skyward::API::CLI::Check.run(
     Dir.pwd,
-    out: $stdout,
+    output: $stdout,
     capture: Skyward::Core::CLI::Executable::CAPTURE,
     rbs_inline: Skyward::Core::CLI::Executable.find('rbs-inline', feature: 'rbs/inline'),
     steep: Skyward::Core::CLI::Executable.find('steep')
@@ -32,13 +32,13 @@ Skyward::Core::CLI.register('check', 'Check signatures, boot app.rb in strict mo
 end
 
 Skyward::Core::CLI.register('routes', 'Print every route with its handler and signature') do |_args|
-  Skyward::API::CLI::AppFile.run(Dir.pwd, out: $stdout, kernel: Kernel, generate:) do |app|
+  Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate:) do |app|
     Skyward::API::CLI::Routes.table(app.endpoints)
   end
 end
 
 Skyward::Core::CLI.register('openapi', 'Write the OpenAPI document to stdout') do |_args|
-  Skyward::API::CLI::AppFile.run(Dir.pwd, out: $stdout, kernel: Kernel, generate:) do |app|
+  Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate:) do |app|
     "#{JSON.pretty_generate(app.openapi)}\n"
   end
 end

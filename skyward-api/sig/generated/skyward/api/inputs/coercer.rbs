@@ -9,6 +9,8 @@ module Skyward::API::Inputs::Coercer
 
   type coercer = ^(untyped raw, String at, seen seen) -> result
 
+  type unions = Hash[[ Skyward::Core::Types::Union, bool ], coercer]
+
   class Error < Data
     attr_reader at(): String
 
@@ -86,16 +88,40 @@ module Skyward::API::Inputs::Coercer
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: coercer
-  def build: (Skyward::Core::Types::t type, bool strings, bool member, Hash[[ Skyward::Core::Types::Union, bool ], coercer] unions) -> coercer
+  # @rbs unions: unions
+  # @rbs return: [coercer, unions]
+  def build: (Skyward::Core::Types::t type, bool strings, bool member, unions unions) -> [ coercer, unions ]
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs &: (coercer) -> coercer
+  # @rbs return: [coercer, unions]
+  def wrap: (Skyward::Core::Types::t type, bool strings, bool member, unions unions) { (coercer) -> coercer } -> [ coercer, unions ]
 
   # @rbs type: Skyward::Core::Types::Record | Skyward::Core::Types::Named
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: Array[[Skyward::Core::Types::Field, coercer]]
-  def fields: (Skyward::Core::Types::Record | Skyward::Core::Types::Named type, bool strings, bool member, Hash[[ Skyward::Core::Types::Union, bool ], coercer] unions) -> Array[[ Skyward::Core::Types::Field, coercer ]]
+  # @rbs unions: unions
+  # @rbs &: (Array[[Skyward::Core::Types::Field, coercer]]) -> coercer
+  # @rbs return: [coercer, unions]
+  def fields: (Skyward::Core::Types::Record | Skyward::Core::Types::Named type, bool strings, bool member, unions unions) { (Array[[ Skyward::Core::Types::Field, coercer ]]) -> coercer } -> [ coercer, unions ]
+
+  # @rbs type: Skyward::Core::Types::Union
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs expected: String?
+  # @rbs return: [coercer, unions]
+  def union_of: (Skyward::Core::Types::Union type, bool strings, bool member, unions unions, String? expected) -> [ coercer, unions ]
+
+  # @rbs types: Array[Skyward::Core::Types::t]
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs return: [Array[coercer], unions]
+  def build_all: (Array[Skyward::Core::Types::t] types, bool strings, bool member, unions unions) -> [ Array[coercer], unions ]
 
   # @rbs parse: ^(untyped) -> Ok?
   # @rbs expected: String?

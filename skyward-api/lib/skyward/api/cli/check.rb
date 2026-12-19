@@ -17,7 +17,7 @@ module Skyward::API::CLI::Check
   STEEPFILE = 'Steepfile' #: String
 
   BOOT = 'require "skyward/api"; ' \
-         'Skyward::API::CLI::AppFile.run(Dir.pwd, out: $stdout, kernel: Kernel, generate: -> {}) { "" }' #: String
+         'Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate: -> {}) { "" }' #: String
 
   INSTALL_RBS_INLINE = "rbs-inline isn't installed. Add `gem \"rbs-inline\", require: false` to the Gemfile " \
                        "and run `bundle install`.\n" #: String
@@ -25,8 +25,13 @@ module Skyward::API::CLI::Check
   INSTALL_STEEP = "Steep isn't installed. Add `gem \"steep\", require: false` to the Gemfile " \
                   "and run `bundle install`.\n" #: String
 
-  # @rbs (String directory, out: _Writer, capture: capture, rbs_inline: String?, steep: String?) -> Integer
-  def run(directory, out:, capture:, rbs_inline:, steep:)
+  # @rbs directory: String
+  # @rbs output: _Writer
+  # @rbs capture: capture
+  # @rbs rbs_inline: String?
+  # @rbs steep: String?
+  # @rbs return: Integer
+  def run(directory, output:, capture:, rbs_inline:, steep:)
     checks = {
       'Signatures' => -> { signatures(directory, capture:, rbs_inline:) },
       'Strict boot' => -> { strict_boot(directory, capture:) },
@@ -34,7 +39,7 @@ module Skyward::API::CLI::Check
     }
     passed = checks.map do |name, check|
       outcome = check.call
-      out.write("#{name}: #{outcome.passed ? 'passed' : 'failed'}\n", outcome.detail)
+      output.write("#{name}: #{outcome.passed ? 'passed' : 'failed'}\n", outcome.detail)
       outcome.passed
     end
     passed.all? ? 0 : 1

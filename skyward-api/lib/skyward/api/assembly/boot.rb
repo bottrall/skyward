@@ -27,11 +27,14 @@ module Skyward::API::Assembly::Boot
     :hint #: String?
   )
 
-  # @rbs (Array[Skyward::API::Assembly::Builder::Mount] mounts,
-  #       providers: Hash[Symbol, Skyward::API::_Provider & Object], reader: Skyward::Core::Types::Reader,
-  #       max_body_size: Integer, strict: bool) ->
-  #       Array[Skyward::API::Routing::Router::Endpoint]
-  def endpoints(mounts, providers:, reader:, max_body_size:, strict:)
+  # @rbs mounts: Array[Skyward::API::Assembly::Builder::Mount]
+  # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs max_body_size: Integer
+  # @rbs strict: bool
+  # @rbs env: Hash[String, String]
+  # @rbs return: Array[Skyward::API::Routing::Router::Endpoint]
+  def endpoints(mounts, providers:, reader:, max_body_size:, strict:, env: ENV.to_h)
     single = providers.filter_map { |name, callable| single_object(name, callable) }.first
     raise Skyward::Core::BootError, single if single
 
@@ -43,7 +46,7 @@ module Skyward::API::Assembly::Boot
       end
     end
     built = routed.map(&:last)
-    return built unless strict
+    return built unless strict || env['SKYWARD_STRICT'] == '1'
 
     refused = built.filter_map { |endpoint| untyped(endpoint, reader) }
     raise Skyward::Core::BootError, refused.join("\n") unless refused.empty?
@@ -53,10 +56,13 @@ module Skyward::API::Assembly::Boot
 
   private
 
-  # @rbs (Skyward::API::_Provider & Object callable) -> Method
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: Method
   def call_method(callable) = callable.is_a?(Method) ? callable : callable.method(:call)
 
-  # @rbs (Symbol name, Skyward::API::_Provider & Object callable) -> String?
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: String?
   def single_object(name, callable)
     method = call_method(callable)
     return unless method.receiver.is_a?(Module) || method.owner.singleton_class?
@@ -65,8 +71,10 @@ module Skyward::API::Assembly::Boot
       "and Skyward API can't read the signature of those. Provide an instance of a class."
   end
 
-  # @rbs (Symbol name, Skyward::API::_Provider & Object callable, Skyward::Core::Types::Reader reader) ->
-  #       Skyward::API::Routing::Router::Provider
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Skyward::API::Routing::Router::Provider
   def provider(name, callable, reader)
     label = "The :#{name} provider"
     method = call_method(callable)
@@ -233,7 +241,8 @@ module Skyward::API::Assembly::Boot
     read = signed.to_h { |name, required, type| [name, keyword(name, required, type, pattern, providers, reader)] }
     name, problem = read.find { |_, keyword| keyword.is_a?(Refusal) }
     if name && problem.is_a?(Refusal)
-      return problem.with(spots: [Skyward::Core::Diagnostics::Spots.keyword_parameter(method, name)].compact)
+      spot = Skyward::Core::Diagnostics::Spots.keyword_parameter(method, name)
+      return problem.with(spots: spot ? [spot] : [])
     end
 
     keywords = read.values.grep(Skyward::API::Routing::Router::Keyword) #: Array[Skyward::API::Routing::Router::Keyword]
@@ -241,7 +250,8 @@ module Skyward::API::Assembly::Boot
 
     returns = returns(function&.return_type || ANY, reader)
     if returns.is_a?(Refusal)
-      return returns.with(spots: [Skyward::Core::Diagnostics::Spots.method_name(method)].compact)
+      spot = Skyward::Core::Diagnostics::Spots.method_name(method)
+      return returns.with(spots: spot ? [spot] : [])
     end
 
     inputs = Skyward::API::Inputs.new(keywords, providers: provided, max_body_size:)
@@ -633,7 +643,7 @@ module Skyward::API::Assembly::Boot
     provided = endpoint.providers.filter_map do |provider|
       "`#{provider.name}:`" if untyped_type?(params.fetch(provider.name).type)
     end
-    named = [*keywords, *provided]
+    named = keywords + provided
     found = endpoint.returns.include?(any) ? [*named, 'the return type'] : named
     return if found.empty?
 
