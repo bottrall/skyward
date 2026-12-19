@@ -1,9 +1,5 @@
 # frozen_string_literal: true
 
-# Signed in sig/boot_fixtures.rbs, except Unsigned, UnsignedPositional, UnsignedRacking, UnsignedProvider,
-# ModuleProvider, ClassProvider, UnsignedProvided, the classes whose path parameter has no keyword but Unnamed, and
-# the classes refused before their signature is read: Unrouted, Misrouted, Private and Protected. Each class that
-# fails to boot has one problem.
 module BootFixtures
   Todo = Data.define(:id, :title)
   User = Data.define(:id, :name, :password_hash)
@@ -421,7 +417,6 @@ module BootFixtures
     def text = [200, { 'content-type' => 'text/plain' }, @body]
   end
 
-  # Every kind of route the OpenAPI document describes, each method routed once.
   Documented = Class.new(Skyward::API) do
     description 'Things to do.'
 

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# The README's TodosAPI, with the method signatures rbs-inline writes for it in sig/todos_api.rbs.
 Todo = Data.define(:id, :title, :priority, :due_on, :done)
 
 NewTodo = Data.define(:title, :priority, :due_on)

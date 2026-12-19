@@ -16,7 +16,7 @@ describe Skyward::API::Middleware::LineLogger do
   end
 
   describe '#info' do
-    it 'writes the message alone as one line, then flushes it' do
+    it "writes the message alone as one line, then flushes it, as $stdout is block-buffered when it isn't a terminal" do
       Skyward::API::Middleware::LineLogger.new(io).info('{"status":200}')
 
       assert_equal [[:write, %({"status":200}\n)], [:flush]], io.calls

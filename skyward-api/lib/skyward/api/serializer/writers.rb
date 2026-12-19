@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'json'
-# Time#iso8601 is core only from Ruby 3.4.
 require 'time'
 
 module Skyward::API::Serializer::Writers
@@ -166,7 +165,6 @@ module Skyward::API::Serializer::Writers
     end
   end
 
-  # Only declared readers are called, never to_h, so nothing else the object holds is written.
   # @rbs type: Skyward::Core::Types::Named
   # @rbs return: Writer
   def named(type)
@@ -181,18 +179,14 @@ module Skyward::API::Serializer::Writers
     )
   end
 
-  # strftime rather than iso8601, which writes a DateTime with its time.
   # @rbs value: Date
   # @rbs return: String
   def date(value) = value.strftime('%Y-%m-%d')
 
-  # Six fractional digits, so a time read back from JSON equals the one written.
   # @rbs value: Time
   # @rbs return: String
   def time(value) = value.getutc.iso8601(6)
 
-  # A String, so a client that reads JSON numbers as doubles keeps every digit,
-  # and "F" so it never has an exponent.
   # @rbs value: BigDecimal
   # @rbs return: String
   def decimal(value) = value.to_s('F')
@@ -224,7 +218,6 @@ module Skyward::API::Serializer::Writers
     misfit ? misfit.last : pairs.to_h
   end
 
-  # Names a value by its class unless it's a scalar, so a message never carries a String or an object's fields.
   # @rbs expected: String
   # @rbs value: untyped
   # @rbs at: String

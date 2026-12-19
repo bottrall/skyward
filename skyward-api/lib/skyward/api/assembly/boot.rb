@@ -19,8 +19,6 @@ module Skyward::API::Assembly::Boot
     fields: []
   ) #: Skyward::Core::Types::Named
 
-  # A method with no signature is read as if each keyword and the return were
-  # untyped, which is what rbs-inline writes for a method with no annotations.
   ANY = RBS::Types::Bases::Any.new(location: nil) #: RBS::Types::Bases::Any
 
   Refusal = Data.define(
@@ -58,7 +56,6 @@ module Skyward::API::Assembly::Boot
   # @rbs (Skyward::API::_Provider & Object callable) -> Method
   def call_method(callable) = callable.is_a?(Method) ? callable : callable.method(:call)
 
-  # The reader finds a signature only for an instance method of a class.
   # @rbs (Symbol name, Skyward::API::_Provider & Object callable) -> String?
   def single_object(name, callable)
     method = call_method(callable)
@@ -73,7 +70,6 @@ module Skyward::API::Assembly::Boot
   def provider(name, callable, reader)
     label = "The :#{name} provider"
     method = call_method(callable)
-    # A method is signed by the module that defines it, which isn't always its receiver's class.
     returned = signature(method.owner, method.name, reader)&.type&.return_type
     if returned.nil? || returned.is_a?(RBS::Types::Bases::Any)
       serializer = Skyward::API::Serializer.new([Skyward::API::Serializer::UNTYPED], label:)
@@ -107,19 +103,19 @@ module Skyward::API::Assembly::Boot
     end
   end
 
-  # Core's own errors carry their excerpt in their message, already indented,
-  # so every line but an excerpt's is indented under the label.
   # @rbs label: String
   # @rbs refusal: Refusal
   # @rbs return: String
   def explained(label, refusal)
     excerpt = Skyward::Core::Diagnostics::Excerpt.render(refusal.spots)
     body = [[refusal.problem, excerpt].compact.join("\n\n"), refusal.hint].compact.join("\n")
-    lines = body.lines(chomp: true).map do |line|
-      line.empty? || line.start_with?(Skyward::Core::Diagnostics::Excerpt::INDENT) ? line : "  #{line}"
-    end
+    lines = body.lines(chomp: true).map { |line| blank_or_excerpt?(line) ? line : "  #{line}" }
     [label, *lines].join("\n")
   end
+
+  # @rbs line: String
+  # @rbs return: bool
+  def blank_or_excerpt?(line) = line.empty? || line.start_with?(Skyward::Core::Diagnostics::Excerpt::INDENT)
 
   # @rbs problem: String
   # @rbs spots: Array[Skyward::Core::Diagnostics::Spot?]
@@ -191,7 +187,6 @@ module Skyward::API::Assembly::Boot
     refused(problem, spots: [earlier_route, route].map { |declared| in_path(declared, declared.path) })
   end
 
-  # A path parameter matches any segment but an empty one, which only the root path has.
   # @rbs pattern: Array[String | Symbol]
   # @rbs other: Array[String | Symbol]
   # @rbs return: bool
@@ -266,8 +261,6 @@ module Skyward::API::Assembly::Boot
       inputs:,
       serializer:
     )
-  # The reader raises for a type it can't read at all, such as one that refers
-  # to itself, and that's this route's problem too.
   rescue Skyward::Core::BootError => e
     refused(e.message)
   end
@@ -287,8 +280,6 @@ module Skyward::API::Assembly::Boot
     )
   end
 
-  # Only the class's own methods, so that a method it inherits, as from
-  # Skyward::API or Kernel, is never suggested.
   # @rbs klass: Class
   # @rbs to: Symbol
   # @rbs return: String?
@@ -299,7 +290,8 @@ module Skyward::API::Assembly::Boot
       end
     return "#{to} is #{hidden}. Move it above `#{hidden}`." if hidden
 
-    closest = Skyward::Core::Diagnostics::Suggestion.closest(to.to_s, klass.public_instance_methods(false).map(&:to_s))
+    own = klass.public_instance_methods(false).map(&:to_s)
+    closest = Skyward::Core::Diagnostics::Suggestion.closest(to.to_s, own)
     "Did you mean to: :#{closest}?" if closest
   end
 
@@ -399,9 +391,6 @@ module Skyward::API::Assembly::Boot
     refused(problem, spots: [argument(route, :to)&.with(columns: nil), keyword || parameters], hint:)
   end
 
-  # A nested resource's renamed parameter, as `todo_id:` for `/:id`, isn't a
-  # misspelling DidYouMean would find, so a keyword that ends in the parameter,
-  # or that the parameter ends in, is meant too, when it's the only one.
   # @rbs parameter: Symbol
   # @rbs query: Array[Symbol]
   # @rbs return: Symbol?
@@ -413,8 +402,6 @@ module Skyward::API::Assembly::Boot
     suffixed.first if suffixed.one?
   end
 
-  # Core's spot of a parameter list that runs onto another line stops at the end
-  # of its first, so only a list written whole on the `def` line is rewritten.
   # @rbs method: UnboundMethod
   # @rbs parameters: Skyward::Core::Diagnostics::Spot
   # @rbs keyword: Skyward::Core::Diagnostics::Spot
@@ -479,15 +466,13 @@ module Skyward::API::Assembly::Boot
     Skyward::API::Routing::Router::Keyword.new(name: :request, source: :request, required:, type: REQUEST_TYPE)
   end
 
-  # A provided keyword's type is the provider's to give, so it's compared, never
-  # read, except that an untyped keyword is left unchecked, as untyped code is.
   # @rbs name: Symbol
   # @rbs type: RBS::Types::t
   # @rbs provider: Skyward::API::Routing::Router::Provider
   # @rbs return: Skyward::API::Routing::Router::Provider | Refusal
   def provided(name, type, provider)
     value = provider.value
-    return provider if value.nil? || untyped_type?(type) || same?(parts(type), value)
+    return provider if value.nil? || untyped_type?(type) || same_union?(parts(type), value)
 
     returned = value.empty? ? 'only responses' : "#{written(value.join(' | '))}, besides any responses"
     refused(
@@ -500,11 +485,10 @@ module Skyward::API::Assembly::Boot
   # @rbs return: bool
   def untyped_type?(type) = parts(type).grep_v(RBS::Types::Bases::Nil) == [ANY]
 
-  # A union means the same in any order.
   # @rbs types: Array[RBS::Types::t]
   # @rbs others: Array[RBS::Types::t]
   # @rbs return: bool
-  def same?(types, others) = (types - others).empty? && (others - types).empty?
+  def same_union?(types, others) = (types - others).empty? && (others - types).empty?
 
   # @rbs name: Symbol
   # @rbs source: :path | :query | :body | :request
@@ -550,7 +534,6 @@ module Skyward::API::Assembly::Boot
     end
   end
 
-  # Response values are found in the signature, because the reader can't read them.
   # @rbs type: RBS::Types::t
   # @rbs reader: Skyward::Core::Types::Reader
   # @rbs return: Array[Skyward::API::Routing::Router::returned] | Refusal
@@ -637,8 +620,6 @@ module Skyward::API::Assembly::Boot
     "#{endpoint.label}\n  #{problem}" if problem
   end
 
-  # Only a keyword's whole type, nullable or not, or a member of the return type
-  # counts, so strict: true lets through untyped inside a type, as in Array[untyped].
   # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
   # @rbs function: RBS::Types::Function
   # @rbs return: String?
@@ -648,7 +629,6 @@ module Skyward::API::Assembly::Boot
       type = keyword.type
       "`#{keyword.name}:`" if (type.is_a?(Skyward::Core::Types::Nullable) ? type.type : type) == any
     end
-    # A provided keyword's type is never read, so it's found in the signature.
     params = function.required_keywords.merge(function.optional_keywords)
     provided = endpoint.providers.filter_map do |provider|
       "`#{provider.name}:`" if untyped_type?(params.fetch(provider.name).type)

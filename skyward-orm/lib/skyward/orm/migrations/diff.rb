@@ -9,29 +9,20 @@ module Skyward::ORM::Migrations::Diff
 
   RENAMABLE = %i[foreign_key unique].freeze #: Array[Skyward::ORM::Catalog::constraint_kind]
 
-  # A name as SQLite or PostgreSQL writes it, quoted or not.
   NAME = /"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[\p{L}_][\p{L}\p{N}_$]*/ #: Regexp
-  # A name with its schema, if it has one.
-  QUALIFIED = /(?:#{NAME}\s*\.\s*)?#{NAME}/ #: Regexp
+  QUALIFIED_NAME = /(?:#{NAME}\s*\.\s*)?#{NAME}/ #: Regexp
 
-  # An index a class can declare: on columns alone, by PostgreSQL's btree,
-  # with no WHERE or INCLUDE, and not unique, since a class makes that only as
-  # a unique constraint.
-  PLAIN_INDEX = /
-    \A\s*CREATE\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?#{QUALIFIED}\s+ON\s+#{QUALIFIED}\s*(?:USING\s+btree\s*)?
+  DECLARABLE_INDEX = /
+    \A\s*CREATE\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?#{QUALIFIED_NAME}\s+ON\s+#{QUALIFIED_NAME}\s*(?:USING\s+btree\s*)?
     \(\s*#{NAME}(?:\s*,\s*#{NAME})*\s*\)\s*\z
   /ix #: Regexp
 
-  # The columns a foreign key names after its table, if it names any.
-  REFERENCED = /\bREFERENCES\s+#{QUALIFIED}\s*(?:\((?<columns>[^)]*)\))?/i #: Regexp
+  REFERENCED_COLUMNS = /\bREFERENCES\s+#{QUALIFIED_NAME}\s*(?:\((?<columns>[^)]*)\))?/i #: Regexp
 
   QUOTED = /\A'((?:[^']|'')*)'\z/ #: Regexp
 
   BY_VALUE = %i[json array].freeze #: Array[Skyward::ORM::Tables::column_type]
 
-  # New tables come first, each after the tables it references, so a changed
-  # table can reference a new table too. A table with no class is left alone:
-  # a class that isn't loaded looks the same.
   # @rbs (Array[singleton(Skyward::ORM::Record)] classes, Skyward::ORM::Tables::ColumnTypes column_types,
   #   Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
   #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Array[Skyward::ORM::Migrations::change]
@@ -50,9 +41,6 @@ module Skyward::ORM::Migrations::Diff
     [*parents_first(created), *altered]
   end
 
-  # The indexes and constraints the table has that the class can't declare,
-  # which the diff neither drops nor adds. PostgreSQL puts a check on every
-  # column it mentions, so one the class declares is matched by its name first.
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs table: Skyward::ORM::Catalog::Table
@@ -61,7 +49,7 @@ module Skyward::ORM::Migrations::Diff
   def kept(klass, columns, table, tables)
     wanted = Skyward::ORM::Migrations::Definitions.constraints(klass, columns)
     [
-      table.indexes.reject { |index| index.definition.match?(PLAIN_INDEX) },
+      table.indexes.reject { |index| index.definition.match?(DECLARABLE_INDEX) },
       table.constraints.reject do |constraint|
         declarable?(constraint, tables) || wanted.any? { |want| same?(constraint, want) }
       end
@@ -86,8 +74,6 @@ module Skyward::ORM::Migrations::Diff
     raise Skyward::Core::BootError, Skyward::ORM::Tables::Sources.join(problems)
   end
 
-  # Indexes and constraints go before the columns they're on, and come back
-  # after the columns they need.
   # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
   #   Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter,
   #   ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Skyward::ORM::Migrations::AlterTable?
@@ -95,8 +81,6 @@ module Skyward::ORM::Migrations::Diff
     names = columns.map(&:name)
     had = table.columns.map(&:name)
     added = columns.reject { |column| had.include?(column.name) }
-    # A generated column is made and changed by a hand-written migration, so one
-    # the class doesn't declare is never dropped.
     removed = table.columns.reject { |column| column.generated || names.include?(column.name) }
     renamed = renames(klass.table_name, removed, added, adapter, rename)
     new_columns = added.reject { |column| renamed.value?(column.name) }
@@ -125,8 +109,6 @@ module Skyward::ORM::Migrations::Diff
     Skyward::ORM::Migrations::AlterTable.new(klass:, columns:, table:, edits:, kept_indexes:, kept_constraints:)
   end
 
-  # The indexes to drop and to add. One is compared by the columns it will
-  # have after any rename, and dropped as the database has it.
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs renamed: Hash[Symbol, Symbol]
@@ -145,10 +127,6 @@ module Skyward::ORM::Migrations::Diff
     ]
   end
 
-  # The constraints to drop, to rename and to add, compared as indexes are. A
-  # foreign key or unique constraint the class declares that the table has
-  # under another name is renamed, from the first one if it has two, and the
-  # other is dropped. A new column's own constraints are part of its definition.
   # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
   #   Skyward::ORM::Catalog::Table table, Hash[Symbol, Symbol] renamed, Array[Skyward::ORM::Tables::Column] new_columns)
   #   -> [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit],
@@ -167,7 +145,7 @@ module Skyward::ORM::Migrations::Diff
     end
     dropped = unmatched.reject { |constraint, _| renames.any? { |rename| rename.from == constraint.name } }
     added = missing.reject do |want|
-      renames.any? { |rename| rename.to == want.name } || inline?(want, new_columns)
+      renames.any? { |rename| rename.to == want.name } || on_new_column?(want, new_columns)
     end
     [
       dropped.map { |constraint, _| Skyward::ORM::Migrations::DropConstraint.new(constraint:) },
@@ -176,8 +154,6 @@ module Skyward::ORM::Migrations::Diff
     ]
   end
 
-  # Each column that went is asked about each new one of a compatible type, in
-  # order, until one is a rename. A column it renames to isn't asked about again.
   # @rbs (Symbol table, Array[Skyward::ORM::Catalog::Column] removed, Array[Skyward::ORM::Tables::Column] added,
   #   Skyward::ORM::_Adapter adapter, ^(Symbol table, Symbol from, Symbol to) -> bool rename) -> Hash[Symbol, Symbol]
   def renames(table, removed, added, adapter, rename)
@@ -191,8 +167,6 @@ module Skyward::ORM::Migrations::Diff
     end
   end
 
-  # An untyped column has no type or nullability to compare, and a generated
-  # one no default.
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs had: Skyward::ORM::Catalog::Column
@@ -203,7 +177,6 @@ module Skyward::ORM::Migrations::Diff
     sql_type = adapter.sql_type(column)
     retyped = sql_type unless adapter.compatible?(column, had.type)
     default = Skyward::ORM::Migrations::Definitions.default(klass, column, adapter)
-    # PostgreSQL keeps no default for DEFAULT NULL, which is the same as none.
     wanted = adapter.catalog_default(default || NULL)
     redefaulted = !had.generated && !same_default?(column, had.default || NULL, wanted, adapter)
     renulled = sql_type && had.nullable != column.nullable
@@ -214,9 +187,6 @@ module Skyward::ORM::Migrations::Diff
     ].compact
   end
 
-  # PostgreSQL respells a jsonb default, as '{"a": 1}' for '{"a":1}', and a
-  # float array's, as '{1e+20}' for '{1.0e+20}', so a JSON or Array column's
-  # default is compared by value.
   # @rbs (Skyward::ORM::Tables::Column column, String had, String wanted, Skyward::ORM::_Adapter adapter) -> bool
   def same_default?(column, had, wanted, adapter)
     return true if had == wanted
@@ -226,30 +196,25 @@ module Skyward::ORM::Migrations::Diff
     !decoded.nil? && decoded == value(column, wanted, adapter)
   end
 
-  # The value a string literal holds as the column reads it, in an Array so
-  # that JSON's null isn't taken for no value, or nil when it's an expression
-  # or the column can't read it.
   # @rbs (Skyward::ORM::Tables::Column column, String default, Skyward::ORM::_Adapter adapter) -> [untyped]?
   def value(column, default, adapter)
     text = default[QUOTED, 1]
     [adapter.decode(column, text.gsub("''", "'"))] if text
-  # Other SQL than a migration's may have written a default the column can't
-  # read, and each type's parser raises its own error for one.
   rescue JSON::ParserError, ArgumentError, TypeError
     nil
   end
 
-  # Constraints are matched by name. SQLite can hold one with no name, which
-  # matches the one its class declares that does what it does. PostgreSQL
-  # rewrites a check's expression, and puts it on every column it mentions, so
-  # a check is matched by its name alone.
   # @rbs had: Skyward::ORM::Catalog::Constraint
   # @rbs wanted: Skyward::ORM::Catalog::Constraint
   # @rbs return: bool
   def same?(had, wanted)
-    name = had.name
-    had.kind == wanted.kind &&
-      (name ? name == wanted.name && (had.kind == :check || alike?(had, wanted)) : alike?(had, wanted))
+    return false unless had.kind == wanted.kind
+
+    case had.name
+    when nil then alike?(had, wanted)
+    when wanted.name then had.kind == :check || alike?(had, wanted)
+    else false
+    end
   end
 
   # @rbs had: Skyward::ORM::Catalog::Constraint
@@ -271,8 +236,6 @@ module Skyward::ORM::Migrations::Diff
     action ? action.upcase.gsub(/\s+/, ' ') : 'NO ACTION'
   end
 
-  # An index is matched by its columns, so one a database already has under
-  # another name is kept.
   # @rbs had: Skyward::ORM::Catalog::Index
   # @rbs wanted: Skyward::ORM::Catalog::Index
   # @rbs return: bool
@@ -289,12 +252,11 @@ module Skyward::ORM::Migrations::Diff
     end
   end
 
-  # A reference that names no columns is to its table's primary key.
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs return: bool
   def to_primary_key?(constraint, tables)
-    named = constraint.definition[REFERENCED, :columns]
+    named = constraint.definition[REFERENCED_COLUMNS, :columns]
     return true unless named
 
     parent = tables.find { |table| table.name == constraint.references }
@@ -306,7 +268,7 @@ module Skyward::ORM::Migrations::Diff
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs added: Array[Skyward::ORM::Tables::Column]
   # @rbs return: bool
-  def inline?(constraint, added)
+  def on_new_column?(constraint, added)
     constraint.columns.one? && added.any? { |column| column.name == constraint.columns.fetch(0) }
   end
 
@@ -315,8 +277,6 @@ module Skyward::ORM::Migrations::Diff
   # @rbs return: Array[Symbol]
   def moved(columns, renamed) = columns.map { |column| renamed.fetch(column, column) }
 
-  # Tables that reference each other can't all come after their parents, so
-  # the first left goes next.
   # @rbs pending: Array[Skyward::ORM::Migrations::CreateTable]
   # @rbs placed: Array[Skyward::ORM::Migrations::CreateTable]
   # @rbs return: Array[Skyward::ORM::Migrations::CreateTable]

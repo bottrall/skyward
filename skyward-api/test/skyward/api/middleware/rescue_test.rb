@@ -45,7 +45,7 @@ describe Skyward::API::Middleware::Rescue do
       assert_raises(Interrupt) { rescued(->(_env) { raise Interrupt }).call(env) }
     end
 
-    it 'answers an exception with a 500 problem that carries the request ID but not the exception' do
+    it 'answers an exception with a 500 problem with the request ID, but not the message, which can carry data' do
       status, headers, = response = rescued(failing).call(env)
 
       assert_equal [500, { 'content-type' => 'application/problem+json' }, problem], [status, headers, body(response)]
@@ -102,7 +102,7 @@ describe Skyward::API::Middleware::Rescue do
     describe "with a message that isn't valid UTF-8" do
       let(:error_message) { "no todo \xFF" }
 
-      it 'logs it scrubbed, reports it, and still answers the 500' do
+      it 'logs it scrubbed, as JSON.generate raises on invalid UTF-8, reports it, and still answers the 500' do
         status = rescued(failing).call(env).first
 
         assert_equal [500, [[:log, { **logged, message: 'no todo �' }], [:report, error, env]]], [status, trail]

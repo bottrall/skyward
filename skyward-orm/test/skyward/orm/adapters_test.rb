@@ -19,7 +19,8 @@ describe Skyward::ORM::Adapters do
       assert_same adapter, picked
     end
 
-    it 'refuses a scheme it has no adapter for, naming the ones it has' do
+    it 'refuses a scheme it has no adapter for, naming the ones it has, without the rest of the URL, ' \
+       'which can hold a password' do
       assert_equal "Skyward ORM can't connect to a mysql:// URL. It connects to fake://, other:// URLs.",
                    refusal('mysql://user:secret@localhost/todos', schemes, requirer)
     end
@@ -40,7 +41,7 @@ describe Skyward::ORM::Adapters do
                    refusal('user:secret@todos.db://x', schemes, requirer)
     end
 
-    it "requires the adapter's driver" do
+    it "requires only the driver of the adapter it picks, so an app's Gemfile names just the one it uses" do
       required = []
       adapters.resolve('fake://todos.db', schemes:, requirer: ->(feature) { required << feature })
 
@@ -67,6 +68,16 @@ describe Skyward::ORM::Adapters do
       reading = Data.define(:driver) { def decoding(_column, value) = "#{value} * 2" }.new(driver: 'fakedb')
 
       assert_equal 42, adapters.decode(reading, nil, 21)
+    end
+  end
+
+  describe '.decimal_text' do
+    it 'writes the digits without the exponent BigDecimal#to_s writes, so both adapters bind the same text' do
+      assert_equal(%w[1.5 2.0 -0.0000001], %w[1.5 2 -1e-7].map { |text| adapters.decimal_text(BigDecimal(text)) })
+    end
+
+    it 'writes a negative zero as 0.0, which an = against 0 matches on SQLite' do
+      assert_equal '0.0', adapters.decimal_text(BigDecimal('-0'))
     end
   end
 end

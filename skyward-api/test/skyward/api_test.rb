@@ -2,7 +2,6 @@
 
 require 'json_schemer'
 require 'test_helper'
-# rack-cors expects the server to have loaded Rack already.
 require 'rack'
 require 'rack/cors'
 require 'stringio'
@@ -10,8 +9,7 @@ require 'tmpdir'
 require_relative '../fixtures/boot/boot_fixtures'
 
 describe Skyward::API do
-  it 'loads every file under its own part of the Skyward namespace' do
-    # Eager loading raises if any file's name doesn't match its constant.
+  it "loads every file under its own part of the Skyward namespace, each file's name matching its constant" do
     Zeitwerk::Loader.eager_load_all
 
     assert_includes Zeitwerk::Loader.all_dirs, File.expand_path('../../lib/skyward', __dir__)
@@ -29,6 +27,8 @@ describe Skyward do
 
     let(:hello) { BootFixtures::Hello.new }
     let(:not_found) { { 'REQUEST_METHOD' => 'GET', 'PATH_INFO' => '/' } }
+
+    def on_a_finished_thread(&) = Thread.new(&).value
 
     it 'requires a block' do
       assert_raises_with_message(ArgumentError, "Skyward.app needs a block that mounts the app's APIs") { Skyward.app }
@@ -72,19 +72,15 @@ describe Skyward do
     end
 
     it 'returns an app that keeps no reader, so the signatures it loaded can be collected' do
-      # A directory of its own, so no other test's app shares the signatures it loads.
-      Dir.mktmpdir do |directory|
-        FileUtils.cp(File.join(signatures, 'boot_fixtures.rbs'), directory)
-        # While anything holds the builder the app loaded, a load returns it.
-        # Nothing holds what a thread's stack held once the thread ends, and an
-        # object_id is never reused.
-        _app, loaded = Thread.new do
-          app = Skyward.app(signatures: directory, logger: nil) { |builder| builder.mount hello }
-          [app, Skyward::Core::Signatures.load(directory).object_id]
-        end.value
+      Dir.mktmpdir do |unshared_signatures|
+        FileUtils.cp(File.join(signatures, 'boot_fixtures.rbs'), unshared_signatures)
+        _app, loaded_id = on_a_finished_thread do
+          app = Skyward.app(signatures: unshared_signatures, logger: nil) { |builder| builder.mount hello }
+          [app, Skyward::Core::Signatures.load(unshared_signatures).object_id]
+        end
         GC.start
 
-        refute_equal loaded, Skyward::Core::Signatures.load(directory).object_id
+        refute_equal loaded_id, Skyward::Core::Signatures.load(unshared_signatures).object_id
       end
     end
 
@@ -577,7 +573,7 @@ describe Skyward do
       end
 
       { 'carriage return' => ["/\rx", '"/\\rx"'], 'line feed' => ["/\nx", '"/\\nx"'] }.each do |name, (to, shown)|
-        it "raises for a location with a #{name}" do
+        it "raises for a location with a #{name}, which would smuggle in headers of its own" do
           assert_raises_with_message(ArgumentError, "A redirect's location can't contain a line break: #{shown}") do
             Skyward.redirect(to)
           end

@@ -9,8 +9,7 @@ describe Skyward::API::Endpoints::Declarations do
     Skyward::API::Endpoints::Route.new(verb:, path:, to:, summary:, description:, file: nil, line: nil)
   end
 
-  # Where each route is declared has its own test, so the rest leave it out.
-  def declared(api) = api.routes.map { |found| found.with(file: nil, line: nil) }
+  def declared_unlocated(api) = api.routes.map { |found| found.with(file: nil, line: nil) }
 
   def refusal
     yield
@@ -53,7 +52,7 @@ describe Skyward::API::Endpoints::Declarations do
   end
 
   describe '#clear_declarations' do
-    it 'clears the routes and the description' do
+    it "clears the routes and the description, so skyward serve can run a reopened class's declarations again" do
       api.description 'Things to do.'
       api.get '/', to: :index
       api.clear_declarations
@@ -74,13 +73,14 @@ describe Skyward::API::Endpoints::Declarations do
     it 'declares a GET route' do
       api.get '/', to: :index
 
-      assert_equal [route(:get, '/', :index)], declared(api)
+      assert_equal [route(:get, '/', :index)], declared_unlocated(api)
     end
 
     it 'keeps the summary and description' do
       api.get '/', to: :index, summary: 'List todos.', description: 'Newest first.'
 
-      assert_equal [route(:get, '/', :index, summary: 'List todos.', description: 'Newest first.')], declared(api)
+      assert_equal [route(:get, '/', :index, summary: 'List todos.', description: 'Newest first.')],
+                   declared_unlocated(api)
     end
   end
 
@@ -88,7 +88,7 @@ describe Skyward::API::Endpoints::Declarations do
     it 'declares a POST route' do
       api.post '/', to: :create
 
-      assert_equal [route(:post, '/', :create)], declared(api)
+      assert_equal [route(:post, '/', :create)], declared_unlocated(api)
     end
   end
 
@@ -96,7 +96,7 @@ describe Skyward::API::Endpoints::Declarations do
     it 'declares a PUT route' do
       api.put '/:id', to: :replace
 
-      assert_equal [route(:put, '/:id', :replace)], declared(api)
+      assert_equal [route(:put, '/:id', :replace)], declared_unlocated(api)
     end
   end
 
@@ -104,7 +104,7 @@ describe Skyward::API::Endpoints::Declarations do
     it 'declares a PATCH route' do
       api.patch '/:id', to: :update
 
-      assert_equal [route(:patch, '/:id', :update)], declared(api)
+      assert_equal [route(:patch, '/:id', :update)], declared_unlocated(api)
     end
   end
 
@@ -112,7 +112,7 @@ describe Skyward::API::Endpoints::Declarations do
     it 'declares a DELETE route' do
       api.delete '/:id', to: :destroy
 
-      assert_equal [route(:delete, '/:id', :destroy)], declared(api)
+      assert_equal [route(:delete, '/:id', :destroy)], declared_unlocated(api)
     end
   end
 
@@ -127,13 +127,13 @@ describe Skyward::API::Endpoints::Declarations do
       child = Class.new(parent)
       child.get '/:id', to: :show
 
-      assert_equal [route(:get, '/', :index), route(:get, '/:id', :show)], declared(child)
+      assert_equal [route(:get, '/', :index), route(:get, '/:id', :show)], declared_unlocated(child)
     end
 
     it "leaves the parent's routes alone" do
       Class.new(parent).get '/:id', to: :show
 
-      assert_equal [route(:get, '/', :index)], declared(parent)
+      assert_equal [route(:get, '/', :index)], declared_unlocated(parent)
     end
 
     it 'starts a cleared subclass after the routes its cleared parent declares again' do
@@ -142,7 +142,7 @@ describe Skyward::API::Endpoints::Declarations do
       parent.get '/done', to: :done
       child.get '/:id', to: :show
 
-      assert_equal [route(:get, '/done', :done), route(:get, '/:id', :show)], declared(child)
+      assert_equal [route(:get, '/done', :done), route(:get, '/:id', :show)], declared_unlocated(child)
     end
 
     it "doesn't pass on the parent's description" do
@@ -157,7 +157,7 @@ describe Skyward::API::Endpoints::Declarations do
       namespace.send(:remove_const, :Todos)
       namespace.const_set(:Todos, Class.new(parent))
 
-      assert_equal [route(:get, '/', :index)], declared(namespace::Todos)
+      assert_equal [route(:get, '/', :index)], declared_unlocated(namespace::Todos)
     end
   end
 
@@ -179,14 +179,14 @@ describe Skyward::API::Endpoints::Declarations do
       api.post '/', to: :create
       api.get '/', to: :index
 
-      assert_equal [route(:post, '/', :create), route(:get, '/', :index)], declared(api)
+      assert_equal [route(:post, '/', :create), route(:get, '/', :index)], declared_unlocated(api)
     end
 
     it 'lets two routes name the same method' do
       api.put '/:id', to: :update
       api.patch '/:id', to: :update
 
-      assert_equal [route(:put, '/:id', :update), route(:patch, '/:id', :update)], declared(api)
+      assert_equal [route(:put, '/:id', :update), route(:patch, '/:id', :update)], declared_unlocated(api)
     end
 
     it 'keeps frozen copies of the strings' do
@@ -201,7 +201,7 @@ describe Skyward::API::Endpoints::Declarations do
       assert_predicate api.routes, :frozen?
     end
 
-    it "refuses a path that isn't a String" do
+    it "refuses a path that isn't a String, which a caller Steep doesn't check can pass" do
       message = refusal { api.get :todos, to: :index }
 
       assert_equal "#{api} GET :todos: the path must be a String that starts with /", message
@@ -216,7 +216,7 @@ describe Skyward::API::Endpoints::Declarations do
     it 'accepts a path parameter with underscores and digits' do
       api.get '/:_todo_id2', to: :show
 
-      assert_equal [route(:get, '/:_todo_id2', :show)], declared(api)
+      assert_equal [route(:get, '/:_todo_id2', :show)], declared_unlocated(api)
     end
 
     it "refuses a path parameter that isn't a valid keyword name" do
@@ -237,7 +237,7 @@ describe Skyward::API::Endpoints::Declarations do
       assert_equal %(#{api} GET "/:id/:id": path parameter "id" is used more than once), message
     end
 
-    it "refuses a method name that isn't a Symbol" do
+    it "refuses a method name that isn't a Symbol, which a caller Steep doesn't check can pass" do
       message = refusal { api.get '/', to: 'index' }
 
       assert_equal %(#{api} GET "/": to: must be a Symbol, got "index"), message

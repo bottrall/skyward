@@ -8,11 +8,9 @@ require_relative 'api/version'
 
 loader = Zeitwerk::Loader.for_gem_extension(Skyward)
 loader.inflector.inflect('api' => 'API', 'cli' => 'CLI', 'openapi' => 'OpenAPI')
-# The skyward executable loads it, and it defines no constant.
 loader.ignore("#{__dir__}/api/commands.rb")
 loader.setup
 
-# An app's signatures subclass Skyward::API, so RBS needs its declaration.
 dir = __dir__ #: String
 Skyward::Core::Signatures.register(File.expand_path('../../sig', dir))
 
@@ -50,7 +48,6 @@ module Skyward
     endpoints = API::Assembly::Boot.endpoints(
       builder.mounts,
       providers: builder.providers,
-      # Not a local, which every lambda built here would close over, keeping the signatures loaded.
       reader: Core::Types::Reader.new(Core::Signatures.load(signatures)),
       max_body_size:,
       strict: strict || ENV.fetch('SKYWARD_STRICT', nil) == '1'
@@ -93,7 +90,6 @@ module Skyward
     )
   end
 
-  # These response helpers are public here, for code outside an API class, such as a provider.
   # @rbs detail: String
   # @rbs headers: Hash[String, String]
   # @rbs return: API::Responses::BadRequest
@@ -119,7 +115,6 @@ module Skyward
       raise ArgumentError, "A redirect's status must be one of #{statuses.join(', ')}, not #{status}"
     end
 
-    # A line break in the location would let it smuggle in headers of its own.
     raise ArgumentError, "A redirect's location can't contain a line break: #{to.inspect}" if to.match?(/[\r\n]/)
 
     API::Responses::Redirect.new(to:, status:, headers:)

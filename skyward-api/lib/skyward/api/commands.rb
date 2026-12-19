@@ -21,7 +21,6 @@ Skyward::Core::CLI.register('serve', 'Serve config.ru with Falcon in development
 end
 
 Skyward::Core::CLI.register('check', 'Check signatures, boot app.rb in strict mode and run Steep') do |_args|
-  # So CI shows each check as it finishes, not all of them at exit.
   $stdout.sync = true
   exit Skyward::API::CLI::Check.run(
     Dir.pwd,

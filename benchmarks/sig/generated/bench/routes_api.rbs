@@ -1,6 +1,5 @@
 # Generated from lib/bench/routes_api.rb with RBS::Inline
 
-# The app has no docs, so routes can share their methods.
 class Bench::RoutesAPI < Skyward::API
   # @rbs return: Array[{ id: Integer }]
   def list: () -> Array[{ id: Integer }]

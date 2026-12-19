@@ -78,7 +78,7 @@ describe Skyward::API::Middleware::RequestLog do
         assert_equal response, request(->(_env) { response }, 'PATH_INFO' => "/caf\xE9".b)
       end
 
-      it 'logs the path with the invalid bytes replaced' do
+      it 'logs the path with the invalid bytes, which JSON.generate raises on, replaced' do
         request(->(_env) { response }, 'PATH_INFO' => "/caf\xE9".b)
 
         assert_equal '/caf�', logged.first[:path]

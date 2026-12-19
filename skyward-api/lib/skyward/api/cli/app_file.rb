@@ -15,8 +15,6 @@ module Skyward::API::CLI::AppFile
     when String then kernel.abort(app)
     else out.write(yield app)
     end
-  # Booting the app raises it, and so can what's made from the app, such as
-  # an OpenAPI document with two operations of one ID.
   rescue Skyward::Core::BootError => e
     kernel.abort(e.message)
   end

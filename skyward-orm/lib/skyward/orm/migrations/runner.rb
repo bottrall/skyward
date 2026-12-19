@@ -26,8 +26,6 @@ module Skyward::ORM::Migrations::Runner
     end
   end
 
-  # Line endings are normalised first, so a checkout that converts them
-  # doesn't read as an edit.
   # @rbs file: String
   # @rbs source: String
   # @rbs return: Migration
@@ -44,24 +42,18 @@ module Skyward::ORM::Migrations::Runner
 
   # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Array[Migration] migrations) -> outcome
   def run(adapter, connection, migrations)
-    # Only when it's missing: on SQLite, even committing nothing under the
-    # migration lock fails while another connection reads.
-    refused = create_table(adapter, connection) unless adapter.tables(connection).any? { |table| table.name == TABLE }
+    refused = create_table(adapter, connection) unless versioned?(adapter, connection)
     if refused
       return migrations.empty? ? [] : Locked.new(file: migrations.fetch(0).file, message: refused)
     end
 
     ran = connection.execute("SELECT version, checksum FROM #{TABLE}").to_h
-    # A migration that ran but whose file is gone doesn't stop the rest, so old
-    # migrations can be squashed.
     changed = migrations.reject { |migration| ran.fetch(migration.version, migration.checksum) == migration.checksum }
     return Edited.new(files: changed.map(&:file)) unless changed.empty?
 
     none = [] #: Array[String]
     migrations.reject { |migration| ran.key?(migration.version) }.reduce(none) do |versions, migration|
       applied = apply(adapter, connection, migration) do
-        # Another migrator can run it between reading what has run and taking
-        # the lock, so it's checked again now the lock is held.
         pending?(adapter, connection, migration) && change(adapter, connection, migration, migration.up) do
           connection.execute(
             "INSERT INTO #{TABLE} (version, checksum) VALUES (#{adapter.placeholder(1)}, #{adapter.placeholder(2)})",
@@ -80,7 +72,7 @@ module Skyward::ORM::Migrations::Runner
   # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection, Array[Migration] migrations)
   #   -> rolled_back
   def rollback(adapter, connection, migrations)
-    version = latest(connection) if adapter.tables(connection).any? { |table| table.name == TABLE }
+    version = latest(connection) if versioned?(adapter, connection)
     return :nothing unless version
 
     migration = migrations.find { |candidate| candidate.version == version }
@@ -88,8 +80,6 @@ module Skyward::ORM::Migrations::Runner
     return Irreversible.new(file: migration.file) if migration.down.strip.empty?
 
     undone = apply(adapter, connection, migration) do
-      # Another migrator can run or roll back one between reading the latest
-      # and taking the lock, so it's read again now the lock is held.
       latest(connection) == version && change(adapter, connection, migration, migration.down) do
         connection.execute("DELETE FROM #{TABLE} WHERE version = #{adapter.placeholder(1)}", [version])
       end
@@ -140,9 +130,11 @@ module Skyward::ORM::Migrations::Runner
 
   private
 
-  # Made under the migration lock, since two migrators making it at once on
-  # PostgreSQL can collide in its catalog, and IF NOT EXISTS doesn't stop that.
-  # Returns the database's message when the lock can't be taken.
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs return: bool
+  def versioned?(adapter, connection) = adapter.tables(connection).any? { |table| table.name == TABLE }
+
   # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::_Connection connection) -> String?
   def create_table(adapter, connection)
     connection.execute_batch(adapter.begin_migration)
@@ -171,7 +163,6 @@ module Skyward::ORM::Migrations::Runner
   def apply(adapter, connection, migration, &)
     connection.execute_batch(adapter.begin_migration)
   rescue StandardError => e
-    # PostgreSQL leaves the transaction open when the lock is what failed.
     cancel(connection)
     Locked.new(file: migration.file, message: e.message)
   else
@@ -180,8 +171,6 @@ module Skyward::ORM::Migrations::Runner
     end_migration(adapter, connection)
   end
 
-  # Rolled back in ensure rather than rescue, so a migration left by throw or a
-  # killed thread rolls back too, before foreign keys go back on.
   # @rbs (Skyward::ORM::_Connection connection, Migration migration) { () -> (bool | Failed) } -> (bool | Failed)
   def run_locked(connection, migration)
     settled = false
@@ -203,8 +192,6 @@ module Skyward::ORM::Migrations::Runner
     connection.execute_batch(sql) if sql
   end
 
-  # SQLite ends the transaction itself on some failures, such as ON CONFLICT
-  # ROLLBACK, and then ROLLBACK raises, though the outcome is already decided.
   # @rbs (Skyward::ORM::_Connection connection) -> void
   def cancel(connection)
     connection.execute('ROLLBACK')
@@ -217,8 +204,6 @@ module Skyward::ORM::Migrations::Runner
     connection.execute("SELECT 1 FROM #{TABLE} WHERE version = #{adapter.placeholder(1)}", [migration.version]).empty?
   end
 
-  # Versions sort in filename order, which is the order they ran in, so the
-  # greatest is the latest.
   # @rbs (Skyward::ORM::_Connection connection) -> String?
   def latest(connection) = connection.execute("SELECT max(version) FROM #{TABLE}").dig(0, 0)
 

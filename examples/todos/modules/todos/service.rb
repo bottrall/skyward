@@ -26,8 +26,6 @@ module Todos::Service
     todo = Todos::Record.into(Todos::Record).insert(title:, priority:, due_on:, list_id:)
     case todo
     when Todos::Record then todo
-    # The API checks the priority's values, so the title's length and the list
-    # are what the database can refuse.
     else todo.kind == :foreign_key ? :no_such_list : :invalid_title
     end
   end

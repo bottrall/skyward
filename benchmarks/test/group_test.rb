@@ -2,8 +2,6 @@
 
 require 'test_helper'
 
-# Only checks, since timing takes seconds a scenario. Each runs in a process
-# of its own, as Bench::Runner runs it.
 describe 'group.rb' do
   def check(group, names = '')
     system(Gem.ruby, 'group.rb', group, names, chdir: File.expand_path('..', __dir__))

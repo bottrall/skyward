@@ -8,8 +8,6 @@ module Skyward::API::Endpoints::Declarations : Class
 
   @class_description: String?
 
-  # A class that hasn't declared a route, or whose routes were cleared, has its
-  # parent's, so a reopened subclass declares its own after them again.
   # @rbs return: Array[Skyward::API::Endpoints::Route]
   def routes: () -> Array[Skyward::API::Endpoints::Route]
 
@@ -20,8 +18,6 @@ module Skyward::API::Endpoints::Declarations : Class
   # @rbs return: void
   def description: (String text) -> void
 
-  # skyward serve's reloading runs a reopened class's declarations again, on
-  # the same class, so it clears them first.
   # @rbs return: void
   def clear_declarations: () -> void
 
@@ -73,7 +69,6 @@ module Skyward::API::Endpoints::Declarations : Class
   # @rbs return: void
   def declare: (Symbol verb, String path, Symbol to, String? summary, String? description) -> void
 
-  # Untyped: a caller that Steep doesn't check can pass anything.
   # @rbs path: untyped
   # @rbs to: untyped
   # @rbs return: String?

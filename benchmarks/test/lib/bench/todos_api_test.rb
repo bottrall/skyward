@@ -23,5 +23,11 @@ describe Bench::TodosAPI do
       assert_equal todo.with(id: 2, title: 'Buy milk', done: true, due_on: Date.new(2026, 12, 1), tags: %w[home]),
                    api.create(body:).value
     end
+
+    it "keeps nothing it creates, so timing millions of posts doesn't grow the store" do
+      api.create(body: Bench::TodosAPI::NewTodo.new(title: 'Buy milk', done: true, due_on: nil, tags: []))
+
+      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: 2)
+    end
   end
 end

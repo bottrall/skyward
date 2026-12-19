@@ -1,7 +1,5 @@
 # Generated from lib/bench/results.rb with RBS::Inline
 
-# Writes a run's report as JSON, and as Markdown for a PR's Proof or a
-# release.
 module Bench::Results
   ENVIRONMENT: Hash[Symbol, String]
 
