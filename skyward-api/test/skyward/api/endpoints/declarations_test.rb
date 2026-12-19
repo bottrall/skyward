@@ -53,7 +53,7 @@ describe Skyward::API::Endpoints::Declarations do
   end
 
   describe '#clear_declarations' do
-    it 'clears the routes and the description' do
+    it "clears the routes and the description, so skyward serve can run a reopened class's declarations again" do
       api.description 'Things to do.'
       api.get '/', to: :index
       api.clear_declarations
@@ -201,7 +201,7 @@ describe Skyward::API::Endpoints::Declarations do
       assert_predicate api.routes, :frozen?
     end
 
-    it "refuses a path that isn't a String" do
+    it "refuses a path that isn't a String, which a caller Steep doesn't check can pass" do
       message = refusal { api.get :todos, to: :index }
 
       assert_equal "#{api} GET :todos: the path must be a String that starts with /", message
@@ -237,7 +237,7 @@ describe Skyward::API::Endpoints::Declarations do
       assert_equal %(#{api} GET "/:id/:id": path parameter "id" is used more than once), message
     end
 
-    it "refuses a method name that isn't a Symbol" do
+    it "refuses a method name that isn't a Symbol, which a caller Steep doesn't check can pass" do
       message = refusal { api.get '/', to: 'index' }
 
       assert_equal %(#{api} GET "/": to: must be a Symbol, got "index"), message

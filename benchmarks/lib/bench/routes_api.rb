@@ -2,7 +2,6 @@
 
 # rbs_inline: enabled
 
-# The app has no docs, so routes can share their methods.
 class Bench::RoutesAPI < Skyward::API
   get    '/items',                        to: :list
   post   '/items',                        to: :list

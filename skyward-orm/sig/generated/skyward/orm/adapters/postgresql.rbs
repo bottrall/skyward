@@ -3,35 +3,24 @@
 module Skyward::ORM::Adapters::PostgreSQL
   SQL_TYPES: Hash[Skyward::ORM::Tables::column_type, String]
 
-  # As the catalog spells each type, which compatible? is given.
-  COMPATIBLE: Hash[Skyward::ORM::Tables::column_type, Array[String]]
+  COMPATIBLE_CATALOG_TYPES: Hash[Skyward::ORM::Tables::column_type, Array[String]]
 
-  # COMPATIBLE read backwards, taking the narrowest type for each.
-  COLUMN_TYPES: Hash[String, Skyward::ORM::Tables::column_type]
+  NARROWEST_COLUMN_TYPES: Hash[String, Skyward::ORM::Tables::column_type]
 
-  # The catalog puts a length or precision in parentheses.
-  MODIFIER: Regexp
+  LENGTH_OR_PRECISION: Regexp
 
-  # UTC, so a timestamp column, which has no zone, holds the same instant as a
-  # timestamptz, and to the microsecond, as PostgreSQL keeps it. Its trailing
-  # zeros go, as PostgreSQL writes a time back, so a default compares as text.
   TIME_FORMAT: String
 
   TRAILING_ZEROS: Regexp
 
-  # PostgreSQL reads a literal default back cast to its type, as 'normal'::text
-  # or '{}'::text[], and quotes a number that isn't a plain integer or decimal,
-  # as '-1'::integer.
-  CAST: Regexp
+  CAST_LITERAL: Regexp
 
-  NUMERIC: Regexp
+  NUMERIC_TYPE: Regexp
 
-  # Float() refuses the special values PostgreSQL writes out.
   SPECIAL_FLOATS: Hash[String, Float]
 
   MIGRATION_LOCK: Integer
 
-  # Each value comes back as text, and a boolean as t or f.
   TRUE_TEXT: String
 
   FALSE_TEXT: String
@@ -40,16 +29,12 @@ module Skyward::ORM::Adapters::PostgreSQL
 
   CONSTRAINT_KINDS: Hash[String, Skyward::ORM::Catalog::constraint_kind]
 
-  # The tables an unqualified name finds, as every query names them.
-  TABLES: String
+  VISIBLE_TABLES: String
 
-  # pg_attrdef holds a generated column's expression as if it were its default.
   COLUMNS: String
 
-  # Leaves out the indexes primary keys and unique constraints make, as SQLite's does.
   INDEXES: String
 
-  # A check on no column has no conkey, so the join keeps it with no columns.
   CONSTRAINTS: String
 
   # @rbs return: String
@@ -58,16 +43,10 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: Symbol
   def adapter_name: () -> Symbol
 
-  # Values are decoded from PostgreSQL's ISO text, whatever the server's
-  # defaults, and times read and written in UTC. libpq prints each notice the
-  # server sends, so only warnings and worse are sent, or `skyward migrate`
-  # would print that schema_migrations already exists.
   # @rbs location: String
   # @rbs return: Skyward::ORM::_Connection
   def connect: (String location) -> Skyward::ORM::_Connection
 
-  # A connection closes each statement it evicts with close_prepared, which pg
-  # compiles only against libpq 17 and later.
   # @rbs connection: Module
   # @rbs return: void
   def require_close_prepared: (Module connection) -> void
@@ -79,11 +58,9 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: String
   def placeholder: (Integer position) -> String
 
-  # The protocol counts a statement's parameters in 16 bits.
   # @rbs return: Integer
   def bind_limit: () -> Integer
 
-  # PostgreSQL takes an OFFSET with no LIMIT before it.
   # @rbs return: String?
   def unlimited: () -> String?
 
@@ -97,16 +74,12 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: bool
   def alters_in_place?: () -> bool
 
-  # A second migrator waits at the lock until the first commits, and then sees
-  # what it ran. Any fixed key will do: the lock is the database's own.
   # @rbs return: String
   def begin_migration: () -> String
 
-  # PostgreSQL checks each foreign key as the migration writes.
   # @rbs (Skyward::ORM::_Connection _connection) -> Array[String]
   def foreign_key_violations: (Skyward::ORM::_Connection _connection) -> Array[String]
 
-  # Ending the transaction released the lock, and nothing else was set.
   # @rbs return: String?
   def end_migration: () -> String?
 
@@ -123,7 +96,6 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: bool
   def compatible?: (Skyward::ORM::Tables::Column column, String sql_type) -> bool
 
-  # PostgreSQL compares numeric as it is.
   # @rbs (Skyward::ORM::Tables::column_type _type, String column) -> String
   def comparable: (Skyward::ORM::Tables::column_type _type, String column) -> String
 
@@ -131,14 +103,10 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: Skyward::ORM::Tables::column_type?
   def column_type: (String sql_type) -> Skyward::ORM::Tables::column_type?
 
-  # The driver sends every other value as its to_s, which PostgreSQL reads.
   # @rbs value: untyped
   # @rbs return: untyped
   def encode: (untyped value) -> untyped
 
-  # The encoder quotes each item that needs it, the string NULL included. A
-  # boolean is written as PostgreSQL writes one back, so a default reads back
-  # as it was written.
   # @rbs items: Array[untyped]
   # @rbs return: String
   def encode_array: (Array[untyped] items) -> String

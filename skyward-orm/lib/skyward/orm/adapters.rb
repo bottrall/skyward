@@ -9,7 +9,6 @@ module Skyward::ORM::Adapters
     'sqlite' => SQLite
   }.freeze #: Hash[String, Skyward::ORM::_Adapter]
 
-  # What comes before "://" is shown only when it's a scheme: in a malformed URL it can hold a password.
   SCHEME = /\A[a-z][a-z0-9+.-]*\z/i #: Regexp
 
   # @rbs (String url, schemes: Hash[String, Skyward::ORM::_Adapter], requirer: ^(String) -> void)
@@ -23,7 +22,6 @@ module Skyward::ORM::Adapters
     end
 
     begin
-      # Required only now, so an app's Gemfile names just the one driver it uses.
       requirer.call(adapter.driver)
     rescue LoadError
       raise Skyward::Core::BootError,
@@ -39,9 +37,12 @@ module Skyward::ORM::Adapters
     instance_eval(source, __FILE__, __LINE__).call(value)
   end
 
+  # @rbs decimal: BigDecimal
+  # @rbs return: String
+  def decimal_text(decimal) = (decimal.zero? ? BigDecimal(0) : decimal).to_s('F')
+
   private
 
-  # The URL can hold a password, so only its scheme is shown.
   # @rbs (String? scheme, Hash[String, Skyward::ORM::_Adapter] schemes) -> String
   def unsupported(scheme, schemes)
     url = scheme ? "a #{scheme}:// URL" : 'a URL with no scheme'

@@ -52,7 +52,7 @@ describe Skyward::API::Request do
       assert_equal({ 'token' => 'a b+c=' }, cookies('token=a%20b+c='))
     end
 
-    it 'keeps the first of two cookies with one name' do
+    it 'keeps the first of two cookies with one name, as Rack does' do
       assert_equal({ 'session' => 'first' }, cookies('session=first; session=second'))
     end
 
@@ -60,7 +60,7 @@ describe Skyward::API::Request do
       assert_equal({ 'flag' => '', 'theme' => 'dark' }, cookies('flag;; theme=dark'))
     end
 
-    it "reads a header that isn't valid UTF-8" do
+    it "reads a header that isn't valid UTF-8, which String#split raises on" do
       assert_equal 'abc', cookies((+"bad=\xFF; session=abc").force_encoding(Encoding::UTF_8))['session']
     end
   end
@@ -74,7 +74,7 @@ describe Skyward::API::Request do
       assert_equal '203.0.113.7', ip('203.0.113.7', '198.51.100.1')
     end
 
-    it "is the last forwarded address that isn't a trusted proxy, from a trusted proxy" do
+    it "is the last forwarded address that isn't a trusted proxy, from a trusted proxy, as Rack finds it" do
       assert_equal '198.51.100.2', ip('10.0.0.1', '198.51.100.1, 198.51.100.2,192.168.1.1 172.16.0.1')
     end
 
@@ -110,7 +110,7 @@ describe Skyward::API::Request do
       assert_equal(%w[198.51.100.1 2001:db8::1], forwarded.map { |entry| ip('10.0.0.1', entry) })
     end
 
-    it 'reads a bare or bracketed IPv6 forwarded address' do
+    it 'reads a bare IPv6 forwarded address, which Rack wraps in brackets, or a bracketed one' do
       assert_equal %w[2001:db8::1 2001:db8::1], [ip('10.0.0.1', '2001:db8::1'), ip('10.0.0.1', '[2001:db8::1]')]
     end
 

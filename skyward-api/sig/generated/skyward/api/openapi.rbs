@@ -24,8 +24,7 @@ module Skyward::API::OpenAPI
 
   SERVED: Hash[String, String]
 
-  # OpenAPI's pattern for the name of a component.
-  NAME: Regexp
+  COMPONENT_NAME: Regexp
 
   JSON_TYPE: String
 
@@ -41,7 +40,6 @@ module Skyward::API::OpenAPI
 
   NO_CONTENT: Answer
 
-  # A redirect's status is chosen when it's made, so it's documented as the range.
   REDIRECT: Answer
 
   RACK: Answer
@@ -54,14 +52,12 @@ module Skyward::API::OpenAPI
 
   DESCRIPTIONS: Hash[String, String]
 
-  # Takes the document unbuilt, so a route or static file at /openapi.json or /docs is refused first.
   # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
   # @rbs static: Skyward::API::Assembly::Static
   # @rbs document: ^() -> schema
   # @rbs return: String
   def json: (Array[Skyward::API::Routing::Router::Endpoint] endpoints, static: Skyward::API::Assembly::Static, document: ^() -> schema) -> String
 
-  # Only serving the documents needs /openapi.json and /docs free, so this doesn't check them.
   # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
   # @rbs title: String
   # @rbs version: String
@@ -72,7 +68,6 @@ module Skyward::API::OpenAPI
 
   private
 
-  # The request: keyword is Skyward's, not part of the HTTP contract.
   # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
   # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
   def described: (Skyward::API::Routing::Router::Endpoint endpoint) -> Array[Skyward::API::Routing::Router::Keyword]
@@ -118,8 +113,6 @@ module Skyward::API::OpenAPI
   # @rbs return: schema
   def operation: (Skyward::API::Routing::Router::Endpoint endpoint, Hash[Class, String] names) -> schema
 
-  # A path or query value can't be null, so its schema leaves null out, and it's
-  # always a String, so an untyped one is a string.
   # @rbs keyword: Skyward::API::Routing::Router::Keyword
   # @rbs names: Hash[Class, String]
   # @rbs return: schema
@@ -145,7 +138,6 @@ module Skyward::API::OpenAPI
   # @rbs return: Answer
   def response_value: (Class klass) -> Answer
 
-  # Every answer with one status has the same media type, because the status says what's sent.
   # @rbs status: String
   # @rbs answers: Array[Answer]
   # @rbs return: schema
@@ -173,7 +165,6 @@ module Skyward::API::OpenAPI
   # @rbs return: schema
   def object: (Array[Skyward::Core::Types::Field] fields, form form, Hash[Class, String] names) -> schema
 
-  # A request may leave out a nullable value, which arrives as nil, but a response always writes it.
   # @rbs required: bool
   # @rbs type: Skyward::Core::Types::t
   # @rbs form: form

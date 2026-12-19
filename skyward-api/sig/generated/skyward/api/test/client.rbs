@@ -20,7 +20,6 @@ class Skyward::API::Test::Client
 
   JSON_TYPE: Regexp
 
-  # Rack takes these two headers without the HTTP_ prefix the others get.
   UNPREFIXED: Array[String]
 
   @app: Skyward::API::_RackApp

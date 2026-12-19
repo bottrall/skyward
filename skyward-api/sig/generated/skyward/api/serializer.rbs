@@ -18,7 +18,6 @@ class Skyward::API::Serializer
 
   PROBLEMS: Hash[Class, Problem]
 
-  # Every response value but Skyward::API::Responses::Created, which carries a type of its own.
   RESPONSES: Array[Class]
 
   UNTYPED: Skyward::Core::Types::Scalar
@@ -32,7 +31,6 @@ class Skyward::API::Serializer
   # @rbs return: void
   def initialize: (Array[Skyward::API::Routing::Router::returned] returns, label: String) -> void
 
-  # The whole body is written before anything is answered, so a value that doesn't fit sends none of it.
   # @rbs value: untyped
   # @rbs return: Skyward::API::rack
   def call: (untyped value) -> Skyward::API::rack
@@ -43,7 +41,6 @@ class Skyward::API::Serializer
   # @rbs return: Writers::Writer
   def compile: (Skyward::API::Routing::Router::returned member) -> Writers::Writer
 
-  # Untyped code can return any response value, or a Rack triple.
   # @rbs return: Writers::Writer
   def untyped: () -> Writers::Writer
 
@@ -62,7 +59,6 @@ class Skyward::API::Serializer
   # @rbs return: Writers::Writer
   def rack: () -> Writers::Writer
 
-  # Nothing typed says an untyped value is a triple, so it must have a status HTTP has and a body Rack can send.
   # @rbs return: Writers::Writer
   def untyped_rack: () -> Writers::Writer
 

@@ -21,7 +21,6 @@ class Skyward::API::Middleware::Rescue
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response
   def call(env)
-    # Read before the app runs, because middleware can rewrite the env in place.
     verb = env['REQUEST_METHOD']
     @app.call(env)
   rescue StandardError => e
@@ -66,7 +65,6 @@ class Skyward::API::Middleware::Rescue
   # @rbs return: Hash[Symbol, untyped]
   def problem(exception, request_id)
     problem = { type: 'about:blank', title: 'Internal Server Error', status: 500, request_id: }
-    # An exception's message can carry data, so only development shows it.
     return problem unless @development
 
     { **problem, detail: "#{exception.class}: #{message(exception)}", backtrace: exception.backtrace }
@@ -75,7 +73,6 @@ class Skyward::API::Middleware::Rescue
   # @rbs exception: StandardError
   # @rbs return: String
   def message(exception)
-    # A message can interpolate client path bytes, and JSON.generate raises on invalid UTF-8.
     String.new(exception.message, encoding: Encoding::UTF_8).scrub
   end
 end

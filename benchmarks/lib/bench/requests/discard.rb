@@ -2,7 +2,6 @@
 
 # rbs_inline: enabled
 
-# The app's logger: each request still builds its log line, and this drops it.
 module Bench::Requests::Discard
   extend self
 

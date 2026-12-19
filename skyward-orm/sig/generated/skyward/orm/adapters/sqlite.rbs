@@ -1,36 +1,31 @@
 # Generated from lib/skyward/orm/adapters/sqlite.rb with RBS::Inline
 
 module Skyward::ORM::Adapters::SQLite
-  # The first SQLite with RETURNING, which every write into a row class uses.
   MINIMUM_VERSION: Gem::Version
 
   SQL_TYPES: Hash[Skyward::ORM::Tables::column_type, String]
 
-  # Fixed width and UTC, so text order is time order, and to the microsecond,
-  # as PostgreSQL keeps it. It's the format of SQLite's own CURRENT_TIMESTAMP,
-  # with the fraction added, so the two compare.
   TIME_FORMAT: String
 
-  # SQLite's extended result codes: SQLITE_CONSTRAINT_CHECK, _FOREIGNKEY,
-  # _NOTNULL, _PRIMARYKEY and _UNIQUE.
+  SQLITE_CONSTRAINT_CHECK: Integer
+
+  SQLITE_CONSTRAINT_FOREIGNKEY: Integer
+
+  SQLITE_CONSTRAINT_NOTNULL: Integer
+
+  SQLITE_CONSTRAINT_PRIMARYKEY: Integer
+
+  SQLITE_CONSTRAINT_TRIGGER: Integer
+
+  SQLITE_CONSTRAINT_UNIQUE: Integer
+
   VIOLATIONS: Hash[Integer, Skyward::ORM::violation_kind]
 
-  # SQLite enforces a RESTRICT foreign key as a trigger would, so it reports
-  # SQLITE_CONSTRAINT_TRIGGER, and only the message tells it from a trigger's RAISE.
-  TRIGGER: Integer
+  RESTRICTED_FOREIGN_KEY: String
 
-  RESTRICTED: String
+  NUMERIC_AFFINITY_SAFE: Array[Skyward::ORM::Tables::column_type]
 
-  # Types whose values keep their meaning under NUMERIC affinity, which Rails
-  # gives BOOLEAN, DATE and DATETIME. A boolean is already a number, and a date
-  # or time is never a well-formed number, so none is converted. A String or a
-  # BigDecimal would be: NUMERIC turns "1.10" into 1.1.
-  NUMERIC_SAFE: Array[Skyward::ORM::Tables::column_type]
-
-  # The names Rails writes for the NUMERIC_SAFE types, with any precision, as
-  # in DATETIME(6). Nothing else in the catalog tells a bool, Date or Time from
-  # an Integer or String, since a migration stores them as INTEGER and TEXT.
-  NUMERIC_NAMES: Hash[String, Skyward::ORM::Tables::column_type]
+  RAILS_NUMERIC_NAMES: Hash[String, Skyward::ORM::Tables::column_type]
 
   PRECISION: Regexp
 
@@ -40,14 +35,12 @@ module Skyward::ORM::Adapters::SQLite
 
   BUSY_TIMEOUT_MS: Integer
 
-  # table_info leaves out generated columns, which table_xinfo marks hidden 2
-  # (virtual) or 3 (stored). Hidden 1 is a virtual table's own hidden column.
+  VIRTUAL_TABLE_HIDDEN: Integer
+
   COLUMNS: String
 
   INDEXES: String
 
-  # What SQLite takes as a default without parentheses: a string, blob or
-  # number, NULL, TRUE or FALSE.
   LITERAL: Regexp
 
   # @rbs return: String
@@ -60,8 +53,6 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: Skyward::ORM::_Connection
   def connect: (String location) -> Skyward::ORM::_Connection
 
-  # Each connection to :memory: opens its own empty database, so there can be
-  # only the one.
   # @rbs location: String
   # @rbs size: Integer
   # @rbs return: Integer
@@ -74,13 +65,9 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs (Integer _position) -> String
   def placeholder: (Integer _position) -> String
 
-  # SQLITE_MAX_VARIABLE_NUMBER's default since 3.32. A SQLite built with a
-  # lower one refuses with its own error, since the sqlite3 gem doesn't expose
-  # sqlite3_limit to read it.
   # @rbs return: Integer
   def bind_limit: () -> Integer
 
-  # SQLite takes an OFFSET only after a LIMIT, and a negative one is no limit.
   # @rbs return: String
   def unlimited: () -> String
 
@@ -88,36 +75,25 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String?
   def sql_type: (Skyward::ORM::Tables::Column column) -> String?
 
-  # An INTEGER PRIMARY KEY is SQLite's rowid, which numbers rows on its own.
   # @rbs return: String?
   def identity: () -> String?
 
-  # SQLite's ALTER TABLE can't change a column or a constraint, so a migration
-  # rebuilds the table instead.
   # @rbs return: bool
   def alters_in_place?: () -> bool
 
-  # SQLite takes only a literal as a default, unless the expression is in parentheses.
   # @rbs expression: String
   # @rbs return: String
   def default_expression: (String expression) -> String
 
-  # The catalog puts back the parentheses SQLite drops, so it reads a default
-  # back as it was written.
   # @rbs default: String
   # @rbs return: String
   def catalog_default: (String default) -> String
 
-  # SQLite stores a value by its column's affinity, which it reads from the
-  # declared type, so any declared type with the same affinity is compatible,
-  # and for NUMERIC_SAFE types, NUMERIC as well.
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs sql_type: String
   # @rbs return: bool
   def compatible?: (Skyward::ORM::Tables::Column column, String sql_type) -> bool
 
-  # A decimal's text orders "10.5" before "9.0", so a range or an order
-  # compares it as a REAL, which is exact to 15 significant digits.
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs column: String
   # @rbs return: String
@@ -131,7 +107,6 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: untyped
   def encode: (untyped value) -> untyped
 
-  # JSON holds a boolean as one, where a column holds it as 0 or 1.
   # @rbs items: Array[untyped]
   # @rbs return: String
   def encode_array: (Array[untyped] items) -> String
@@ -149,11 +124,6 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
   def tables: (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
 
-  # Foreign keys go off first, as SQLite's procedure for changing a table says,
-  # so dropping a table the migration rebuilds doesn't cascade to the rows that
-  # refer to it, and inside a transaction the PRAGMA does nothing. BEGIN
-  # IMMEDIATE takes the write lock as the transaction begins rather than at its
-  # first write, so a second migrator waits there, and then sees what the first ran.
   # @rbs return: String
   def begin_migration: () -> String
 
@@ -163,10 +133,6 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def end_migration: () -> String
 
-  # The code says which kind of constraint failed. The message names the
-  # columns of a unique or not-null one, and the name of a check, and the rest
-  # comes from the schema, from the table written, or from every table when
-  # raw SQL doesn't say which it writes.
   # @rbs error: StandardError
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs table: Symbol?
@@ -180,7 +146,6 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def scalar: (Skyward::ORM::Tables::column_type type, String value) -> String
 
-  # An Array[Float]'s JSON may hold an Integer, as an Array[Float] takes one.
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs value: String
   # @rbs return: String
@@ -194,13 +159,10 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: Array[Skyward::ORM::Catalog::Index]
   def indexes: (Array[Array[untyped]] rows) -> Array[Skyward::ORM::Catalog::Index]
 
-  # SQLite reads a default back without the parentheses an expression was
-  # written in, so they go back on, as a migration writes them.
   # @rbs default: String?
   # @rbs return: String?
-  def default: (String? default) -> String?
+  def as_written: (String? default) -> String?
 
-  # SQLite names a unique index on expressions rather than its columns.
   # @rbs message: String
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs return: Skyward::ORM::Violation
@@ -212,15 +174,12 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: Skyward::ORM::Violation
   def check: (String message, Array[Skyward::ORM::Catalog::Table] tables, Symbol? table) -> Skyward::ORM::Violation
 
-  # SQLite's message names no key at all, so it's the one key the table has
-  # or that refers to it. With more than one, it can't say which.
   # @rbs message: String
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs table: Symbol?
   # @rbs return: Skyward::ORM::Violation
   def foreign_key: (String message, Array[Skyward::ORM::Catalog::Table] tables, Symbol? table) -> Skyward::ORM::Violation
 
-  # SQLite names them as table.column: "UNIQUE constraint failed: todos.list_id, todos.title".
   # @rbs message: String
   # @rbs return: [Symbol, Array[Symbol]]
   def failed_columns: (String message) -> [ Symbol, Array[Symbol] ]

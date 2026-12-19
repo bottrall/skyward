@@ -115,6 +115,28 @@ describe Skyward::API::Assembly::Dispatcher do
         end
       end
 
+      describe 'that keeps state of its own' do
+        let(:middleware) do
+          counter = Class.new do
+            def initialize(_app)
+              @count = 0
+            end
+
+            def call(_env)
+              @count += 1
+              [200, {}, [@count]]
+            end
+          end
+          [use(counter)]
+        end
+
+        it 'leaves it unfrozen, as rack-cors needs to pick its logger on its first request' do
+          request('GET', '/todos/42')
+
+          assert_equal [2], request('GET', '/todos/42').last
+        end
+      end
+
       describe 'that answers itself' do
         let(:middleware) do
           echo = Class.new do
@@ -138,6 +160,10 @@ describe Skyward::API::Assembly::Dispatcher do
       let(:documents) do
         {
           '/openapi.json' => Skyward::API::Assembly::Dispatcher::Document.new(type: 'application/json', body: openapi),
+          '/todos/openapi.json' => Skyward::API::Assembly::Dispatcher::Document.new(
+            type: 'application/json',
+            body: openapi
+          ),
           '/docs' => Skyward::API::Assembly::Dispatcher::Document.new(
             type: 'text/html; charset=utf-8',
             body: '<!doctype html>'
@@ -166,6 +192,10 @@ describe Skyward::API::Assembly::Dispatcher do
 
       it 'answers a method other than GET or HEAD as if there were no document' do
         assert_equal problem(404, 'Not Found'), request('POST', '/openapi.json')
+      end
+
+      it "serves one before a route whose path parameter matches it, which boot doesn't refuse" do
+        assert_equal [openapi], request('GET', '/todos/openapi.json').last
       end
 
       it 'leaves every other path to the routes' do
@@ -309,7 +339,7 @@ describe Skyward::API::Assembly::Dispatcher do
         assert_equal [200, { 'x-todo' => '42' }, body], request('GET', '/todos/42')
       end
 
-      it 'closes the body it drops for HEAD' do
+      it 'closes the body it drops for HEAD, which no server sends and so closes' do
         response = request('HEAD', '/todos/42')
 
         assert_equal [[], true], [response.last, body.closed]

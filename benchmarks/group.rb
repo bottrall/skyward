@@ -2,12 +2,6 @@
 
 # rbs_inline: enabled
 
-# Runs one group's scenarios in a process of its own, for Bench::Runner:
-#
-#   ruby group.rb GROUP NAMES [OUTPUT]
-#
-# NAMES are comma-separated prefixes, and empty selects every scenario.
-
 require_relative 'boot'
 
 group = ARGV.fetch(0)

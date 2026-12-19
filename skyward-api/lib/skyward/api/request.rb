@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
 class Skyward::API::Request
-  # Rack passes these two headers without the HTTP_ prefix the others get.
   UNPREFIXED = { 'CONTENT_TYPE' => 'content-type', 'CONTENT_LENGTH' => 'content-length' }.freeze #: Hash[String, String]
 
   OCTET = '(?:25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])' #: String
 
-  # Rack's trusted proxies: loopback, the private ranges and Unix sockets.
   TRUSTED_PROXY = Regexp.union(
     /\A127(?:\.#{OCTET}){3}\z/,
     /\A::1\z/,
@@ -34,7 +32,6 @@ class Skyward::API::Request
     /x
   ) #: Regexp
 
-  # Rack's authority grammar: a bracketed IPv6 address or an RFC 3986 host, then an optional port.
   AUTHORITY = /
     \A
     (?:
@@ -86,13 +83,10 @@ class Skyward::API::Request
   # @rbs header: String?
   # @rbs return: Hash[String, String]
   def read_cookies(header)
-    # Split as bytes, because String#split raises on a String that isn't valid
-    # UTF-8, and a client can send one.
     pairs = header.to_s.b.split(/; */).reject(&:empty?).map do |cookie|
       name, value = cookie.split('=', 2)
       [String.new(name.to_s, encoding: Encoding::UTF_8), Skyward::API::Routing::PercentEncoding.decode(value.to_s)]
     end
-    # The first of two cookies with one name wins, as in Rack.
     pairs.uniq(&:first).to_h.freeze
   end
 
@@ -100,7 +94,6 @@ class Skyward::API::Request
   # @rbs return: Array[String]
   def addresses(header) = header.to_s.b.split(/[,\s]+/).reject(&:empty?)
 
-  # Rack wraps a bare IPv6 address, which clients send without brackets.
   # @rbs entry: String
   # @rbs return: String?
   def bare(entry)
@@ -108,8 +101,6 @@ class Skyward::API::Request
     wrapped[AUTHORITY, :address]
   end
 
-  # As Rack does, a forwarded address is trusted only from a trusted proxy,
-  # and the client is the last address that isn't one.
   # @rbs remote: Array[String?]
   # @rbs forwarded: Array[String?]
   # @rbs return: String?
@@ -120,7 +111,6 @@ class Skyward::API::Request
   # @rbs addresses: Array[String?]
   # @rbs return: Array[String?]?
   def untrusted(addresses)
-    # An entry that isn't an address is nil, which is never trusted.
     index = addresses.rindex { |address| address.nil? || !TRUSTED_PROXY.match?(address) }
     [addresses.fetch(index)] if index
   end

@@ -126,12 +126,18 @@ describe Skyward::API::Assembly::Static do
       assert_equal [nil, nil], responses
     end
 
-    it 'answers nothing for an escaped slash' do
+    it 'answers nothing for an escaped slash, which joining the decoded names would make a separator' do
       assert_nil request('/assets/..%2fsecret.txt')
     end
 
-    it 'answers nothing for an escaped NUL' do
+    it 'answers nothing for an escaped NUL, which File raises on' do
       assert_nil request('/assets/style.css%00')
+    end
+
+    it 'serves a file through a symlink under from:, which only whoever deployed the app can put there' do
+      File.symlink(File.join(root, 'secret.txt'), File.join(public_dir, 'linked.txt'))
+
+      assert_equal 'hunter2', body('/assets/linked.txt')
     end
 
     it 'answers nothing for a missing file' do
@@ -180,13 +186,13 @@ describe Skyward::API::Assembly::Static do
       assert_equal 200, status('/assets/style.css', { 'HTTP_IF_NONE_MATCH' => %("other") })
     end
 
-    it 'ignores If-Modified-Since when If-None-Match is sent' do
+    it 'ignores If-Modified-Since when If-None-Match is sent, as RFC 9110 says' do
       headers = { 'HTTP_IF_NONE_MATCH' => %("other"), 'HTTP_IF_MODIFIED_SINCE' => last_modified }
 
       assert_equal 200, status('/assets/style.css', headers)
     end
 
-    it 'answers 304 when If-Modified-Since is the modification time, to the second' do
+    it 'answers 304 when If-Modified-Since is the modification time, to the second, the precision of last-modified' do
       assert_equal 304, status('/assets/style.css', { 'HTTP_IF_MODIFIED_SINCE' => last_modified })
     end
 

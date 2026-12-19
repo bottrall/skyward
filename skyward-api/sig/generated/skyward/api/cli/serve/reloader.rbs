@@ -30,13 +30,10 @@ class Skyward::API::CLI::Serve::Reloader
   # @rbs return: void
   def initialize: (watch: ^() -> Hash[String, Time], load: ^() -> Skyward::API::_RackApp, generate: ^() -> String?, clock: ^() -> Float) -> void
 
-  # The app is taken under the lock but called outside it, so a request in
-  # flight finishes on the app it started with.
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response
   def call: (Hash[String, untyped] env) -> Skyward::API::rack_response
 
-  # Leaves the reload to the next request, which still sees the change.
   # @rbs return: void
   def regenerate: () -> void
 
@@ -48,8 +45,6 @@ class Skyward::API::CLI::Serve::Reloader
   # @rbs return: Skyward::API::_RackApp
   def attempt: () -> Skyward::API::_RackApp
 
-  # Runs rbs-inline once for the .rb files as they are, whether regenerate or
-  # a reload sees them first.
   # @rbs files: Hash[String, Time]
   # @rbs return: String?
   def generate: (Hash[String, Time] files) -> String?
@@ -58,8 +53,6 @@ class Skyward::API::CLI::Serve::Reloader
   # @rbs return: Skyward::API::_RackApp
   def failed: (Exception error) -> Skyward::API::_RackApp
 
-  # The development 500 that Skyward::API::Middleware::Rescue answers, without a request
-  # ID: the app that assigns them is the one that failed to load.
   # @rbs error: Exception
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response

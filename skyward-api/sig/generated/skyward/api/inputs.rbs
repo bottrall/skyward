@@ -27,7 +27,6 @@ class Skyward::API::Inputs
   # @rbs return: void
   def initialize: (Array[Skyward::API::Routing::Router::Keyword] keywords, providers: Array[Skyward::API::Routing::Router::Provider], max_body_size: Integer) -> void
 
-  # Providers run first, so a caller they turn away learns nothing from the inputs' problems.
   # @rbs env: Hash[String, untyped]
   # @rbs params: Hash[Symbol, String]
   # @rbs return: Coercer::result | refusal | Skyward::API::rack

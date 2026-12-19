@@ -7,8 +7,6 @@ module Bench::Measure
 
   ALLOCATION_ITERATIONS = 1_000 #: Integer
 
-  # Runs each scenario once, so a benchmark never times a 500 or an empty
-  # result.
   # @rbs scenarios: Array[Bench::Scenario]
   # @rbs return: Array[String]
   def failures(scenarios)
@@ -18,7 +16,6 @@ module Bench::Measure
     end
   end
 
-  # benchmark-ips prints its report as it goes, unless quiet.
   # @rbs scenarios: Array[Bench::Scenario]
   # @rbs time: Numeric
   # @rbs warmup: Numeric
@@ -46,8 +43,6 @@ module Bench::Measure
     )
   end
 
-  # Counted after benchmark-ips has warmed the scenario up, so what its first
-  # run allocates once, such as a cached statement, isn't counted.
   # @rbs run: ^() -> untyped
   # @rbs return: Float
   def allocations(run)

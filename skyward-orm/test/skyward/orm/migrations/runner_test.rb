@@ -29,7 +29,8 @@ describe Skyward::ORM::Migrations::Runner do
 
     def idle?
       pid = connection.execute('SELECT pg_backend_pid()').dig(0, 0)
-      empty.connect.execute('SELECT state FROM pg_stat_activity WHERE pid = $1', [pid]) == [['idle']]
+      another_session = empty.connect
+      another_session.execute('SELECT state FROM pg_stat_activity WHERE pid = $1', [pid]) == [['idle']]
     end
   end
 
@@ -93,7 +94,8 @@ describe Skyward::ORM::Migrations::Runner do
       assert_equal Digest::SHA256.hexdigest("CREATE TABLE a (id INTEGER);\n\n"), create_a.checksum
     end
 
-    it 'sums the same up section the same whatever the line endings, and whatever the down section' do
+    it 'sums the same up section the same whatever the line endings, which a checkout may convert, and whatever the ' \
+       'down section' do
       edited = "CREATE TABLE a (id INTEGER);\r\n\r\n-- down\r\nDROP TABLE IF EXISTS a;\r\n"
 
       assert_equal create_a.checksum, runner.parse(create_a.file, edited).checksum
@@ -101,10 +103,8 @@ describe Skyward::ORM::Migrations::Runner do
   end
 
   describe '.run' do
-    running = proc do
-      # Runs create_a for the other migrator, after this one has read
-      # schema_migrations: the first lock it takes is for making that table.
-      let(:racing) do
+    running_on_every_database = proc do
+      let(:another_migrator_runs_create_a) do
         racing_on = adapter
         locks = 0
         Module.new do
@@ -112,12 +112,18 @@ describe Skyward::ORM::Migrations::Runner do
 
           define_singleton_method(:begin_migration) do
             locks += 1
-            next super() if locks == 1
+            locking_to_make_schema_migrations = locks == 1
+            next super() if locking_to_make_schema_migrations
 
             "INSERT INTO schema_migrations (version, checksum) VALUES ('20261001000000', 'theirs') " \
               "ON CONFLICT DO NOTHING; #{super()}"
           end
         end
+      end
+
+      def meeting(migrators:, give_up_after:)
+        arrived = Queue.new
+        [arrived, Thread.new { migrators.times { arrived.pop(timeout: give_up_after) } }]
       end
 
       it 'asks its connection to keep none of the statements it runs' do
@@ -151,7 +157,7 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal ['20261002000000'], migrate(create_a, create_b)
       end
 
-      it 'runs the rest when a migration that ran has no file anymore' do
+      it 'runs the rest when a migration that ran has no file anymore, so old migrations can be squashed' do
         migrate(create_a, create_b)
 
         assert_equal ['20261003000000'], migrate(create_b, create_c)
@@ -188,7 +194,7 @@ describe Skyward::ORM::Migrations::Runner do
 
       it 'skips a migration another migrator ran after this one read what had run' do
         assert_equal [['20261002000000'], %w[b schema_migrations]],
-                     [migrate(create_a, create_b, adapter: racing), tables]
+                     [migrate(create_a, create_b, adapter: another_migrator_runs_create_a), tables]
       end
 
       it 'runs every statement in a migration' do
@@ -228,44 +234,38 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal [failed, %w[a schema_migrations], true], [migrate(dropping), tables, idle?]
       end
 
-      it 'runs each migration once when two migrators start together on one database' do
+      it 'runs each migration once when two migrators start together on one database, though two making ' \
+         "schema_migrations at once can collide in PostgreSQL's catalog, even with IF NOT EXISTS" do
         empty.connect.execute('CREATE TABLE runs (version TEXT NOT NULL)')
         counted = (10..19).map do |number|
           runner.parse("#{number}_count.sql", "INSERT INTO runs (version) VALUES ('#{number}');\n")
         end
-        # Both make schema_migrations at once, and neither takes the lock for a
-        # migration until both have read that nothing has run, so both try every
-        # migration. A round gives up waiting for a migrator that never comes, as
-        # when it failed, so the test fails rather than hangs. The one migrating
-        # sleeps where it asks for a placeholder, inside its transaction, for the
-        # other to try to take the lock then: SQLite's driver holds Ruby's lock
-        # while SQLite works.
-        rounds = Array.new(2) do
-          arrived = Queue.new
-          [arrived, Thread.new { 2.times { arrived.pop(timeout: 5) } }]
+        meetings_at_schema_migrations_and_first_migration_locks = Array.new(2) do
+          meeting(migrators: 2, give_up_after: 5)
         end
+        hand_rubys_lock_to_the_other_migrator = -> { sleep 0.002 }
         migrating_on = adapter
-        both = Module.new do
+        meeting_before_first_two_locks = Module.new do
           extend migrating_on
 
           define_singleton_method(:begin_migration) do
-            round = Thread.current[:migration_round] = Thread.current[:migration_round].to_i + 1
-            arrived, together = rounds[round - 1]
-            if together
+            locks = Thread.current[:migration_locks] = Thread.current[:migration_locks].to_i + 1
+            arrived, all_arrived = meetings_at_schema_migrations_and_first_migration_locks[locks - 1]
+            if all_arrived
               arrived << true
-              together.join
+              all_arrived.join
             end
             super()
           end
 
           define_singleton_method(:placeholder) do |position|
-            sleep 0.002
+            hand_rubys_lock_to_the_other_migrator.call
             super(position)
           end
         end
         migrators = Array.new(2) do
           migrating = empty.connect
-          Thread.new { runner.run(both, migrating, counted) }
+          Thread.new { runner.run(meeting_before_first_two_locks, migrating, counted) }
         end
         ran = migrators.flat_map(&:value).sort
         runs = empty.connect.execute('SELECT version FROM runs ORDER BY version').flatten
@@ -285,7 +285,7 @@ describe Skyward::ORM::Migrations::Runner do
         }
       end
 
-      class_exec(&running)
+      class_exec(&running_on_every_database)
 
       it "runs nothing when it can't take the migration lock to make schema_migrations" do
         holder = empty.connect
@@ -295,6 +295,17 @@ describe Skyward::ORM::Migrations::Runner do
 
         assert_equal [[], locked, true, []],
                      [runner.run(sqlite, connection, []), runner.run(sqlite, connection, [create_a]), idle?, tables]
+      end
+
+      it "makes schema_migrations only when it's missing, as SQLite can't commit even nothing under the migration " \
+         'lock while another connection reads' do
+        migrate(create_a)
+        reader = empty.connect
+        reader.execute('BEGIN')
+        reader.execute('SELECT version FROM schema_migrations')
+        connection.execute('PRAGMA busy_timeout = 10')
+
+        assert_equal [], migrate(create_a)
       end
 
       it "runs nothing when it can't take the migration lock, naming the file and the database's message" do
@@ -380,7 +391,7 @@ describe Skyward::ORM::Migrations::Runner do
         }
       end
 
-      class_exec(&running)
+      class_exec(&running_on_every_database)
 
       it "runs nothing when it can't take the migration lock to make schema_migrations" do
         holder = empty.connect
@@ -438,8 +449,8 @@ describe Skyward::ORM::Migrations::Runner do
   describe '.rollback' do
     create_d = runner.parse('20261004000000_create_d.sql', "CREATE TABLE d (id INTEGER);\n\n-- down\nDROP TABLE d;\n")
 
-    rolling_back = proc do
-      let(:racing) do
+    rolling_back_on_every_database = proc do
+      let(:another_migrator_rolls_back_create_d) do
         racing_on = adapter
         Module.new do
           extend racing_on
@@ -496,7 +507,7 @@ describe Skyward::ORM::Migrations::Runner do
         migrate(create_a, create_d)
 
         assert_equal [runner::Raced.new(file: create_d.file), %w[a d schema_migrations]],
-                     [roll_back(create_a, create_d, adapter: racing), tables]
+                     [roll_back(create_a, create_d, adapter: another_migrator_rolls_back_create_d), tables]
       end
 
       it "undoes a down section that fails, keeping its version, and returns the file and the database's message" do
@@ -517,7 +528,7 @@ describe Skyward::ORM::Migrations::Runner do
 
       let(:dropped_nowhere) { "no such table: nowhere:\nDROP TABLE nowhere;" }
 
-      class_exec(&rolling_back)
+      class_exec(&rolling_back_on_every_database)
 
       it "rolls back nothing when it can't take the migration lock, naming the file and the database's message" do
         migrate(create_d)
@@ -553,7 +564,7 @@ describe Skyward::ORM::Migrations::Runner do
 
       let(:dropped_nowhere) { "ERROR:  table \"nowhere\" does not exist\n" }
 
-      class_exec(&rolling_back)
+      class_exec(&rolling_back_on_every_database)
 
       it "rolls back nothing when it can't take the migration lock, and leaves no transaction open" do
         migrate(create_d)

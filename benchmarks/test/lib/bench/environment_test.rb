@@ -13,7 +13,7 @@ describe Bench::Environment do
                    describe_with.values_at(:skyward, :commit, :ruby)
     end
 
-    it "records YJIT as on when Ruby's description says so" do
+    it "records YJIT as on when Ruby's description says so, which it does however YJIT was turned on" do
       assert describe_with(ruby: 'ruby 3.4.7 +YJIT +PRISM [x86_64-linux]').fetch(:yjit)
     end
 

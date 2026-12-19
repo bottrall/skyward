@@ -8,7 +8,6 @@ module Skyward::ORM::Migrations::Directory
   # @rbs return: String?
   def named: (String directory, String name) -> String?
 
-  # A migration's version is the timestamp its file name starts with.
   # @rbs directory: String
   # @rbs ran: Array[String]
   # @rbs return: Array[String]
