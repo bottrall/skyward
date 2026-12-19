@@ -1,11 +1,3 @@
 # frozen_string_literal: true
 
-module Skyward
-  module ORM
-    # x-release-please-start-version
-
-    VERSION = '0.4.2' #: String
-
-    # x-release-please-end
-  end
-end
+Skyward::ORM::VERSION = '0.4.2' # x-release-please-version

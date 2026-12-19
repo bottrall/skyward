@@ -5,7 +5,9 @@ require 'date'
 require 'json'
 require 'skyward/core'
 require 'zeitwerk'
-require_relative 'orm/version'
+
+module Skyward::ORM
+end
 
 loader = Zeitwerk::Loader.for_gem_extension(Skyward)
 loader.inflector.inflect(

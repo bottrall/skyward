@@ -24,7 +24,7 @@ Don't edit AGENTS.md unless the task asks for it. Its shared sections come from 
 
 ## Layout
 
-- Zeitwerk loads every gem, so file paths match constant names, in compact style (`class Skyward::API::Routing::Router`). Each gem's `version.rb` is the exception: it nests because the gemspec loads it first.
+- Zeitwerk loads every gem, so file paths match constant names, in compact style (`class Skyward::API::Routing::Router`). Each gem's `version.rb` assigns its `VERSION` under the namespace without reopening it, `sig/manual` declares it, and the gemspec reads the version out of the file. release-please bumps `skyward`'s as the package's version file and the other three as extra files, which it finds by their `# x-release-please-version` marker. `Skyward` itself would be `lib/skyward.rb`, which the `skyward` gem owns, so skyward-core defines it in `lib/skyward/namespace.rb`, which its loader ignores.
 - Tests are Minitest spec style (`describe`/`it`) and mirror the code they test. Each gem's tests run in that gem's own bundle (its `Gemfile`), so they can't load a gem it doesn't depend on.
 - Each gem, each example and the benchmarks has its own `sig/`: `sig/generated` from `bin/generate`, `sig/manual` mirroring where its Ruby is (`lib/` in a gem and the benchmarks; an example's root, which holds its `lib/` and `modules/`), and `sig/_private` for other gems' gaps. `rbs:lint_manual`, part of `bin/typecheck`, fails on a `sig/manual` file with no Ruby counterpart.
 - Each gem ships a copy of the root `LICENSE`; `bin/build` fails when one no longer matches it.

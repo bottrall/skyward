@@ -1,10 +1,14 @@
 # frozen_string_literal: true
 
 require 'zeitwerk'
-require_relative 'core/version'
+require_relative 'namespace'
+
+module Skyward::Core
+end
 
 loader = Zeitwerk::Loader.for_gem_extension(Skyward)
 loader.inflector.inflect('cli' => 'CLI')
+loader.ignore("#{__dir__}/namespace.rb")
 loader.ignore("#{__dir__}/core/commands.rb")
 loader.setup
 

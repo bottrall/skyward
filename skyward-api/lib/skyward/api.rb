@@ -4,7 +4,6 @@ require 'bigdecimal'
 require 'securerandom'
 require 'skyward/core'
 require 'zeitwerk'
-require_relative 'api/version'
 
 loader = Zeitwerk::Loader.for_gem_extension(Skyward)
 loader.inflector.inflect('api' => 'API', 'cli' => 'CLI', 'openapi' => 'OpenAPI')

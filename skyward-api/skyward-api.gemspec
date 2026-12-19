@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-require_relative 'lib/skyward/api/version'
-
 Gem::Specification.new do |spec|
   spec.name = 'skyward-api'
-  spec.version = Skyward::API::VERSION
+  spec.version = File.read("#{__dir__}/lib/skyward/api/version.rb")[/VERSION = '(.+)'/, 1]
   spec.authors = ['Jake Bottrall']
   spec.email = ['jakebottrall@gmail.com']
 
@@ -23,6 +21,6 @@ Gem::Specification.new do |spec|
   spec.require_paths = ['lib']
 
   spec.add_dependency 'bigdecimal', '>= 3.1'
-  spec.add_dependency 'skyward-core', "= #{Skyward::API::VERSION}"
+  spec.add_dependency 'skyward-core', "= #{spec.version}"
   spec.add_dependency 'zeitwerk', '~> 2.8'
 end
