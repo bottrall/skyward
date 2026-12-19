@@ -155,7 +155,7 @@ describe Skyward::API::CLI::Serve do
           build:,
           clock: -> { @now },
           apis: -> { ObjectSpace.each_object(Skyward::API.singleton_class).to_a },
-          features: $LOADED_FEATURES,
+          drop_features: ->(&loaded) { $LOADED_FEATURES.reject!(&loaded) },
           loaders: -> { registered_loaders },
           generate:,
           every: method(:every)
@@ -370,7 +370,9 @@ describe Skyward::API::CLI::Serve do
     end
 
     def unload(directory = '/app', apis: [], features: [], loaders: [])
-      Skyward::API::CLI::Serve.unload(directory, apis:, features:, loaders:)
+      @kept = features
+      drop_features = ->(&loaded) { @kept = features.reject(&loaded) }
+      Skyward::API::CLI::Serve.unload(directory, apis:, drop_features:, loaders:)
     end
 
     def defined_in(files)
@@ -407,7 +409,7 @@ describe Skyward::API::CLI::Serve do
       loader = fake_loader.new(%w[/app/lib])
       refusal { unload(features:, loaders: [loader, fake_loader.new(%w[/app/admin], reloading: false)]) }
 
-      assert_equal [%w[/app/app.rb], []], [features, loader.calls]
+      assert_equal [%w[/app/app.rb], []], [@kept, loader.calls]
     end
 
     it 'clears the routes and description of every API class defined in the directory' do
@@ -463,15 +465,14 @@ describe Skyward::API::CLI::Serve do
       features = %w[/app/app.rb /app/lib/todo.rb /gems/rack/lib/rack.rb /application/app.rb]
       unload(features:)
 
-      assert_equal %w[/gems/rack/lib/rack.rb /application/app.rb], features
+      assert_equal %w[/gems/rack/lib/rack.rb /application/app.rb], @kept
     end
 
     it 'keeps the features under tmp/, log/, vendor/, node_modules/ and hidden directories' do
       ignored = %w[/app/tmp/a.rb /app/log/a.rb /app/vendor/bundle/a.rb /app/node_modules/a.rb /app/.bundle/a.rb]
-      features = ignored.dup
-      unload(features:)
+      unload(features: ignored)
 
-      assert_equal ignored, features
+      assert_equal ignored, @kept
     end
 
     it "unloads and unregisters a Zeitwerk loader of only the app's directories, so config.ru can set one up again" do

@@ -11,11 +11,9 @@ loader = Zeitwerk::Loader.for_gem_extension(Skyward)
 loader.inflector.inflect(
   'orm' => 'ORM', 'sql' => 'SQL', 'sqlite' => 'SQLite', 'postgresql' => 'PostgreSQL', 'cli' => 'CLI'
 )
-# The skyward executable loads it, and it defines no constant.
 loader.ignore("#{__dir__}/orm/commands.rb")
 loader.setup
 
-# An app's signatures subclass Skyward::ORM::Record, so RBS needs its declaration.
 dir = __dir__ #: String
 Skyward::Core::Signatures.register(File.expand_path('../../sig', dir))
 
@@ -31,7 +29,6 @@ module Skyward
     instrument: nil,
     prepared_statements: true
   )
-    # Steep knows instrument is one, but untyped code can pass anything.
     unless instrument.nil? || instrument.respond_to?(:call) # steep:ignore NoMethod
       raise Core::BootError,
             "Skyward.connect's instrument: takes something that responds to call, such as a lambda, " \
@@ -63,7 +60,6 @@ module Skyward
 
   # @rbs [T] (ORM::Database database) { () -> T } -> T
   def self.using(database, &)
-    # Steep knows database is one, but untyped code can pass anything.
     unless database.is_a?(ORM::Database) # steep:ignore UnreachableBranch
       raise ArgumentError, "Skyward.using takes a database Skyward.connect returned, not a #{database.class}"
     end
@@ -80,8 +76,6 @@ module Skyward
 
   # @rbs [T] (ORM::_Row[T] row, String sql, *untyped values) -> Array[T]
   #    | (String sql, *untyped values) -> Array[Hash[Symbol, untyped]]
-  # Steep checks the body against both overloads at once, as one whose second
-  # parameter is optional, which neither overload's is.
   def self.query(row, *arguments) # steep:ignore DifferentMethodParameterKind
     database = ORM::Connection::SESSION.database
     case row
@@ -107,7 +101,6 @@ module Skyward
   # @rbs expression: String
   # @rbs return: ORM::Tables::SQL
   def self.sql(expression)
-    # Steep knows expression is a String, but untyped code can pass anything.
     unless expression.is_a?(String) # steep:ignore UnreachableBranch
       raise ArgumentError, "Skyward.sql takes the SQL as a String, not #{expression.inspect}"
     end

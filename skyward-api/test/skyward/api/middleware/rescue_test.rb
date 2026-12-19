@@ -130,5 +130,27 @@ describe Skyward::API::Middleware::Rescue do
         end
       end
     end
+
+    describe 'with development: left to the environment' do
+      def backtrace(rack_env, app_env = nil)
+        saved = ENV.slice('RACK_ENV', 'APP_ENV')
+        ENV.update('RACK_ENV' => rack_env, 'APP_ENV' => app_env)
+        body(Skyward::API::Middleware::Rescue.new(failing, logger:, on_error:).call(env))[:backtrace]
+      ensure
+        ENV.update('RACK_ENV' => saved['RACK_ENV'], 'APP_ENV' => saved['APP_ENV'])
+      end
+
+      it 'adds the backtrace when RACK_ENV is development' do
+        assert_equal ['todos.rb:7'], backtrace('development')
+      end
+
+      it "adds the backtrace when APP_ENV is development and RACK_ENV isn't set" do
+        assert_equal ['todos.rb:7'], backtrace(nil, 'development')
+      end
+
+      it 'leaves out the backtrace when RACK_ENV is anything else, whatever APP_ENV says' do
+        assert_nil backtrace('production', 'development')
+      end
+    end
   end
 end

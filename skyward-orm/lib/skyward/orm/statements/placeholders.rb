@@ -3,10 +3,11 @@
 module Skyward::ORM::Statements::Placeholders
   extend self
 
-  # A ? in a string, a quoted name or a comment is the SQL's own, so those
-  # match whole and are kept. SQL escapes a quote by doubling it, which reads
-  # here as two strings side by side.
-  MARKS = %r{'[^']*'|"[^"]*"|--[^\n]*|/\*.*?\*/|\?}m #: Regexp
+  STRING = /'[^']*'/ #: Regexp
+  QUOTED_NAME = /"[^"]*"/ #: Regexp
+  LINE_COMMENT = /--[^\n]*/ #: Regexp
+  BLOCK_COMMENT = %r{/\*.*?\*/}m #: Regexp
+  SQL_OWN_OR_MARK = Regexp.union(STRING, QUOTED_NAME, LINE_COMMENT, BLOCK_COMMENT, '?') #: Regexp
 
   # @rbs sql: String
   # @rbs count: Integer
@@ -14,14 +15,12 @@ module Skyward::ORM::Statements::Placeholders
   # @rbs return: String
   def replace(sql, count)
     marks = 0
-    replaced = sql.gsub(MARKS) { |match| match == '?' ? yield(marks += 1) : match }
+    replaced = sql.gsub(SQL_OWN_OR_MARK) { |match| match == '?' ? yield(marks += 1) : match }
     return replaced if marks == count
 
     raise ArgumentError, "The SQL has #{marks} ?, each taking one value, but was given #{count}"
   end
 
-  # The driver spreads an Array or Hash across several placeholders, or none,
-  # moving every value after it to another `?`.
   # @rbs binds: Array[untyped]
   # @rbs subject: String
   # @rbs return: void

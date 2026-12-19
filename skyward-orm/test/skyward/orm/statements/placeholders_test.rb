@@ -15,7 +15,7 @@ describe Skyward::ORM::Statements::Placeholders do
       assert_equal 'SELECT 1', numbered('SELECT 1', 0)
     end
 
-    it 'keeps a ? in a string' do
+    it 'keeps a ? in a string, even one that escapes a quote by doubling it' do
       assert_equal "SELECT 'why?', 'it''s?' WHERE id = $1", numbered("SELECT 'why?', 'it''s?' WHERE id = ?", 1)
     end
 

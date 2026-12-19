@@ -360,7 +360,6 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   end
 
   describe '.decoding' do
-    # Its value is the first of a row, an expression decode never writes.
     define_method(:decoder) do |column|
       source = "->(row) { #{postgresql.decoding(column, 'row[0]')} }"
       Object.new.instance_eval(source, __FILE__, __LINE__)

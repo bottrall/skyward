@@ -3,10 +3,9 @@
 module Skyward::ORM::CLI::Scaffold
   USAGE: String
 
-  # A row compiles @name for each column, and has these methods of its own.
-  COLUMN: Regexp
+  METHOD_NAME: Regexp
 
-  TAKEN: Array[Symbol]
+  ROW_METHODS: Array[Symbol]
 
   # @rbs (Array[String] args, directory: String, out: _Writer, kernel: singleton(Kernel),
   #   session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)],

@@ -231,7 +231,7 @@ describe Skyward::Core::Types::Reader do
       assert_equal '[ Integer ]', read('::Hash[::String, [::Integer]]').type
     end
 
-    it "suggests the closest declared class for one RBS doesn't declare" do
+    it "suggests the closest declared class, not a type alias such as string, for one RBS doesn't declare" do
       expected = types::Unreadable.new(
         type: 'Strng',
         at: 'ReaderFixtures::Typo#title',

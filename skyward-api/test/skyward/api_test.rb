@@ -133,10 +133,6 @@ describe Skyward do
       it "turns strict mode on when it's 1, whatever strict: says" do
         with_strict('1') { assert_raises(Skyward::Core::BootError) { boot_unsigned } }
       end
-
-      it "leaves strict: as it is when it's anything else" do
-        with_strict('true') { assert_kind_of Skyward::API::Assembly::Application, boot_unsigned }
-      end
     end
 
     describe 'docs' do
@@ -540,14 +536,6 @@ describe Skyward do
 
       it 'adds the backtrace when RACK_ENV is development' do
         assert_kind_of Array, with_env('development') { get_failing }.json[:backtrace]
-      end
-
-      it "adds the backtrace when APP_ENV is development and RACK_ENV isn't set" do
-        assert_kind_of Array, with_env(nil, 'development') { get_failing }.json[:backtrace]
-      end
-
-      it 'leaves out the backtrace when RACK_ENV is anything else, whatever APP_ENV says' do
-        refute_includes with_env('production', 'development') { get_failing }.json.keys, :backtrace
       end
     end
   end

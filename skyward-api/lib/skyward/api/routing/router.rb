@@ -72,7 +72,7 @@ class Skyward::API::Routing::Router
   # @rbs endpoints: Array[Endpoint]
   # @rbs return: void
   def initialize(endpoints)
-    targets = endpoints.each_with_index.map do |endpoint, index|
+    targets = endpoints.map.with_index do |endpoint, index|
       Target.new(index:, endpoint:, params: params_of(endpoint.pattern).freeze)
     end
     @trees = targets.group_by { |target| target.endpoint.verb }.transform_values { |group| build(group, 0) }.freeze

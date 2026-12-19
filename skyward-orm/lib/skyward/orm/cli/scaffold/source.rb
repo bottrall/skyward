@@ -1,21 +1,15 @@
 # frozen_string_literal: true
 
-# A table class's file, written from its table as the catalog reads it. Each
-# type, default and constraint is one the class's migration would write the
-# same, so `skyward migration` changes only what a comment says it will.
 module Skyward::ORM::CLI::Scaffold::Source
   extend self
 
-  # Only a trailing s is dropped: ies becomes y, sses becomes ss, and ss stays.
   SINGULAR = /ies\z|sses\z|(?<!s)s\z/ #: Regexp
   SINGULARS = { 'ies' => 'y', 'sses' => 'ss' }.freeze #: Hash[String, String]
 
   QUOTED = /'((?:[^']|'')*)'/ #: Regexp
   LITERAL = /\A#{QUOTED}\z/ #: Regexp
   ISO_DATE = /\A(\d{4})-(\d{2})-(\d{2})\z/ #: Regexp
-  # A Time as SQLite's adapter decodes it, to the microsecond. PostgreSQL reads
-  # a default back with a cast, so no Time is written back the same there.
-  ISO_TIME = /\A(\d{4}-\d{2}-\d{2}) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?\z/ #: Regexp
+  SQLITE_TIME = /\A(\d{4}-\d{2}-\d{2}) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?\z/ #: Regexp
 
   BOOLS = { 'true' => true, 'false' => false, '1' => true, '0' => false }.freeze #: Hash[String, bool]
 
@@ -27,28 +21,29 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   CHECK = /\ACHECK\s*\((.*)\)\z/im #: Regexp
 
-  # What's left of a check that lists a column's values once its strings,
-  # casts and punctuation are gone. SQLite keeps `priority IN ('low', 'high')`,
-  # and PostgreSQL rewrites it as `priority = ANY (ARRAY['low'::text, 'high'::text])`.
   CAST = /::[a-z ]+(?:\[\])?/ #: Regexp
   PUNCTUATION = /[\s()\[\],"]/ #: Regexp
-  LISTS = %w[IN =ANYARRAY].freeze #: Array[String]
+  LIST_OPERATORS = %w[IN =ANYARRAY].freeze #: Array[String]
 
-  # A btree index on columns alone, as PostgreSQL writes one back, or as it was written on SQLite.
   PLAIN_INDEX = /\ACREATE\s+(?:UNIQUE\s+)?INDEX\s.*?\sON\s+[^\s(]+\s*(?:USING\s+btree\s+)?\(([^()]*)\)\z/im #: Regexp
 
-  # The columns a foreign key names after the table it references, if it names any.
-  REFERENCED = /\bREFERENCES\s+(?:"(?:[^"]|"")*"|[^\s(]+)\s*(?:\(([^)]*)\))?/i #: Regexp
+  REFERENCED_COLUMNS = /\bREFERENCES\s+(?:"(?:[^"]|"")*"|[^\s(]+)\s*(?:\(([^)]*)\))?/i #: Regexp
 
   DROPPED = "  # `skyward migration` will drop these, since a table class can't declare them:\n" #: String
   REWRITTEN = '`skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each ' \
               'as it was written: ' #: String
 
+  Default = Data.define(
+    :column, #: Skyward::ORM::Catalog::Column
+    :ruby, #: String?
+    :round_trips #: bool
+  )
+
   # @rbs (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables,
   #   Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes) -> String
   def text(table, tables, adapter, classes)
     checks = table.constraints.select { |constraint| constraint.kind == :check }
-    unions = table.columns.to_h { |column| [column.name, union(column, checks, adapter)] }.compact
+    unions = table.columns.to_h { |column| [column.name, symbol_union(column, checks, adapter)] }.compact
     types = table.columns.to_h do |column|
       [column.name, unions.key?(column.name) ? :enum : adapter.column_type(column.type)]
     end #: Hash[Symbol, Skyward::ORM::Tables::column_type?]
@@ -77,8 +72,6 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   private
 
-  # Each line below `table`, in the README's order, with what the class can't
-  # declare first, as a comment.
   # @rbs (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables,
   #   Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes,
   #   Array[Skyward::ORM::Catalog::Constraint] checks, Hash[Symbol, Skyward::ORM::Tables::column_type?] types)
@@ -86,14 +79,15 @@ module Skyward::ORM::CLI::Scaffold::Source
   def declarations(table, tables, adapter, classes, checks, types)
     key = primary_key(table).fetch(0)
     references, unreferenced = table.constraints.select { |constraint| constraint.kind == :foreign_key }
-                                    .partition { |constraint| reference?(constraint, tables) }
+                                    .partition { |constraint| declarable_reference?(constraint, tables) }
     column_checks, unchecked = checks.partition { |check| check.columns.one? }
     plain, unindexed = table.indexes.partition { |index| plain?(index) }
     unique_indexes, indexes = plain.partition(&:unique)
     defaults = table.columns.filter_map { |column| default(column, types[column.name], adapter) }
-    declared, unread = defaults.partition { |_, value| value }
-    rewritten = declared.reject(&:last).map { |column, _| column.name }
-    undeclared = [*unread.map(&:first), *unreferenced, *unchecked, *unindexed].map do |undeclarable|
+    declared, unread = defaults.partition(&:ruby)
+    rewritten = declared.reject(&:round_trips).map { |default| default.column.name }
+    assignments = declared.map { |default| "#{default.column.name}: #{default.ruby}" }
+    undeclared = [*unread.map(&:column), *unreferenced, *unchecked, *unindexed].map do |undeclarable|
       comment(definition(undeclarable), '  #   ')
     end
     [
@@ -102,7 +96,7 @@ module Skyward::ORM::CLI::Scaffold::Source
       ("  primary_key #{literal(key)}\n" unless key == :id),
       *references.flat_map { |reference| reference(table.name, reference, classes) },
       (comment("#{REWRITTEN}#{rewritten.join(', ')}") unless rewritten.empty?),
-      ("  default #{declared.map { |column, value| "#{column.name}: #{value}" }.join(', ')}\n" unless declared.empty?),
+      ("  default #{assignments.join(', ')}\n" unless declared.empty?),
       *table.constraints.select { |constraint| constraint.kind == :unique }.map { |unique| columns('unique', unique) },
       *unique_indexes.flat_map do |index|
         [
@@ -148,18 +142,16 @@ module Skyward::ORM::CLI::Scaffold::Source
     end
   end
 
-  # A text column whose check lists only strings is a symbol union, and its
-  # type makes that check.
   # @rbs (Skyward::ORM::Catalog::Column column, Array[Skyward::ORM::Catalog::Constraint] checks,
   #   Skyward::ORM::_Adapter adapter) -> [Skyward::ORM::Catalog::Constraint, Array[Symbol]]?
-  def union(column, checks, adapter)
+  def symbol_union(column, checks, adapter)
     return unless adapter.column_type(column.type) == :string && adapter.compatible?(ENUM, column.type)
 
     found = checks.find do |check|
       rule = rule(check)
       residue = rule.gsub(QUOTED, '').gsub(CAST, '').gsub(PUNCTUATION, '').upcase
       check.columns == [column.name] && rule.match?(QUOTED) &&
-        LISTS.any? { |list| residue == "#{column.name.upcase}#{list}" }
+        LIST_OPERATORS.any? { |operator| residue == "#{column.name.upcase}#{operator}" }
     end
     return unless found
 
@@ -167,15 +159,8 @@ module Skyward::ORM::CLI::Scaffold::Source
     [found, symbols]
   end
 
-  # A literal the column's type reads is that value, if it's written back the
-  # same. Anything else is SQL, without the parentheses SQLite's adapter puts
-  # back, since its default_expression adds them again. The bool says whether
-  # it's written back the same. SQLite keeps a literal as it was written, even
-  # in parentheses, so one no value writes back the same, such as 1.50, is the
-  # value it reads as, which a migration rewrites it as once, or nil when it
-  # reads as none.
   # @rbs (Skyward::ORM::Catalog::Column column, Skyward::ORM::Tables::column_type? type,
-  #   Skyward::ORM::_Adapter adapter) -> [Skyward::ORM::Catalog::Column, String?, bool]?
+  #   Skyward::ORM::_Adapter adapter) -> Default?
   def default(column, type, adapter)
     sql = column.default
     return if sql.nil? || sql == Skyward::ORM::Migrations::Diff::NULL
@@ -184,12 +169,12 @@ module Skyward::ORM::CLI::Scaffold::Source
     literal = read.filter_map do |value|
       ruby(value) if Skyward::ORM::Migrations::Definitions.literal(adapter.encode(value)) == sql
     end.first
-    return [column, literal, true] if literal
+    return Default.new(column:, ruby: literal, round_trips: true) if literal
 
     expression = [sql, sql[PARENTHESIZED, 1]].compact.find { |candidate| adapter.default_expression(candidate) == sql }
-    return [column, "Skyward.sql(#{literal(expression)})", true] if expression
+    return Default.new(column:, ruby: "Skyward.sql(#{literal(expression)})", round_trips: true) if expression
 
-    [column, (ruby(read.first) unless read.empty?), false]
+    Default.new(column:, ruby: (ruby(read.first) unless read.empty?), round_trips: false)
   end
 
   # @rbs sql: String
@@ -197,7 +182,6 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs return: Array[untyped]
   def values(sql, type)
     string = sql[LITERAL, 1]&.gsub("''", "'")
-    # SQLite reads 010 as 10, where Ruby's Integer would read it as octal.
     integer = Integer(sql, 10, exception: false)
     float = Float(sql, exception: false)
     case type
@@ -226,7 +210,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs string: String?
   # @rbs return: Time?
   def time(string)
-    Time.new(string, in: 'UTC') if string && date(string[ISO_TIME, 1])
+    Time.new(string, in: 'UTC') if string && date(string[SQLITE_TIME, 1])
   end
 
   # @rbs value: untyped
@@ -242,9 +226,6 @@ module Skyward::ORM::CLI::Scaffold::Source
     end
   end
 
-  # Ruby source for a value in the shared style: a String or a quoted Symbol in
-  # single quotes, unless it holds a quote, a backslash or a character only an
-  # escape can write, which double quotes are for.
   # @rbs value: untyped
   # @rbs return: String
   def literal(value)
@@ -261,14 +242,12 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs return: bool
   def single_quotable?(text) = !text.match?(/['\\]/) && text.match?(/\A[[:print:]]*\z/)
 
-  # A foreign key a class declares is on one column, and refers to the
-  # primary key of the table it references.
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs return: bool
-  def reference?(constraint, tables)
+  def declarable_reference?(constraint, tables)
     key = primary_key(tables.find { |table| table.name == constraint.references })
-    listed = constraint.definition[REFERENCED, 1]&.split(',')&.map { |column| column.strip.delete('"').to_sym }
+    listed = constraint.definition[REFERENCED_COLUMNS, 1]&.split(',')&.map { |column| column.strip.delete('"').to_sym }
     constraint.columns.one? && key.one? && (listed.nil? || listed == key)
   end
 
@@ -277,7 +256,6 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[String]
   def reference(table, constraint, classes)
-    # reference? found the table it references.
     referenced = constraint.references #: Symbol
     owner = classes.find { |klass| klass.table_name == referenced }
     action = constraint.definition[Skyward::ORM::Migrations::Diff::ON_DELETE, 1].to_s.downcase.split.join('_')
@@ -304,8 +282,6 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs return: String
   def columns(declaration, key) = "  #{declaration} #{key.columns.map { |column| literal(column) }.join(', ')}\n"
 
-  # Every line of the text is commented, since a definition or name the
-  # database keeps can hold a newline.
   # @rbs text: String
   # @rbs prefix: String
   # @rbs return: String

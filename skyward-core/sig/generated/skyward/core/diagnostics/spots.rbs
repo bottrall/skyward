@@ -93,7 +93,6 @@ module Skyward::Core::Diagnostics::Spots
   # @rbs return: bool
   def symbol?: (Prism::node node, Symbol value) -> bool
 
-  # Prism's locations count bytes, so a part is found by its byte offset.
   # @rbs location: Prism::Location
   # @rbs part: String
   # @rbs return: Prism::Location?

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Spots are found in this file's source; only its methods are looked up.
 class DiagnosticsFixtures
   attr_reader :list #: Lisst
   attr_reader :count

@@ -8,8 +8,6 @@ module Skyward::ORM::Database::SchemaCheck
 
   MIGRATE = "Run `skyward migrate`, or `skyward migration` if you haven't generated one." #: String
 
-  # Only what the class declares is compared. Extra columns, indexes and
-  # constraints are left to `skyward status`, which reports them.
   # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
   #   Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter) -> String?
   def mismatch(klass, columns, tables, adapter)
@@ -27,15 +25,12 @@ module Skyward::ORM::Database::SchemaCheck
 
   private
 
-  # A missing column is suggested only one the class doesn't declare, since
-  # one added with no migration yet would otherwise be pointed at another.
   # @rbs (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Catalog::Table table,
   #   Skyward::ORM::Tables::Column column, Array[Symbol] undeclared, Skyward::ORM::_Adapter adapter) -> Array[problem]
   def column_problems(klass, table, column, undeclared, adapter)
     name = column.name
     found = table.columns.find { |candidate| candidate.name == name }
     return [[name.to_s, "#{table.name} has no column #{name}.#{suggest(name, undeclared)}", MIGRATE]] unless found
-    # An untyped column's values pass through as the driver returns them.
     return [] if column.type == :untyped
 
     stored = "#{table.name}.#{name}"

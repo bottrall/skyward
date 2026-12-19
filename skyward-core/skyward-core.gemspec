@@ -11,7 +11,6 @@ Gem::Specification.new do |spec|
   spec.summary = 'The plumbing Skyward API and Skyward ORM share: the namespace, the skyward command and RBS loading.'
   spec.homepage = 'https://github.com/bottrall/skyward'
   spec.license = 'MIT'
-  # Every Ruby that isn't end-of-life.
   spec.required_ruby_version = '>= 3.3'
 
   spec.metadata['homepage_uri'] = spec.homepage

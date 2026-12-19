@@ -19,7 +19,6 @@ describe Skyward::Core::Signatures::Loader do
     end
 
     it "ignores a path it already has, however it's spelled" do
-      # Loading the gem's sig/ twice would declare gem_id twice, which raises.
       loader.register(gem_sig)
       loader.register(File.join(gem_sig, '..', 'gem'))
 
@@ -47,7 +46,7 @@ describe Skyward::Core::Signatures::Loader do
       refute_same first, loader.load(app)
     end
 
-    it "loads again when a file's contents change" do
+    it "loads again when a file's contents change, though a rewrite within the same tick keeps its modification time" do
       Dir.mktmpdir do |directory|
         path = File.join(directory, 'todo.rbs')
         File.write(path, 'class Todo end')
@@ -69,12 +68,10 @@ describe Skyward::Core::Signatures::Loader do
     end
 
     it 'loads again once nothing holds the builder it returned' do
-      # Nothing holds what a thread's stack held once the thread ends, and an
-      # object_id is never reused.
-      first = Thread.new { loader.load(app).object_id }.value
+      id_from_an_ended_thread = Thread.new { loader.load(app).object_id }.value
       GC.start
 
-      refute_equal first, loader.load(app).object_id
+      refute_equal id_from_an_ended_thread, loader.load(app).object_id
     end
 
     it 'loads every .rbs file under the directory, however deep' do
@@ -155,7 +152,7 @@ describe Skyward::Core::Signatures::Loader do
       end
     end
 
-    it 'raises BootError with an excerpt under the declaration whose generic parameters mismatch' do
+    it 'raises BootError at load, before any definition is built, under the declaration whose generics mismatch' do
       expected = <<~MESSAGE.chomp
         Can't load the RBS signatures: Generic parameters mismatch: ::Box
 

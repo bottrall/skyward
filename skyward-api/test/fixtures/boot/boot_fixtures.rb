@@ -498,7 +498,7 @@ module BootFixtures
   Visiting = Class.new(Skyward::API) do
     get '/', to: :index
 
-    def index(visitor:) = [visitor].compact
+    def index(visitor:) = visitor ? [visitor] : []
   end
 
   MistypedUser = Class.new(Skyward::API) do

@@ -20,8 +20,7 @@ describe Skyward::Core::Signatures::Inline do
     end
   end
 
-  # Writes what rbs-inline would into the --output directory, and answers as it would.
-  def capture(generates: {}, answer: ['', true])
+  def fake_rbs_inline(generates: {}, answer: ['', true])
     lambda do |env, command, chdir|
       calls << [env, command, chdir]
       output = command.find { |arg| arg.start_with?('--output=') }.to_s.delete_prefix('--output=')
@@ -34,7 +33,7 @@ describe Skyward::Core::Signatures::Inline do
 
   describe '.generate' do
     def generate(directory, rbs_inline: '/gems/rbs-inline', **answers)
-      Skyward::Core::Signatures::Inline.generate(directory, rbs_inline:, capture: capture(**answers))
+      Skyward::Core::Signatures::Inline.generate(directory, rbs_inline:, capture: fake_rbs_inline(**answers))
     end
 
     it "does nothing, and says nothing, when the bundle doesn't have rbs-inline" do
@@ -72,7 +71,7 @@ describe Skyward::Core::Signatures::Inline do
       end
     end
 
-    it 'writes only the files whose content changed' do
+    it 'writes only the files whose content changed, since skyward serve reloads on every .rbs file written' do
       app('app.rb' => '', 'sig/generated/app.rbs' => 'app', 'sig/generated/todo.rbs' => 'old') do |directory|
         path = File.join(directory, 'sig/generated/app.rbs')
         File.utime(Time.at(0), Time.at(0), path)

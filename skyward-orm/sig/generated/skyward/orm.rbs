@@ -16,8 +16,6 @@ module Skyward
 
   # @rbs [T] (ORM::_Row[T] row, String sql, *untyped values) -> Array[T]
   #    | (String sql, *untyped values) -> Array[Hash[Symbol, untyped]]
-  # Steep checks the body against both overloads at once, as one whose second
-  # parameter is optional, which neither overload's is.
   def self.query: [T] (ORM::_Row[T] row, String sql, *untyped values) -> Array[T]
                 | (String sql, *untyped values) -> Array[Hash[Symbol, untyped]]
 

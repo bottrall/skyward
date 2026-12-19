@@ -36,7 +36,7 @@ describe Skyward::API::CLI::Check do
     let(:out) { StringIO.new }
 
     def run_check(directory, rbs_inline: '/gems/rbs-inline', steep: '/gems/steep', answers: {})
-      Skyward::API::CLI::Check.run(directory, out:, capture: capture(answers), rbs_inline:, steep:)
+      Skyward::API::CLI::Check.run(directory, output: out, capture: capture(answers), rbs_inline:, steep:)
     end
 
     it 'reports each check in turn, and returns 0 when every one passes' do

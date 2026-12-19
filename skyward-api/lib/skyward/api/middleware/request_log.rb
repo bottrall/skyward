@@ -9,8 +9,17 @@ class Skyward::API::Middleware::RequestLog
   # @rbs @now: ^() -> Time
   # @rbs @clock_ms: ^() -> Float
 
-  # @rbs (Skyward::API::_RackApp app, logger: Skyward::API::_Logger, now: ^() -> Time, clock_ms: ^() -> Float) -> void
-  def initialize(app, logger:, now:, clock_ms:)
+  # @rbs app: Skyward::API::_RackApp
+  # @rbs logger: Skyward::API::_Logger
+  # @rbs now: ^() -> Time
+  # @rbs clock_ms: ^() -> Float
+  # @rbs return: void
+  def initialize(
+    app,
+    logger:,
+    now: -> { Time.now },
+    clock_ms: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :float_millisecond) }
+  )
     @app = app
     @logger = logger
     @now = now

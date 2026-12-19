@@ -20,7 +20,6 @@ describe Skyward::ORM::Queries::Clauses do
   let(:empty) { TestDatabase.empty }
   let(:adapter) { empty.adapter }
   let(:numbered) { empty.numbered }
-  # Taking an OFFSET with no LIMIT before it, as PostgreSQL does, on every database.
   let(:offset_alone) do
     offsetting = empty.adapter
     Module.new do
@@ -75,7 +74,6 @@ describe Skyward::ORM::Queries::Clauses do
   end
   let(:eggs) { milk.with(id: 2, title: 'Buy eggs', priority: :normal, due_on: Date.new(2026, 10, 20), done: true) }
   let(:home) { list.new(id: 1, name: 'Home') }
-  # Prices whose text sorts 10.5 and 100 before 9.
   let(:products) do
     decimal = adapter.sql_type(TestDatabase.column(:decimal))
     connection.execute(
@@ -317,7 +315,7 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'matches nothing with an empty array, without IN ()' do
+    it 'matches nothing with an empty array, without the IN () PostgreSQL refuses' do
       assert_equal [%(#{select} WHERE 1 = 0), []], query.where(id: []).to_sql
     end
 
@@ -664,7 +662,7 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'refuses a direction other than :asc or :desc' do
+    it 'refuses a direction other than :asc or :desc, since the direction is written into the SQL' do
       assert_raises_with_message(ArgumentError, "TablesFixtures::Todo can't order title by :up, only :asc or :desc") do
         query.order(title: :up)
       end
@@ -935,11 +933,10 @@ describe Skyward::ORM::Queries::Clauses do
     it "selects the README's OpenCount, with an expression AS its member" do
       insert(milk.with(list_id: 1), eggs.with(list_id: 1), milk.with(id: 3, list_id: 2), milk.with(id: 4, list_id: 2))
       counts = query.where(done: false).group(:list_id).into(open_count, open: 'count(*)')
-      # OpenCount is untyped, so each count is as the driver returns it.
-      one, two = connection.execute('SELECT 1, 2').fetch(0)
+      driver_one, driver_two = connection.execute('SELECT 1, 2').fetch(0)
       expected = [
         empty.shown(%(SELECT "list_id", count(*) AS "open" FROM "todos" WHERE "done" = ? GROUP BY "list_id"), [false]),
-        [open_count.new(list_id: 1, open: one), open_count.new(list_id: 2, open: two)]
+        [open_count.new(list_id: 1, open: driver_one), open_count.new(list_id: 2, open: driver_two)]
       ]
 
       assert_equal expected, [counts.to_sql, counts.sort_by(&:list_id)]
@@ -1032,7 +1029,7 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal empty.shown(%(#{select} WHERE "done" = ? ORDER BY "id" ASC LIMIT ?), [false, 1]), sent.last
     end
 
-    it 'orders by the primary key when nothing orders it' do
+    it 'orders by the primary key when nothing orders it, so both databases return the same row' do
       tag = Class.new(Skyward::ORM::Record) do
         table :tags
         primary_key :name
@@ -1368,7 +1365,7 @@ describe Skyward::ORM::Queries::Clauses do
                      )
       end
 
-      it "renders a join's columns apart from the same ones in another order" do
+      it "renders a join's columns apart from the same ones in another order, which a Hash's == ignores" do
         on = %("todos"."title" = "lists"."name" AND "todos"."list_id" = "lists"."id")
 
         assert_equal empty.shown(joined.sub(/ON .*/, "ON #{on}"), []),

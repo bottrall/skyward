@@ -59,8 +59,6 @@ class Skyward::ORM::Projection
 
   private
 
-  # An INSERT takes none of a query's clauses, so the query can only say what
-  # comes back.
   # @rbs return: void
   def require_insertable
     refused = [('conditions' if @scope == :narrowed), *clauses].compact
@@ -71,8 +69,6 @@ class Skyward::ORM::Projection
           "Start from #{@table}.into, with nothing else on it."
   end
 
-  # Steep can't tie the row class to R, so the rows are untyped here and each
-  # public method types them.
   # @rbs sql: String
   # @rbs binds: Array[untyped]
   # @rbs return: Array[untyped] | Skyward::ORM::Violation
