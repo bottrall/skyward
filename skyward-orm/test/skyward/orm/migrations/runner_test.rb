@@ -192,11 +192,6 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal %w[20261001000000 20261002000000], migrate(create_a, create_b)
       end
 
-      it 'skips a migration another migrator ran after this one read what had run' do
-        assert_equal [['20261002000000'], %w[b schema_migrations]],
-                     [migrate(create_a, create_b, adapter: another_migrator_runs_create_a), tables]
-      end
-
       it 'runs every statement in a migration' do
         migrate(create_b)
 
@@ -232,6 +227,11 @@ describe Skyward::ORM::Migrations::Runner do
         failed = runner::Failed.new(file: dropping.file, message: messages.fetch(:recording))
 
         assert_equal [failed, %w[a schema_migrations], true], [migrate(dropping), tables, idle?]
+      end
+
+      it 'skips a migration another migrator ran after this one read what had run' do
+        assert_equal [['20261002000000'], %w[b schema_migrations]],
+                     [migrate(create_a, create_b, adapter: another_migrator_runs_create_a), tables]
       end
 
       it 'runs each migration once when two migrators start together on one database, though two making ' \
@@ -285,8 +285,6 @@ describe Skyward::ORM::Migrations::Runner do
         }
       end
 
-      class_exec(&running_on_every_database)
-
       it "runs nothing when it can't take the migration lock to make schema_migrations" do
         holder = empty.connect
         holder.execute('BEGIN IMMEDIATE')
@@ -297,15 +295,15 @@ describe Skyward::ORM::Migrations::Runner do
                      [runner.run(sqlite, connection, []), runner.run(sqlite, connection, [create_a]), idle?, tables]
       end
 
-      it "makes schema_migrations only when it's missing, as SQLite can't commit even nothing under the migration " \
-         'lock while another connection reads' do
-        migrate(create_a)
-        reader = empty.connect
-        reader.execute('BEGIN')
-        reader.execute('SELECT version FROM schema_migrations')
-        connection.execute('PRAGMA busy_timeout = 10')
+      it 'rolls back, then turns foreign keys back on, when a migration is left by throw or a killed thread' do
+        leaving = Module.new do
+          extend Skyward::ORM::Adapters::SQLite
 
-        assert_equal [], migrate(create_a)
+          define_singleton_method(:foreign_key_violations) { |_connection| throw :left }
+        end
+        catch(:left) { migrate(create_a, adapter: leaving) }
+
+        assert_equal [true, [[1]], %w[schema_migrations]], [idle?, connection.execute('PRAGMA foreign_keys'), tables]
       end
 
       it "runs nothing when it can't take the migration lock, naming the file and the database's message" do
@@ -317,16 +315,6 @@ describe Skyward::ORM::Migrations::Runner do
 
         assert_equal [runner::Locked.new(file: create_a.file, message: 'database is locked'), true, [[1]]],
                      [locked, idle?, connection.execute('PRAGMA foreign_keys')]
-      end
-
-      it 'turns foreign keys back on after a migration, and after one that fails' do
-        broken = runner.parse('20261002000000_broken.sql', "INSERT INTO nowhere VALUES (1);\n")
-        after = [create_a, broken].map do |migration|
-          migrate(migration)
-          connection.execute('PRAGMA foreign_keys')
-        end
-
-        assert_equal [[[1]], [[1]]], after
       end
 
       it 'rolls back a migration that leaves a row referring to a missing one, naming each such row' do
@@ -359,23 +347,37 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal [failed, true, %w[schema_migrations]], [runner.run(sqlite, connection, [create_a]), idle?, tables]
       end
 
-      it 'rolls back, then turns foreign keys back on, when a migration is left by throw or a killed thread' do
-        leaving = Module.new do
-          extend Skyward::ORM::Adapters::SQLite
-
-          define_singleton_method(:foreign_key_violations) { |_connection| throw :left }
-        end
-        catch(:left) { migrate(create_a, adapter: leaving) }
-
-        assert_equal [true, [[1]], %w[schema_migrations]], [idle?, connection.execute('PRAGMA foreign_keys'), tables]
-      end
-
       it 'returns the failure of a migration SQLite rolled back itself, as ON CONFLICT ROLLBACK does' do
         connection.execute('CREATE TABLE d (id INTEGER PRIMARY KEY ON CONFLICT ROLLBACK)')
         conflicting = runner.parse('20261001000000_conflict.sql', "INSERT INTO d VALUES (1);\n" * 2)
         failed = runner::Failed.new(file: conflicting.file, message: 'UNIQUE constraint failed: d.id')
 
         assert_equal [failed, true, []], [migrate(conflicting), idle?, connection.execute('SELECT id FROM d')]
+      end
+
+      it "makes schema_migrations only when it's missing, as SQLite can't commit even nothing under the migration " \
+         'lock while another connection reads' do
+        migrate(create_a)
+        reader = empty.connect
+        reader.execute('BEGIN')
+        reader.execute('SELECT version FROM schema_migrations')
+        connection.execute('PRAGMA busy_timeout = 10')
+
+        assert_equal [], migrate(create_a)
+      end
+
+      it 'turns foreign keys back on after a migration, and after one that fails' do
+        broken = runner.parse('20261002000000_broken.sql', "INSERT INTO nowhere VALUES (1);\n")
+        after = [create_a, broken].map do |migration|
+          migrate(migration)
+          connection.execute('PRAGMA foreign_keys')
+        end
+
+        assert_equal [[[1]], [[1]]], after
+      end
+
+      describe 'as on every database' do
+        class_exec(&running_on_every_database)
       end
     end
 
@@ -390,8 +392,6 @@ describe Skyward::ORM::Migrations::Runner do
                      "LINE 1: INSERT INTO schema_migrations (version, checksum) VALUES ($1...\n#{' ' * 20}^\n"
         }
       end
-
-      class_exec(&running_on_every_database)
 
       it "runs nothing when it can't take the migration lock to make schema_migrations" do
         holder = empty.connect
@@ -417,18 +417,6 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal [timed_out, true, %w[schema_migrations]], [locked, idle?, tables]
       end
 
-      it 'sends nothing to end a migration, since its lock ends with its transaction' do
-        batches = []
-        recording = SimpleDelegator.new(connection)
-        recording.define_singleton_method(:execute_batch) do |sql|
-          batches << sql
-          __getobj__.execute_batch(sql)
-        end
-        runner.run(adapter, recording, [create_a])
-
-        assert_equal [adapter.begin_migration, adapter.begin_migration, create_a.up], batches
-      end
-
       it 'fails a migration that leaves a row referring to a missing one, as PostgreSQL checks it as it writes' do
         connection.execute('CREATE TABLE lists (id bigint PRIMARY KEY)')
         connection.execute('CREATE TABLE todos (id bigint PRIMARY KEY, list_id bigint NOT NULL REFERENCES lists)')
@@ -442,6 +430,22 @@ describe Skyward::ORM::Migrations::Runner do
                        connection.execute('SELECT id FROM todos'),
                        connection.execute('SELECT version FROM schema_migrations')
                      ]
+      end
+
+      it 'sends nothing to end a migration, since its lock ends with its transaction' do
+        batches = []
+        recording = SimpleDelegator.new(connection)
+        recording.define_singleton_method(:execute_batch) do |sql|
+          batches << sql
+          __getobj__.execute_batch(sql)
+        end
+        runner.run(adapter, recording, [create_a])
+
+        assert_equal [adapter.begin_migration, adapter.begin_migration, create_a.up], batches
+      end
+
+      describe 'as on every database' do
+        class_exec(&running_on_every_database)
       end
     end
   end

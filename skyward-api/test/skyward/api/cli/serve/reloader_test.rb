@@ -250,6 +250,22 @@ describe Skyward::API::CLI::Serve::Reloader do
                    detail(served)
     end
 
+    it "waits for a reload in progress, then doesn't regenerate what it regenerated" do
+      gate = Thread::Queue.new
+      world = world_with(app('first'), gate)
+      served = reloader(world)
+      world.change
+      reloading = Thread.new { body(served) }
+      Thread.pass while reloading.status == 'run'
+      regenerating = Thread.new { served.regenerate }
+      Thread.pass while regenerating.status == 'run'
+      waited = regenerating.status
+      gate << app('second')
+      [reloading, regenerating].each(&:join)
+
+      assert_equal ['sleep', %i[generate load generate load]], [waited, world.log]
+    end
+
     it 'has the next reload regenerate again when regenerating raised, and answer with its error' do
       world = world_with(app('first'), app('second'))
       world.failures = [nil, Errno::EACCES.new('sig/generated'), Errno::EACCES.new('sig/generated')]
@@ -270,22 +286,6 @@ describe Skyward::API::CLI::Serve::Reloader do
       served.regenerate
 
       assert_equal %i[generate load generate], world.log
-    end
-
-    it "waits for a reload in progress, then doesn't regenerate what it regenerated" do
-      gate = Thread::Queue.new
-      world = world_with(app('first'), gate)
-      served = reloader(world)
-      world.change
-      reloading = Thread.new { body(served) }
-      Thread.pass while reloading.status == 'run'
-      regenerating = Thread.new { served.regenerate }
-      Thread.pass while regenerating.status == 'run'
-      waited = regenerating.status
-      gate << app('second')
-      [reloading, regenerating].each(&:join)
-
-      assert_equal ['sleep', %i[generate load generate load]], [waited, world.log]
     end
   end
 end

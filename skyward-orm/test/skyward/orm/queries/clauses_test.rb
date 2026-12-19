@@ -477,24 +477,36 @@ describe Skyward::ORM::Queries::Clauses do
   end
 
   describe '#exclude' do
+    it "refuses a column the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
+        query.exclude(dnoe: true)
+      end
+    end
+
+    it "refuses a value its column's type doesn't take" do
+      assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
+        query.exclude(done: 'yes')
+      end
+    end
+
+    describe 'on an Array column, as where does' do
+      let(:arrays) { Skyward::ORM::Query.new(TablesFixtures::Arrayed, session) }
+
+      it 'refuses anything else' do
+        assert_raises(ArgumentError) { arrays.exclude(tags: []) }
+      end
+
+      it 'takes nil' do
+        assert_equal %(WHERE NOT ("tags" IS NULL)), arrays.exclude(tags: nil).to_sql.first[/WHERE.*/]
+      end
+    end
+
     it 'negates the conditions with NOT' do
       assert_equal empty.shown(%(#{select} WHERE NOT ("done" = ?)), [true]), query.exclude(done: true).to_sql
     end
 
     it 'negates IS NULL, leaving out only the NULL rows' do
       assert_equal [%(#{select} WHERE NOT ("due_on" IS NULL)), []], query.exclude(due_on: nil).to_sql
-    end
-
-    describe 'on an Array column, as where does' do
-      let(:arrays) { Skyward::ORM::Query.new(TablesFixtures::Arrayed, session) }
-
-      it 'takes nil' do
-        assert_equal %(WHERE NOT ("tags" IS NULL)), arrays.exclude(tags: nil).to_sql.first[/WHERE.*/]
-      end
-
-      it 'refuses anything else' do
-        assert_raises(ArgumentError) { arrays.exclude(tags: []) }
-      end
     end
 
     it 'negates several conditions together, joined with AND to the conditions before it' do
@@ -554,70 +566,9 @@ describe Skyward::ORM::Queries::Clauses do
     it 'returns the query as it is when there is nothing to exclude' do
       assert_equal empty.shown(%(#{select} WHERE "done" = ?), [true]), query.where(done: true).exclude.to_sql
     end
-
-    it "refuses a column the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
-        query.exclude(dnoe: true)
-      end
-    end
-
-    it "refuses a value its column's type doesn't take" do
-      assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
-        query.exclude(done: 'yes')
-      end
-    end
   end
 
   describe '#or' do
-    it "matches the conditions before it, or the ones it's given" do
-      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR "priority" = ?), [false, 'high']),
-                   query.where(done: false).or(priority: :high).to_sql
-    end
-
-    it 'groups several conditions on either side in parentheses' do
-      due = Date.new(2026, 10, 18)..Date.new(2026, 10, 25)
-
-      assert_equal empty.shown(
-        %(#{select} WHERE ("done" = ? AND "list_id" = ?) OR ("due_on" >= ? AND "due_on" <= ?)),
-        [false, 3, Date.new(2026, 10, 18), Date.new(2026, 10, 25)]
-      ),
-                   query.where(done: false, list_id: 3).or(due_on: due).to_sql
-    end
-
-    it 'is grouped in parentheses by a later where' do
-      assert_equal empty.shown(
-        %(#{select} WHERE (("done" = ? AND "list_id" = ?) OR "priority" = ?) AND "title" = ?),
-        [false, 3, 'high', 'Buy milk']
-      ),
-                   query.where(done: false).where(list_id: 3).or(priority: :high).where(title: 'Buy milk').to_sql
-    end
-
-    it 'chains without parentheses' do
-      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR "priority" = ? OR "list_id" = ?), [false, 'high', 3]),
-                   query.where(done: false).or(priority: :high).or(list_id: 3).to_sql
-    end
-
-    it 'takes SQL' do
-      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR (title LIKE ?)), [false, '%milk%']),
-                   query.where(done: false).or('title LIKE ?', '%milk%').to_sql
-    end
-
-    it 'returns the rows that match either' do
-      insert(milk, eggs, eggs.with(id: 3, title: 'Buy bread', priority: :low))
-
-      assert_equal [milk, eggs], query.where(done: false).or(priority: :normal).to_a
-    end
-
-    describe 'with numbered placeholders' do
-      let(:adapter) { numbered }
-
-      it 'numbers placeholders across both sides' do
-        assert_equal [%(#{select} WHERE ("done" = $1 OR (title = $2)) AND "list_id" = $3),
-                      [adapter.encode(false), 'Buy milk', 3]],
-                     query.where(done: false).or('title = ?', 'Buy milk').where(list_id: 3).to_sql
-      end
-    end
-
     it 'refuses a query with no conditions to or with' do
       assert_raises_with_message(
         ArgumentError,
@@ -641,9 +592,70 @@ describe Skyward::ORM::Queries::Clauses do
         query.where(done: true).or
       end
     end
+
+    it "matches the conditions before it, or the ones it's given" do
+      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR "priority" = ?), [false, 'high']),
+                   query.where(done: false).or(priority: :high).to_sql
+    end
+
+    it 'groups several conditions on either side in parentheses' do
+      due = Date.new(2026, 10, 18)..Date.new(2026, 10, 25)
+
+      assert_equal empty.shown(
+        %(#{select} WHERE ("done" = ? AND "list_id" = ?) OR ("due_on" >= ? AND "due_on" <= ?)),
+        [false, 3, Date.new(2026, 10, 18), Date.new(2026, 10, 25)]
+      ),
+                   query.where(done: false, list_id: 3).or(due_on: due).to_sql
+    end
+
+    it 'is grouped in parentheses by a later where' do
+      assert_equal empty.shown(
+        %(#{select} WHERE (("done" = ? AND "list_id" = ?) OR "priority" = ?) AND "title" = ?),
+        [false, 3, 'high', 'Buy milk']
+      ),
+                   query.where(done: false).where(list_id: 3).or(priority: :high).where(title: 'Buy milk').to_sql
+    end
+
+    describe 'with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it 'numbers placeholders across both sides' do
+        assert_equal [%(#{select} WHERE ("done" = $1 OR (title = $2)) AND "list_id" = $3),
+                      [adapter.encode(false), 'Buy milk', 3]],
+                     query.where(done: false).or('title = ?', 'Buy milk').where(list_id: 3).to_sql
+      end
+    end
+
+    it 'chains without parentheses' do
+      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR "priority" = ? OR "list_id" = ?), [false, 'high', 3]),
+                   query.where(done: false).or(priority: :high).or(list_id: 3).to_sql
+    end
+
+    it 'takes SQL' do
+      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR (title LIKE ?)), [false, '%milk%']),
+                   query.where(done: false).or('title LIKE ?', '%milk%').to_sql
+    end
+
+    it 'returns the rows that match either' do
+      insert(milk, eggs, eggs.with(id: 3, title: 'Buy bread', priority: :low))
+
+      assert_equal [milk, eggs], query.where(done: false).or(priority: :normal).to_a
+    end
   end
 
   describe '#order' do
+    it "refuses a column the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column titel. Did you mean title?') do
+        query.order(titel: :desc)
+      end
+    end
+
+    it 'refuses a direction other than :asc or :desc, since the direction is written into the SQL' do
+      assert_raises_with_message(ArgumentError, "TablesFixtures::Todo can't order title by :up, only :asc or :desc") do
+        query.order(title: :up)
+      end
+    end
+
     it 'orders by a column ascending, or in the direction given' do
       assert_equal [%(#{select} ORDER BY "title" ASC, "created_at" DESC), []],
                    query.order(:title, created_at: :desc).to_sql
@@ -659,29 +671,17 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal [[%(#{select_products} ORDER BY #{price} DESC), []], [100, 10.5, 9, 2]],
                    [products.order(price: :desc).to_sql, products.order(price: :desc).map(&:price)]
     end
-
-    it "refuses a column the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column titel. Did you mean title?') do
-        query.order(titel: :desc)
-      end
-    end
-
-    it 'refuses a direction other than :asc or :desc, since the direction is written into the SQL' do
-      assert_raises_with_message(ArgumentError, "TablesFixtures::Todo can't order title by :up, only :asc or :desc") do
-        query.order(title: :up)
-      end
-    end
   end
 
   describe '#group' do
-    it 'groups by the columns, appending to the groups so far' do
-      assert_equal [%(#{select} GROUP BY "list_id", "done"), []], query.group(:list_id).group(:done).to_sql
-    end
-
     it "refuses a column the table doesn't have" do
       assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column lsit_id. Did you mean list_id?') do
         query.group(:lsit_id)
       end
+    end
+
+    it 'groups by the columns, appending to the groups so far' do
+      assert_equal [%(#{select} GROUP BY "list_id", "done"), []], query.group(:list_id).group(:done).to_sql
     end
   end
 
@@ -781,6 +781,28 @@ describe Skyward::ORM::Queries::Clauses do
 
     let(:all) { Skyward::ORM::Query.new(todo, session, scope: :all) }
 
+    it 'refuses a projection, whose row class would have nowhere to go' do
+      expected = "TablesFixtures::Todo can't merge a projection, whose row class and expressions would have " \
+                 'nowhere to go. Merge the query before its into.'
+
+      assert_raises_with_message(ArgumentError, expected) { query.merge(query.into(title)) }
+    end
+
+    it "refuses anything that isn't a query" do
+      assert_raises_with_message(ArgumentError, "TablesFixtures::Todo can't merge :open, which isn't a query") do
+        query.merge(:open)
+      end
+    end
+
+    it 'refuses a query of a different table class, naming both' do
+      assert_raises_with_message(
+        ArgumentError,
+        "TablesFixtures::Todo can't merge a query of TablesFixtures::List, a different table class"
+      ) do
+        query.merge(Skyward::ORM::Query.new(list, session))
+      end
+    end
+
     it 'returns a new frozen query, leaving both it was made from as they were' do
       other = query.where(done: false)
       merged = query.merge(other)
@@ -803,28 +825,6 @@ describe Skyward::ORM::Queries::Clauses do
       sql = %(SELECT "list_id", count(*) AS "open" FROM "todos" WHERE "done" = ? GROUP BY "list_id")
 
       assert_equal [Skyward::ORM::Projection, empty.shown(sql, [false])], [merged.class, merged.to_sql]
-    end
-
-    it 'refuses a projection, whose row class would have nowhere to go' do
-      expected = "TablesFixtures::Todo can't merge a projection, whose row class and expressions would have " \
-                 'nowhere to go. Merge the query before its into.'
-
-      assert_raises_with_message(ArgumentError, expected) { query.merge(query.into(title)) }
-    end
-
-    it "refuses anything that isn't a query" do
-      assert_raises_with_message(ArgumentError, "TablesFixtures::Todo can't merge :open, which isn't a query") do
-        query.merge(:open)
-      end
-    end
-
-    it 'refuses a query of a different table class, naming both' do
-      assert_raises_with_message(
-        ArgumentError,
-        "TablesFixtures::Todo can't merge a query of TablesFixtures::List, a different table class"
-      ) do
-        query.merge(Skyward::ORM::Query.new(list, session))
-      end
     end
 
     it "adds the other's joins after its own, qualifying the other's columns" do
@@ -910,6 +910,24 @@ describe Skyward::ORM::Queries::Clauses do
     title = TablesFixtures::TodoTitle
     open_count = TablesFixtures::OpenCount
 
+    it "refuses an expression for a name that isn't a member" do
+      assert_raises_with_message(
+        ArgumentError,
+        'TablesFixtures::TodoTitle has no member total to take an expression'
+      ) do
+        query.into(title, total: 'count(*)')
+      end
+    end
+
+    it "refuses a member that's neither a column nor given an expression" do
+      assert_raises_with_message(
+        ArgumentError,
+        'TablesFixtures::Todo has no column open, so TablesFixtures::OpenCount needs an expression for it'
+      ) do
+        query.into(open_count)
+      end
+    end
+
     it 'returns a new frozen query, leaving the one it started from as it was' do
       assert_equal [true, [select, []]], [query.into(title).frozen?, query.to_sql]
     end
@@ -946,6 +964,22 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal expected, [counts.to_sql, counts.sort_by(&:list_id)]
     end
 
+    describe "leaves naming the table's columns, not the row class's members" do
+      let(:counts) { query.into(open_count, open: 'count(*)') }
+
+      it 'to where' do
+        assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.where(open: 1) }
+      end
+
+      it 'to order' do
+        assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.order(:open) }
+      end
+
+      it 'to group' do
+        assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.group(:open) }
+      end
+    end
+
     it 'keeps the clauses before it, and takes more after it' do
       projected = query.where(done: false).order(:id).limit(20).offset(40).into(title)
                        .where(title: 'Buy milk').order(created_at: :desc)
@@ -963,22 +997,6 @@ describe Skyward::ORM::Queries::Clauses do
                    query.into(open_count, open: 'count(*)').into(title).to_sql
     end
 
-    describe "leaves naming the table's columns, not the row class's members" do
-      let(:counts) { query.into(open_count, open: 'count(*)') }
-
-      it 'to where' do
-        assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.where(open: 1) }
-      end
-
-      it 'to order' do
-        assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.order(:open) }
-      end
-
-      it 'to group' do
-        assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.group(:open) }
-      end
-    end
-
     it "leaves where checking its values against the table's column types" do
       assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
         query.into(title).where(done: 'yes')
@@ -993,27 +1011,15 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal [summary.new(done: count)],
                    query.where(done: false).group(:list_id).into(summary, done: 'count(*)').to_a
     end
-
-    it "refuses an expression for a name that isn't a member" do
-      assert_raises_with_message(
-        ArgumentError,
-        'TablesFixtures::TodoTitle has no member total to take an expression'
-      ) do
-        query.into(title, total: 'count(*)')
-      end
-    end
-
-    it "refuses a member that's neither a column nor given an expression" do
-      assert_raises_with_message(
-        ArgumentError,
-        'TablesFixtures::Todo has no column open, so TablesFixtures::OpenCount needs an expression for it'
-      ) do
-        query.into(open_count)
-      end
-    end
   end
 
   describe '#first' do
+    it 'is the first n rows when given n' do
+      insert(milk, eggs)
+
+      assert_equal [eggs], query.order(:title).first(1)
+    end
+
     it "returns the first row in the query's order" do
       insert(milk, eggs)
 
@@ -1055,12 +1061,6 @@ describe Skyward::ORM::Queries::Clauses do
     it 'is nil when no row matches' do
       assert_nil query.first
     end
-
-    it 'is the first n rows when given n' do
-      insert(milk, eggs)
-
-      assert_equal [eggs], query.order(:title).first(1)
-    end
   end
 
   describe '#find_by' do
@@ -1081,6 +1081,18 @@ describe Skyward::ORM::Queries::Clauses do
   end
 
   describe '#count' do
+    it 'counts the rows the block accepts, in Ruby' do
+      insert(milk, eggs)
+
+      assert_equal 1, query.count(&:done)
+    end
+
+    it 'counts the rows equal to an argument, in Ruby' do
+      insert(milk, eggs)
+
+      assert_equal 1, query.count(milk)
+    end
+
     it 'counts the rows that match, with COUNT(*)' do
       insert(milk, eggs)
 
@@ -1131,18 +1143,6 @@ describe Skyward::ORM::Queries::Clauses do
       insert(milk, eggs, eggs.with(id: 3, title: 'Buy bread'))
 
       assert_equal 1, query.offset(2).count
-    end
-
-    it 'counts the rows the block accepts, in Ruby' do
-      insert(milk, eggs)
-
-      assert_equal 1, query.count(&:done)
-    end
-
-    it 'counts the rows equal to an argument, in Ruby' do
-      insert(milk, eggs)
-
-      assert_equal 1, query.count(milk)
     end
 
     describe 'with the check on' do

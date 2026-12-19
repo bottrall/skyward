@@ -334,16 +334,16 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.encode_array' do
+    it 'stores an empty array as []' do
+      assert_equal '[]', sqlite.encode_array([])
+    end
+
     it "stores a JSON array of each item as the adapter stores it, but a boolean as JSON's" do
       items = [1, 1.5, true, false, 'say "hi"', :high, Date.new(2026, 10, 18), Time.utc(2026, 10, 18, 9, 30),
                BigDecimal('1.5')]
 
       assert_equal '[1,1.5,true,false,"say \\"hi\\"","high","2026-10-18","2026-10-18 09:30:00.000000","1.5"]',
                    sqlite.encode_array(items)
-    end
-
-    it 'stores an empty array as []' do
-      assert_equal '[]', sqlite.encode_array([])
     end
   end
 
@@ -674,16 +674,16 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.foreign_key_violations' do
+    it 'has none when every reference is there' do
+      assert_empty sqlite.foreign_key_violations(connection)
+    end
+
     it 'describes each row that refers to a missing one' do
       connection.execute('PRAGMA foreign_keys = OFF')
       connection.execute("INSERT INTO todos (list_id, title) VALUES (9, 'Eggs')")
 
       assert_equal ['todos row 2 refers to a missing lists row (foreign key 0)'],
                    sqlite.foreign_key_violations(connection)
-    end
-
-    it 'has none when every reference is there' do
-      assert_empty sqlite.foreign_key_violations(connection)
     end
   end
 

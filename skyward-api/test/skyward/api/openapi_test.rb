@@ -128,11 +128,6 @@ describe Skyward::API::OpenAPI do
         )
       end
 
-      it 'allows a path parameter where /openapi.json would be' do
-        assert_includes document(endpoint(:show, path: ['', :id], keywords: [keyword(:id, :path, string)]))['paths'],
-                        '/{id}'
-      end
-
       it 'refuses a static file at /openapi.json' do
         Dir.mktmpdir do |root|
           File.write(File.join(root, 'openapi.json'), '{}')
@@ -164,6 +159,11 @@ describe Skyward::API::OpenAPI do
                        'Move the file, or leave out docs:.',
                        refusal(endpoint(:index), static:)
         end
+      end
+
+      it 'allows a path parameter where /openapi.json would be' do
+        assert_includes document(endpoint(:show, path: ['', :id], keywords: [keyword(:id, :path, string)]))['paths'],
+                        '/{id}'
       end
 
       it 'refuses two operations with the same ID' do

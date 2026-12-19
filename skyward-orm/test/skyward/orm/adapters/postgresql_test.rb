@@ -241,6 +241,18 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       assert(declared.all? { |type, sql_type| postgresql.compatible?(TestDatabase.column(type), sql_type) })
     end
 
+    it "refuses an array for a column that isn't an Array" do
+      refute postgresql.compatible?(TestDatabase.column(:string), 'text[]')
+    end
+
+    it 'refuses any other type' do
+      declared = [[:integer, 'text'], [:float, 'numeric(10,2)'], [:string, 'bytea'], [:bool, 'integer'],
+                  [:date, 'timestamp with time zone'], [:time, 'date'], [:enum, 'integer'], [:uuid, 'text'],
+                  [:int32, 'bigint'], [:int16, 'integer'], [:json, 'text'], [:decimal, 'double precision']]
+
+      assert(declared.none? { |type, sql_type| postgresql.compatible?(TestDatabase.column(type), sql_type) })
+    end
+
     it "accepts an array of any type an Array column's element takes, as the catalog spells it" do
       declared = [[:integer, 'integer[]'], [:integer, 'bigint[]'], [:string, 'character varying(20)[]'],
                   [:time, 'timestamp with time zone[]'], [:decimal, 'numeric(10,2)[]'], [:enum, 'text[]']]
@@ -260,18 +272,6 @@ describe Skyward::ORM::Adapters::PostgreSQL do
           postgresql.compatible?(TestDatabase.column(:array, element:), sql_type)
         end
       )
-    end
-
-    it "refuses an array for a column that isn't an Array" do
-      refute postgresql.compatible?(TestDatabase.column(:string), 'text[]')
-    end
-
-    it 'refuses any other type' do
-      declared = [[:integer, 'text'], [:float, 'numeric(10,2)'], [:string, 'bytea'], [:bool, 'integer'],
-                  [:date, 'timestamp with time zone'], [:time, 'date'], [:enum, 'integer'], [:uuid, 'text'],
-                  [:int32, 'bigint'], [:int16, 'integer'], [:json, 'text'], [:decimal, 'double precision']]
-
-      assert(declared.none? { |type, sql_type| postgresql.compatible?(TestDatabase.column(type), sql_type) })
     end
   end
 
@@ -340,6 +340,10 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   end
 
   describe '.encode_array' do
+    it 'writes an empty array as {}' do
+      assert_equal '{}', postgresql.encode_array([])
+    end
+
     it "writes an array's text, quoting each item with a comma, a quote, a brace, a backslash or a space, or NULL" do
       items = ['a,b', 'say "hi"', '{x}', 'back\\slash', 'two words', 'NULL', 'null', '', 'plain']
 
@@ -352,10 +356,6 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       items = [:high, Time.utc(2026, 10, 18, 9, 30, 1/2r), BigDecimal('1.5'), Date.new(2026, 10, 18), true, false, 2]
 
       assert_equal '{high,"2026-10-18 09:30:00.5+00",1.5,2026-10-18,t,f,2}', postgresql.encode_array(items)
-    end
-
-    it 'writes an empty array as {}' do
-      assert_equal '{}', postgresql.encode_array([])
     end
   end
 
@@ -680,6 +680,20 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       assert_nil violation('SELECT * FROM missing')
     end
 
+    it "reads a not-null violation's column" do
+      message = 'null value in column "name" of relation "lists" violates not-null constraint'
+
+      assert_equal violation_of(:not_null, nil, [:name], message),
+                   violation('INSERT INTO lists (id, name) VALUES (2, NULL)')
+    end
+
+    it 'has no columns for a not-null violation that names none, as a domain\'s does' do
+      connection.execute('CREATE DOMAIN required_text AS text NOT NULL')
+
+      assert_equal violation_of(:not_null, nil, [], 'domain required_text does not allow null values'),
+                   violation('SELECT NULL::required_text')
+    end
+
     it 'names a unique constraint, with its columns' do
       expected = violation_of(:unique, 'lists_name_key', [:name], format(unique, 'lists_name_key'))
 
@@ -717,20 +731,6 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       expected = violation_of(:foreign_key, 'todos_list_id_fkey', [:list_id], message)
 
       assert_equal expected, violation('DELETE FROM lists')
-    end
-
-    it "reads a not-null violation's column" do
-      message = 'null value in column "name" of relation "lists" violates not-null constraint'
-
-      assert_equal violation_of(:not_null, nil, [:name], message),
-                   violation('INSERT INTO lists (id, name) VALUES (2, NULL)')
-    end
-
-    it 'has no columns for a not-null violation that names none, as a domain\'s does' do
-      connection.execute('CREATE DOMAIN required_text AS text NOT NULL')
-
-      assert_equal violation_of(:not_null, nil, [], 'domain required_text does not allow null values'),
-                   violation('SELECT NULL::required_text')
     end
 
     it 'names a check, with its columns' do

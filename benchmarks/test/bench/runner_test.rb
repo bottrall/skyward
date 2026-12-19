@@ -37,6 +37,18 @@ describe Bench::Runner do
       assert_equal ["No benchmark's name starts with api.foo", []], [bench(%w[api api.foo]), runs]
     end
 
+    it 'times nothing when a check fails' do
+      outcome = bench(%w[orm.sqlite api], run: fake_group_rb(failing: %w[api]))
+
+      assert_equal ["A scenario's check failed, so nothing was timed", [nil, nil]], [outcome, runs.map(&:last)]
+    end
+
+    it "stops at a group that fails while it's timed" do
+      outcome = bench(%w[api orm.sqlite], run: fake_group_rb(failing: %w[api], phase: :time))
+
+      assert_equal ['api failed while it was timed', 3], [outcome, runs.size]
+    end
+
     it "says it skips PostgreSQL's group without TEST_POSTGRES_URL" do
       bench(%w[orm])
 
@@ -57,18 +69,6 @@ describe Bench::Runner do
         ],
         runs
       )
-    end
-
-    it 'times nothing when a check fails' do
-      outcome = bench(%w[orm.sqlite api], run: fake_group_rb(failing: %w[api]))
-
-      assert_equal ["A scenario's check failed, so nothing was timed", [nil, nil]], [outcome, runs.map(&:last)]
-    end
-
-    it "stops at a group that fails while it's timed" do
-      outcome = bench(%w[api orm.sqlite], run: fake_group_rb(failing: %w[api], phase: :time))
-
-      assert_equal ['api failed while it was timed', 3], [outcome, runs.size]
     end
 
     it "reports every group's results, with its database's version, and what was skipped" do

@@ -2,6 +2,9 @@
 
 require 'minitest/autorun'
 require 'skyward'
+require_relative '../../tooling/test/support/assert_raises_with_message'
+require_relative '../../tooling/test/support/test_order'
+require_relative '../../tooling/test/support/test_order_reporter'
 
 module TestDatabase
   extend self
@@ -34,3 +37,5 @@ module TestDatabase
     url
   end
 end
+
+Minitest.register_plugin(TestOrder) if ENV.key?('TEST_ORDER_REPORT')

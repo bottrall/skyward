@@ -85,6 +85,30 @@ describe Skyward::ORM::Projection do
   end
 
   describe '#insert' do
+    it 'refuses into expressions, a join, order, group, limit or offset, naming each' do
+      projected = all.join(list, list_id: :id).order(:id).group(:id).limit(1).offset(1)
+                     .into(title, title: 'upper(title)')
+      expected = "TablesFixtures::Todo can't insert through a query with into expressions, join, order, group, " \
+                 'limit or offset. Start from TablesFixtures::Todo.into, with nothing else on it.'
+
+      assert_raises_with_message(ArgumentError, expected) { projected.insert(**milk.to_h) }
+    end
+
+    it 'refuses a left join' do
+      expected = "TablesFixtures::Todo can't insert through a query with join. " \
+                 'Start from TablesFixtures::Todo.into, with nothing else on it.'
+
+      assert_raises_with_message(ArgumentError, expected) do
+        all.left_join(list, list_id: :id).into(title).insert(**milk.to_h)
+      end
+    end
+
+    it "checks its values as a table class's insert does" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
+        all.into(title).insert(list_id: 1, title: 'Buy milk', dnoe: true)
+      end
+    end
+
     it 'inserts a row, and returns it as the table class, returning every column' do
       inserted = nil
       statements = traced { inserted = all.into(todo).insert(**milk.to_h) }
@@ -93,24 +117,6 @@ describe Skyward::ORM::Projection do
       )
 
       assert_equal [[shown], milk], [statements, inserted]
-    end
-
-    it 'returns the row as the row class, returning only its members' do
-      inserted = nil
-      statements = traced { inserted = all.into(title).insert(**milk.to_h) }
-
-      assert_equal [title.new(id: 1, title: 'Buy milk'), %(RETURNING "id", "title")],
-                   [inserted, statements.dig(0, 0)[/RETURNING.*/]]
-    end
-
-    it "inserts through a query that's nothing but into, as through an explicit all" do
-      assert_equal title.new(id: 1, title: 'Buy milk'), query.into(title).insert(**milk.to_h)
-    end
-
-    it "checks its values as a table class's insert does" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
-        all.into(title).insert(list_id: 1, title: 'Buy milk', dnoe: true)
-      end
     end
 
     describe 'a query with conditions' do
@@ -148,22 +154,16 @@ describe Skyward::ORM::Projection do
       end
     end
 
-    it 'refuses into expressions, a join, order, group, limit or offset, naming each' do
-      projected = all.join(list, list_id: :id).order(:id).group(:id).limit(1).offset(1)
-                     .into(title, title: 'upper(title)')
-      expected = "TablesFixtures::Todo can't insert through a query with into expressions, join, order, group, " \
-                 'limit or offset. Start from TablesFixtures::Todo.into, with nothing else on it.'
+    it 'returns the row as the row class, returning only its members' do
+      inserted = nil
+      statements = traced { inserted = all.into(title).insert(**milk.to_h) }
 
-      assert_raises_with_message(ArgumentError, expected) { projected.insert(**milk.to_h) }
+      assert_equal [title.new(id: 1, title: 'Buy milk'), %(RETURNING "id", "title")],
+                   [inserted, statements.dig(0, 0)[/RETURNING.*/]]
     end
 
-    it 'refuses a left join' do
-      expected = "TablesFixtures::Todo can't insert through a query with join. " \
-                 'Start from TablesFixtures::Todo.into, with nothing else on it.'
-
-      assert_raises_with_message(ArgumentError, expected) do
-        all.left_join(list, list_id: :id).into(title).insert(**milk.to_h)
-      end
+    it "inserts through a query that's nothing but into, as through an explicit all" do
+      assert_equal title.new(id: 1, title: 'Buy milk'), query.into(title).insert(**milk.to_h)
     end
 
     it "returns a violation, with the database's message" do
@@ -186,23 +186,11 @@ describe Skyward::ORM::Projection do
   end
 
   describe '#insert_all' do
-    it 'inserts the rows in one statement, and returns them as the table class, returning every column' do
-      inserted = nil
-      statements = traced { inserted = all.into(todo).insert_all([milk.to_h, eggs.to_h]) }
-      shown = empty.shown(
-        %(INSERT INTO "todos" (#{columns}) VALUES (?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?) RETURNING #{columns}),
-        milk.to_h.values + eggs.to_h.values
-      )
+    it 'refuses what insert refuses, even given no rows' do
+      expected = "TablesFixtures::Todo can't insert through a query with conditions. " \
+                 'Start from TablesFixtures::Todo.into, with nothing else on it.'
 
-      assert_equal [[shown], [milk, eggs]], [statements, inserted.sort_by(&:id)]
-    end
-
-    it 'returns the rows as the row class, returning only its members' do
-      inserted = nil
-      statements = traced { inserted = all.into(title).insert_all([milk.to_h, eggs.to_h]) }
-      expected = [title.new(id: 1, title: 'Buy milk'), title.new(id: 2, title: 'Buy eggs')]
-
-      assert_equal [expected, %(RETURNING "id", "title")], [inserted.sort_by(&:id), statements.dig(0, 0)[/RETURNING.*/]]
+      assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).into(title).insert_all([]) }
     end
 
     it 'returns no rows for no rows, without touching the database' do
@@ -220,11 +208,23 @@ describe Skyward::ORM::Projection do
       end
     end
 
-    it 'refuses what insert refuses, even given no rows' do
-      expected = "TablesFixtures::Todo can't insert through a query with conditions. " \
-                 'Start from TablesFixtures::Todo.into, with nothing else on it.'
+    it 'inserts the rows in one statement, and returns them as the table class, returning every column' do
+      inserted = nil
+      statements = traced { inserted = all.into(todo).insert_all([milk.to_h, eggs.to_h]) }
+      shown = empty.shown(
+        %(INSERT INTO "todos" (#{columns}) VALUES (?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?) RETURNING #{columns}),
+        milk.to_h.values + eggs.to_h.values
+      )
 
-      assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).into(title).insert_all([]) }
+      assert_equal [[shown], [milk, eggs]], [statements, inserted.sort_by(&:id)]
+    end
+
+    it 'returns the rows as the row class, returning only its members' do
+      inserted = nil
+      statements = traced { inserted = all.into(title).insert_all([milk.to_h, eggs.to_h]) }
+      expected = [title.new(id: 1, title: 'Buy milk'), title.new(id: 2, title: 'Buy eggs')]
+
+      assert_equal [expected, %(RETURNING "id", "title")], [inserted.sort_by(&:id), statements.dig(0, 0)[/RETURNING.*/]]
     end
 
     it "returns a violation, with the database's message, inserting no row" do
@@ -249,6 +249,22 @@ describe Skyward::ORM::Projection do
 
   describe '#update' do
     before { insert(milk, eggs) }
+
+    it "refuses what a query's update refuses" do
+      expected = "TablesFixtures::Todo can't update a query with no conditions, which would change every row. " \
+                 'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
+
+      assert_raises_with_message(ArgumentError, expected) { query.into(title).update(done: true) }
+    end
+
+    it 'refuses into expressions, which mean nothing portable in RETURNING' do
+      expected = "TablesFixtures::Todo can't update a query with into expressions, " \
+                 "which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) do
+        query.where(id: 1).into(TablesFixtures::OpenCount, open: 'count(*)').update(done: true)
+      end
+    end
 
     it 'returns the rows it changed as the table class, returning every column' do
       updated = nil
@@ -286,22 +302,6 @@ describe Skyward::ORM::Projection do
       assert_empty query.where(id: 3).into(title).update(title: 'Buy bread')
     end
 
-    it "refuses what a query's update refuses" do
-      expected = "TablesFixtures::Todo can't update a query with no conditions, which would change every row. " \
-                 'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
-
-      assert_raises_with_message(ArgumentError, expected) { query.into(title).update(done: true) }
-    end
-
-    it 'refuses into expressions, which mean nothing portable in RETURNING' do
-      expected = "TablesFixtures::Todo can't update a query with into expressions, " \
-                 "which PostgreSQL and SQLite don't both support"
-
-      assert_raises_with_message(ArgumentError, expected) do
-        query.where(id: 1).into(TablesFixtures::OpenCount, open: 'count(*)').update(done: true)
-      end
-    end
-
     it "returns a violation, with the database's message" do
       assert_equal empty.violated(*check), query.where(id: 2).into(title).update(title: '')
     end
@@ -321,6 +321,16 @@ describe Skyward::ORM::Projection do
 
   describe '#delete' do
     before { insert(milk, eggs) }
+
+    it "refuses every row of a query merged with an explicit all, which isn't one itself" do
+      assert_raises_with_message(ArgumentError, /no conditions/) { query.into(title).merge(all).delete }
+    end
+
+    it "refuses what a query's delete refuses" do
+      expected = "TablesFixtures::Todo can't delete a query with limit, which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).limit(1).into(title).delete }
+    end
 
     it 'returns the rows it deleted as the table class, returning every column' do
       deleted = nil
@@ -344,16 +354,6 @@ describe Skyward::ORM::Projection do
     it 'deletes every row of an explicit all, returning them' do
       assert_equal [title.new(id: 1, title: 'Buy milk'), title.new(id: 2, title: 'Buy eggs')],
                    all.into(title).delete.sort_by(&:id)
-    end
-
-    it "refuses every row of a query merged with an explicit all, which isn't one itself" do
-      assert_raises_with_message(ArgumentError, /no conditions/) { query.into(title).merge(all).delete }
-    end
-
-    it "refuses what a query's delete refuses" do
-      expected = "TablesFixtures::Todo can't delete a query with limit, which PostgreSQL and SQLite don't both support"
-
-      assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).limit(1).into(title).delete }
     end
 
     it "returns a violation, with the database's message" do

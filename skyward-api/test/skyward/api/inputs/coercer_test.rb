@@ -728,14 +728,14 @@ describe Skyward::API::Inputs::Coercer do
   end
 
   describe '.combine' do
-    it 'gives each value by its name' do
-      assert_equal ok({ id: 1, done: nil }), Skyward::API::Inputs::Coercer.combine({ id: ok(1), done: ok(nil) })
-    end
-
     it 'gives every error when any value is invalid' do
       results = { id: invalid(['path.id', 'a']), done: ok(nil), limit: invalid(['query.limit', 'b']) }
 
       assert_equal invalid(['path.id', 'a'], ['query.limit', 'b']), Skyward::API::Inputs::Coercer.combine(results)
+    end
+
+    it 'gives each value by its name' do
+      assert_equal ok({ id: 1, done: nil }), Skyward::API::Inputs::Coercer.combine({ id: ok(1), done: ok(nil) })
     end
   end
 end

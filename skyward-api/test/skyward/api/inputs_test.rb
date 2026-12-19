@@ -205,17 +205,11 @@ describe Skyward::API::Inputs do
         provider(name, callable)
       end
 
-      it "is its provider's value for the request, never the query string" do
-        current_user = provider(:current_user, ->(request) { request.headers['authorization'] })
-        request = requested.merge('QUERY_STRING' => 'current_user=mallory', 'HTTP_AUTHORIZATION' => 'Bearer ada')
-
-        assert_equal ok({ current_user: 'Bearer ada' }), inputs(providers: [current_user]).call(request, {})
-      end
-
-      it "runs each provider once, in the method's order" do
-        inputs(providers: [traced(:tenant), traced(:current_user)]).call(requested, {})
-
-        assert_equal %i[tenant current_user], trail
+      it 'lets an exception from its provider through' do
+        failing = provider(:current_user, ->(_request) { raise 'sessions are down' })
+        assert_raises_with_message(RuntimeError, 'sessions are down') do
+          inputs(providers: [failing]).call(requested, {})
+        end
       end
 
       it 'answers the first response a provider returns, through its serializer, and runs none after it' do
@@ -236,6 +230,19 @@ describe Skyward::API::Inputs do
         assert_equal [401, 0], [status, request['rack.input'].pos]
       end
 
+      it "is its provider's value for the request, never the query string" do
+        current_user = provider(:current_user, ->(request) { request.headers['authorization'] })
+        request = requested.merge('QUERY_STRING' => 'current_user=mallory', 'HTTP_AUTHORIZATION' => 'Bearer ada')
+
+        assert_equal ok({ current_user: 'Bearer ada' }), inputs(providers: [current_user]).call(request, {})
+      end
+
+      it "runs each provider once, in the method's order" do
+        inputs(providers: [traced(:tenant), traced(:current_user)]).call(requested, {})
+
+        assert_equal %i[tenant current_user], trail
+      end
+
       it 'gets the same request as request:' do
         current_user = provider(:current_user, ->(request) { request })
         request_type = Skyward::API::Assembly::Boot::REQUEST_TYPE
@@ -246,13 +253,6 @@ describe Skyward::API::Inputs do
 
       it "doesn't pass request: to a method that doesn't take it" do
         assert_equal [:tenant], inputs(providers: [traced(:tenant)]).call(requested, {}).value.keys
-      end
-
-      it 'lets an exception from its provider through' do
-        failing = provider(:current_user, ->(_request) { raise 'sessions are down' })
-        assert_raises_with_message(RuntimeError, 'sessions are down') do
-          inputs(providers: [failing]).call(requested, {})
-        end
       end
     end
 

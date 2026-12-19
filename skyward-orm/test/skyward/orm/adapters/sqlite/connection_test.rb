@@ -34,18 +34,18 @@ describe Skyward::ORM::Adapters::SQLite::Connection do
       assert_nil kept(select)
     end
 
-    it 'keeps a statement with 100 values' do
-      sql = "SELECT #{Array.new(100, '?').join(', ')}"
-      connection.execute(sql, Array.new(100, 1), prepare: true)
-
-      refute_nil kept(sql)
-    end
-
     it "doesn't keep one with more" do
       sql = "SELECT #{Array.new(101, '?').join(', ')}"
       connection.execute(sql, Array.new(101, 1), prepare: true)
 
       assert_nil kept(sql)
+    end
+
+    it 'keeps a statement with 100 values' do
+      sql = "SELECT #{Array.new(100, '?').join(', ')}"
+      connection.execute(sql, Array.new(100, 1), prepare: true)
+
+      refute_nil kept(sql)
     end
 
     it "keeps a statement it's asked to prepare" do

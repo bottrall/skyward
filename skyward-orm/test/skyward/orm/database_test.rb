@@ -636,10 +636,6 @@ describe Skyward::ORM::Database do
   end
 
   describe '#check' do
-    it 'passes table classes that match the schema' do
-      assert_silent { database.check([todo]) }
-    end
-
     it "validates each class's declarations before comparing it" do
       invalid = Class.new(Skyward::ORM::Record) do
         index :done
@@ -661,6 +657,10 @@ describe Skyward::ORM::Database do
       assert_raises_with_message(Skyward::ORM::SchemaMismatch, "#{mismatch(list)}\n\n#{mismatch(missing)}") do
         database.check([todo, list, missing])
       end
+    end
+
+    it 'passes table classes that match the schema' do
+      assert_silent { database.check([todo]) }
     end
 
     describe 'with an adapter that counts comparisons' do
@@ -774,6 +774,10 @@ describe Skyward::ORM::Database do
   end
 
   describe '#cached_sql' do
+    it 'raises what rendering raises' do
+      assert_raises(ArgumentError) { database.cached_sql([:select]) { raise ArgumentError } }
+    end
+
     it "renders the SQL for a key it hasn't cached" do
       assert_equal 'SELECT 1', database.cached_sql([:select]) { 'SELECT 1' }
     end
@@ -786,10 +790,6 @@ describe Skyward::ORM::Database do
       cached = database.cached_sql([:select]) { 'SELECT 1' }
 
       assert_same cached, database.cached_sql([:select]) { 'SELECT 2' }
-    end
-
-    it 'raises what rendering raises' do
-      assert_raises(ArgumentError) { database.cached_sql([:select]) { raise ArgumentError } }
     end
 
     it 'caches nothing when rendering raises, so it renders again' do
@@ -897,18 +897,14 @@ describe Skyward::ORM::Database do
   end
 
   describe '#hashes' do
-    it 'returns each row as its columns' do
-      assert_equal [{ name: 'Home', title: 'Home' }], database.hashes('SELECT name, name AS title FROM lists', [])
+    it 'refuses an Array, which the driver would spread across several ?, naming its position' do
+      assert_raises_with_message(ArgumentError, 'Skyward.query binds one value to each ?, but value 1 is an Array') do
+        database.hashes('SELECT ?', [[1, 2]])
+      end
     end
 
-    it 'binds each value as a parameter, as the adapter stores it, and returns values as the driver does' do
-      returned = {
-        Skyward::ORM::Adapters::SQLite => { done: 1, due_on: '2026-10-01' },
-        Skyward::ORM::Adapters::PostgreSQL => { done: 'true', due_on: '2026-10-01' }
-      }
-
-      assert_equal [returned.fetch(adapter)],
-                   database.hashes('SELECT ? AS done, ? AS due_on', [true, Date.new(2026, 10, 1)])
+    it 'refuses an empty Array, which the driver would bind to no ?' do
+      assert_raises(ArgumentError) { database.hashes('SELECT ?', [[]]) }
     end
 
     describe "a count of ? that doesn't match the values" do
@@ -951,23 +947,6 @@ describe Skyward::ORM::Database do
       end
     end
 
-    it 'refuses an Array, which the driver would spread across several ?, naming its position' do
-      assert_raises_with_message(ArgumentError, 'Skyward.query binds one value to each ?, but value 1 is an Array') do
-        database.hashes('SELECT ?', [[1, 2]])
-      end
-    end
-
-    it 'refuses an Array for SQL whose ? it has rewritten before' do
-      database.hashes('SELECT ? AS id', [1])
-      assert_raises_with_message(ArgumentError, 'Skyward.query binds one value to each ?, but value 1 is an Array') do
-        database.hashes('SELECT ? AS id', [[1, 2]])
-      end
-    end
-
-    it 'refuses an empty Array, which the driver would bind to no ?' do
-      assert_raises(ArgumentError) { database.hashes('SELECT ?', [[]]) }
-    end
-
     it 'refuses a Hash, naming its position' do
       assert_raises_with_message(ArgumentError, 'Skyward.query binds one value to each ?, but value 2 is a Hash') do
         database.hashes('SELECT ?, ?', [1, {}])
@@ -978,16 +957,6 @@ describe Skyward::ORM::Database do
       assert_raises(ArgumentError) do
         database.hashes('SELECT name FROM lists WHERE name = ? AND id = ? LIMIT ?', [['Home', 1], 2, {}])
       end
-    end
-
-    it "runs in the fiber's transaction, seeing a write it hasn't committed" do
-      database = shared
-      seen = database.transaction do
-        insert(database, 'Work')
-        database.hashes('SELECT name FROM lists', [])
-      end
-
-      assert_equal [{ name: 'Work' }], seen
     end
 
     it 'raises a violation the SQL causes' do
@@ -1018,6 +987,37 @@ describe Skyward::ORM::Database do
       refute_kind_of Skyward::ORM::ViolationError, error
     end
 
+    it 'returns each row as its columns' do
+      assert_equal [{ name: 'Home', title: 'Home' }], database.hashes('SELECT name, name AS title FROM lists', [])
+    end
+
+    it 'binds each value as a parameter, as the adapter stores it, and returns values as the driver does' do
+      returned = {
+        Skyward::ORM::Adapters::SQLite => { done: 1, due_on: '2026-10-01' },
+        Skyward::ORM::Adapters::PostgreSQL => { done: 'true', due_on: '2026-10-01' }
+      }
+
+      assert_equal [returned.fetch(adapter)],
+                   database.hashes('SELECT ? AS done, ? AS due_on', [true, Date.new(2026, 10, 1)])
+    end
+
+    it 'refuses an Array for SQL whose ? it has rewritten before' do
+      database.hashes('SELECT ? AS id', [1])
+      assert_raises_with_message(ArgumentError, 'Skyward.query binds one value to each ?, but value 1 is an Array') do
+        database.hashes('SELECT ? AS id', [[1, 2]])
+      end
+    end
+
+    it "runs in the fiber's transaction, seeing a write it hasn't committed" do
+      database = shared
+      seen = database.transaction do
+        insert(database, 'Work')
+        database.hashes('SELECT name FROM lists', [])
+      end
+
+      assert_equal [{ name: 'Work' }], seen
+    end
+
     it 'asks its connection to keep the statement' do
       recording.hashes('SELECT ?', [1])
 
@@ -1035,6 +1035,21 @@ describe Skyward::ORM::Database do
     let(:overdue) { TablesFixtures::Overdue }
     let(:due) { TablesFixtures::Due }
 
+    it 'refuses a column the row class has no member for, naming it' do
+      assert_raises_with_message(
+        ArgumentError,
+        'TablesFixtures::Overdue has no member for id, done, which the SQL returns'
+      ) do
+        database.rows(overdue, 'SELECT name AS title, 3 AS days_late, id, 1 AS done FROM lists', [])
+      end
+    end
+
+    it 'refuses a member the SQL returns no column for, naming it, even with no rows' do
+      assert_raises_with_message(ArgumentError, 'The SQL returns no days_late for TablesFixtures::Overdue') do
+        database.rows(overdue, 'SELECT name AS title FROM lists WHERE id = 0', [])
+      end
+    end
+
     it "builds the row class from the SQL's columns, by name" do
       assert_equal [overdue.new(title: 'Home', days_late: 3)],
                    database.rows(overdue, 'SELECT ? AS days_late, name AS title FROM lists', [3])
@@ -1051,21 +1066,6 @@ describe Skyward::ORM::Database do
                    database.rows(due, "SELECT 'Milk' AS title, NULL AS due_on, NULL AS note", [])
     end
 
-    it 'refuses a column the row class has no member for, naming it' do
-      assert_raises_with_message(
-        ArgumentError,
-        'TablesFixtures::Overdue has no member for id, done, which the SQL returns'
-      ) do
-        database.rows(overdue, 'SELECT name AS title, 3 AS days_late, id, 1 AS done FROM lists', [])
-      end
-    end
-
-    it 'refuses a member the SQL returns no column for, naming it, even with no rows' do
-      assert_raises_with_message(ArgumentError, 'The SQL returns no days_late for TablesFixtures::Overdue') do
-        database.rows(overdue, 'SELECT name AS title FROM lists WHERE id = 0', [])
-      end
-    end
-
     it 'asks its connection to keep one statement for rows that differ only in their values' do
       database = recording
       [3, 4].each { |days| database.rows(overdue, 'SELECT ? AS days_late, name AS title FROM lists', [days]) }
@@ -1075,6 +1075,17 @@ describe Skyward::ORM::Database do
 
     describe 'with an adapter that counts decodings' do
       let(:adapter) { counting_adapter.new(empty.adapter) }
+
+      it "refuses columns that don't match the members every time" do
+        mismatched = -> { database.rows(overdue, 'SELECT name AS title FROM lists', []) }
+        begin
+          mismatched.call
+        rescue ArgumentError
+          nil
+        end
+
+        assert_raises(ArgumentError) { mismatched.call }
+      end
 
       it "compiles a row class's decoder once for the SQL's columns" do
         database.rows(overdue, 'SELECT 3 AS days_late, name AS title FROM lists', [])
@@ -1090,17 +1101,6 @@ describe Skyward::ORM::Database do
         database.rows(overdue, 'SELECT name AS title, 3 AS days_late FROM lists', [])
 
         assert_equal decodings * 2, adapter.decodings
-      end
-
-      it "refuses columns that don't match the members every time" do
-        mismatched = -> { database.rows(overdue, 'SELECT name AS title FROM lists', []) }
-        begin
-          mismatched.call
-        rescue ArgumentError
-          nil
-        end
-
-        assert_raises(ArgumentError) { mismatched.call }
       end
     end
   end
@@ -1161,8 +1161,10 @@ describe Skyward::ORM::Database do
   end
 
   describe '#write' do
-    it 'checks its table class before it writes' do
-      assert_raises(Skyward::ORM::SchemaMismatch) { database.write(list, 'DELETE FROM missing', []) }
+    it 'asks its connection to keep the statement' do
+      recording.write(list, 'DELETE FROM lists', [])
+
+      assert_equal [['DELETE FROM lists', true]], prepared
     end
 
     describe 'with the check off' do
@@ -1205,16 +1207,14 @@ describe Skyward::ORM::Database do
       end
     end
 
-    it 'asks its connection to keep the statement' do
-      recording.write(list, 'DELETE FROM lists', [])
-
-      assert_equal [['DELETE FROM lists', true]], prepared
-    end
-
     it 'asks it to keep nothing with prepared_statements: false' do
       recording(prepared_statements: false).write(list, 'DELETE FROM lists', [])
 
       assert_equal [['DELETE FROM lists', false]], prepared
+    end
+
+    it 'checks its table class before it writes' do
+      assert_raises(Skyward::ORM::SchemaMismatch) { database.write(list, 'DELETE FROM missing', []) }
     end
   end
 

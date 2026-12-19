@@ -30,22 +30,22 @@ describe Bench::Queries do
   end
 
   describe '.forget_last_run' do
-    it 'drops the table' do
-      on_postgresql do
-        queries.forget_last_run(postgresql)
-
-        refute table?('bench_tasks')
-      ensure
-        queries.prepare('postgresql')
-      end
-    end
-
     it "drops only the table on a database that's never been migrated" do
       on_postgresql do
         Skyward.query('DROP TABLE schema_migrations')
         queries.forget_last_run(postgresql)
 
         refute table?('schema_migrations')
+      ensure
+        queries.prepare('postgresql')
+      end
+    end
+
+    it 'drops the table' do
+      on_postgresql do
+        queries.forget_last_run(postgresql)
+
+        refute table?('bench_tasks')
       ensure
         queries.prepare('postgresql')
       end
@@ -77,6 +77,12 @@ describe Bench::Queries do
       assert_equal %w[x.rows.1 x.rows.100 x.rows.1000 x.find_by x.build], queries.scenarios('x').map(&:name)
     end
 
+    it 'answers no rows when find_by finds none' do
+      find_by = queries.scenarios('x').find { |scenario| scenario.name == 'x.find_by' }
+
+      assert_equal({ rows: 0, first_id: nil }, find_by.answer.call(nil))
+    end
+
     it "gets each scenario's expected answer from SQLite" do
       scenarios = queries.scenarios('orm.sqlite')
 
@@ -87,12 +93,6 @@ describe Bench::Queries do
       scenarios = queries.scenarios('orm.postgresql')
 
       on_postgresql { assert_equal scenarios.map(&:expected), answers(scenarios) }
-    end
-
-    it 'answers no rows when find_by finds none' do
-      find_by = queries.scenarios('x').find { |scenario| scenario.name == 'x.find_by' }
-
-      assert_equal({ rows: 0, first_id: nil }, find_by.answer.call(nil))
     end
   end
 

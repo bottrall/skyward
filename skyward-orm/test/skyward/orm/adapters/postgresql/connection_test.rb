@@ -22,6 +22,12 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
   def placeholders(count) = "SELECT #{(1..count).map { |position| "$#{position}::integer" }.join(', ')}"
 
   describe '#execute' do
+    it "doesn't keep a statement whose prepare fails" do
+      error { connection.execute('SELEC 1', prepare: true) }
+
+      assert_nil statements.fetch('SELEC 1')
+    end
+
     it "returns each row's values, bound to numbered placeholders" do
       assert_equal [%w[Milk 2]], connection.execute('SELECT $1::text, $2::bigint', ['Milk', 2])
     end
@@ -65,12 +71,6 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
       2.times { |number| connection.execute(select, [number], prepare: true) }
 
       assert_equal [['2']], connection.execute('SELECT generic_plans + custom_plans FROM pg_prepared_statements')
-    end
-
-    it "doesn't keep a statement whose prepare fails" do
-      error { connection.execute('SELEC 1', prepare: true) }
-
-      assert_nil statements.fetch('SELEC 1')
     end
 
     describe 'with its cache full' do

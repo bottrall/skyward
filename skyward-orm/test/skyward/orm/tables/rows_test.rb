@@ -23,6 +23,24 @@ describe Skyward::ORM::Tables::Rows do
   let(:todo) { table(:id, :title) }
 
   describe '.source' do
+    it 'loads a row with no columns' do
+      assert_empty loaded(table).to_h
+    end
+
+    it 'deconstructs a row with no columns' do
+      assert_empty row(table).deconstruct_keys([:id])
+    end
+
+    it 'shows a row with no columns' do
+      empty = table
+
+      assert_equal "#<#{empty} >", row(empty).inspect
+    end
+
+    it 'builds a row with no columns' do
+      assert_empty row(table).to_h
+    end
+
     it 'sets each column' do
       assert_equal([1, 'Buy milk'], row(todo, id: 1, title: 'Buy milk').then { |built| [built.id, built.title] })
     end
@@ -61,10 +79,6 @@ describe Skyward::ORM::Tables::Rows do
       assert_raises(NoMethodError) { todo.allocate.load_columns(1, 'Buy milk') }
     end
 
-    it 'loads a row with no columns' do
-      assert_empty loaded(table).to_h
-    end
-
     it 'makes a hash of the columns' do
       assert_equal({ id: 1, title: 'Buy milk' }, row(todo, id: 1, title: 'Buy milk').to_h)
     end
@@ -91,20 +105,10 @@ describe Skyward::ORM::Tables::Rows do
       assert matched
     end
 
-    it 'deconstructs a row with no columns' do
-      assert_empty row(table).deconstruct_keys([:id])
-    end
-
     it 'shows the class and each column' do
       milk = row(todo, id: 1, title: 'Buy milk')
 
       assert_equal "#<#{milk.class} id=1, title=\"Buy milk\">", milk.inspect
-    end
-
-    it 'shows a row with no columns' do
-      empty = table
-
-      assert_equal "#<#{empty} >", row(empty).inspect
     end
 
     it 'makes rows with equal columns ==' do
@@ -137,10 +141,6 @@ describe Skyward::ORM::Tables::Rows do
 
     it 'hashes rows of different tables differently' do
       refute_equal row(table(:id, :title), id: 1, title: 'Buy milk').hash, row(todo, id: 1, title: 'Buy milk').hash
-    end
-
-    it 'builds a row with no columns' do
-      assert_empty row(table).to_h
     end
   end
 

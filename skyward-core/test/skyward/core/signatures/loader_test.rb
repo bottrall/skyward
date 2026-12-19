@@ -119,6 +119,18 @@ describe Skyward::Core::Signatures::Loader do
       assert_raises_with_message(Skyward::Core::BootError, expected) { loader.load(File.join(fixtures, 'broken')) }
     end
 
+    it 'raises again on the next load of signatures that failed' do
+      broken = File.join(fixtures, 'broken')
+      raised = 2.times.count do
+        loader.load(broken)
+        false
+      rescue Skyward::Core::BootError
+        true
+      end
+
+      assert_equal 2, raised
+    end
+
     it 'raises BootError with an excerpt under each name of a duplicated declaration' do
       expected = <<~MESSAGE.chomp
         Can't load the RBS signatures: id is declared twice.
@@ -162,18 +174,6 @@ describe Skyward::Core::Signatures::Loader do
       MESSAGE
 
       assert_raises_with_message(Skyward::Core::BootError, expected) { loader.load(File.join(fixtures, 'generic')) }
-    end
-
-    it 'raises again on the next load of signatures that failed' do
-      broken = File.join(fixtures, 'broken')
-      raised = 2.times.count do
-        loader.load(broken)
-        false
-      rescue Skyward::Core::BootError
-        true
-      end
-
-      assert_equal 2, raised
     end
   end
 end

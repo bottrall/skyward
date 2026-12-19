@@ -17,12 +17,6 @@ describe Skyward::ORM::Adapters do
   end
 
   describe '.resolve' do
-    it "picks the adapter by the URL's scheme" do
-      picked, = adapters.resolve('fake://todos.db', schemes:, requirer:)
-
-      assert_same adapter, picked
-    end
-
     it 'refuses a scheme it has no adapter for, naming the ones it has, without the rest of the URL, ' \
        'which can hold a password' do
       assert_equal "Skyward ORM can't connect to a mysql:// URL. It connects to fake://, other:// URLs.",
@@ -45,19 +39,25 @@ describe Skyward::ORM::Adapters do
                    refusal('user:secret@todos.db://x', schemes, requirer)
     end
 
-    it "requires only the driver of the adapter it picks, so an app's Gemfile names just the one it uses" do
-      required = []
-      adapters.resolve('fake://todos.db', schemes:, requirer: ->(feature) { required << feature })
-
-      assert_equal ['fakedb'], required
-    end
-
     it "says to add the driver to the Gemfile when it isn't installed" do
       missing = ->(feature) { raise LoadError, "cannot load such file -- #{feature}" }
 
       assert_equal 'Skyward ORM needs the fakedb gem to connect to a fake:// URL. ' \
                    'Add `gem "fakedb"` to your Gemfile.',
                    refusal('fake://todos.db', schemes, missing)
+    end
+
+    it "picks the adapter by the URL's scheme" do
+      picked, = adapters.resolve('fake://todos.db', schemes:, requirer:)
+
+      assert_same adapter, picked
+    end
+
+    it "requires only the driver of the adapter it picks, so an app's Gemfile names just the one it uses" do
+      required = []
+      adapters.resolve('fake://todos.db', schemes:, requirer: ->(feature) { required << feature })
+
+      assert_equal ['fakedb'], required
     end
 
     it "gives the rest of the URL as the database's location" do
