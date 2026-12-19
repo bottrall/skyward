@@ -671,6 +671,10 @@ describe Skyward::API::Assembly::Boot do
         assert_equal expected, endpoint(boot([todos, '/']), :index).keywords
       end
 
+      it 'takes no keyword for a block parameter' do
+        assert_empty endpoint(boot([BootFixtures::Blocking.new, '/']), :index).keywords
+      end
+
       it "refuses a keyword whose type can't be read, with carets under the keyword" do
         assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::TupleQuery.new, '/'])
           BootFixtures::TupleQuery#index (GET /)
@@ -679,6 +683,13 @@ describe Skyward::API::Assembly::Boot do
               #{at.call('TupleQuery', 'def ')}
               def index(range:) = { range: }
                         ^^^^^^
+        MESSAGE
+      end
+
+      it "refuses a keyword whose type can't be read with no excerpt, for a method with no def to point at" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::DefinedTupleQuery.new, '/'])
+          BootFixtures::DefinedTupleQuery#index (GET /)
+            The type of `range:` can't be read: Skyward API doesn't read [ Integer, Integer ]. Use Array[T], or a record instead.
         MESSAGE
       end
 
@@ -775,6 +786,16 @@ describe Skyward::API::Assembly::Boot do
         assert_equal [types::ArrayOf.new(type: todo)], endpoint(boot([todos, '/']), :index).returns
       end
 
+      it 'records each member of a union a type alias names' do
+        assert_equal [integer, types::Scalar.new(name: :string)],
+                     endpoint(boot([BootFixtures::TypeAliased.new, '/']), :either).returns
+      end
+
+      it 'records each member of a nullable type an alias names, nil among them' do
+        assert_equal [integer, types::Literal.new(value: nil)],
+                     endpoint(boot([BootFixtures::TypeAliased.new, '/']), :maybe).returns
+      end
+
       it "refuses a return type that can't be read, with carets under the method's name" do
         assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::HashReturn.new, '/'])
           BootFixtures::HashReturn#index (GET /)
@@ -783,6 +804,13 @@ describe Skyward::API::Assembly::Boot do
               #{at.call('HashReturn', 'def ')}
               def index = {}
                   ^^^^^
+        MESSAGE
+      end
+
+      it "refuses a return type that can't be read with no excerpt, for a method with no def to point at" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::DefinedHashReturn.new, '/'])
+          BootFixtures::DefinedHashReturn#index (GET /)
+            The return type can't be read: Skyward API doesn't read Hash[Symbol, untyped]. Use Hash[String, T] (only String keys are supported) instead.
         MESSAGE
       end
 

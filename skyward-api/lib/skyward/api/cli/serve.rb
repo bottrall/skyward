@@ -111,8 +111,8 @@ module Skyward::API::CLI::Serve
     return false if name.nil? || name.start_with?('#')
     return false unless Object.const_defined?(name)
 
-    file, = Object.const_source_location(name)
-    file ? reloaded?(directory, file) : false
+    location = Object.const_source_location(name) #: [String, Integer]
+    reloaded?(directory, location.first)
   end
 
   # @rbs directory: String

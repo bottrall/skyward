@@ -182,6 +182,26 @@ module BootFixtures
     def index: () -> Hash[Symbol, untyped]
   end
 
+  class DefinedTupleQuery < Skyward::API
+    def index: (range: [Integer, Integer]) -> Array[Todo]
+  end
+
+  class DefinedHashReturn < Skyward::API
+    def index: () -> Hash[Symbol, untyped]
+  end
+
+  class TypeAliased < Skyward::API
+    type either = Integer | String
+    type maybe = Integer?
+
+    def either: () -> either
+    def maybe: () -> maybe
+  end
+
+  class Blocking < Skyward::API
+    def index: () { () -> void } -> Array[String]
+  end
+
   class SelfReferring < Skyward::API
     def index: () -> Node
   end

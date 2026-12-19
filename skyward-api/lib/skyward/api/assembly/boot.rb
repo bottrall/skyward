@@ -135,18 +135,14 @@ module Skyward::API::Assembly::Boot
   # @rbs key: Symbol
   # @rbs return: Skyward::Core::Diagnostics::Spot?
   def argument(route, key)
-    file = route.file
-    line = route.line
-    Skyward::Core::Diagnostics::Spots.keyword_value(file, line, call: route.verb, key:) if file && line
+    Skyward::Core::Diagnostics::Spots.keyword_value(route.file, route.line, call: route.verb, key:)
   end
 
   # @rbs route: Skyward::API::Endpoints::Route
   # @rbs part: String
   # @rbs return: Skyward::Core::Diagnostics::Spot?
   def in_path(route, part)
-    file = route.file
-    line = route.line
-    Skyward::Core::Diagnostics::Spots.string(file, line, call: route.verb, part:) if file && line
+    Skyward::Core::Diagnostics::Spots.string(route.file, route.line, call: route.verb, part:)
   end
 
   # @rbs route: Skyward::API::Endpoints::Route
@@ -421,7 +417,8 @@ module Skyward::API::Assembly::Boot
     list = parameters.columns
     columns = keyword.columns
     text = parameters.text
-    line = method.source_location&.last
+    location = method.source_location #: [String, Integer]
+    line = location.last
     return unless list && columns && parameters.line == line && text[list.end] == ')' && keyword.line == line
 
     renamed = text[columns].to_s.sub(/\A[^:]+/, parameter.to_s)

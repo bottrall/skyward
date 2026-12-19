@@ -99,6 +99,10 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal mismatch('expected Float, got "2.5"'), coerce(float, '2.5')
       end
 
+      it 'refuses a value that is neither a number nor a String' do
+        assert_equal mismatch('expected Float, got true'), coerce(float, true)
+      end
+
       it 'refuses a number too large to be finite' do
         assert_equal mismatch('expected Float, got "1e400"'), coerce(float, '1e400', strings: true)
       end
@@ -124,6 +128,10 @@ describe Skyward::API::Inputs::Coercer do
 
       it 'refuses a String in a body' do
         assert_equal mismatch('expected bool, got "true"'), coerce(bool, 'true')
+      end
+
+      it 'refuses a value that is neither a boolean nor a String' do
+        assert_equal mismatch('expected bool, got 1'), coerce(bool, 1)
       end
     end
 

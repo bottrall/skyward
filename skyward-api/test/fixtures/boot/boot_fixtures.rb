@@ -351,6 +351,33 @@ module BootFixtures
     def index = {}
   end
 
+  DefinedTupleQuery = Class.new(Skyward::API) do
+    get '/', to: :index
+
+    define_method(:index) { |range:| { range: } }
+  end
+
+  DefinedHashReturn = Class.new(Skyward::API) do
+    get '/', to: :index
+
+    define_method(:index) { {} }
+  end
+
+  TypeAliased = Class.new(Skyward::API) do
+    get '/either', to: :either
+    get '/maybe', to: :maybe
+
+    def either = 1
+
+    def maybe = nil
+  end
+
+  Blocking = Class.new(Skyward::API) do
+    get '/', to: :index
+
+    def index(&) = []
+  end
+
   SelfReferring = Class.new(Skyward::API) do
     get '/', to: :index
 

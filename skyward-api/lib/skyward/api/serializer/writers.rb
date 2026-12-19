@@ -31,7 +31,7 @@ module Skyward::API::Serializer::Writers
     when Skyward::Core::Types::Record then record(type.fields)
     when Skyward::Core::Types::Named then named(type)
     when Skyward::Core::Types::Union then union(type.types.map { |member| writer(member) })
-    when Skyward::Core::Types::Refined then writer(type.type)
+    else writer(type.type)
     end
   end
 
@@ -90,7 +90,7 @@ module Skyward::API::Serializer::Writers
     when :time then checked('Time', ->(value) { value.is_a?(Time) }, ->(value, _) { time(value) })
     when :decimal
       checked('BigDecimal', ->(value) { value.is_a?(BigDecimal) && value.finite? }, ->(value, _) { decimal(value) })
-    when :untyped then Writer.new(name: 'untyped', fits: ->(_) { true }, write: ->(value, at) { untyped(value, at) })
+    else Writer.new(name: 'untyped', fits: ->(_) { true }, write: ->(value, at) { untyped(value, at) })
     end
   end
 

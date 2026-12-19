@@ -12,12 +12,12 @@ module Skyward::API::Endpoints
 
     attr_reader description(): String?
 
-    attr_reader file(): String?
+    attr_reader file(): String
 
-    attr_reader line(): Integer?
+    attr_reader line(): Integer
 
-    def self.new: (Symbol verb, String path, Symbol to, String? summary, String? description, String? file, Integer? line) -> instance
-                | (verb: Symbol, path: String, to: Symbol, summary: String?, description: String?, file: String?, line: Integer?) -> instance
+    def self.new: (Symbol verb, String path, Symbol to, String? summary, String? description, String file, Integer line) -> instance
+                | (verb: Symbol, path: String, to: Symbol, summary: String?, description: String?, file: String, line: Integer) -> instance
 
     def self.members: () -> [ :verb, :path, :to, :summary, :description, :file, :line ]
 
