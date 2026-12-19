@@ -3,9 +3,9 @@
 require 'minitest/autorun'
 require 'skyward/orm'
 require 'stringio'
-require_relative '../../../tooling/lib/assert_raises_with_message'
-require_relative '../../../tooling/lib/test_order'
-require_relative '../../../tooling/lib/test_order/reporter'
+require_relative '../../../tooling/test/support/assert_raises_with_message'
+require_relative '../../../tooling/test/support/test_order'
+require_relative '../../../tooling/test/support/test_order_reporter'
 
 ENV['DATABASE_URL'] = ENV.fetch('TEST_DATABASE_URL', 'postgres://localhost/todos_test')
 

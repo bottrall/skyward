@@ -2,8 +2,8 @@
 
 require 'minitest/autorun'
 require 'skyward/api'
-require_relative '../../tooling/lib/assert_raises_with_message'
-require_relative '../../tooling/lib/test_order'
-require_relative '../../tooling/lib/test_order/reporter'
+require_relative '../../tooling/test/support/assert_raises_with_message'
+require_relative '../../tooling/test/support/test_order'
+require_relative '../../tooling/test/support/test_order_reporter'
 
 Minitest.register_plugin(TestOrder) if ENV.key?('TEST_ORDER_REPORT')

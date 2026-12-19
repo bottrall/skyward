@@ -193,6 +193,7 @@ GEM
     samovar (2.5.1)
       console (~> 1.0)
     securerandom (0.4.1)
+    simplecov (1.3.2)
     steep (2.1.0)
       concurrent-ruby (>= 1.1.10)
       csv (>= 3.0.9)
@@ -238,6 +239,7 @@ DEPENDENCIES
   rake (~> 13.4)
   rbs-inline (~> 0.14)
   rubocop-bottrall (~> 0.4, >= 0.4.1)
+  simplecov (~> 1.3)
   skyward-api!
   skyward-core!
   skyward-orm!
@@ -326,6 +328,7 @@ CHECKSUMS
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   samovar (2.5.1) sha256=8a9fc41eb8868084f0321eb41678c485cfbc7d282fb306c0be67c3284b1d2394
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1
+  simplecov (1.3.2) sha256=2a22ec1759f1b8db60881a2e038758956fc69ef93ed669be0bde0678de6d0e85
   skyward-api (0.4.2)
   skyward-core (0.4.2)
   skyward-orm (0.4.2)

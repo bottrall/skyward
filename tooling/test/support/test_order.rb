@@ -9,25 +9,12 @@ module TestOrder
 
   DESCRIBED_METHOD = /\A(?<kind>[#.])(?<name>.+)\z/
 
-  Test = Data.define(
-    :describe, #: Class
-    :name, #: String
-    :file, #: String
-    :line, #: Integer
-    :source, #: String
-    :method_name, #: Symbol
-    :singleton #: bool
-  )
+  Test = Data.define(:describe, :name, :file, :line, :source, :method_name, :singleton)
 
-  # @rbs options: Hash[Symbol, untyped]
-  # @rbs return: void
   def minitest_plugin_init(options)
     Minitest.reporter << Reporter.new(options.fetch(:io), Dir.pwd)
   end
 
-  # @rbs describe: Class
-  # @rbs name: String
-  # @rbs return: Test?
   def locate(describe, name)
     file, line = describe.instance_method(name).source_location
     source = RuboCop::Bottrall::TestPaths.source_path(file)
@@ -45,17 +32,10 @@ module TestOrder
     )
   end
 
-  # @rbs test: Test
-  # @rbs point: TracePoint
-  # @rbs return: bool
   def traced?(test, point)
     point.path == test.source && point.method_id == test.method_name && point.self.is_a?(Module) == test.singleton
   end
 
-  # @rbs reached: Hash[Test, Array[Integer]]
-  # @rbs sources: Hash[String, String]
-  # @rbs root: String
-  # @rbs return: String
   def report(reached, sources, root)
     programs = sources.transform_values { |code| Prism.parse(code).value }
     reached.group_by { |test, _lines| test.describe }.values.filter_map do |runs|
@@ -70,15 +50,10 @@ module TestOrder
 
   private
 
-  # @rbs ancestor: Module
-  # @rbs return: MatchData?
   def described_method(ancestor)
     DESCRIBED_METHOD.match(ancestor.desc.to_s) if ancestor.respond_to?(:desc)
   end
 
-  # @rbs program: Prism::ProgramNode
-  # @rbs name: Symbol
-  # @rbs return: Array[Range[Integer]]
   def final_cases(program, name)
     definitions = program.breadth_first_search_all { |node| node.is_a?(Prism::DefNode) && node.name == name }
     definitions.filter_map do |definition|
@@ -89,8 +64,6 @@ module TestOrder
     end
   end
 
-  # @rbs body: Prism::Node?
-  # @rbs return: Prism::Node?
   def final_statement(body)
     case body
     when Prism::StatementsNode then body.body.last
@@ -98,16 +71,10 @@ module TestOrder
     end
   end
 
-  # @rbs lines: Array[Integer]
-  # @rbs cases: Array[Range[Integer]]
-  # @rbs return: Integer
   def furthest(lines, cases)
     lines.map { |line| cases.find { |range| range.cover?(line) }&.begin || line }.max
   end
 
-  # @rbs expected: Array[[Test, Integer]]
-  # @rbs root: String
-  # @rbs return: String
   def message(expected, root)
     test = expected.first.first
     method = "#{test.singleton ? '.' : '#'}#{test.method_name}"

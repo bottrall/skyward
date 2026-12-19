@@ -11,6 +11,7 @@ gem 'skyward-orm', path: '../skyward-orm'
 gem 'minitest', '~> 6.0'
 gem 'rake', '~> 13.4'
 gem 'rubocop-bottrall', '~> 0.4', '>= 0.4.1', require: false
+gem 'simplecov', '~> 1.3', require: false
 
 gem 'pg', '~> 1.7'
 gem 'sqlite3', '~> 2.10'

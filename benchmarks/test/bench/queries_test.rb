@@ -77,6 +77,12 @@ describe Bench::Queries do
       assert_equal %w[x.rows.1 x.rows.100 x.rows.1000 x.find_by x.build], queries.scenarios('x').map(&:name)
     end
 
+    it 'answers no rows when find_by finds none' do
+      find_by = queries.scenarios('x').find { |scenario| scenario.name == 'x.find_by' }
+
+      assert_equal({ rows: 0, first_id: nil }, find_by.answer.call(nil))
+    end
+
     it "gets each scenario's expected answer from SQLite" do
       scenarios = queries.scenarios('orm.sqlite')
 

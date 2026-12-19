@@ -28,6 +28,8 @@ Everything runs through `bin/`, never a tool directly.
 | `bin/check`                | `bin/lint --fix`, then `bin/typecheck`, then `bin/test`: run it before calling a change done                                                                                                          |
 | `bin/ci`                   | runs exactly what CI runs, without fixing anything: run it before you push                                                                                                                            |
 
+A run of a whole suite, with no files or test options given, fails unless its tests reach every branch in its `lib/` (and an example's `modules/`), measured with SimpleCov, which writes the report to the suite's `coverage/`.
+
 ## PostgreSQL
 
 Skyward ORM's tests, and the `skyward` gem's tests that check Skyward API and Skyward ORM read types the same way, run on SQLite unless `TEST_DATABASE=postgresql` says to run them on PostgreSQL. Either way, the PostgreSQL adapter's own tests need a PostgreSQL, at `TEST_POSTGRES_URL`, so `bin/test` and `bin/ci` do too, and so does `bin/typecheck`, which migrates it for `examples/todos_postgres`'s `skyward check`. Before each test that uses it, the suite drops that database's `public` schema and closes its other connections, and `bin/test` drops it again before it runs [`examples/todos_postgres`](examples/todos_postgres/README.md)'s tests there, so give it a database of its own, such as one in a container. A test that switches between two databases empties a second one the same way, beside it on the same server, named after it with `_second`, which it creates the first time:
