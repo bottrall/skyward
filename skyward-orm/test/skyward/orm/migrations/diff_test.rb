@@ -27,7 +27,6 @@ describe Skyward::ORM::Migrations::Diff do
   let(:asked) { [] }
   let(:yes) { [] }
 
-  # Keeps each question, and says yes to the renames in yes.
   def rename
     lambda do |table, from, to|
       asked.push([table, from, to])
@@ -50,8 +49,6 @@ describe Skyward::ORM::Migrations::Diff do
     )
   end
 
-  # The owners and items tables as a migration creates them for Item, read
-  # back from SQLite, with the items table changed by the block.
   def items(&change)
     connection = Skyward::ORM::Adapters::SQLite.connect(':memory:')
     created = [ChangesFixtures::Owner, ChangesFixtures::Item].map do |klass|
@@ -88,10 +85,7 @@ describe Skyward::ORM::Migrations::Diff do
     items { |had| had.with(indexes: [*had.indexes, *indexes], constraints: [*had.constraints, *constraints]) }
   end
 
-  # The owners and items tables made for Item on the database, with unique
-  # indexes on owners for a foreign key to reference, the table constraints
-  # given in items's CREATE TABLE, and then the SQL run.
-  def made(kind, constraints, sql)
+  def made(kind, items_constraints, sql)
     database = TestDatabase.empty(kind)
     adapter = database.adapter
     connection = database.connect
@@ -99,11 +93,11 @@ describe Skyward::ORM::Migrations::Diff do
       Skyward::ORM::Migrations::CreateTable.new(klass:, columns: changes_types.columns(klass))
     end
     up = Skyward::ORM::Migrations::Script.write(created, adapter).split("-- down\n").fetch(0)
-    keys = "CREATE UNIQUE INDEX owners_id_name_index ON owners (id, name);\n" \
-           "CREATE UNIQUE INDEX owners_name_index ON owners (name);\n"
+    owners_keys_to_reference = "CREATE UNIQUE INDEX owners_id_name_index ON owners (id, name);\n" \
+                               "CREATE UNIQUE INDEX owners_name_index ON owners (name);\n"
     connection.execute_batch(
       up.sub(/(CREATE TABLE items \(.*?)\n\);/m) do
-        "#{keys}#{[Regexp.last_match(1), *constraints].join(",\n  ")}\n);"
+        "#{owners_keys_to_reference}#{[Regexp.last_match(1), *items_constraints].join(",\n  ")}\n);"
       end
     )
     connection.execute_batch(sql)
@@ -162,7 +156,8 @@ describe Skyward::ORM::Migrations::Diff do
       assert_equal(%i[cycle_a cycle_b], changes([second, first]).map { |change| change.klass.table_name })
     end
 
-    it 'alters each table that differs from its class after every new table, with its columns and the table it has' do
+    it 'alters each table that differs from its class after every new table, which it may reference, with its ' \
+       'columns and the table it has' do
       todos = table(:todos, %i[id list_id title priority due_on done created_at])
       created, altered = changes([fixtures::NotedTodo, fixtures::Attachment], [todos])
 
@@ -382,16 +377,14 @@ describe Skyward::ORM::Migrations::Diff do
     end
 
     describe 'for an Array column' do
-      # The shelves table as the adapter reads back what a migration wrote,
-      # but with the floats column's default had.
-      def redefaulted(adapter, had)
+      def redefaulted(adapter, floats_default)
         columns = column_types.columns(MigrationsFixtures::Shelf).map do |column|
           written = Skyward::ORM::Migrations::Definitions.default(MigrationsFixtures::Shelf, column, adapter)
           Skyward::ORM::Catalog::Column.new(
             name: column.name,
             type: adapter.sql_type(column).to_s,
             nullable: column.nullable,
-            default: column.name == :floats ? had : written,
+            default: column.name == :floats ? floats_default : written,
             generated: nil
           )
         end
