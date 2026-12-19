@@ -8,6 +8,7 @@ describe Skyward::API::Assembly::Static do
   let(:public_dir) { File.join(root, 'public') }
   let(:static) { files(['/assets', public_dir]) }
   let(:modified) { Time.at(1_700_000_000, 123_456_789, :nsec) }
+  let(:modified_nanoseconds_in_hex) { '17979cfe3d85cd15' }
   let(:last_modified) { 'Tue, 14 Nov 2023 22:13:20 GMT' }
 
   before do
@@ -44,8 +45,7 @@ describe Skyward::API::Assembly::Static do
     request(path, headers)&.first
   end
 
-  # The modification time in nanoseconds, then the size, both in hex.
-  def etag(size = 7) = %("17979cfe3d85cd15-#{size.to_s(16)}")
+  def etag(size = 7) = %("#{modified_nanoseconds_in_hex}-#{size.to_s(16)}")
 
   def validators(size)
     { 'last-modified' => last_modified, 'etag' => etag(size), 'cache-control' => 'no-cache' }

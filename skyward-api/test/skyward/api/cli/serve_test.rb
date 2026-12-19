@@ -76,16 +76,15 @@ describe Skyward::API::CLI::Serve do
   end
 
   describe '.reloader' do
-    # Rack::Builder.parse_file's part, without Rack: config.ru's `run` names the app.
     let(:build) do
-      rackup = Class.new do
+      rack_builder_stand_in = Class.new do
         attr_reader :app
 
         def run(app)
           @app = app
         end
       end
-      ->(config) { rackup.new.tap { |builder| builder.instance_eval(File.read(config), config, 1) }.app }
+      ->(config) { rack_builder_stand_in.new.tap { |builder| builder.instance_eval(File.read(config), config, 1) }.app }
     end
 
     after do
@@ -96,10 +95,8 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
-    # As serve.ru lists them.
     def registered_loaders = Zeitwerk::Registry.loaders.enum_for(:each).to_a
 
-    # Reopened, not redefined, on every reload, unless a Zeitwerk loader unloads it.
     def hello(path, name = 'ServeReloadHello', keyword: nil) = <<~RUBY
       class #{name} < Skyward::API
         description "Says hello."
@@ -115,11 +112,12 @@ describe Skyward::API::CLI::Serve do
       "#{namespace}class #{name} < Skyward::API\n  def greet: (#{keyword}) -> { message: String }\nend\n"
     end
 
-    # Tests don't run in the app's directory, and the request logs would land among their output.
-    def skyward_app(mount) = %(Skyward.app(signatures: "\#{__dir__}/sig", logger: nil) { |app| app.mount #{mount} })
+    def unlogged_skyward_app(mount)
+      %(Skyward.app(signatures: "\#{__dir__}/sig", logger: nil) { |app| app.mount #{mount} })
+    end
 
     def config(at)
-      %(require_relative "hello"\nrun #{skyward_app("ServeReloadHello.new, at: #{at.inspect}")}\n)
+      %(require_relative "hello"\nrun #{unlogged_skyward_app("ServeReloadHello.new, at: #{at.inspect}")}\n)
     end
 
     def zeitwerk_config(api = 'ServeReloadHello') = <<~RUBY
@@ -130,7 +128,7 @@ describe Skyward::API::CLI::Serve do
       loader.enable_reloading
       loader.setup
 
-      run #{skyward_app("#{api}.new")}
+      run #{unlogged_skyward_app("#{api}.new")}
     RUBY
 
     let(:generations) { [] }
@@ -140,10 +138,9 @@ describe Skyward::API::CLI::Serve do
       nil
     end
 
-    # What serve.ru runs on a thread every interval, run when the test says.
-    let(:background) { [] }
+    let(:scheduled_ticks) { [] }
 
-    def every(interval, &tick) = background << [interval, tick]
+    def every(interval, &tick) = scheduled_ticks << [interval, tick]
 
     def app(
       files = { 'hello.rb' => hello('/hello'), 'sig/hello.rbs' => signature, 'config.ru' => config('/') },
@@ -172,7 +169,6 @@ describe Skyward::API::CLI::Serve do
       File.write(path, source)
     end
 
-    # Each edit gets a later modification time, and comes after the reloader last looked.
     def edit(file, source)
       write(file, source)
       @now += 1
@@ -225,12 +221,11 @@ describe Skyward::API::CLI::Serve do
     end
 
     it 'regenerates sig/generated before a reload, and loads its types' do
-      # As rbs-inline would, from the edited hello.rb.
-      generate = lambda do
+      rbs_inline_stand_in = lambda do
         write('sig/hello.rbs', signature(keyword: '?name: String'))
         nil
       end
-      app(generate:) do |served|
+      app(generate: rbs_inline_stand_in) do |served|
         edit('hello.rb', hello('/hello', keyword: 'name: "you"'))
 
         assert_equal 200, status(served, '/hello')
@@ -240,7 +235,7 @@ describe Skyward::API::CLI::Serve do
     it 'regenerates sig/generated every half second in the background, without a request' do
       app do
         edit('hello.rb', hello('/hi'))
-        interval, tick = background.first
+        interval, tick = scheduled_ticks.first
         tick.call
 
         assert_equal [0.5, %i[generated generated]], [interval, generations]
@@ -251,7 +246,7 @@ describe Skyward::API::CLI::Serve do
       app(generate: nil) do |served|
         edit('hello.rb', hello('/hi'))
 
-        assert_equal [200, []], [status(served, '/hi'), background]
+        assert_equal [200, []], [status(served, '/hi'), scheduled_ticks]
       end
     end
 
@@ -378,7 +373,6 @@ describe Skyward::API::CLI::Serve do
       Skyward::API::CLI::Serve.unload(directory, apis:, features:, loaders:)
     end
 
-    # Requires each file from a new directory, so the classes it defines have their source there.
     def defined_in(files)
       Dir.mktmpdir do |tmp|
         directory = File.realpath(tmp)

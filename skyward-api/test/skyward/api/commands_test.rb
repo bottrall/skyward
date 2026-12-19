@@ -60,9 +60,7 @@ describe 'skyward/api/commands.rb' do
     end
   end
 
-  # A copy of an app whose app.rb rbs-inline reads, with its return type changed
-  # since sig/generated was.
-  def retyped
+  def retyped_passing_app
     Dir.mktmpdir do |directory|
       FileUtils.cp_r("#{File.expand_path('../../fixtures/check/passing', __dir__)}/.", directory)
       app_rb = File.join(directory, 'app.rb')
@@ -73,7 +71,7 @@ describe 'skyward/api/commands.rb' do
 
   describe 'routes' do
     it 'regenerates sig/generated first, so it prints the types app.rb has now' do
-      retyped do |directory|
+      retyped_passing_app do |directory|
         assert_equal ["GET  /  Hello#greet  () -> { message: Integer }\n", 0], skyward('routes', chdir: directory)
       end
     end
@@ -96,7 +94,7 @@ describe 'skyward/api/commands.rb' do
 
   describe 'openapi' do
     it 'regenerates sig/generated first, so it writes the types app.rb has now' do
-      retyped do |directory|
+      retyped_passing_app do |directory|
         written, status = skyward('openapi', chdir: directory)
         response = JSON.parse(written).dig('paths', '/', 'get', 'responses', '200')
         message = response.dig('content', 'application/json', 'schema', 'properties', 'message')
