@@ -2,7 +2,7 @@
 
 require 'rouge'
 
-class RbsInlineLexer < Rouge::Lexers::Ruby # rubocop:disable Bottrall/NoInheritance -- Rouge extends a lexer only by subclassing it
+class RbsInlineLexer < Rouge::Lexers::Ruby
   BASE_TYPES = %w[bool boolish bot class instance nil self singleton top untyped void].freeze
 
   prepend :whitespace do

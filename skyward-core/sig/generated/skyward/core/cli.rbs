@@ -13,8 +13,11 @@ module Skyward::Core::CLI
   # @rbs return: Array[String]
   def first_per_gem: (Array[String] paths) -> Array[String]
 
-  # @rbs (Array[String] argv, registry: Registry, out: _Writer) -> Integer
-  def run: (Array[String] argv, registry: Registry, out: _Writer) -> Integer
+  # @rbs argv: Array[String]
+  # @rbs registry: Registry
+  # @rbs output: _Writer
+  # @rbs return: Integer
+  def run: (Array[String] argv, registry: Registry, output: _Writer) -> Integer
 
   private
 

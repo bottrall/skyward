@@ -4,4 +4,4 @@
 require 'skyward/core'
 
 Skyward::Core::CLI.first_per_gem(Gem.find_files('skyward/*/commands.rb')).each { |file| load file }
-exit Skyward::Core::CLI.run(ARGV, registry: Skyward::Core::CLI::REGISTRY, out: $stdout)
+exit Skyward::Core::CLI.run(ARGV, registry: Skyward::Core::CLI::REGISTRY, output: $stdout)

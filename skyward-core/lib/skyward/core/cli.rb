@@ -15,12 +15,15 @@ module Skyward::Core::CLI
   # @rbs return: Array[String]
   def first_per_gem(paths) = paths.uniq { |path| File.basename(File.dirname(path)) }
 
-  # @rbs (Array[String] argv, registry: Registry, out: _Writer) -> Integer
-  def run(argv, registry:, out:)
+  # @rbs argv: Array[String]
+  # @rbs registry: Registry
+  # @rbs output: _Writer
+  # @rbs return: Integer
+  def run(argv, registry:, output:)
     name, *args = argv
     case name
     when nil, 'help', '--help', '-h'
-      out.write(help(registry))
+      output.write(help(registry))
       0
     else
       command = registry.find(name)
@@ -28,7 +31,7 @@ module Skyward::Core::CLI
         command.action.call(args)
         0
       else
-        out.write("skyward: no command named #{name}\n", help(registry))
+        output.write("skyward: no command named #{name}\n", help(registry))
         1
       end
     end
