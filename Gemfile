@@ -12,7 +12,7 @@ group :development, :test do
   gem 'minitest', '~> 6.0'
   gem 'rake', '~> 13.4'
 
-  gem 'rubocop-bottrall', '~> 0.1', require: false
+  gem 'rubocop-bottrall', '~> 0.3', require: false
 
   gem 'sqlite3', '~> 2.10'
 
