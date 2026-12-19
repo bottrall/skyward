@@ -25,7 +25,7 @@ class Skyward::Core::Signatures::Loader
   def load(directory)
     key = contents(directory)
     kept = @builder
-    return kept.__getobj__ if key == @key && kept&.weakref_alive?
+    return kept.__getobj__ if kept && key == @key && kept.weakref_alive?
 
     loader = RBS::EnvironmentLoader.new
     [directory, *@gems].each { |path| loader.add(path: Pathname(path)) }
@@ -42,10 +42,10 @@ class Skyward::Core::Signatures::Loader
     names = e.decls.filter_map { |decl| name_location(decl) }
     raise Skyward::Core::BootError, failure("#{e.name.to_s.delete_prefix('::')} is declared twice.", names)
   rescue RBS::GenericParameterMismatchError => e
-    location = e.decl.location
+    location = e.decl.location #: RBS::Location[untyped, untyped]
     message = e.message.delete_prefix("#{RBS::Location.to_string(location)}: ")
-    name = location&.[](:name)
-    raise Skyward::Core::BootError, failure(message, name ? [name] : [])
+    name = location[:name] #: RBS::Location[untyped, untyped]
+    raise Skyward::Core::BootError, failure(message, [name])
   end
 
   private
@@ -62,9 +62,10 @@ class Skyward::Core::Signatures::Loader
   # @rbs decl: RBS::DuplicatedDeclarationError::declaration
   # @rbs return: RBS::Location[untyped, untyped]?
   def name_location(decl)
+    location = decl.location #: RBS::Location[untyped, untyped]
     case decl
-    when RBS::AST::Declarations::ClassAlias, RBS::AST::Declarations::ModuleAlias then decl.location&.[](:new_name)
-    else decl.location&.[](:name)
+    when RBS::AST::Declarations::ClassAlias, RBS::AST::Declarations::ModuleAlias then location[:new_name]
+    else location[:name]
     end
   end
 

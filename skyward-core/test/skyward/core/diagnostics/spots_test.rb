@@ -134,6 +134,10 @@ describe Skyward::Core::Diagnostics::Spots do
       assert_equal under("get '/:id'", ':show'), spots.keyword_value(path, line_of("get '/:id'"), call: :get, key: :to)
     end
 
+    it "is nil for a key the call doesn't pass" do
+      assert_nil spots.keyword_value(path, line_of("get '/:id'"), call: :get, key: :as)
+    end
+
     it 'counts characters, not bytes, after non-ASCII text' do
       assert_equal under('café', ':show'), spots.keyword_value(path, line_of('café'), call: :get, key: :to)
     end

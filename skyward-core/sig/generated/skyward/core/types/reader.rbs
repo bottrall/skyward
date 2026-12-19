@@ -34,10 +34,10 @@ class Skyward::Core::Types::Reader
   def definition_failure: (RBS::DefinitionError error) -> String
 
   # @rbs message: String
-  # @rbs location: RBS::Location[untyped, untyped]?
+  # @rbs location: RBS::Location[untyped, untyped]
   # @rbs suggestion: String?
   # @rbs return: String
-  def explain: (String message, RBS::Location[untyped, untyped]? location, ?String? suggestion) -> String
+  def explain: (String message, RBS::Location[untyped, untyped] location, ?String? suggestion) -> String
 
   # @rbs type_name: RBS::TypeName
   # @rbs return: String?

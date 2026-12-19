@@ -7,7 +7,8 @@ module Skyward::Core::CLI::Executable
 
   CAPTURE = lambda do |env, command, chdir|
     output = IO.popen(env, command, chdir:, err: [:child, 1], &:read)
-    [output, Process.last_status&.success? || false]
+    status = Process.last_status #: Process::Status
+    [output, status.success? || false]
   end #: capture
 
   # @rbs name: String
