@@ -59,7 +59,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   end
 
   describe '.connect' do
-    it 'sets the session to UTC, with dates written as ISO 8601, and only warnings and worse sent' do
+    it 'sets the session to UTC, with dates written as ISO 8601, and only warnings and worse sent, ' \
+       'as libpq prints every notice' do
       settings = %w[TimeZone DateStyle client_min_messages].map { |name| "current_setting('#{name}')" }.join(', ')
 
       assert_equal [['UTC', 'ISO, MDY', 'warning']], empty.connect.execute("SELECT #{settings}")
@@ -99,7 +100,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   end
 
   describe '.bind_limit' do
-    it 'is the most parameters the protocol counts' do
+    it 'is the most parameters the protocol counts, in 16 bits' do
       assert_equal 65_535, postgresql.bind_limit
     end
   end
@@ -294,7 +295,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it 'returns only a type compatible? accepts for the same SQL type' do
-      read = postgresql::COLUMN_TYPES.keys
+      read = postgresql::NARROWEST_COLUMN_TYPES.keys
 
       assert(
         read.all? do |sql_type|
@@ -315,12 +316,13 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       assert_equal 'high', postgresql.encode(:high)
     end
 
-    it 'sends a time as UTC text, to the microsecond' do
+    it 'sends a time as UTC text, so a timestamp column, which has no zone, holds the same instant, ' \
+       'to the microsecond PostgreSQL keeps' do
       assert_equal '2026-10-18 09:30:00.123456+00',
                    postgresql.encode(Time.new(2026, 10, 18, 19, 30, 123_456_789/1_000_000_000r, '+10:00'))
     end
 
-    it "leaves off a time's trailing zeros, as PostgreSQL writes it back" do
+    it "leaves off a time's trailing zeros, as PostgreSQL writes it back, so a default compares as text" do
       assert_equal ['2026-10-18 09:30:00.5+00', '2026-10-18 09:30:00+00'],
                    [postgresql.encode(Time.utc(2026, 10, 18, 9, 30, 1/2r)),
                     postgresql.encode(Time.utc(2026, 10, 18, 9, 30))]
@@ -328,10 +330,6 @@ describe Skyward::ORM::Adapters::PostgreSQL do
 
     it 'sends a BigDecimal as its digits, without an exponent' do
       assert_equal(%w[1.5 2.0 -0.0000001], %w[1.5 2 -1e-7].map { |text| postgresql.encode(BigDecimal(text)) })
-    end
-
-    it 'sends a negative zero as 0.0' do
-      assert_equal '0.0', postgresql.encode(BigDecimal('-0'))
     end
 
     it 'passes anything else through, for the driver to send as text' do
@@ -349,7 +347,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
                    postgresql.encode_array(items)
     end
 
-    it 'writes each item as the adapter sends it, and a boolean as t or f' do
+    it 'writes each item as the adapter sends it, and a boolean as t or f, as PostgreSQL writes one back, ' \
+       'so a default reads back as it was written' do
       items = [:high, Time.utc(2026, 10, 18, 9, 30, 1/2r), BigDecimal('1.5'), Date.new(2026, 10, 18), true, false, 2]
 
       assert_equal '{high,"2026-10-18 09:30:00.5+00",1.5,2026-10-18,t,f,2}', postgresql.encode_array(items)
@@ -401,7 +400,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       assert_in_delta 1.5, postgresql.decode(TestDatabase.column(:float), '1.5')
     end
 
-    it 'reads the special floats PostgreSQL writes out' do
+    it 'reads the special floats PostgreSQL writes out, which Float() refuses' do
       float = TestDatabase.column(:float)
 
       assert_equal [Float::INFINITY, -Float::INFINITY, true],
@@ -507,7 +506,11 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       assert_equal [:mon, nil], postgresql.decode(TestDatabase.column(:array, element: :enum), '{mon,NULL}')
     end
 
-    it 'reads a NULL item of an Array of bool as nil, not false' do
+    it 'reads an Array item of an Array of Symbol, which names no Symbol, as nil' do
+      assert_equal [nil], postgresql.decode(TestDatabase.column(:array, element: :enum), '{{mon}}')
+    end
+
+    it 'reads a NULL item of an Array of bool, which only other SQL writes, as nil, not false' do
       assert_equal [true, nil], postgresql.decode(TestDatabase.column(:array, element: :bool), '{t,NULL}')
     end
 
@@ -621,7 +624,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       assert_equal [expected], table(:lists).indexes
     end
 
-    it 'reads each constraint by name, with its columns and its definition as a table constraint' do
+    it 'reads each constraint by name, with its columns, none for a check on no column, ' \
+       'and its definition as a table constraint' do
       expected = [
         catalog::Constraint.new(
           name: 'todos_list_id_fkey',

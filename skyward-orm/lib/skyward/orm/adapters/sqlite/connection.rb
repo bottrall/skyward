@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-# SQLite3::Database#execute prepares, runs and closes a new statement on every
-# call, so this keeps the statements it's asked to prepare, to run again.
 class Skyward::ORM::Adapters::SQLite::Connection
   # @rbs @database: SQLite3::Database[SQLite3::result_as_array]
   # @rbs @statements: Skyward::ORM::Adapters::StatementCache[SQLite3::Statement]
@@ -34,9 +32,6 @@ class Skyward::ORM::Adapters::SQLite::Connection
     return @database.execute2(sql, *binds) unless statement
 
     rows = run(statement, binds)
-    # Read after the run, rather than through Statement#columns, which caches
-    # them: SQLite prepares a statement again once the schema changes, so a
-    # SELECT * returns a column a migration added.
     [Array.new(statement.column_count) { |index| statement.column_name(index) }, *rows]
   end
 
@@ -52,7 +47,6 @@ class Skyward::ORM::Adapters::SQLite::Connection
   # @rbs return: bool
   def transaction_active? = @database.transaction_active?
 
-  # SQLite holds a closed database open until each of its statements is closed too.
   # @rbs return: void
   def close
     @statements.clear.each(&:close)
@@ -73,8 +67,6 @@ class Skyward::ORM::Adapters::SQLite::Connection
     end
   end
 
-  # Reset however it ends, so no kept statement is left running, where it would
-  # stop a migration's DROP TABLE with "database table is locked".
   # @rbs statement: SQLite3::Statement
   # @rbs binds: Array[untyped]
   # @rbs return: Array[Array[untyped]]
