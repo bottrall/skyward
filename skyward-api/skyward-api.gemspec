@@ -22,9 +22,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir['lib/**/*.{rb,ru}', 'sig/**/*.rbs', 'README.md', 'LICENSE']
   spec.require_paths = ['lib']
 
-  bigdecimal_the_oldest_supported_ruby_ships = '3.1'
-
-  spec.add_dependency 'bigdecimal', ">= #{bigdecimal_the_oldest_supported_ruby_ships}"
+  spec.add_dependency 'bigdecimal', '>= 3.1'
   spec.add_dependency 'skyward-core', "= #{Skyward::API::VERSION}"
   spec.add_dependency 'zeitwerk', '~> 2.8'
 end

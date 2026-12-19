@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 target :app do
-  signatures_an_rbs_collection_would_bring = ['../../../../sig', '../../../../../skyward-core/sig', '../zeitwerk']
-  signature 'sig', *signatures_an_rbs_collection_would_bring
+  collection_signatures = ['../../../../sig', '../../../../../skyward-core/sig', '../zeitwerk']
+  signature 'sig', *collection_signatures
   library 'rbs', 'prism', 'date'
   check 'app.rb'
 end
