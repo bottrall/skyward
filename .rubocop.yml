@@ -20,23 +20,17 @@ AllCops:
   Exclude:
     - '*/vendor/**/*'
     - 'examples/*/vendor/**/*'
-    # The README's opening example, copied as it's written so a test can run it.
-    - 'skyward-api/test/fixtures/hello/config.ru'
 
 Bottrall/NoInheritance:
   AllowedParents:
     - Skyward::API
     - Skyward::ORM::Record
-  Include:
-    - '*/lib/**/*.rb'
-    - 'examples/*/**/*.rb'
-    - '**/test/**/*.rb'
+    - RuboCop::Cop::Base
+    - Rouge::Lexers::Ruby
 
 Bottrall/NoMocking:
   OwnedNamespaces:
     - Skyward
-  Include:
-    - '**/test/**/*_test.rb'
 
 Local/NoRawSql:
   Enabled: true
