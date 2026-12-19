@@ -2,8 +2,6 @@
 
 # rbs_inline: enabled
 
-# Writes a run's report as JSON, and as Markdown for a PR's Proof or a
-# release.
 module Bench::Results
   extend self
 

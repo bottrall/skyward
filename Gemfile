@@ -2,8 +2,6 @@
 
 source 'https://rubygems.org'
 
-# The dev bundle holds every gem, for linting and type checking. Each gem's
-# tests run in that gem's own bundle instead.
 gem 'skyward', path: 'skyward'
 gem 'skyward-api', path: 'skyward-api'
 gem 'skyward-core', path: 'skyward-core'
@@ -16,8 +14,6 @@ group :development, :test do
 
   gem 'rubocop-bottrall', '~> 0.1', require: false
 
-  # Steep takes the SQLite adapter's driver signatures from the collection,
-  # which skips a gem marked `require: false`.
   gem 'sqlite3', '~> 2.10'
 
   gem 'rbs', '~> 4.2', require: false

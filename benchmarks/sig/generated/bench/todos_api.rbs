@@ -49,7 +49,6 @@ class Bench::TodosAPI < Skyward::API
   # @rbs return: Todo | Responses::NotFound
   def show: (id: Integer) -> (Todo | Responses::NotFound)
 
-  # Nothing is kept, so timing millions of posts doesn't grow the store.
   # @rbs body: NewTodo
   # @rbs return: Responses::Created[Todo]
   def create: (body: NewTodo) -> Responses::Created[Todo]

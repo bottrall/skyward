@@ -1,7 +1,5 @@
 # Generated from lib/bench/queries.rb with RBS::Inline
 
-# The orm groups: Bench::Task's rows, read and queried on the database the
-# process connected to.
 module Bench::Queries
   ROWS: Integer
 
@@ -9,16 +7,13 @@ module Bench::Queries
 
   VERSIONS: Hash[String, String]
 
-  # SQLite's database is in memory, so it starts empty. PostgreSQL's keeps the
-  # table from the last run, and the version of the migration that created it,
-  # so both go first.
   # @rbs database: String
   # @rbs return: void
   def prepare: (String database) -> void
 
   # @rbs migrations: String
   # @rbs return: void
-  def forget: (String migrations) -> void
+  def forget_last_run: (String migrations) -> void
 
   # @rbs count: Integer
   # @rbs return: Array[Hash[Symbol, untyped]]

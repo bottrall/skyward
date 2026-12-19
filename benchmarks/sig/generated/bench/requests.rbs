@@ -2,10 +2,7 @@
 
 use Skyward::API::*
 
-# The api group: requests through Skyward.app, called in-process as a Rack
-# server would call it, without a server or the test client's JSON.
 module Bench::Requests
-  # Bench::RoutesAPI is mounted at each, so the routes app has 200 endpoints.
   PREFIXES: Array[String]
 
   TODOS: Hash[Integer, Bench::TodosAPI::Todo]
@@ -24,7 +21,6 @@ module Bench::Requests
   # @rbs return: Hash[String, untyped]
   def env: (String method, String path, String body) -> Hash[String, untyped]
 
-  # A server gives each request an env of its own, which the app may write to.
   # @rbs (_RackApp app, Hash[String, untyped] env, String body) -> [Integer, String]
   def call: (_RackApp app, Hash[String, untyped] env, String body) -> [ Integer, String ]
 

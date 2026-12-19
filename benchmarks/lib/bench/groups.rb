@@ -2,9 +2,6 @@
 
 # rbs_inline: enabled
 
-# Each group runs in a Ruby of its own, since an app connects to one database,
-# and so no group's garbage or JIT warmup lands in another's numbers. A
-# scenario's name starts with its group's.
 module Bench::Groups
   extend self
 

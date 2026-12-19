@@ -2,17 +2,11 @@
 
 require 'rouge'
 
-# Rouge's Ruby lexer reads an rbs-inline annotation as one comment token, so
-# the docs site would show a guide's types as flat comment text.
-#
-# It has no tag: a tag would register it with Rouge in place of Ruby's own
-# lexer, for every caller.
 class RbsInlineLexer < Rouge::Lexers::Ruby # rubocop:disable Bottrall/NoInheritance -- Rouge extends a lexer only by subclassing it
   BASE_TYPES = %w[bool boolish bot class instance nil self singleton top untyped void].freeze
 
   prepend :whitespace do
     rule(/#:(?=[ \t])/, Comment::Single, :rbs_type)
-    # `# @rbs!` opens a block of declarations, which stays a comment.
     rule(/(#[ \t]*)(@rbs)(?![!\w])/) do
       groups Comment::Single, Comment::Special
       push :rbs_annotation
@@ -45,7 +39,6 @@ class RbsInlineLexer < Rouge::Lexers::Ruby # rubocop:disable Bottrall/NoInherita
   state :rbs_type do
     rule(/$/) { pop! }
     rule(/[ \t]+/, Text)
-    # rbs-inline's trailing description: `# @rbs id: Integer -- the todo's id`.
     rule(/--.*$/, Comment::Single)
     rule(/->|::|\*\*|[|&?*^]/, Operator)
     rule(/:[a-zA-Z_]\w*[?!=]?/, Str::Symbol)

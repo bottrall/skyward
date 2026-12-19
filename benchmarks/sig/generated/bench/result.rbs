@@ -1,8 +1,6 @@
 # Generated from lib/bench/result.rb with RBS::Inline
 
 module Bench
-  # ips and stddev are iterations per second. rate is ips in the scenario's
-  # unit, when it has one, and allocations are objects per iteration.
   class Result < Data
     attr_reader name(): String
 
