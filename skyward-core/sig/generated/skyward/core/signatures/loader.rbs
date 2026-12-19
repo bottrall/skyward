@@ -5,7 +5,7 @@ class Skyward::Core::Signatures::Loader
 
   @key: Hash[String, Hash[String, String]]?
 
-  @builder: WeakRef?
+  @builder: _WeakBuilder?
 
   # @rbs return: void
   def initialize: () -> void
