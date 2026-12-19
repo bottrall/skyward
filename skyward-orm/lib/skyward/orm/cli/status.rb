@@ -3,9 +3,7 @@
 module Skyward::ORM::CLI::Status
   extend self
 
-  # Status only reports, so it can't ask whether a column was renamed, and
-  # shows one as a column dropped and another added.
-  UNASKED = ->(*) { false } #: ^(Symbol, Symbol, Symbol) -> bool
+  NEVER_RENAMED = ->(*) { false } #: ^(Symbol, Symbol, Symbol) -> bool
 
   # @rbs (directory: String, out: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session,
   #   discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
@@ -29,7 +27,7 @@ module Skyward::ORM::CLI::Status
       Skyward::ORM::Migrations::Versions.checksums(database)
     )
     column_types = database.column_types
-    changes = Skyward::ORM::Migrations::Diff.changes(classes, column_types, tables, adapter, UNASKED)
+    changes = Skyward::ORM::Migrations::Diff.changes(classes, column_types, tables, adapter, NEVER_RENAMED)
     kept = status.kept(classes, column_types, tables)
     unowned = status.unowned(tables, classes)
     out.write(status.text(migrations, changes, kept, unowned, adapter))

@@ -51,15 +51,12 @@ class Skyward::ORM::Connection::Instrumented
   # @rbs [T] (String sql, Array[untyped] binds) { () -> T } -> T
   def instrumented(sql, binds)
     calls = 0
-    # Steep can't name the method's T inside its body.
     result = nil #: untyped
-    # Frozen copies, so the hook can't rewrite the SQL or the list of binds the block sends.
     execution = Skyward::ORM::Execution.new(sql: sql.dup.freeze, binds: binds.dup.freeze, adapter: @adapter)
     @instrument.call(execution) do
       calls += 1
       raise ONCE if calls > 1
 
-      # Timed around the driver's call alone, so the hook's own work isn't counted.
       started = @clock_ms.call
       result = yield
       @clock_ms.call - started

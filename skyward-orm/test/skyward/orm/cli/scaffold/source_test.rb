@@ -429,8 +429,8 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal expected, defaults
     end
 
-    it 'writes a literal SQLite keeps that no value writes back the same as the value it reads as, saying ' \
-       'skyward migration will rewrite it once' do
+    it 'writes a literal SQLite keeps that no value writes back the same as the value it reads as, ' \
+       "reading 010 as SQLite's 10 rather than Ruby's octal 8, and saying skyward migration will rewrite it once" do
       columns = [
         column(:a, 'NUMERIC', default: '1.50'),
         column(:b, 'BOOLEAN', default: 'TRUE'),

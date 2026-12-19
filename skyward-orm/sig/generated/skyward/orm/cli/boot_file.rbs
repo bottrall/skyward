@@ -9,8 +9,6 @@ module Skyward::ORM::CLI::BootFile
   # @rbs return: Skyward::ORM::Database | String
   def load: (String directory, Skyward::ORM::Connection::Session session, ^() -> String? generate) -> (Skyward::ORM::Database | String)
 
-  # The migration commands are what fixes a schema that doesn't match, so they
-  # boot the app with the check off.
   # @rbs directory: String
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs kernel: singleton(Kernel)

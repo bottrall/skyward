@@ -21,9 +21,6 @@ module Skyward::ORM::Tables::Values
   # @rbs return: String?
   def mismatch: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value) -> String?
 
-  # A write binds each value to one placeholder, so an Array or a Range, which
-  # a where unpacks, is never one value, but for an Array column's whole Array,
-  # and the driver can't bind a Range.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
@@ -32,8 +29,6 @@ module Skyward::ORM::Tables::Values
 
   private
 
-  # SQLite holds the Array as JSON, which has no Infinity, so neither adapter
-  # takes one in an Array, though a Float column does.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
@@ -44,19 +39,16 @@ module Skyward::ORM::Tables::Values
   # @rbs return: Skyward::ORM::Tables::Column
   def item: (Skyward::ORM::Tables::Column column) -> Skyward::ORM::Tables::Column
 
-  # A row reads back == to the one written only when its JSON holds each value
-  # as it is: a Symbol or a Time would come back a String.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
   # @rbs return: String?
   def json_mismatch: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value) -> String?
 
-  # The first value JSON doesn't hold as it is, and where it is.
   # @rbs value: untyped
   # @rbs path: String
   # @rbs return: [untyped, String]?
-  def stray: (untyped value, String path) -> [ untyped, String ]?
+  def lossy: (untyped value, String path) -> [ untyped, String ]?
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
@@ -65,7 +57,6 @@ module Skyward::ORM::Tables::Values
   # @rbs return: String
   def refusal: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value, String untyped) -> String
 
-  # A range's nil end leaves it open, so it isn't a NULL to check.
   # @rbs value: untyped
   # @rbs return: Array[untyped]
   def candidates: (untyped value) -> Array[untyped]
@@ -75,8 +66,6 @@ module Skyward::ORM::Tables::Values
   # @rbs return: bool
   def accepts?: (Skyward::ORM::Tables::Column column, untyped value) -> bool
 
-  # A value of the right class that the column can't store would only fail in
-  # the database, with an error that doesn't name the column.
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs value: untyped
   # @rbs return: bool

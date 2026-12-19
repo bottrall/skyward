@@ -26,8 +26,6 @@ module Skyward::ORM::CLI::Migration
 
     taken = Skyward::ORM::Migrations::Directory.named(directory, name)
     return kernel.abort("skyward: #{taken} is already named #{name}. Choose another name.") if taken
-    # An empty migration compares nothing, so it skips booting and works before
-    # the app can connect.
     return write_empty(name, directory:, time:, out:) if empty
 
     Skyward::ORM::CLI::BootFile.boot(directory, session, kernel, generate) do |database|
@@ -43,10 +41,6 @@ module Skyward::ORM::CLI::Migration
     out.write("Wrote #{file}. Add your SQL, then run `skyward migrate`.\n")
   end
 
-  # Writing a second migration before the first has run would write the same
-  # change twice, so a pending one stops it. With no terminal to ask whether a
-  # column was renamed, it stops rather than guess, since a guess of no drops
-  # the column's data.
   # @rbs (String name, Skyward::ORM::Database database, directory: String, time: Time, input: IO,
   #   out: _Writer, kernel: singleton(Kernel), discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
   def write(name, database, directory:, time:, input:, out:, kernel:, discover:)

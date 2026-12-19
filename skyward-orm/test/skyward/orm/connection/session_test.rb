@@ -169,7 +169,7 @@ describe Skyward::ORM::Connection::Session do
       assert_empty names(database)
     end
 
-    it "doesn't hold a database a thread it starts switches to" do
+    it "doesn't hold a database a thread it starts switches to, since nothing would release it" do
       session.hold
       Thread.new { session.using(other) { insert(other, 'Home') } }.join
       session.release
