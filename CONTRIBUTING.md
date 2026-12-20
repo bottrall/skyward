@@ -18,7 +18,7 @@ Everything runs through `bin/`, never a tool directly.
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bin/setup`                | installs the dev bundle, each gem's and example's own bundle and the benchmarks', and the gem signatures Steep uses                                                                                   |
 | `bin/test [paths]`         | runs every gem's and example's tests and the benchmarks', each in its own bundle, and the release tooling's; pass files or directories to run only those                                              |
-| `bin/lint [--fix] [paths]` | runs RuboCop, and, without paths, fails on any suppression in the repo; `--fix` autocorrects what it can                                                                                              |
+| `bin/lint [--fix] [paths]` | runs RuboCop, which ignores any `rubocop:disable` comment, so none can hide an offence; `--fix` autocorrects what it can                                                                              |
 | `bin/typecheck`            | checks the signatures and the RBS collection are current, lints the signatures (no `Data` record declared again, no tagged parameter generated `untyped`, no shipped signature naming a type only `sig/_private` declares), runs Steep on every gem and example and the benchmarks, then runs each example's `skyward check` |
 | `bin/generate [--watch]`   | regenerates each gem's and example's `sig/generated`, and the benchmarks', from its inline annotations; `--watch` regenerates them on every change                                                    |
 | `bin/build`                | builds the gems into `pkg/`, installs and loads them, and runs the `bin/ci` of the app `skyward new` writes with them                                                                                 |
@@ -27,7 +27,7 @@ Everything runs through `bin/`, never a tool directly.
 | `bin/check`                | `bin/lint --fix`, then `bin/typecheck`, then `bin/test`: run it before calling a change done                                                                                                          |
 | `bin/ci`                   | runs exactly what CI runs, without fixing anything: run it before you push                                                                                                                            |
 
-A run of a whole suite, with no files or test options given, fails unless its tests reach every branch in its `lib/` (and an example's `modules/`), measured with SimpleCov, which writes the report to the suite's `coverage/`.
+A run of a whole suite, by `bin/test` alone or given the suite's `test/` directory, fails unless its tests reach every branch in its `lib/` (and an example's `modules/`), measured with SimpleCov, which writes the report to the suite's `coverage/`.
 
 ## PostgreSQL
 

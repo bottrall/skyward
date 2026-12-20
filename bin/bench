@@ -2,4 +2,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-exec bundle exec rake bench BENCH_ARGS="$*"
+bundle exec rake bench BENCH_ARGS="$*"

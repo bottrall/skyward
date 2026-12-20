@@ -26,7 +26,8 @@ def requested_in(dir)
   return unless REQUESTED_TESTS
 
   prefix = File.expand_path(dir) + File::SEPARATOR
-  REQUESTED_TESTS.map { |file| File.expand_path(file) }
+  REQUESTED_TESTS.map { |path| File.directory?(path) ? File.join(path, '**', '*_test.rb') : path }
+                 .map { |file| File.expand_path(file) }
                  .filter_map { |path| path.delete_prefix(prefix) if path.start_with?(prefix) }
 end
 
