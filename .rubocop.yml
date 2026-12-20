@@ -18,9 +18,12 @@ AllCops:
   # The oldest Ruby that isn't end-of-life.
   TargetRubyVersion: 3.3
   Exclude:
+    # CI installs each gem's and example's own bundle into its vendor/.
     - '*/vendor/**/*'
     - 'examples/*/vendor/**/*'
 
+# The parents each framework mandates: the base classes Skyward tells apps to
+# subclass, and those RuboCop and Rouge require of a cop and a lexer.
 Bottrall/NoInheritance:
   AllowedParents:
     - Skyward::API
