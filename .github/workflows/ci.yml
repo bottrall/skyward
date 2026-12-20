@@ -1,6 +1,3 @@
-# bin/ci runs every `run: bin/...` line here, so a check added to CI runs
-# locally too.
-
 name: ci
 
 on:
