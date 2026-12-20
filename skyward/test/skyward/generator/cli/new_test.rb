@@ -127,4 +127,21 @@ describe Skyward::Generator::CLI::New do
       end
     end
   end
+
+  describe '.install_env' do
+    unbundled = -> { { 'PATH' => '/usr/bin' } }
+    shell = { 'PATH' => '/usr/bin', 'BUNDLE_GEMFILE' => '/outer/Gemfile', 'BUNDLE_JOBS' => '4' }
+
+    it 'is the environment from before Bundler loaded, under a bundle' do
+      new_env = Skyward::Generator::CLI::New.install_env(bundled: true, unbundled:, env: shell)
+
+      assert_equal({ 'PATH' => '/usr/bin' }, new_env)
+    end
+
+    it "is the shell's environment as it is, BUNDLE_ variables and all, outside a bundle" do
+      new_env = Skyward::Generator::CLI::New.install_env(bundled: false, unbundled:, env: shell)
+
+      assert_equal shell, new_env
+    end
+  end
 end
