@@ -25,7 +25,7 @@ PATH
 PATH
   remote: skyward
   specs:
-    skyward (0.4.2)
+    skyward (0.4.3)
       skyward-api (= 0.4.2)
       skyward-core (= 0.4.2)
       skyward-orm (= 0.4.2)
