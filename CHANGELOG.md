@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/bottrall/skyward/compare/v0.4.2...v0.4.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **skyward:** keep the shell's BUNDLE_ variables when skyward new runs outside a bundle ([#290](https://github.com/bottrall/skyward/issues/290)) ([8f1e8bc](https://github.com/bottrall/skyward/commit/8f1e8bcc631ecd0c729f78d3b6d1d76a0cca2a6f))
+
 ## [0.4.2](https://github.com/bottrall/skyward/compare/v0.4.1...v0.4.2) (2026-11-28)
 
 
