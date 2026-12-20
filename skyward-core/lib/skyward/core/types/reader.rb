@@ -40,7 +40,9 @@ class Skyward::Core::Types::Reader
   # @rbs method_name: Symbol
   # @rbs return: RBS::MethodType?
   def method_type(type_name, method_name)
-    @builder.build_instance(type_name).methods[method_name]&.method_types&.first
+    method_type = @builder.build_instance(type_name).methods[method_name]&.method_types&.first
+    method_type&.each_type { |type| @builder.validate_type_presence(type) }
+    method_type
   rescue RBS::DefinitionError => e
     raise Skyward::Core::BootError, definition_failure(e)
   end

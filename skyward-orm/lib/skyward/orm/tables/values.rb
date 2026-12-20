@@ -158,7 +158,6 @@ module Skyward::ORM::Tables::Values
     if column.type == :untyped then !value.is_a?(Array) && !value.is_a?(Hash)
     elsif value.nil? then column.nullable
     elsif column.type == :enum then column.symbols.include?(value)
-    elsif value.is_a?(DateTime) then false
     else ACCEPTED.fetch(column.type).any? { |klass| value.is_a?(klass) } && holds?(column.type, value)
     end
   end
@@ -170,6 +169,7 @@ module Skyward::ORM::Tables::Values
     case type
     when :float, :decimal then value.is_a?(Integer) || !value.nan?
     when :uuid then UUID.match?(value)
+    when :date then value.instance_of?(Date)
     when :int32, :int16 then RANGES.fetch(type).cover?(value)
     else true
     end

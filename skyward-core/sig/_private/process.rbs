@@ -1,3 +1,0 @@
-module Process
-  def self.last_status: () -> Process::Status?
-end
