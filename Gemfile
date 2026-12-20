@@ -19,7 +19,7 @@ group :development, :test do
 
   gem 'rbs', '~> 4.2', require: false
   gem 'rbs-inline', '~> 0.14', require: false
-  gem 'steep', '~> 2.1', require: false
+  gem 'steep', '~> 2.1.0', require: false
 
   gem 'guard', '~> 2.20', require: false
   gem 'guard-shell', '~> 0.7', require: false
