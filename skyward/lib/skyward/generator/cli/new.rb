@@ -36,6 +36,12 @@ module Skyward::Generator::CLI::New
     output.write("Next: cd #{name} && bin/setup\n")
   end
 
+  # @rbs bundled: bool
+  # @rbs unbundled: ^() -> Hash[String, String]
+  # @rbs env: Hash[String, String]
+  # @rbs return: Hash[String, String]
+  def install_env(bundled:, unbundled:, env:) = bundled ? unbundled.call : env
+
   private
 
   # @rbs names: Array[String]
