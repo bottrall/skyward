@@ -24,6 +24,8 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - Zeitwerk loads every gem, so file paths match constant names, in compact style (`class Skyward::API::Routing::Router`). Each gem's `version.rb` assigns its `VERSION` under the namespace without reopening it, `sig/manual` declares it, and the gemspec reads the version out of the file. release-please bumps `skyward`'s as the package's version file and the other three as extra files, which it finds by their `# x-release-please-version` marker. `Skyward` itself would be `lib/skyward.rb`, which the `skyward` gem owns, so skyward-core defines it in `lib/skyward/namespace.rb`, which its loader ignores.
 - Tests are Minitest spec style (`describe`/`it`) and mirror the code they test. Each gem's tests run in that gem's own bundle (its `Gemfile`), so they can't load a gem it doesn't depend on.
 - Each gem, each example and the benchmarks has its own `sig/`: `sig/generated` from `bin/generate`, `sig/manual` mirroring where its Ruby is (`lib/` in a gem and the benchmarks; an example's root, which holds its `lib/` and `modules/`), and `sig/_private` for other gems' gaps. `rbs:lint_manual`, part of `bin/typecheck`, fails on a `sig/manual` file with no Ruby counterpart.
+- skyward-orm declares the `PG` and `SQLite3` types its shipped signatures (its adapters' connections) name in `sig/manual/pg.rbs` and `sig/manual/sqlite3.rbs`, one file per driver, rather than in the file of the namespace whose code uses them, since several of each adapter's files use them. No Ruby file mirrors them, so `rbs:lint_manual` lists them in `SHIPPED_STUBS` and lets them through.
+- Code every suite shares lives once in `tooling/`. `tooling/test/support/` holds the test support (`assert_raises_with_message`, which also takes a Regexp, and the test-order report) that every suite's `test_helper.rb` requires. `tooling/lib/coverage_gate.rb` is the coverage gate, which `tooling/lib/gem_tasks.rb` requires on a run of a whole suite, and `tooling/lib/` also holds `SigCheck`, for the root Rakefile's `rbs:` tasks.
 - Each gem ships a copy of the root `LICENSE`; `bin/build` fails when one no longer matches it.
 - The docs site is built by bearings from the guides `docs-site/manifest.yml` lists: `docs/` and each gem's and example's `README.md`. `docs-site/` holds the manifest, the layout and its assets; `tooling/lib/rbs_inline_lexer.rb` highlights the RBS in a `ruby` block's rbs-inline comments.
 
@@ -66,15 +68,17 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 ## Workflow
 
 - `bin/test` and `bin/typecheck`, and so `bin/check` and `bin/ci`, need a PostgreSQL at `TEST_POSTGRES_URL`; [CONTRIBUTING.md](CONTRIBUTING.md#postgresql) says how to run one.
+- `bin/test <directory>` runs that suite whole, coverage gate included, in its own bundle, as each of CI's test jobs does for one gem's, example's or the tooling's suite.
 - `bin/typecheck` fails when any gem's, example's or the benchmarks' `sig/generated` is out of date with its Ruby. It also runs each example's `skyward check` in the example's own bundle, as an app's CI does.
 - PR titles are Conventional Commits with a scope naming the gem (`feat(api): ...`, `fix(orm): ...`, `core`, `skyward`), and become the squash commit on `main`. release-please builds the changelog from them, and a `feat`, `fix`, `perf`, `revert` or `docs` commit, or any breaking one, opens a release PR; other types wait for the next release.
 - Build each gem only as far as its README specifies. The gems never require a Skyward gem they don't depend on: `skyward-api` and `skyward-orm` depend on `skyward-core` only, and never on each other.
+- `.github/workflows/deps.yml` passes `safe-paths` to the deps fix workflow, widening its defaults to every gem's and example's `Gemfile.lock` and `sig/`, since each has its own bundle and signatures.
 - Work headless: never open a browser window or GUI app. Start a server on a non-default port, and stop it when you're done.
 
 ## Releasing
 
 - The gems release in lockstep: one version, and each pins the others exactly.
-- release-please keeps a release PR open that bumps every gem's version, adds the changelog section and updates the lockfiles. Merging it tags the release. `release.yml` then builds the gems once, in an unprivileged job, and publishes exactly those files from the `release` environment with RubyGems trusted publishing; it doesn't re-run CI. Once the gems are published it calls `docs.yml`, which deploys the docs site to the `gh-pages` branch; run that workflow by hand to redeploy between releases. Never edit a version or `CHANGELOG.md` by hand.
+- release-please keeps a release PR open that bumps every gem's version, adds the changelog section and updates the lockfiles. Merging it tags the release. `release.yml` then builds the gems once, in an unprivileged job, and publishes exactly those files from the `release` environment with RubyGems trusted publishing; it doesn't re-run CI. It also attaches a `bin/bench` run to the release. Once the gems are published it calls `docs.yml`, which deploys the docs site to the `gh-pages` branch; run that workflow by hand to redeploy between releases. Never edit a version or `CHANGELOG.md` by hand.
 
 ## Ruby
 
@@ -84,18 +88,6 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - Declare instance variables with `# @rbs @name: Type` at the top of the class, not with a private reader.
 - The `extend self` re-declaration in `sig/manual/` is `module X; extend ::X; end`.
 
-## Differences from blueprint
-
-Deliberate, so a check against blueprint's `SETUP.md` shouldn't undo them:
-
-- `.github/workflows/deps.yml` passes `safe-paths` to the shared fix workflow, widening its defaults to every gem's and example's `Gemfile.lock` and `sig/`, since each has its own bundle and signatures.
-- `SECURITY.md` asks which gem a report affects, and says the four gems release together, so upgrading means upgrading all four.
-- `CONTRIBUTING.md` is skyward's own rather than blueprint's shared file: it explains the four gems in one repository, the PostgreSQL that `bin/test` and `bin/typecheck` need, PR titles scoped to a gem, and the lockstep release. It keeps the shared file's `bin/` table, with the scripts skyward has, and code-of-conduct sentence.
-- skyward-orm declares the `PG` and `SQLite3` types its shipped signatures (its adapters' connections) name in `sig/manual/pg.rbs` and `sig/manual/sqlite3.rbs`, one file per driver, rather than in the file of the namespace whose code uses them, since several of each adapter's files use them. No Ruby file mirrors them, so `rbs:lint_manual` lists them in `SHIPPED_STUBS` and lets them through.
-- The `## Commands` table adds `bin/bench` and `bin/docs` rows: `bin/bench` runs the benchmarks, and `release.yml` attaches a run of it to each release; `bin/docs` builds the docs site, and `bin/ci` runs `bin/docs --check` as CI does.
-- `bin/test` also takes a directory, which runs that suite whole, coverage gate included: CI's test jobs each run one gem's, example's or the tooling's suite, in its own bundle.
-- The Ruby test support blueprint keeps in each repo's `test/support/` (`assert_raises_with_message` and the test-order report) lives once in `tooling/test/support/`, which every suite's `test_helper.rb` requires, since each gem, example and the benchmarks has its own suite. Its `assert_raises_with_message` also takes a Regexp, which eight tests pass. Likewise the coverage gate blueprint's Rakefile adds lives in `tooling/lib/coverage_gate.rb`, which `tooling/lib/gem_tasks.rb` requires on a run of a whole suite, and `SigCheck`, which blueprint keeps in `rakelib/`, lives in `tooling/lib/` for the root Rakefile's `rbs:` tasks.
-
 ## Code style
 
 - Prefer functional style: enumerable / array methods (`map`, `filter`, `reduce`) over manual loops.
@@ -103,7 +95,7 @@ Deliberate, so a check against blueprint's `SETUP.md` shouldn't undo them:
 - Write pure functions where possible; isolate side effects (I/O, DB, network) behind clear boundaries.
 - Use a class only when an instance has identity, lifecycle, or mutable state. Otherwise use a module of pure functions.
 - Don't use thrown exceptions for control flow: return an explicit result type, or follow the pattern this repo already uses. Reserve `throw` / `raise` for truly exceptional circumstances: programmer errors, unrecoverable state, framework-level boundaries.
-- Fit the code to the rule. When a lint rule or type check fails, restructure the code until it passes. A config exemption is only for code the rule is genuinely wrong about: keep it narrow and rare, and put a comment beside it saying why. If a rule is wrong for every repo, stop and ask: it gets fixed in blueprint.
+- Fit the code to the rule. When a lint rule or type check fails, restructure the code until it passes. A config exemption is only for code the rule is genuinely wrong about: keep it narrow and rare, and put a comment beside it saying why.
 - Ruby idioms: use `partition` rather than `any?` plus `reject`. Inline a single-use constant unless its name explains something. Extract a `let` once it has two users.
 
 ### Dependency injection
