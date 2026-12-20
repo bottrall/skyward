@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require 'test_helper'
-require 'pg'
-require 'sqlite3'
 require_relative '../../../fixtures/migrations/migrations_fixtures'
 require_relative '../../../fixtures/tables/tables_fixtures'
 require_relative '../../../fixtures/changes/changes_fixtures'
@@ -543,7 +541,7 @@ describe Skyward::ORM::Migrations::Script do
         connection.execute('BEGIN')
         connection.execute_batch(sql)
         problems = connection.execute('PRAGMA foreign_key_check')
-        raise SQLite3::ConstraintException, "foreign_key_check: #{problems.inspect}" unless problems.empty?
+        raise "foreign_key_check: #{problems.inspect}" unless problems.empty?
 
         connection.execute('COMMIT')
       rescue StandardError

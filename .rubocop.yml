@@ -1,5 +1,6 @@
 require:
   - ./lint/rubocop/cop/local
+  - ./lint/rubocop/cop/local/no_raw_sql
   - ./lint/rubocop/cop/local/typed_constant_alias
 
 plugins:
@@ -31,6 +32,14 @@ Bottrall/NoInheritance:
 Bottrall/NoMocking:
   OwnedNamespaces:
     - Skyward
+
+Local/NoRawSql:
+  Enabled: true
+  # The ORM's adapters are the one layer whose job is to speak SQL through a driver, and their tests check
+  # what they do with it; the cop keeps the drivers out of everything else.
+  Exclude:
+    - 'skyward-orm/lib/skyward/orm/adapters/**/*'
+    - 'skyward-orm/test/skyward/orm/adapters/**/*'
 
 Local/TypedConstantAlias:
   Enabled: true
