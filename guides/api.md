@@ -22,7 +22,7 @@ class Hello < Skyward::API
   end
 end
 
-run Skyward.app { |app| app.mount Hello.new }
+run(Skyward.app { |app| app.mount Hello.new })
 ```
 
 ```sh

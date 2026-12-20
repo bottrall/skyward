@@ -51,7 +51,7 @@ Wrote todos/sig/generated/app.rbs
 Wrote todos/sig/generated/boot.rbs
 Wrote todos/sig/generated/health_api.rbs
 Wrote todos/test/app_test.rb
-Wrote todos/test/lib/health_api_test.rb
+Wrote todos/test/health_api_test.rb
 Wrote todos/test/test_helper.rb
 ...
 Bundle complete! 7 Gemfile dependencies, 62 gems now installed.

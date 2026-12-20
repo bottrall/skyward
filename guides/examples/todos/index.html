@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.4.2 · pre-1.0</span>
+  <span class="ver">0.4.3 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -133,7 +133,7 @@
 
 <h2 id="layout">Layout</h2>
 
-<p>The code is grouped by domain. <code>boot.rb</code> loads <code>lib/</code> and <code>modules/</code> with Zeitwerk, eager loads them, and calls <code>Skyward.connect</code>.</p>
+<p>The code is grouped by domain. <code>boot.rb</code> loads <code>lib/</code> and <code>modules/</code> with Zeitwerk, eager loads them, and calls <code>Skyward.connect</code>. Its loader has reloading on in development, since <code>skyward serve</code> unloads the app’s code to reload it, which Zeitwerk allows only for such a loader.</p>
 
 <table>
   <thead>
@@ -185,7 +185,11 @@
     </tr>
     <tr>
       <td><code>Steepfile</code></td>
-      <td>what <code>skyward check</code> type-checks</td>
+      <td>what <code>skyward check</code> type-checks, with the Skyward gems’ signatures from the gems and the rest from the repository’s RBS collection, which <code>bin/setup</code> installs</td>
+    </tr>
+    <tr>
+      <td><code>Gemfile</code></td>
+      <td>the Skyward gems, the <code>sqlite3</code> driver Skyward ORM connects with, Falcon, which serves the app in development (<code>skyward serve</code>) and in production, and the rbs-inline and Steep that <code>skyward check</code> runs</td>
     </tr>
   </tbody>
 </table>
@@ -231,7 +235,7 @@
   </tbody>
 </table>
 
-<p><code>POST /todos</code> answers 201 with the todo, 404 when <code>list_id</code> names a list that doesn’t exist, and 422 when the title is empty or longer than 200 characters. The database enforces both: the service turns the <code>Skyward::ORM::Violation</code> into a symbol, and the endpoint matches it with <code>case</code>/<code>when</code> to answer 404 or 422.</p>
+<p><code>POST /todos</code> answers 201 with the todo, 404 when <code>list_id</code> names a list that doesn’t exist, and 422 when the title is empty or longer than 200 characters. The database enforces both: the service turns the <code>Skyward::ORM::Violation</code> into a symbol, and the endpoint matches it with <code>case</code>/<code>when</code> to answer 404 or 422. The API has already checked that <code>priority</code> is one of its values, so the list and the title’s length are all the database can refuse.</p>
 
 <p><code>/openapi.json</code> is the OpenAPI document, and <code>/docs</code> is its API reference.</p>
 
@@ -260,7 +264,9 @@ bundle <span class="nb">exec </span>skyward serve     <span class="c"># http://l
 
 <p>The tests run on an in-memory SQLite database of their own, migrated from empty each run, or on the SQLite database <code>TEST_DATABASE_URL</code> names. They never read <code>DATABASE_URL</code>, so they can’t touch the app’s database.</p>
 
-<p>Every test runs in a transaction that’s rolled back after it, the HTTP tests included, so each starts from an empty database. <code>bin/test</code> at the repository’s root runs them too, with every gem’s.</p>
+<p><code>test/test_helper.rb</code> boots the app with a <code>$stdout</code> of its own, because <code>App</code> logs every request to the <code>$stdout</code> it boots with, which would bury the test report. It boots with the schema check off, since an unmigrated database would fail it, and <code>Skyward.migrate</code> checks the tables once it has migrated them.</p>
+
+<p>Every test runs in a transaction that’s rolled back after it, the HTTP tests included, so each starts from an empty database: the test client calls <code>App</code> on the test’s fiber, so its requests run in that transaction. <code>bin/test</code> at the repository’s root runs them too, with every gem’s.</p>
 
 <hr />
 

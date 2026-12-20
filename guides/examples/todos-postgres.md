@@ -18,7 +18,7 @@ It has no frontend. Its tests and `/docs` exercise it, and a client is whatever 
 
 ## Layout
 
-The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwerk, eager loads them, and calls `Skyward.connect`.
+The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwerk, eager loads them, and calls `Skyward.connect`. Its loader has reloading on in development, since `skyward serve` unloads the app's code to reload it, which Zeitwerk allows only for such a loader.
 
 | Path                       | Holds                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------- |
@@ -32,7 +32,8 @@ The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwe
 | `modules/todos/api.rb`     | `Todos::API`, the `/todos` endpoints, which return `Todos::Record` rows directly    |
 | `db/migrate/`              | the migration `skyward migration` wrote from the table classes on PostgreSQL, committed as written |
 | `sig/`                     | `sig/generated` from the inline annotations (`bin/generate`), and `sig/manual`          |
-| `Steepfile`                | what `skyward check` type-checks                                                   |
+| `Steepfile`                | what `skyward check` type-checks, with the Skyward gems' signatures from the gems and the rest from the repository's RBS collection, which `bin/setup` installs |
+| `Gemfile`                  | the Skyward gems, the `pg` driver Skyward ORM connects with, Falcon, which serves the app in development (`skyward serve`) and in production, and the rbs-inline and Steep that `skyward check` runs |
 
 `Todos::Record` uses each of the ORM's declarations: a reference to `Lists::Record` that cascades on delete, defaults for `priority` and `done`, a check on the title's length, a symbol union for `priority` and an index on `list_id` and `done`.
 
@@ -49,7 +50,7 @@ The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwe
 | `POST /todos/:id/complete` | marks a todo as done, or 404                                                           |
 | `DELETE /todos/:id`        | deletes a todo, or 404                                                                 |
 
-`POST /todos` answers 201 with the todo, 404 when `list_id` names a list that doesn't exist, and 422 when the title is empty or longer than 200 characters. The database enforces both: the service turns the `Skyward::ORM::Violation` into a symbol, and the endpoint matches it with `case`/`when` to answer 404 or 422.
+`POST /todos` answers 201 with the todo, 404 when `list_id` names a list that doesn't exist, and 422 when the title is empty or longer than 200 characters. The database enforces both: the service turns the `Skyward::ORM::Violation` into a symbol, and the endpoint matches it with `case`/`when` to answer 404 or 422. The API has already checked that `priority` is one of its values, so the list and the title's length are all the database can refuse.
 
 `/openapi.json` is the OpenAPI document, and `/docs` is its API reference.
 
@@ -88,7 +89,9 @@ docker exec todos-postgres createdb -U postgres todos_test
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/todos_test bundle exec rake test
 ```
 
-Every test runs in a transaction that's rolled back after it, the HTTP tests included, so each starts from an empty database. `bin/test` at the repository's root runs them too, with every gem's, on `TEST_POSTGRES_URL`, as [`CONTRIBUTING.md`](https://github.com/bottrall/skyward/blob/main/CONTRIBUTING.md#postgresql) says.
+`test/test_helper.rb` boots the app with a `$stdout` of its own, because `App` logs every request to the `$stdout` it boots with, which would bury the test report. It boots with the schema check off, since an unmigrated database would fail it, and `Skyward.migrate` checks the tables once it has migrated them.
+
+Every test runs in a transaction that's rolled back after it, the HTTP tests included, so each starts from an empty database: the test client calls `App` on the test's fiber, so its requests run in that transaction. `bin/test` at the repository's root runs them too, with every gem's, on `TEST_POSTGRES_URL`, as [`CONTRIBUTING.md`](https://github.com/bottrall/skyward/blob/main/CONTRIBUTING.md#postgresql) says.
 
 ---
 
