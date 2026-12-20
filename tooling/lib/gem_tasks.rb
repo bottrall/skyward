@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require 'rake/testtask'
+require_relative 'test_selection'
 
-# Loaded by each gem's and example's Rakefile, which runs in its own bundle.
-# Rake::TestTask reads TEST as a single glob, so the comma-separated list the
-# root Rakefile passes is taken out of ENV and split here.
-requested = ENV.delete('TEST')&.split(',')
+suite = FileList['test/**/*_test.rb']
+test_files = TestSelection.files(ENV.delete('TEST'), suite)
 
 Rake::TestTask.new do |t|
   t.libs = %w[lib test]
-  t.test_files = requested || FileList['test/**/*_test.rb']
+  t.test_files = test_files
   t.warning = false
+  t.ruby_opts.concat(TestSelection.ruby_options(test_files, suite, ENV.fetch('TESTOPTS', nil)))
 end

@@ -5,8 +5,6 @@ module Skyward::API::Routing::PercentEncoding
 
   ESCAPE = /%\h\h/ #: Regexp
 
-  # Lenient, unlike URI.decode_uri_component, because servers pass the path
-  # through undecoded and a malformed escape is the client's to send.
   # @rbs text: String
   # @rbs return: String
   def decode(text)

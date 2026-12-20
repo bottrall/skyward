@@ -89,7 +89,6 @@ describe Skyward::Core::Diagnostics::Spots do
     end
 
     it "is nil for a method whose file isn't on disk" do
-      # A variable, so RuboCop's Style/EvalWithLocation leaves the missing path alone.
       code = 'def gone = nil'
       klass = Class.new { class_eval(code, missing, 1) }
 
@@ -135,6 +134,10 @@ describe Skyward::Core::Diagnostics::Spots do
       assert_equal under("get '/:id'", ':show'), spots.keyword_value(path, line_of("get '/:id'"), call: :get, key: :to)
     end
 
+    it "is nil for a key the call doesn't pass" do
+      assert_nil spots.keyword_value(path, line_of("get '/:id'"), call: :get, key: :as)
+    end
+
     it 'counts characters, not bytes, after non-ASCII text' do
       assert_equal under('café', ':show'), spots.keyword_value(path, line_of('café'), call: :get, key: :to)
     end
@@ -166,20 +169,20 @@ describe Skyward::Core::Diagnostics::Spots do
   end
 
   describe '.reader_type' do
-    it "is under the type in an attr_reader's #: comment" do
-      assert_equal under('attr_reader :list', 'Lisst'), spots.reader_type(path, line_of('attr_reader :list'))
-    end
-
-    it 'is nil for an attr_reader with no #: comment' do
-      assert_nil spots.reader_type(path, line_of('attr_reader :count'))
+    it "is nil for a file that isn't on disk" do
+      assert_nil spots.reader_type(missing, 1)
     end
 
     it 'is nil for a line with no attr_reader' do
       assert_nil spots.reader_type(path, line_of('def show'))
     end
 
-    it "is nil for a file that isn't on disk" do
-      assert_nil spots.reader_type(missing, 1)
+    it "is under the type in an attr_reader's #: comment" do
+      assert_equal under('attr_reader :list', 'Lisst'), spots.reader_type(path, line_of('attr_reader :list'))
+    end
+
+    it 'is nil for an attr_reader with no #: comment' do
+      assert_nil spots.reader_type(path, line_of('attr_reader :count'))
     end
   end
 end

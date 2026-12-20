@@ -3,8 +3,6 @@
 module Skyward::ORM::Migrations::Versions
   extend self
 
-  # Running a migration records its version here, and a database that's
-  # never been migrated doesn't have the table yet.
   TABLE = :schema_migrations #: Symbol
 
   # @rbs database: Skyward::ORM::Database

@@ -17,8 +17,6 @@ module Skyward::ORM::Migrations::Status
 
   CLEAN = "Nothing is pending, and every table matches its class.\n" #: String
 
-  # A migration whose file is gone is named by its version, which is all the
-  # database keeps of its name, and sorts among the files as it did.
   # @rbs migrations: Array[Skyward::ORM::Migrations::Runner::Migration]
   # @rbs ran: Hash[String, String]
   # @rbs return: Array[[String, state]]
@@ -29,10 +27,9 @@ module Skyward::ORM::Migrations::Status
     gone = (ran.keys - migrations.map(&:version)).map do |version|
       [version, :gone] #: [String, state]
     end
-    [*files, *gone].sort_by(&:first)
+    (files + gone).sort_by(&:first)
   end
 
-  # schema_migrations is Skyward ORM's own, so it never needs a class.
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[Symbol]
@@ -41,8 +38,6 @@ module Skyward::ORM::Migrations::Status
     tables.map(&:name).reject { |name| owned.include?(name) }
   end
 
-  # Each class whose table has what the class can't declare, with the name of
-  # each such index and constraint. SQLite can hold a constraint with no name.
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
@@ -53,7 +48,7 @@ module Skyward::ORM::Migrations::Status
       next unless table
 
       indexes, constraints = Skyward::ORM::Migrations::Diff.kept(klass, column_types.columns(klass), table, tables)
-      names = [*indexes.map(&:name), *constraints.map { |constraint| constraint.name || 'unnamed' }]
+      names = indexes.map(&:name) + constraints.map { |constraint| constraint.name || 'unnamed' }
       [klass, names] unless names.empty?
     end
   end
@@ -66,9 +61,12 @@ module Skyward::ORM::Migrations::Status
     migrations.all? { |_, state| state == :ran } && changes.empty? && unowned.empty?
   end
 
-  # @rbs (Array[[String, state]] migrations, Array[Skyward::ORM::Migrations::change] changes,
-  #   Array[[singleton(Skyward::ORM::Record), Array[String]]] kept, Array[Symbol] unowned,
-  #   Skyward::ORM::_Adapter adapter) -> String
+  # @rbs migrations: Array[[String, state]]
+  # @rbs changes: Array[Skyward::ORM::Migrations::change]
+  # @rbs kept: Array[[singleton(Skyward::ORM::Record), Array[String]]]
+  # @rbs unowned: Array[Symbol]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def text(migrations, changes, kept, unowned, adapter)
     [
       listing(migrations),

@@ -9,14 +9,18 @@ module Skyward::ORM::CLI::Scaffold
       skyward scaffold todos > app/todo.rb
   TEXT
 
-  # A row compiles @name for each column, and has these methods of its own.
-  COLUMN = /\A[a-z_][a-z0-9_]*\z/ #: Regexp
-  TAKEN = [*Skyward::ORM::Tables::Rows::METHODS, :with, :members].freeze #: Array[Symbol]
+  METHOD_NAME = /\A[a-z_][a-z0-9_]*\z/ #: Regexp
+  ROW_METHODS = [*Skyward::ORM::Tables::Rows::METHODS, :with, :members].freeze #: Array[Symbol]
 
-  # @rbs (Array[String] args, directory: String, out: _Writer, kernel: singleton(Kernel),
-  #   session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)],
-  #   generate: ^() -> String?) -> void
-  def run(args, directory:, out:, kernel:, session:, discover:, generate:)
+  # @rbs args: Array[String]
+  # @rbs directory: String
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs generate: ^() -> String?
+  # @rbs return: void
+  def run(args, directory:, output:, kernel:, session:, discover:, generate:)
     name = args.fetch(0) if args.one?
     return kernel.abort(USAGE) if name.nil? || name.start_with?('-')
 
@@ -26,7 +30,7 @@ module Skyward::ORM::CLI::Scaffold
       found = find(name, tables, classes)
       case found
       when String then kernel.abort(found)
-      else out.write(Skyward::ORM::CLI::Scaffold::Source.text(found, tables, database.adapter, classes))
+      else output.write(Skyward::ORM::CLI::Scaffold::Source.text(found, tables, database.adapter, classes))
       end
     end
   end
@@ -53,7 +57,9 @@ module Skyward::ORM::CLI::Scaffold
     name = table.name
     owner = classes.find { |klass| klass.table_name == name }
     key = Skyward::ORM::CLI::Scaffold::Source.primary_key(table)
-    unreadable = table.columns.map(&:name).reject { |column| column.match?(COLUMN) && !TAKEN.include?(column) }
+    unreadable = table.columns.map(&:name).reject do |column|
+      column.match?(METHOD_NAME) && !ROW_METHODS.include?(column)
+    end
     if name == Skyward::ORM::Migrations::Versions::TABLE
       "skyward: #{name} is Skyward ORM's own table, so it needs no class."
     elsif owner then "skyward: #{owner} already declares table :#{name}."

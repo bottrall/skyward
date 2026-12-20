@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'json'
-# Time#iso8601 is core only from Ruby 3.4.
 require 'time'
 
 module Skyward::API::Serializer::Writers
@@ -32,7 +31,7 @@ module Skyward::API::Serializer::Writers
     when Skyward::Core::Types::Record then record(type.fields)
     when Skyward::Core::Types::Named then named(type)
     when Skyward::Core::Types::Union then union(type.types.map { |member| writer(member) })
-    when Skyward::Core::Types::Refined then writer(type.type)
+    else writer(type.type)
     end
   end
 
@@ -91,7 +90,7 @@ module Skyward::API::Serializer::Writers
     when :time then checked('Time', ->(value) { value.is_a?(Time) }, ->(value, _) { time(value) })
     when :decimal
       checked('BigDecimal', ->(value) { value.is_a?(BigDecimal) && value.finite? }, ->(value, _) { decimal(value) })
-    when :untyped then Writer.new(name: 'untyped', fits: ->(_) { true }, write: ->(value, at) { untyped(value, at) })
+    else Writer.new(name: 'untyped', fits: ->(_) { true }, write: ->(value, at) { untyped(value, at) })
     end
   end
 
@@ -126,7 +125,7 @@ module Skyward::API::Serializer::Writers
     checked(
       "Array[#{item.name}]",
       ->(value) { value.is_a?(Array) },
-      ->(value, at) { items(value.each_with_index.map { |entry, index| item.write.call(entry, "#{at}[#{index}]") }) }
+      ->(value, at) { items(value.map.with_index { |entry, index| item.write.call(entry, "#{at}[#{index}]") }) }
     )
   end
 
@@ -166,7 +165,6 @@ module Skyward::API::Serializer::Writers
     end
   end
 
-  # Only declared readers are called, never to_h, so nothing else the object holds is written.
   # @rbs type: Skyward::Core::Types::Named
   # @rbs return: Writer
   def named(type)
@@ -181,18 +179,14 @@ module Skyward::API::Serializer::Writers
     )
   end
 
-  # strftime rather than iso8601, which writes a DateTime with its time.
   # @rbs value: Date
   # @rbs return: String
   def date(value) = value.strftime('%Y-%m-%d')
 
-  # Six fractional digits, so a time read back from JSON equals the one written.
   # @rbs value: Time
   # @rbs return: String
   def time(value) = value.getutc.iso8601(6)
 
-  # A String, so a client that reads JSON numbers as doubles keeps every digit,
-  # and "F" so it never has an exponent.
   # @rbs value: BigDecimal
   # @rbs return: String
   def decimal(value) = value.to_s('F')
@@ -208,7 +202,7 @@ module Skyward::API::Serializer::Writers
     when Time then time(value)
     when BigDecimal then value.finite? ? decimal(value) : misfit('BigDecimal', value, at)
     when Hash then object(value.map { |key, item| [key, untyped(item, "#{at}.#{key}")] })
-    when Array then items(value.each_with_index.map { |item, index| untyped(item, "#{at}[#{index}]") })
+    when Array then items(value.map.with_index { |item, index| untyped(item, "#{at}[#{index}]") })
     else value.respond_to?(:to_h) ? untyped(value.to_h, at) : misfit('something with to_h', value, at)
     end
   end
@@ -224,7 +218,6 @@ module Skyward::API::Serializer::Writers
     misfit ? misfit.last : pairs.to_h
   end
 
-  # Names a value by its class unless it's a scalar, so a message never carries a String or an object's fields.
   # @rbs expected: String
   # @rbs value: untyped
   # @rbs at: String

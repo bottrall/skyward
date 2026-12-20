@@ -2,6 +2,23 @@
 
 require 'test_helper'
 
+module WritersFixtures
+  class User
+    attr_reader :id, :name, :password_hash
+
+    def initialize(id, name, password_hash)
+      @id = id
+      @name = name
+      @password_hash = password_hash
+      freeze
+    end
+
+    def to_h = raise('to_h must never be called')
+  end
+
+  Point = Data.define(:x, :at)
+end
+
 describe Skyward::API::Serializer::Writers do
   types = Skyward::Core::Types
   integer = types::Scalar.new(name: :integer)
@@ -10,9 +27,7 @@ describe Skyward::API::Serializer::Writers do
   decimal = types::Scalar.new(name: :decimal)
   priority = types::Enum.new(symbols: %i[low high])
 
-  user = Data.define(:id, :name, :password_hash) do
-    def to_h = raise('to_h must never be called')
-  end
+  user = WritersFixtures::User
   named_user = types::Named.new(
     name: 'User',
     klass: user,
@@ -39,17 +54,17 @@ describe Skyward::API::Serializer::Writers do
         assert_equal '2026-10-18', write(types::Scalar.new(name: :date), Date.new(2026, 10, 18))
       end
 
-      it 'writes a DateTime typed Date as its date alone' do
+      it 'writes a DateTime typed Date as its date alone, which iso8601 would write with its time' do
         assert_equal '2026-10-18', write(types::Scalar.new(name: :date), DateTime.new(2026, 10, 18, 9, 30))
       end
 
-      it 'writes a Time in UTC, as ISO 8601 with six fractional digits' do
+      it 'writes a Time in UTC, as ISO 8601 with six fractional digits, so it reads back from JSON equal' do
         time = Time.new(2026, 10, 18, 11, 30, Rational(123_456, 1_000_000), '+02:00')
 
         assert_equal '2026-10-18T09:30:00.123456Z', write(types::Scalar.new(name: :time), time)
       end
 
-      it 'writes a BigDecimal as its decimal string, never with an exponent' do
+      it 'writes a BigDecimal as a decimal string, which a client reading doubles keeps whole, with no exponent' do
         written = %w[12.50 100 -0.001 1e30].map { |raw| write(decimal, BigDecimal(raw)) }
 
         assert_equal ['12.5', '100.0', '-0.001', "1#{'0' * 30}.0"], written
@@ -127,9 +142,7 @@ describe Skyward::API::Serializer::Writers do
       end
 
       it 'writes anything else through to_h' do
-        point = Struct.new(:x, :at)
-
-        assert_equal({ x: 1, at: 'low' }, write(untyped, point.new(1, :low)))
+        assert_equal({ x: 1, at: 'low' }, write(untyped, WritersFixtures::Point.new(x: 1, at: :low)))
       end
 
       it 'answers something without to_h with a misfit where it was found' do

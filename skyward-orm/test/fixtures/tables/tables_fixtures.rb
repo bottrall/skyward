@@ -9,7 +9,6 @@ module TablesFixtures
     attr_reader :id, :name
   end
 
-  # The README's Todo, from Tables.
   class Todo < Skyward::ORM::Record
     table :todos
     references :list_id, List, on_delete: :cascade
@@ -22,28 +21,24 @@ module TablesFixtures
     def overdue?(today = Date.today) = !done && !due_on.nil? && due_on < today
   end
 
-  # A JSON column, and a nullable one.
   class Webhook < Skyward::ORM::Record
     table :webhooks
 
     attr_reader :id, :settings, :payload
   end
 
-  # search is a column the database generates.
   class Searched < Skyward::ORM::Record
     table :searches
 
     attr_reader :id, :title, :search
   end
 
-  # The README's BigDecimal column, and a nullable one.
   class Product < Skyward::ORM::Record
     table :products
 
     attr_reader :id, :price, :discount
   end
 
-  # An Array column of each element type, and a nullable one.
   class Arrayed < Skyward::ORM::Record
     table :arrays
 
@@ -70,7 +65,6 @@ module TablesFixtures
                 :unannotated
   end
 
-  # Each of these has one column whose type isn't a column type.
   class Tuple < Skyward::ORM::Record
     attr_reader :tags
   end
@@ -127,17 +121,14 @@ module TablesFixtures
     attr_reader :kind
   end
 
-  # Their types are in #: comments, as rbs-inline reads them.
   class Annotated < Skyward::ORM::Record
     attr_reader :tags #: Array[String]
   end
 
-  # Memo's reader misspells String.
   class Misnamed < Skyward::ORM::Record
     attr_reader :memo #: Memo
   end
 
-  # Each declaration names a column the class doesn't have, most of them misspelt.
   class Misspelt < Skyward::ORM::Record
     primary_key :cdoe
     references :lsit_id, List
@@ -149,7 +140,6 @@ module TablesFixtures
     attr_reader :code, :list_id, :title, :done, :email
   end
 
-  # Its column is close to id, the default primary key it doesn't have.
   class Keyless < Skyward::ORM::Record
     attr_reader :ids
   end
@@ -158,35 +148,26 @@ module TablesFixtures
   Node = Class.new
   Memo = Class.new
 
-  # Its columns are typed with Skyward ORM's aliases.
   class Refined < Skyward::ORM::Record
     attr_reader :id, :logins, :rank, :invited_by
   end
 
-  # Its column is an Array of one of Skyward ORM's aliases.
   class Identified < Skyward::ORM::Record
     attr_reader :ids
   end
 
-  # Unsigned has no RBS declaration.
   class Unsigned < Skyward::ORM::Record
     attr_reader :id
   end
 
-  # The README's Overdue, from Raw SQL.
   Overdue = Data.define(:title, :days_late)
 
-  # Due's note is untyped.
   Due = Data.define(:title, :due_on, :note)
 
-  # The README's TodoTitle, TodoWithList and OpenCount, from Projections, joins
-  # and aggregates.
   TodoTitle = Data.define(:id, :title)
   TodoWithList = Data.define(:id, :title, :list_name)
   OpenCount = Data.define(:list_id, :open)
 
-  # Labelled types priority unlike Todo's column, and Todo has no column
-  # finished.
   Labelled = Data.define(:priority)
   Progress = Data.define(:list_id, :finished)
 end

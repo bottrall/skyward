@@ -10,7 +10,7 @@ describe Skyward::ORM::Adapters::StatementCache do
       assert cache.keeps?(Array.new(100, 1))
     end
 
-    it "doesn't keep one with more" do
+    it "doesn't keep one with more, such as a long IN list, each length of which is new SQL" do
       refute cache.keeps?(Array.new(101, 1))
     end
   end

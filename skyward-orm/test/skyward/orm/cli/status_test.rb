@@ -41,7 +41,7 @@ describe Skyward::ORM::CLI::Status do
   def run_in(directory, classes: [], generate: -> {})
     Skyward::ORM::CLI::Status.run(
       directory:,
-      out:,
+      output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
       discover: -> { classes },

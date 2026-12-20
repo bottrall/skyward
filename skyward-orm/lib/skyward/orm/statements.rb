@@ -32,7 +32,6 @@ module Skyward::ORM::Statements
   # @rbs return: [String, Array[untyped]]
   def insert_all(adapter, column_types, tables, table, rows)
     columns = rows.fetch(0).keys
-    # Neither database takes DEFAULT VALUES for more than one row.
     if columns.empty?
       raise ArgumentError, "#{table}.insert_all row 0 has no columns. Use #{table}.insert for a row of defaults."
     end
@@ -45,7 +44,6 @@ module Skyward::ORM::Statements
       refused = unwritable(column_types, generated, table, row)
       raise ArgumentError, "#{subject}: #{refused}" if refused
     end
-    # Every row has row 0's columns by now, so only row 0 can lack one.
     require_present(table, column_types.columns(table), columns, generated, "#{table}.insert_all row 0")
     named = by_name(column_types, table)
     [
@@ -64,10 +62,6 @@ module Skyward::ORM::Statements
     values.map { |name, value| encode(adapter, columns.fetch(name), value) }
   end
 
-  # Only a column says a Hash is JSON, or an Array one value: bound to a ? in
-  # SQL, either is refused, since the driver would spread it across
-  # placeholders. And only a column says an Integer is a decimal, whose text
-  # SQLite compares, so 2 is bound as 2.0, as BigDecimal(2) is.
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
@@ -120,7 +114,6 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def returning(row) = "RETURNING #{Skyward::ORM::Tables::Members.of(row).map { |column| quote(column) }.join(', ')}"
 
-  # Quoted, so a column named order or user is still a column.
   # @rbs name: Symbol
   # @rbs return: String
   def quote(name) = %("#{name.name.gsub('"', '""')}")
@@ -161,7 +154,7 @@ module Skyward::ORM::Statements
   # @rbs return: Array[Symbol]
   def generated(tables, table)
     found = tables.find { |candidate| candidate.name == table.table_name }
-    found ? found.columns.select(&:generated).map(&:name) : []
+    found ? found.columns.filter_map { |column| column.name if column.generated } : []
   end
 
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
@@ -191,8 +184,6 @@ module Skyward::ORM::Statements
     values.filter_map { |name, value| yield(columns.fetch(name), value) }.first
   end
 
-  # An untyped column's nullability is unknown, so it's left to the database,
-  # like a column the class doesn't declare.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs given: Array[Symbol]
@@ -212,7 +203,6 @@ module Skyward::ORM::Statements
           "#{subject} needs #{missing.join(', ')}: a column that can't be NULL and has no default needs a value"
   end
 
-  # Matched as sets, since each row's values are read in the first row's order.
   # @rbs subject: String
   # @rbs columns: Array[Symbol]
   # @rbs given: Array[Symbol]

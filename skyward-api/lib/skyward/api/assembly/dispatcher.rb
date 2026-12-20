@@ -30,8 +30,6 @@ class Skyward::API::Assembly::Dispatcher
     @stack = middleware.reverse.reduce(innermost) do |app, use|
       use.middleware.new(app, *use.args, **use.kwargs, &use.block)
     end
-    # Only the app is frozen, not the middleware: some keep state of their
-    # own, like the logger rack-cors picks on its first request.
     freeze
   end
 
@@ -46,7 +44,6 @@ class Skyward::API::Assembly::Dispatcher
   def route(env)
     verb = env['REQUEST_METHOD']
     path = env['PATH_INFO']
-    # Boot refuses a route or a file at a document's path, but a path parameter can still match it, so it comes first.
     status, headers, body = served(verb, path) || routed(env, verb, path)
     [status, headers, verb == 'HEAD' ? dropped(body) : body]
   end
@@ -85,7 +82,6 @@ class Skyward::API::Assembly::Dispatcher
     end
   end
 
-  # A server closes the body it sends, so one that's never sent is closed here.
   # @rbs body: untyped
   # @rbs return: Array[String]
   def dropped(body)

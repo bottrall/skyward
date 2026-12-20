@@ -37,8 +37,6 @@ class Skyward::ORM::Database
 
   FOREIGN: String
 
-  # Each IN list's length is a shape of its own, and so is each SQL string an
-  # app builds at run time, so the cache is bounded.
   SHAPES: Integer
 
   @adapter: Skyward::ORM::_Adapter
@@ -61,17 +59,19 @@ class Skyward::ORM::Database
 
   @query_decoders: Hash[[ Class, Array[Symbol] ], ^(Array[untyped]) -> untyped]
 
-  @key: Symbol
+  @held_key: Symbol
 
   @prepared_statements: bool
 
-  # @rbs (Skyward::ORM::_Adapter adapter, Skyward::ORM::Connection::Pool pool,
-  #   Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, check: bool,
-  #   ?prepared_statements: bool) -> void
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs pool: Skyward::ORM::Connection::Pool
+  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs check: bool
+  # @rbs prepared_statements: bool
+  # @rbs return: void
   def initialize: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Connection::Pool pool, Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, check: bool, ?prepared_statements: bool) -> void
 
-  # The seam every query runs through. Fiber storage is copied into child
-  # fibers and threads, so one can find a transaction here that isn't its own.
   # @rbs [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
   def connection: [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
 
@@ -81,13 +81,9 @@ class Skyward::ORM::Database
   # @rbs return: bool
   def transaction?: () -> bool
 
-  # A transaction for code that can't wrap itself in one block, such as a
-  # test's setup and teardown, until #release rolls it back. transaction?
-  # doesn't report it, so code that branches on it behaves as it would untested.
   # @rbs return: void
   def hold: () -> void
 
-  # Nothing is held when #hold raised before it could take a connection.
   # @rbs return: void
   def release: () -> void
 
@@ -109,24 +105,17 @@ class Skyward::ORM::Database
   # @rbs return: void
   def check: (Array[singleton(Skyward::ORM::Record)] tables) -> void
 
-  # A query selects its row class's members in order, so the decoder reads
-  # each value by position.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs row: Class
   # @rbs expressed: Array[Symbol]
   # @rbs return: ^(Array[untyped]) -> untyped
   def decoder: (singleton(Skyward::ORM::Record) table, Class row, Array[Symbol] expressed) -> ^(Array[untyped]) -> untyped
 
-  # The cache is replaced under the lock rather than changed, so a hit reads
-  # it without one, on every Ruby. A miss renders outside the lock, so two
-  # fibers may render one shape, and the SQL the first adds is the one kept.
   # @rbs key: untyped
   # @rbs &: () -> String
   # @rbs return: String
   def cached_sql: (untyped key) { () -> String } -> String
 
-  # Every query and write calls this before it touches its table, so a table
-  # class loaded after connect is checked before its first use.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: void
   def prepare: (singleton(Skyward::ORM::Record) table) -> void
@@ -135,6 +124,11 @@ class Skyward::ORM::Database
   # @rbs table: Symbol?
   # @rbs return: Skyward::ORM::Violation?
   def violation: (StandardError error, Symbol? table) -> Skyward::ORM::Violation?
+
+  # @rbs row: Skyward::ORM::_Row[untyped] | String
+  # @rbs *arguments: untyped
+  # @rbs return: Array[untyped]
+  def query: (Skyward::ORM::_Row[untyped] | String row, *untyped arguments) -> Array[untyped]
 
   # @rbs sql: String
   # @rbs values: Array[untyped]
@@ -155,16 +149,12 @@ class Skyward::ORM::Database
   # @rbs return: Skyward::ORM::Migrations::Runner::rolled_back
   def rollback: (Array[Skyward::ORM::Migrations::Runner::Migration] migrations) -> Skyward::ORM::Migrations::Runner::rolled_back
 
-  # The count is read on the connection that ran the write, before anything
-  # else runs on it.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs sql: String
   # @rbs binds: Array[untyped]
   # @rbs return: Integer | Skyward::ORM::Violation
   def write: (singleton(Skyward::ORM::Record) table, String sql, Array[untyped] binds) -> (Integer | Skyward::ORM::Violation)
 
-  # RETURNING lists the row class's members in order, as its decoder reads
-  # them. Steep can't tie the row class to its rows, so they're untyped here.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs row: Class
   # @rbs sql: String
@@ -174,14 +164,9 @@ class Skyward::ORM::Database
 
   private
 
-  # Migrating or rolling back changes the schema read at connect, even when a
-  # later migration fails, so it's read again, and every class is checked
-  # against it afresh.
   # @rbs [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
-  def changing: [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
+  def changing_schema: [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
 
-  # Dropping the oldest, rather than the least recently used, leaves a hit
-  # nothing to change.
   # @rbs key: untyped
   # @rbs sql: String
   # @rbs return: String
@@ -194,30 +179,18 @@ class Skyward::ORM::Database
   # @rbs [T] (Held held) { () -> T } -> T
   def within: [T] (Held held) { () -> T } -> T
 
-  # Rolled back in ensure rather than rescue, so a block left by throw or a
-  # killed thread rolls back too, and so does a commit that fails, and a start
-  # an exception interrupts once it has reached the database.
   # @rbs [T] (Skyward::ORM::_Connection connection, Integer depth) { () -> T } -> T
   def atomically: [T] (Skyward::ORM::_Connection connection, Integer depth) { () -> T } -> T
 
-  # Each savepoint is named by its depth, so rolling back one whose start never
-  # reached the database can't roll back the one enclosing it instead.
   # @rbs depth: Integer
   # @rbs return: Statements
   def statements: (Integer depth) -> Statements
 
-  # Untyped, because Steep narrows a generic result to the violation it's
-  # tested for and then can't return it as the block's type.
   # @rbs statements: Statements
   # @rbs result: untyped
   # @rbs return: Array[String]
   def ending: (Statements statements, untyped result) -> Array[String]
 
-  # A start that raised may not have reached the database, which then refuses
-  # to roll back, so that refusal gives way to the start's own error. On
-  # PostgreSQL a savepoint's refusal leaves the enclosing transaction aborted
-  # until that too rolls back, which is accepted: the start's error rolls it
-  # back unless a block rescues it and carries on.
   # @rbs connection: Skyward::ORM::_Connection
   # @rbs statements: Statements
   # @rbs started: bool
@@ -235,7 +208,6 @@ class Skyward::ORM::Database
   # @rbs return: ^(Array[untyped]) -> untyped
   def query_decoder: (Class row, Array[Symbol] columns) -> ^(Array[untyped]) -> untyped
 
-  # Raw SQL returns rows, with no room for a violation, so one raises.
   # @rbs sql: String
   # @rbs values: Array[untyped]
   # @rbs return: [Array[Symbol], Array[Array[untyped]]]

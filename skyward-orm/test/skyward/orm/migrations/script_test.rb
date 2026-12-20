@@ -354,8 +354,7 @@ describe Skyward::ORM::Migrations::Script do
       end
     end
 
-    # What running a migration does on every database, so each runs these.
-    running = proc do
+    migrating_on_every_database = proc do
       def section(changes, part) = write(changes, adapter).split("-- down\n").fetch(part == :up ? 0 : 1)
 
       def diff(classes)
@@ -370,8 +369,7 @@ describe Skyward::ORM::Migrations::Script do
         )
       end
 
-      # Columns come back in another order once one is dropped and added back.
-      def schema
+      def schema_in_any_column_order
         adapter.tables(connection).map do |table|
           table.with(
             columns: table.columns.sort_by(&:name),
@@ -383,7 +381,9 @@ describe Skyward::ORM::Migrations::Script do
 
       def rows = connection.execute('SELECT owner_id, title, code FROM items')
 
-      def constraint_names = schema.find { |table| table.name == :items }&.constraints.to_a.filter_map(&:name)
+      def constraint_names
+        schema_in_any_column_order.find { |table| table.name == :items }&.constraints.to_a.filter_map(&:name)
+      end
 
       def items
         migrate(section(diff([ChangesFixtures::Owner, ChangesFixtures::Item]), :up))
@@ -396,7 +396,9 @@ describe Skyward::ORM::Migrations::Script do
       rescue StandardError => e
         adapter.violation(e, adapter.tables(connection), :todos)
       end
+    end
 
+    running_on_every_database = proc do
       it 'runs up, to match each class, and down, to undo it' do
         created = [fixtures::List, fixtures::Todo, fixtures::Attachment, fixtures::Member].map { |klass| create(klass) }
         added = [add(fixtures::NotedTodo, :notes, :rank)]
@@ -457,7 +459,7 @@ describe Skyward::ORM::Migrations::Script do
       ].each do |name|
         it "round-trips a class that's #{name}: the table matches it after up, and the table it had after down" do
           items
-          had = schema
+          had = schema_in_any_column_order
           kept = rows
           variant = changed.const_get(name)
           changes = diff([changed::Owner, variant])
@@ -465,14 +467,15 @@ describe Skyward::ORM::Migrations::Script do
           matched = [diff([changed::Owner, variant]), rows]
           migrate(section(changes, :down))
 
-          assert_equal [[[], kept], had, []], [matched, schema, diff([changed::Owner, changed::Item])]
+          assert_equal [[[], kept], had, []],
+                       [matched, schema_in_any_column_order, diff([changed::Owner, changed::Item])]
         end
       end
 
       it 'renames a foreign key and a unique constraint under other names, and renames them back' do
         names = { 'items_owner_id_fkey' => 'fk_rails_0123456789', 'items_code_key' => 'index_items_on_code' }
         migrate(section(diff([changed::Owner, changed::Item]), :up).gsub(Regexp.union(names.keys), names))
-        had = schema
+        had = schema_in_any_column_order
         before = constraint_names
         changes = diff([changed::Owner, changed::Item])
         migrate(section(changes, :up))
@@ -486,7 +489,7 @@ describe Skyward::ORM::Migrations::Script do
           [],
           had
         ],
-                     [before, after, matched, schema]
+                     [before, after, matched, schema_in_any_column_order]
       end
 
       it "keeps a renamed column's data" do
@@ -509,14 +512,13 @@ describe Skyward::ORM::Migrations::Script do
       let(:adapter) { postgres }
       let(:connection) { TestDatabase.empty('postgresql').connect }
 
-      # Every statement in one transaction, as `skyward migrate` runs it.
+      class_exec(&migrating_on_every_database)
+
       def migrate(sql)
         connection.execute('BEGIN')
         connection.execute_batch(sql)
         connection.execute('COMMIT')
       end
-
-      class_exec(&running)
 
       it 'fills a uuid primary key from its default' do
         migrate(section([create(fixtures::Visit)], :up))
@@ -524,15 +526,18 @@ describe Skyward::ORM::Migrations::Script do
 
         assert_match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/, id)
       end
+
+      describe 'as on every database' do
+        class_exec(&running_on_every_database)
+      end
     end
 
     describe 'on SQLite' do
       let(:adapter) { sqlite }
       let(:connection) { sqlite.connect(':memory:') }
 
-      # As `skyward migrate` runs a migration on SQLite: with foreign keys off,
-      # since SQLite can't turn them off inside a transaction, and checked before
-      # it commits.
+      class_exec(&migrating_on_every_database)
+
       def migrate(sql)
         connection.execute('PRAGMA foreign_keys = OFF')
         connection.execute('BEGIN')
@@ -547,8 +552,6 @@ describe Skyward::ORM::Migrations::Script do
       ensure
         connection.execute('PRAGMA foreign_keys = ON')
       end
-
-      class_exec(&running)
 
       it 'refuses to rebuild a table with a generated column, which the rebuild would lose' do
         connection.execute(
@@ -613,10 +616,10 @@ describe Skyward::ORM::Migrations::Script do
           CREATE INDEX items_lower_title_index ON items (lower(title));
           CREATE INDEX items_noted_index ON items (id) WHERE note IS NOT NULL;
         SQL
-        had = schema
+        had = schema_in_any_column_order
         changes = diff([changed::Owner, changed::Unchecked])
         migrate(section(changes, :up))
-        kept = schema.find { |table| table.name == :items }
+        kept = schema_in_any_column_order.find { |table| table.name == :items }
         matched = diff([changed::Owner, changed::Unchecked])
         migrate(section(changes, :down))
 
@@ -626,7 +629,7 @@ describe Skyward::ORM::Migrations::Script do
             kept&.constraints.to_a.map(&:definition).grep(/rank|1 = 1/).sort,
             kept&.indexes.to_a.map(&:name).grep(/lower|noted/),
             matched,
-            schema
+            schema_in_any_column_order
           ]
         )
       end
@@ -690,6 +693,27 @@ describe Skyward::ORM::Migrations::Script do
         SQL
       end
 
+      it 'rebuilds a table to rename a column and make it nullable, copying it across with nothing to backfill' do
+        migrate(section(diff([changed::Owner, changed::Required]), :up))
+
+        assert_equal <<~SQL, section(diff([changed::Owner, changed::Renamed]), :up)
+          CREATE TABLE items_new (
+            id        INTEGER CONSTRAINT items_pkey PRIMARY KEY,
+            owner_id  INTEGER NOT NULL CONSTRAINT items_owner_id_fkey REFERENCES owners ON DELETE CASCADE,
+            title     TEXT    NOT NULL CONSTRAINT items_title_check CHECK (length(title) BETWEEN 1 AND 100),
+            code      TEXT    NOT NULL CONSTRAINT items_code_key UNIQUE,
+            status    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT items_status_check CHECK (status IN ('open', 'closed')),
+            remark    TEXT,
+            rank      INTEGER
+          );
+          INSERT INTO items_new (id, owner_id, title, code, status, remark, rank) SELECT id, owner_id, title, code, status, note, rank FROM items;
+          DROP TABLE items;
+          ALTER TABLE items_new RENAME TO items;
+          CREATE INDEX items_owner_id_index ON items (owner_id);
+
+        SQL
+      end
+
       it "rebuilds to add a unique column, or one whose default is an expression, which ALTER TABLE can't" do
         items
         rebuilt = [changed::Added, changed::Serialed, changed::Stamped].map do |variant|
@@ -735,6 +759,10 @@ describe Skyward::ORM::Migrations::Script do
           DROP TABLE scraps;
           ALTER TABLE scraps_new RENAME TO scraps;
         SQL
+      end
+
+      describe 'as on every database' do
+        class_exec(&running_on_every_database)
       end
     end
   end

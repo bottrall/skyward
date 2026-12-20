@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-# An items table, and each way its class can come to differ from it. Every
-# variant declares table :items, so each is compared with the table Item makes.
 module ChangesFixtures
   class Owner < Skyward::ORM::Record
     table :owners
@@ -9,8 +7,6 @@ module ChangesFixtures
     attr_reader :id, :name
   end
 
-  # Defines a class on the items table, with Item's declarations unless the
-  # block leaves one out.
   def self.item(owner: { on_delete: :cascade }, status: :open, title: true, code: [:code], index: [:owner_id], &extra)
     Class.new(Skyward::ORM::Record) do
       table :items
@@ -49,8 +45,6 @@ module ChangesFixtures
   Reindexed = item(index: %i[owner_id status]) { attr_reader(*COLUMNS) }
   Restricted = item(owner: { on_delete: :restrict }) { attr_reader(*COLUMNS) }
 
-  # Owner with a check, which SQLite can only add by rebuilding the table
-  # every item references.
   class CheckedOwner < Skyward::ORM::Record
     table :owners
     check :name, length: (1..)

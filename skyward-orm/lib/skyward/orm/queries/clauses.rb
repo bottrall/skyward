@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-# Skyward::ORM::Query and Skyward::ORM::Projection differ only in what a write
-# returns, so everything else is here.
 # @rbs generic R
 module Skyward::ORM::Queries::Clauses
   include Enumerable #[R]
@@ -62,9 +60,6 @@ module Skyward::ORM::Queries::Clauses
   # @rbs @limit: Integer?
   # @rbs @offset: Integer?
 
-  # scope: is :all only for an explicit Todo.all, which may update or delete
-  # every row, and :narrowed once a where or exclude has been called, even
-  # with nothing, which an insert refuses.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs joins: Array[Join]
@@ -119,7 +114,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs **conditions: untyped
   # @rbs return: self
   def where(sql = nil, *values, **conditions)
-    with(scope: :narrowed, conditions: [*@conditions, *build(sql, values, conditions)])
+    with(scope: :narrowed, conditions: @conditions + build(sql, values, conditions))
   end
 
   # @rbs sql: String?
@@ -148,19 +143,19 @@ module Skyward::ORM::Queries::Clauses
   # @rbs **directions: direction
   # @rbs return: self
   def order(*columns, **directions)
-    Skyward::ORM::Statements.require_columns(@table, [*columns, *directions.keys])
-    # The direction is written into the SQL, so only these two may reach it.
+    Skyward::ORM::Statements.require_columns(@table, columns + directions.keys)
     column, direction = directions.find { |_, candidate| !DIRECTIONS.include?(candidate) }
     raise ArgumentError, "#{@table} can't order #{column} by #{direction.inspect}, only :asc or :desc" if column
 
-    with(orders: [*@orders, *columns.map { |name| [name, :asc] }, *directions.to_a])
+    ascending = columns.map { |name| [name, :asc] } #: Array[[Symbol, direction]]
+    with(orders: @orders + ascending + directions.to_a)
   end
 
   # @rbs *columns: Symbol
   # @rbs return: self
   def group(*columns)
     Skyward::ORM::Statements.require_columns(@table, columns)
-    with(groups: [*@groups, *columns])
+    with(groups: @groups + columns)
   end
 
   # @rbs count: Integer
@@ -181,16 +176,14 @@ module Skyward::ORM::Queries::Clauses
     with(
       joins: merged_joins(joins),
       scope: merged_scope(scope),
-      conditions: [*@conditions, *conditions],
-      orders: [*@orders, *orders],
-      groups: [*@groups, *groups],
+      conditions: @conditions + conditions,
+      orders: @orders + orders,
+      groups: @groups + groups,
       limit: limit || @limit,
       offset: offset || @offset
     )
   end
 
-  # Steep ties the row class to S only through its new, so the query keeps it
-  # as the Class it is.
   # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
   def into(row, **expressions)
     klass = row #: Class
@@ -198,10 +191,7 @@ module Skyward::ORM::Queries::Clauses
     with(query: Skyward::ORM::Projection, row: klass, expressions:)
   end
 
-  # Ordered by the primary key when nothing else orders it, so both databases
-  # return the same row.
-  # @rbs () -> R?
-  #    | (Integer count) -> Array[R]
+  # @rbs override
   def first(count = nil)
     return super if count
 
@@ -212,10 +202,9 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: R?
   def find_by(**conditions) = where(**conditions).first
 
-  # PostgreSQL refuses an ORDER BY beside COUNT(*), so the count leaves it out.
-  # A LIMIT beside it would limit the one row COUNT(*) returns, so a page is
-  # counted through a subquery, as the groups of a grouped query are.
-  # @rbs (*untyped args) ?{ (R) -> boolish } -> Integer
+  # @rbs *args: untyped
+  # @rbs &block: ? (R) -> boolish
+  # @rbs return: Integer
   def count(*args, &block)
     return super if block || !args.empty?
 
@@ -225,12 +214,9 @@ module Skyward::ORM::Queries::Clauses
       counted = @groups.empty? && @limit.nil? && @offset.nil? ? from : %(FROM (SELECT 1 #{from}) AS "counted")
       "SELECT COUNT(*) #{counted}"
     end
-    # PostgreSQL's driver returns every value as text, so the adapter reads it.
     database.adapter.decode(COUNT, database.execute(sql, binds).fetch(0).fetch(0))
   end
 
-  # Order can't change whether the query has a row, so it's left out, and a
-  # limit of 0 has none.
   # @rbs return: bool
   def exists?
     database = @session.database
@@ -253,16 +239,12 @@ module Skyward::ORM::Queries::Clauses
 
   protected
 
-  # rbs-inline writes a protected method as public, so Steep would let an app
-  # call this, though Ruby won't.
   # @rbs return: parts
   def parts = [@table, @joins, @scope, @conditions, @orders, @groups, @limit, @offset]
 
   private
 
-  # Steep can't tie the class it builds to self, or the row class to S, so
-  # each public method types the query it returns.
-  # @rbs query: Class
+  # @rbs query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection)
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
@@ -274,9 +256,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs offset: Integer?
   # @rbs return: untyped
   def with(
-    # Steep reads self.class in a module as the module, though it's always the
-    # class that includes it.
-    query: self.class, # steep:ignore IncompatibleAssignment
+    query: instance_of?(Skyward::ORM::Projection) ? Skyward::ORM::Projection : Skyward::ORM::Query,
     joins: @joins,
     row: @row,
     expressions: @expressions,
@@ -321,8 +301,6 @@ module Skyward::ORM::Queries::Clauses
     raise ArgumentError, "#{@table} can't merge #{other.inspect}, which isn't a query"
   end
 
-  # Two scopes that each join a table the same way compose, so an identical
-  # join is kept once.
   # @rbs joins: Array[Join]
   # @rbs return: Array[Join]
   def merged_joins(joins)
@@ -334,11 +312,9 @@ module Skyward::ORM::Queries::Clauses
             "since #{conflict.table.table_name} is already in the query"
     end
 
-    [*@joins, *added]
+    @joins + added
   end
 
-  # Merging only ever narrows, so every row may be changed only when both
-  # queries said so with an explicit all.
   # @rbs scope: scope
   # @rbs return: scope
   def merged_scope(scope)
@@ -390,9 +366,6 @@ module Skyward::ORM::Queries::Clauses
     others.empty? ? last.to_s : "#{others.join(', ')} or #{last}"
   end
 
-  # Neither PostgreSQL nor SQLite (as it's usually built) takes a JOIN,
-  # ORDER BY, GROUP BY, LIMIT or OFFSET on an UPDATE or DELETE, and an into
-  # expression, such as an aggregate, means nothing portable in its RETURNING.
   # @rbs method: Symbol
   # @rbs return: void
   def require_writable(method)
@@ -445,8 +418,6 @@ module Skyward::ORM::Queries::Clauses
     end
   end
 
-  # The SQL is rendered from the conditions' shapes, not the conditions, so
-  # two queries that share a key can't render different SQL.
   # @rbs database: Skyward::ORM::Database
   # @rbs kind: Symbol | Array[untyped]
   # @rbs orders: Array[[Symbol, direction]]
@@ -455,14 +426,12 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: [String, Array[untyped]]
   def selecting(database, kind, orders, limit)
     shapes, binds = bound(database)
-    # A Hash's == ignores the order of its pairs, but ON joins them in it.
     joins = @joins.map { |join| [join.keyword, join.table, join.on.to_a] }
     key = [kind, @table, joins, orders, @groups, limit.nil?, @offset.nil?, shapes]
     sql = database.cached_sql(key) { yield from(database, shapes, orders, limit) }
-    [sql, [*binds, *[limit, @offset].compact]]
+    [sql, binds + [limit, @offset].compact]
   end
 
-  # The binds follow the order in which from numbers their placeholders.
   # @rbs database: Skyward::ORM::Database
   # @rbs return: [Array[condition], Array[untyped]]
   def bound(database)
@@ -492,10 +461,10 @@ module Skyward::ORM::Queries::Clauses
     when Negation
       shapes, binds = shaped(adapter, columns, condition.conditions)
       [Negation.new(conditions: shapes), binds]
-    when Disjunction
+    else
       left, left_binds = shaped(adapter, columns, condition.left)
       right, right_binds = shaped(adapter, columns, condition.right)
-      [Disjunction.new(left:, right:), [*left_binds, *right_binds]]
+      [Disjunction.new(left:, right:), left_binds + right_binds]
     end
   end
 
@@ -527,10 +496,8 @@ module Skyward::ORM::Queries::Clauses
     where, count = filter(database, shapes, 1)
     columns = Skyward::ORM::Statements.by_name(database.column_types, @table)
     ordered = orders.map do |column, direction|
-      "#{adapter.comparable(columns[column]&.type || :untyped, qualified(column))} #{direction.upcase}"
+      "#{adapter.comparable(columns.fetch(column).type, qualified(column))} #{direction.upcase}"
     end
-    # The limit and offset are bound rather than written in, so every page of a
-    # query shares one SQL string.
     paging = [limit, @offset].compact
     [
       "FROM #{Skyward::ORM::Statements.quote(@table.table_name)}",
@@ -550,8 +517,6 @@ module Skyward::ORM::Queries::Clauses
     "#{join.keyword} #{Skyward::ORM::Statements.quote(join.table.table_name)} ON #{on}"
   end
 
-  # An UPDATE binds its SET values first, so its WHERE's numbered placeholders
-  # start after them.
   # @rbs database: Skyward::ORM::Database
   # @rbs shapes: Array[condition]
   # @rbs position: Integer
@@ -583,7 +548,7 @@ module Skyward::ORM::Queries::Clauses
     when Comparison then comparison(database, shape, position)
     when Fragment then fragment(database.adapter, shape, position)
     when Negation then negation(database, shape.conditions, position)
-    when Disjunction
+    else
       left, left_count = alternative(database, shape.left, position)
       right, right_count = alternative(database, shape.right, position + left_count)
       ["#{left} OR #{right}", left_count + right_count]
@@ -603,8 +568,6 @@ module Skyward::ORM::Queries::Clauses
     when InList then within(adapter, name, value, position)
     else
       column = Skyward::ORM::Statements.by_name(database.column_types, @table).fetch(comparison.column)
-      # = compares exactly as the column stores its values, and only a range's
-      # ends need them in order.
       compared = comparison.operator == '=' ? name : adapter.comparable(column.type, name)
       ["#{compared} #{comparison.operator} #{adapter.placeholder(position)}", 1]
     end
@@ -619,22 +582,18 @@ module Skyward::ORM::Queries::Clauses
     sql = Skyward::ORM::Statements::Placeholders.replace(fragment.sql, count) do |index|
       adapter.placeholder(position + index - 1)
     end
-    # A -- comment runs to the end of its line, so the closing parenthesis
-    # goes on a line of its own.
     ["(#{sql}#{"\n" if sql.include?('--')})", count]
   end
 
-  # NOT of an unknown is unknown, so a row whose column is NULL would be left
-  # out, though it doesn't match. An untyped column may hold NULL, and an SQL
-  # string's columns can't be known.
   # @rbs database: Skyward::ORM::Database
   # @rbs shapes: Array[condition]
   # @rbs position: Integer
   # @rbs return: [String, Integer]
   def negation(database, shapes, position)
     sql, count = conjunction(database, shapes, position)
-    nullable = database.column_types.columns(@table).select { |column| column.nullable || column.type == :untyped }
-                       .map(&:name)
+    nullable = database.column_types.columns(@table).filter_map do |column|
+      column.name if column.nullable || column.type == :untyped
+    end
     unknowable = shapes.filter_map do |shape|
       next unless shape.is_a?(Comparison) && nullable.include?(shape.column)
 
@@ -654,7 +613,6 @@ module Skyward::ORM::Queries::Clauses
     [shapes.size > 1 ? "(#{sql})" : sql, count]
   end
 
-  # PostgreSQL refuses an empty IN (), and IN never matches NULL.
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs name: String
   # @rbs list: InList
@@ -671,15 +629,12 @@ module Skyward::ORM::Queries::Clauses
     [sql, list.placeholders]
   end
 
-  # Steep can't tie the row class to R, so the rows are untyped here and each
-  # public method types them.
   # @rbs orders: Array[[Symbol, direction]]
   # @rbs limit: Integer?
   # @rbs return: Array[untyped]
   def rows(orders, limit)
     database = @session.database
-    # Building the decoder prepares the starting table, once.
-    @joins.each { |join| database.prepare(join.table) }
+    prepare(database)
     decode = database.decoder(@table, @row, @expressions.keys)
     sql, binds = statement(database, orders, limit)
     database.execute(sql, binds).map(&decode)
@@ -688,8 +643,6 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: Array[singleton(Skyward::ORM::Record)]
   def tables = [@table, *@joins.map(&:table)]
 
-  # A table that's in a query twice needs an alias to tell the two apart,
-  # which a query can't give it.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: bool
   def present?(table) = tables.any? { |present| present.table_name == table.table_name }
@@ -698,8 +651,6 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: void
   def prepare(database) = tables.each { |table| database.prepare(table) }
 
-  # Once a query has a join, a column's name could be in more than one table,
-  # so each is qualified with its own.
   # @rbs name: Symbol
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: String
@@ -720,7 +671,7 @@ module Skyward::ORM::Queries::Clauses
     columns = values.keys
     set = Skyward::ORM::Statements.binds(database.adapter, column_types, @table, values)
     changing(:update, columns, set, returned_row) do
-      assignments = columns.each.with_index(1).map do |column, position|
+      assignments = columns.map.with_index(1) do |column, position|
         "#{Skyward::ORM::Statements.quote(column)} = #{database.adapter.placeholder(position)}"
       end
       "UPDATE #{Skyward::ORM::Statements.quote(@table.table_name)} SET #{assignments.join(', ')}"
@@ -733,8 +684,6 @@ module Skyward::ORM::Queries::Clauses
     changing(:delete, [], [], returned_row) { "DELETE FROM #{Skyward::ORM::Statements.quote(@table.table_name)}" }
   end
 
-  # require_writable leaves a write no clause but its conditions, so they and
-  # what it sets and returns are its shape.
   # @rbs method: Symbol
   # @rbs columns: Array[Symbol]
   # @rbs set: Array[untyped]
@@ -749,7 +698,7 @@ module Skyward::ORM::Queries::Clauses
       where, = filter(database, shapes, set.size + 1)
       [yield, where, (Skyward::ORM::Statements.returning(returned_row) if returned_row)].compact.join(' ')
     end
-    [sql, [*set, *binds]]
+    [sql, set + binds]
   end
 
   # @rbs [T] (T | Skyward::ORM::Violation written) -> T

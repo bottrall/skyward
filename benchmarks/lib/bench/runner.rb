@@ -5,15 +5,12 @@
 module Bench::Runner
   extend self
 
-  # run takes a group, the names it's given, comma-separated, and the path to
-  # write its results to, or nil to only check them, and answers whether it
-  # succeeded.
   # @rbs names: Array[String]
   # @rbs scenario_names: Array[String]
   # @rbs postgres_url: String?
   # @rbs environment: Hash[Symbol, untyped]
   # @rbs scratch: String
-  # @rbs run: ^(String, String, String?) -> bool
+  # @rbs run: ^(String group, String comma_separated_names, String? results_path) -> bool
   # @rbs say: ^(String) -> void
   # @rbs return: Bench::Report | String
   def call(names, scenario_names:, postgres_url:, environment:, scratch:, run:, say:)
@@ -25,7 +22,6 @@ module Bench::Runner
     skipped.each { |group, reason| say.call("Skipping #{group}: #{reason}") }
     running = groups - skipped.keys
     joined = names.join(',')
-    # Every check runs, and all of them pass, before anything is timed.
     checked = running.map { |group| run.call(group, joined, nil) }
     return "A scenario's check failed, so nothing was timed" unless checked.all?
 
@@ -46,9 +42,21 @@ module Bench::Runner
     results = outputs.flat_map { |output| output.fetch(:results) } #: Array[Hash[Symbol, untyped]]
     Bench::Report.new(
       environment: environment.merge(*outputs.map { |output| output.fetch(:versions) }),
-      # Steep can't match a Hash's splat to a Data's required keywords.
-      results: results.map { |result| Bench::Result.new(**result) }, # steep:ignore UnresolvedOverloading
+      results: results.map { |fields| result(fields) },
       skipped:
+    )
+  end
+
+  # @rbs fields: Hash[Symbol, untyped]
+  # @rbs return: Bench::Result
+  def result(fields)
+    Bench::Result.new(
+      name: fields.fetch(:name),
+      ips: fields.fetch(:ips),
+      stddev: fields.fetch(:stddev),
+      unit: fields.fetch(:unit),
+      rate: fields.fetch(:rate),
+      allocations: fields.fetch(:allocations)
     )
   end
 end

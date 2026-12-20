@@ -2,6 +2,25 @@
 
 require 'test_helper'
 
+module CoercerFixtures
+  Todo = Data.define(:title)
+  Task = Data.define(:title, :done)
+  Account = Data.define(:settings)
+
+  class CountingTodo
+    attr_reader :built
+
+    def initialize
+      @built = []
+    end
+
+    def new(title:)
+      @built << title
+      Todo.new(title:)
+    end
+  end
+end
+
 describe Skyward::API::Inputs::Coercer do
   types = Skyward::Core::Types
 
@@ -53,6 +72,10 @@ describe Skyward::API::Inputs::Coercer do
       it 'refuses a Float' do
         assert_equal mismatch('expected Integer, got 4.0'), coerce(integer, 4.0)
       end
+
+      it "refuses bytes that aren't UTF-8, which Regexp#match? raises on" do
+        assert_equal mismatch("expected Integer, got \"1\u{FFFD}\""), coerce(integer, "1\xE9", strings: true)
+      end
     end
 
     describe 'Float' do
@@ -76,11 +99,15 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal mismatch('expected Float, got "2.5"'), coerce(float, '2.5')
       end
 
+      it 'refuses a value that is neither a number nor a String' do
+        assert_equal mismatch('expected Float, got true'), coerce(float, true)
+      end
+
       it 'refuses a number too large to be finite' do
         assert_equal mismatch('expected Float, got "1e400"'), coerce(float, '1e400', strings: true)
       end
 
-      it 'writes an infinite number in its message' do
+      it 'writes an infinite number, which JSON.generate refuses by default, in its message' do
         assert_equal mismatch('expected Float, got Infinity'), coerce(float, Float::INFINITY)
       end
     end
@@ -101,6 +128,10 @@ describe Skyward::API::Inputs::Coercer do
 
       it 'refuses a String in a body' do
         assert_equal mismatch('expected bool, got "true"'), coerce(bool, 'true')
+      end
+
+      it 'refuses a value that is neither a boolean nor a String' do
+        assert_equal mismatch('expected bool, got 1'), coerce(bool, 1)
       end
     end
 
@@ -134,6 +165,10 @@ describe Skyward::API::Inputs::Coercer do
       it "refuses a day that doesn't exist" do
         assert_equal mismatch('expected Date (YYYY-MM-DD), got "2026-02-30"'), coerce(date, '2026-02-30')
       end
+
+      it "refuses bytes that aren't UTF-8, which Regexp#match raises on" do
+        assert_equal mismatch("expected Date (YYYY-MM-DD), got \"2026-02-2\u{FFFD}\""), coerce(date, "2026-02-2\xE9")
+      end
     end
 
     describe 'Time' do
@@ -147,7 +182,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal ok(expected), coerce(time, '2026-10-18T09:30:07.125-05:30')
       end
 
-      it 'cuts a fraction to nanoseconds' do
+      it 'cuts a fraction to nanoseconds, which bounds what converting it costs' do
         expected = Time.utc(2026, 10, 18, 9, 30, Rational(7_123_456_789, 10**9))
 
         assert_equal ok(expected), coerce(time, '2026-10-18T09:30:07.1234567891234Z')
@@ -175,9 +210,14 @@ describe Skyward::API::Inputs::Coercer do
                      coerce(time, '2026-10-18T24:00:00Z')
       end
 
-      it "refuses a day that doesn't exist" do
+      it "refuses a day that doesn't exist, which Time.new would roll into the next month" do
         assert_equal mismatch('expected Time (ISO 8601), got "2026-02-30T09:30:00Z"'),
                      coerce(time, '2026-02-30T09:30:00Z')
+      end
+
+      it "refuses bytes that aren't UTF-8, which Regexp#match raises on" do
+        assert_equal mismatch("expected Time (ISO 8601), got \"2026-10-18T09:30:00\u{FFFD}\""),
+                     coerce(time, "2026-10-18T09:30:00\xE9")
       end
     end
 
@@ -194,11 +234,11 @@ describe Skyward::API::Inputs::Coercer do
         )
       end
 
-      it 'refuses a JSON number, which JSON.parse has already made a Float' do
+      it 'refuses a JSON number, which JSON.parse has already made a Float that may have lost digits' do
         assert_equal mismatch("#{expected}, got 12.5"), coerce(decimal, 12.5)
       end
 
-      it 'refuses an exponent, NaN, Infinity and an empty string' do
+      it 'refuses an exponent, which can stand for a billion digits, NaN, Infinity and an empty string' do
         refused = ['1e3', 'NaN', 'Infinity', ''].map { |raw| coerce(decimal, raw, strings: true) }
 
         assert_equal(['"1e3"', '"NaN"', '"Infinity"', '""'].map { |got| mismatch("#{expected}, got #{got}") }, refused)
@@ -210,7 +250,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal [Skyward::API::Inputs::Coercer::Invalid] * 5, refused
       end
 
-      it "refuses bytes that aren't UTF-8" do
+      it "refuses bytes that aren't UTF-8, which Regexp#match? raises on" do
         assert_equal mismatch("#{expected}, got \"1\u{FFFD}\""), coerce(decimal, "1\xE9", strings: true)
       end
 
@@ -222,7 +262,7 @@ describe Skyward::API::Inputs::Coercer do
     describe 'untyped' do
       untyped = types::Scalar.new(name: :untyped)
 
-      it 'takes the last value of a query key given more than once' do
+      it "takes the last value of a query key given more than once, as Rack's params do" do
         assert_equal ok('b'), coerce(untyped, %w[a b], strings: true)
       end
 
@@ -326,32 +366,31 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal max, coerce(integers, Array.new(max + 1)).errors.size
       end
 
+      it 'costs time linear in its length, which copying the results for each item would make quadratic' do
+        body = Array.new(100_000, 1)
+
+        assert_operator cpu_seconds { coerce(integers, body) }, :<, 1.0
+      end
+
       it "doesn't coerce the items after MAX_ERRORS problems" do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         fields = [types::Field.new(name: :title, type: string, required: true)]
         todos = types::ArrayOf.new(type: types::Named.new(name: 'Todo', klass: counted, fields:))
         coerce(todos, [*Array.new(max, 1), { 'title' => 'late' }])
 
-        assert_empty built
+        assert_empty counted.built
       end
     end
 
     describe 'a Hash' do
-      let(:todo_class) { Data.define(:title) }
       let(:lists) do
         title = [types::Field.new(name: :title, type: string, required: true)]
-        todo = types::Named.new(name: 'Todo', klass: todo_class, fields: title)
+        todo = types::Named.new(name: 'Todo', klass: CoercerFixtures::Todo, fields: title)
         types::HashOf.new(type: types::ArrayOf.new(type: todo))
       end
 
       it 'coerces each value, keeping its String key' do
-        expected = ok({ 'home' => [todo_class.new(title: 'Ship it')], 'work' => [] })
+        expected = ok({ 'home' => [CoercerFixtures::Todo.new(title: 'Ship it')], 'work' => [] })
 
         assert_equal expected, coerce(lists, { 'home' => [{ 'title' => 'Ship it', 'x' => 1 }], 'work' => [] })
       end
@@ -382,11 +421,10 @@ describe Skyward::API::Inputs::Coercer do
         end
 
         it "keeps String keys at every level in a class's reader" do
-          klass = Data.define(:settings)
           fields = [types::Field.new(name: :settings, type: held, required: true)]
-          named = types::Named.new(name: 'Account', klass:, fields:)
+          named = types::Named.new(name: 'Account', klass: CoercerFixtures::Account, fields:)
 
-          assert_equal ok(klass.new(settings:)), coerce(named, { 'settings' => settings })
+          assert_equal ok(CoercerFixtures::Account.new(settings:)), coerce(named, { 'settings' => settings })
         end
 
         it "keeps String keys at every level in an Array's item" do
@@ -398,7 +436,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_equal mismatch('expected Hash[String, Array[Todo]], got []'), coerce(lists, [])
       end
 
-      it "reports every value that doesn't fit, at its key, quoted as JSON" do
+      it "reports every value that doesn't fit, at its key, quoted as JSON so a dot or bracket in it stays the key's" do
         expected = invalid(
           ['body["home"][0].title', 'expected String, got 1'],
           ['body["a.b[0]\\""]', 'expected Array[Todo], got null']
@@ -456,13 +494,7 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it "doesn't coerce the fields after MAX_ERRORS problems" do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         title = [types::Field.new(name: :title, type: string, required: true)]
         todo = types::Named.new(name: 'Todo', klass: counted, fields: title)
         max = Skyward::API::Inputs::Coercer::MAX_ERRORS
@@ -470,16 +502,15 @@ describe Skyward::API::Inputs::Coercer do
         record = types::Record.new(fields: [*fields, types::Field.new(name: :todo, type: todo, required: true)])
         coerce(record, { 'todo' => { 'title' => 'late' } })
 
-        assert_empty built
+        assert_empty counted.built
       end
     end
 
     describe 'a class with typed readers' do
-      let(:todo_class) { Data.define(:title, :done) }
       let(:todo) do
         types::Named.new(
           name: 'Todo',
-          klass: todo_class,
+          klass: CoercerFixtures::Task,
           fields: [
             types::Field.new(name: :title, type: string, required: true),
             types::Field.new(name: :done, type: types::Nullable.new(type: bool), required: true)
@@ -488,7 +519,7 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it 'builds it with new(**fields)' do
-        assert_equal ok(todo_class.new(title: 'Ship it', done: nil)), coerce(todo, { 'title' => 'Ship it' })
+        assert_equal ok(CoercerFixtures::Task.new(title: 'Ship it', done: nil)), coerce(todo, { 'title' => 'Ship it' })
       end
 
       it "refuses anything but an object, by the class's name" do
@@ -518,28 +549,16 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it 'stops coercing a member at its first problem' do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         fields = [types::Field.new(name: :title, type: string, required: true)]
         todos = types::ArrayOf.new(type: types::Named.new(name: 'Todo', klass: counted, fields:))
         coerce(types::Union.new(types: [todos, string]), [1, { 'title' => 'late' }])
 
-        assert_empty built
+        assert_empty counted.built
       end
 
       it "stops coercing a member's fields at its first problem" do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         title = [types::Field.new(name: :title, type: string, required: true)]
         todo = types::Named.new(name: 'Todo', klass: counted, fields: title)
         note = types::Record.new(
@@ -550,7 +569,7 @@ describe Skyward::API::Inputs::Coercer do
         )
         coerce(types::Union.new(types: [note, string]), { 'todo' => { 'title' => 'late' } })
 
-        assert_empty built
+        assert_empty counted.built
       end
 
       it 'reports the same value at each place no member fits it' do
@@ -563,13 +582,7 @@ describe Skyward::API::Inputs::Coercer do
       end
 
       it 'coerces a value once for members that hold equal unions' do
-        built = []
-        counted = Data.define(:title) do
-          define_method(:initialize) do |title:|
-            built << title
-            super(title:)
-          end
-        end
+        counted = CoercerFixtures::CountingTodo.new
         title = [types::Field.new(name: :title, type: string, required: true)]
         members = %i[due page].map do |name|
           todo = types::Union.new(types: [types::Named.new(name: 'Todo', klass: counted, fields: title), string])
@@ -582,7 +595,8 @@ describe Skyward::API::Inputs::Coercer do
         end
         result = coerce(types::Union.new(types: members), { 'todo' => { 'title' => 'Ship it' }, 'page' => 2 })
 
-        assert_equal [['Ship it'], 'Ship it', 2], [built, result.value.fetch(:todo).title, result.value.fetch(:page)]
+        assert_equal [['Ship it'], 'Ship it', 2],
+                     [counted.built, result.value.fetch(:todo).title, result.value.fetch(:page)]
       end
 
       it 'costs no more for an Array of a union the deeper it nests' do
@@ -661,7 +675,7 @@ describe Skyward::API::Inputs::Coercer do
         assert_match(/\Aexpected \{ .{197}…, got 1\z/, coerce(types::Record.new(fields:), 1).errors.first.message)
       end
 
-      it "write bytes that aren't UTF-8 as replacement characters" do
+      it "write bytes that aren't UTF-8, which JSON.generate raises on, as replacement characters" do
         assert_equal mismatch("expected Integer, got \"caf\u{FFFD}\""), coerce(integer, "caf\xE9", strings: true)
       end
 
@@ -714,14 +728,14 @@ describe Skyward::API::Inputs::Coercer do
   end
 
   describe '.combine' do
-    it 'gives each value by its name' do
-      assert_equal ok({ id: 1, done: nil }), Skyward::API::Inputs::Coercer.combine({ id: ok(1), done: ok(nil) })
-    end
-
     it 'gives every error when any value is invalid' do
       results = { id: invalid(['path.id', 'a']), done: ok(nil), limit: invalid(['query.limit', 'b']) }
 
       assert_equal invalid(['path.id', 'a'], ['query.limit', 'b']), Skyward::API::Inputs::Coercer.combine(results)
+    end
+
+    it 'gives each value by its name' do
+      assert_equal ok({ id: 1, done: nil }), Skyward::API::Inputs::Coercer.combine({ id: ok(1), done: ok(nil) })
     end
   end
 end

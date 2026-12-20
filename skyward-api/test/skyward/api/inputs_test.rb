@@ -81,7 +81,7 @@ describe Skyward::API::Inputs do
         assert_equal ok({}), inputs(keyword(:limit, :query, integer, required: false)).call(env, {})
       end
 
-      it "refuses a query string with bytes outside ASCII once, beside the other keywords' problems" do
+      it 'refuses once, among other problems, a query with bytes outside ASCII, which URI.decode_www_form raises on' do
         all = inputs(keyword(:id, :path, integer), keyword(:limit, :query, integer), keyword(:page, :query, integer))
         expected = invalid(['path.id', 'expected Integer, got "x"'], ['query', 'is not a valid query string'])
 
@@ -159,7 +159,7 @@ describe Skyward::API::Inputs do
         assert_equal ok({ body: { title: 'Go' } }), body.call(json, {})
       end
 
-      it "refuses a body that isn't UTF-8" do
+      it "refuses a body that isn't UTF-8, which JSON.parse lets through" do
         assert_equal invalid(['body', 'is not valid JSON']), body.call(env(body: "\"\xFF\"".b), {})
       end
 
@@ -205,17 +205,11 @@ describe Skyward::API::Inputs do
         provider(name, callable)
       end
 
-      it "is its provider's value for the request, never the query string" do
-        current_user = provider(:current_user, ->(request) { request.headers['authorization'] })
-        request = requested.merge('QUERY_STRING' => 'current_user=mallory', 'HTTP_AUTHORIZATION' => 'Bearer ada')
-
-        assert_equal ok({ current_user: 'Bearer ada' }), inputs(providers: [current_user]).call(request, {})
-      end
-
-      it "runs each provider once, in the method's order" do
-        inputs(providers: [traced(:tenant), traced(:current_user)]).call(requested, {})
-
-        assert_equal %i[tenant current_user], trail
+      it 'lets an exception from its provider through' do
+        failing = provider(:current_user, ->(_request) { raise 'sessions are down' })
+        assert_raises_with_message(RuntimeError, 'sessions are down') do
+          inputs(providers: [failing]).call(requested, {})
+        end
       end
 
       it 'answers the first response a provider returns, through its serializer, and runs none after it' do
@@ -236,6 +230,19 @@ describe Skyward::API::Inputs do
         assert_equal [401, 0], [status, request['rack.input'].pos]
       end
 
+      it "is its provider's value for the request, never the query string" do
+        current_user = provider(:current_user, ->(request) { request.headers['authorization'] })
+        request = requested.merge('QUERY_STRING' => 'current_user=mallory', 'HTTP_AUTHORIZATION' => 'Bearer ada')
+
+        assert_equal ok({ current_user: 'Bearer ada' }), inputs(providers: [current_user]).call(request, {})
+      end
+
+      it "runs each provider once, in the method's order" do
+        inputs(providers: [traced(:tenant), traced(:current_user)]).call(requested, {})
+
+        assert_equal %i[tenant current_user], trail
+      end
+
       it 'gets the same request as request:' do
         current_user = provider(:current_user, ->(request) { request })
         request_type = Skyward::API::Assembly::Boot::REQUEST_TYPE
@@ -246,13 +253,6 @@ describe Skyward::API::Inputs do
 
       it "doesn't pass request: to a method that doesn't take it" do
         assert_equal [:tenant], inputs(providers: [traced(:tenant)]).call(requested, {}).value.keys
-      end
-
-      it 'lets an exception from its provider through' do
-        failing = provider(:current_user, ->(_request) { raise 'sessions are down' })
-        assert_raises_with_message(RuntimeError, 'sessions are down') do
-          inputs(providers: [failing]).call(requested, {})
-        end
       end
     end
 
@@ -271,7 +271,7 @@ describe Skyward::API::Inputs do
       max = Skyward::API::Inputs::Coercer::MAX_ERRORS
       integers = types::ArrayOf.new(type: integer)
       all = inputs(keyword(:a, :query, integers), keyword(:b, :query, integers))
-      query = [*Array.new(max, 'a=x'), *Array.new(max, 'b=x')].join('&')
+      query = (Array.new(max, 'a=x') + Array.new(max, 'b=x')).join('&')
 
       assert_equal max, all.call(env(query:), {}).errors.size
     end

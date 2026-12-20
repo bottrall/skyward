@@ -6,7 +6,6 @@ gem 'skyward-api', path: '../skyward-api'
 gem 'skyward-core', path: '../skyward-core'
 gem 'skyward-orm', path: '../skyward-orm'
 
-# Skyward ORM requires the driver for each database the benchmarks run on.
 gem 'pg', '~> 1.7'
 gem 'sqlite3', '~> 2.10'
 
@@ -15,4 +14,6 @@ gem 'benchmark-ips', '~> 2.15'
 group :test do
   gem 'minitest', '~> 6.0'
   gem 'rake', '~> 13.4'
+  gem 'rubocop-bottrall', '~> 0.4', '>= 0.4.1', require: false
+  gem 'simplecov', '~> 1.3', require: false
 end

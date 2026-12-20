@@ -13,15 +13,9 @@ describe Skyward::ORM::Tables::Values do
   def mismatch(column, value) = Skyward::ORM::Tables::Values.mismatch(TablesFixtures::Todo, column, value)
 
   describe '.mismatch' do
+    integer_ranges = { int32: [-2_147_483_648, 2_147_483_647], int16: [-32_768, 32_767] }
+
     describe 'on a JSON column' do
-      it 'takes nil for a nullable one' do
-        assert_nil mismatch(column(:json, nullable: true), nil)
-      end
-
-      it "refuses nil for one that isn't nullable" do
-        assert_equal "#{todo}.value is Hash[String, untyped], not nil (NilClass)", mismatch(column(:json), nil)
-      end
-
       it 'refuses any other value, since the databases compare JSON differently' do
         refusal = "#{todo}.value is a Hash[String, untyped] column, which where matches only to nil. " \
                   'Match its contents with an SQL string.'
@@ -31,18 +25,17 @@ describe Skyward::ORM::Tables::Values do
           [{}, { 'a' => 1 }, [nil], {}..{}].map { |value| mismatch(column(:json, nullable: true), value) }
         )
       end
-    end
 
-    describe 'on an Array column' do
       it 'takes nil for a nullable one' do
-        assert_nil mismatch(column(:array, nullable: true, element: :string), nil)
+        assert_nil mismatch(column(:json, nullable: true), nil)
       end
 
       it "refuses nil for one that isn't nullable" do
-        assert_equal "#{todo}.value is Array[String], not nil (NilClass)",
-                     mismatch(column(:array, element: :string), nil)
+        assert_equal "#{todo}.value is Hash[String, untyped], not nil (NilClass)", mismatch(column(:json), nil)
       end
+    end
 
+    describe 'on an Array column' do
       it 'refuses any other value, an Array included, since an Array would otherwise mean IN' do
         refusal = "#{todo}.value is an Array column, which where matches only to nil. " \
                   'Match its contents with an SQL string.'
@@ -54,22 +47,23 @@ describe Skyward::ORM::Tables::Values do
           end
         )
       end
+
+      it 'takes nil for a nullable one' do
+        assert_nil mismatch(column(:array, nullable: true, element: :string), nil)
+      end
+
+      it "refuses nil for one that isn't nullable" do
+        assert_equal "#{todo}.value is Array[String], not nil (NilClass)",
+                     mismatch(column(:array, element: :string), nil)
+      end
     end
 
     it 'takes an array whose every element fits' do
       assert_nil mismatch(column(:integer), [1, 2])
     end
 
-    it "names an array's element that doesn't fit" do
-      assert_equal "#{todo}.value is Integer, not \"2\" (String)", mismatch(column(:integer), [1, '2'])
-    end
-
     it 'takes a range whose both ends fit' do
       assert_nil mismatch(column(:integer), 1..5)
-    end
-
-    it "names a range's end that doesn't fit" do
-      assert_equal "#{todo}.value is Integer, not 5.5 (Float)", mismatch(column(:integer), 1..5.5)
     end
 
     it "leaves an open end of a range unchecked, even on a column that isn't nullable" do
@@ -78,6 +72,14 @@ describe Skyward::ORM::Tables::Values do
 
     it "leaves an open start of a range unchecked, even on a column that isn't nullable" do
       assert_nil mismatch(column(:integer), ..5)
+    end
+
+    it 'takes nil for a nullable column' do
+      assert_nil mismatch(column(:integer, nullable: true), nil)
+    end
+
+    it 'takes nil in an array on a nullable column' do
+      assert_nil mismatch(column(:integer, nullable: true), [1, nil])
     end
 
     describe 'on an untyped column' do
@@ -108,20 +110,20 @@ describe Skyward::ORM::Tables::Values do
       end
     end
 
-    it 'takes nil for a nullable column' do
-      assert_nil mismatch(column(:integer, nullable: true), nil)
+    it 'takes an Integer for a Float column' do
+      assert_nil mismatch(column(:float), 1)
     end
 
-    it "refuses nil for a column that isn't nullable" do
-      assert_equal "#{todo}.value is Integer, not nil (NilClass)", mismatch(column(:integer), nil)
+    it 'takes Infinity and -Infinity for a Float column' do
+      assert_nil mismatch(column(:float), [Float::INFINITY, -Float::INFINITY])
     end
 
-    it 'takes nil in an array on a nullable column' do
-      assert_nil mismatch(column(:integer, nullable: true), [1, nil])
+    it 'takes an Integer for a BigDecimal column' do
+      assert_nil mismatch(column(:decimal), 1)
     end
 
-    it "refuses nil in an array on a column that isn't nullable" do
-      assert_equal "#{todo}.value is Integer, not nil (NilClass)", mismatch(column(:integer), [1, nil])
+    it 'takes Infinity and -Infinity for a BigDecimal column' do
+      assert_nil mismatch(column(:decimal), [BigDecimal('Infinity'), BigDecimal('-Infinity')])
     end
 
     describe 'on a symbol column' do
@@ -174,24 +176,38 @@ describe Skyward::ORM::Tables::Values do
       end
     end
 
-    it 'takes an Integer for a Float column' do
-      assert_nil mismatch(column(:float), 1)
+    it 'takes true for a bool column' do
+      assert_nil mismatch(column(:bool), true)
     end
 
-    it 'takes Infinity and -Infinity for a Float column' do
-      assert_nil mismatch(column(:float), [Float::INFINITY, -Float::INFINITY])
+    it 'takes a uuid in upper case' do
+      assert_nil mismatch(column(:uuid), '0B9D5F2E-7C4A-4E1B-9F3D-2A6C8E0B1D4F')
+    end
+
+    integer_ranges.each do |type, (least, most)|
+      it "takes an #{type} from #{least} to #{most}" do
+        assert_nil mismatch(column(type), [least, most])
+      end
+    end
+
+    it "names an array's element that doesn't fit" do
+      assert_equal "#{todo}.value is Integer, not \"2\" (String)", mismatch(column(:integer), [1, '2'])
+    end
+
+    it "names a range's end that doesn't fit" do
+      assert_equal "#{todo}.value is Integer, not 5.5 (Float)", mismatch(column(:integer), 1..5.5)
+    end
+
+    it "refuses nil for a column that isn't nullable" do
+      assert_equal "#{todo}.value is Integer, not nil (NilClass)", mismatch(column(:integer), nil)
+    end
+
+    it "refuses nil in an array on a column that isn't nullable" do
+      assert_equal "#{todo}.value is Integer, not nil (NilClass)", mismatch(column(:integer), [1, nil])
     end
 
     it 'refuses NaN for a Float column, which SQLite stores as NULL' do
       assert_equal "#{todo}.value is Float, not NaN (Float)", mismatch(column(:float), Float::NAN)
-    end
-
-    it 'takes an Integer for a BigDecimal column' do
-      assert_nil mismatch(column(:decimal), 1)
-    end
-
-    it 'takes Infinity and -Infinity for a BigDecimal column' do
-      assert_nil mismatch(column(:decimal), [BigDecimal('Infinity'), BigDecimal('-Infinity')])
     end
 
     it 'refuses NaN for a BigDecimal column, which never equals itself' do
@@ -200,18 +216,10 @@ describe Skyward::ORM::Tables::Values do
       assert_equal "#{todo}.value is BigDecimal, not #{nan.inspect} (BigDecimal)", mismatch(column(:decimal), nan)
     end
 
-    it 'takes true for a bool column' do
-      assert_nil mismatch(column(:bool), true)
-    end
-
-    it 'refuses a DateTime for a Date column' do
+    it 'refuses a DateTime for a Date column, since it encodes with its time and never equals a stored date' do
       date_time = DateTime.new(2026, 10, 20)
 
       assert_equal "#{todo}.value is Date, not #{date_time.inspect} (DateTime)", mismatch(column(:date), date_time)
-    end
-
-    it 'takes a uuid in upper case' do
-      assert_nil mismatch(column(:uuid), '0B9D5F2E-7C4A-4E1B-9F3D-2A6C8E0B1D4F')
     end
 
     it "refuses a String that isn't a uuid's 8-4-4-4-12 hex digits for a uuid column" do
@@ -224,14 +232,7 @@ describe Skyward::ORM::Tables::Values do
       )
     end
 
-    {
-      int32: [-2_147_483_648, 2_147_483_647],
-      int16: [-32_768, 32_767]
-    }.each do |type, (least, most)|
-      it "takes an #{type} from #{least} to #{most}" do
-        assert_nil mismatch(column(type), [least, most])
-      end
-
+    integer_ranges.each do |type, (least, most)|
       it "refuses an #{type} outside #{least} to #{most}" do
         assert_equal ["#{todo}.value is #{type}, not #{least - 1} (Integer)",
                       "#{todo}.value is #{type}, not #{most + 1} (Integer)"],
@@ -258,14 +259,6 @@ describe Skyward::ORM::Tables::Values do
         assert_nil write_mismatch(column(:json), value)
       end
 
-      it 'takes nil for a nullable one' do
-        assert_nil write_mismatch(column(:json, nullable: true), nil)
-      end
-
-      it "refuses nil for one that isn't nullable" do
-        assert_equal "#{json}, not nil (NilClass)", write_mismatch(column(:json), nil)
-      end
-
       it "refuses anything but a Hash, writing a nullable one's type with ?" do
         assert_equal ["#{json}, not [] (Array)", "#{json}?, not \"{}\" (String)"],
                      [write_mismatch(column(:json), []), write_mismatch(column(:json, nullable: true), '{}')]
@@ -287,12 +280,20 @@ describe Skyward::ORM::Tables::Values do
         'Infinity' => Float::INFINITY,
         '-Infinity' => -Float::INFINITY
       }.each do |name, refused|
-        it "refuses #{name}, naming the first value JSON doesn't hold and where it is" do
+        it "refuses #{name}, which JSON wouldn't read back as it was written, naming the first and where it is" do
           value = { 'ok' => 1, 'events' => [{ 'at' => 1 }, { 'at' => refused, 'then' => :later }] }
 
           assert_equal "#{json}, not #{refused.inspect} (#{refused.class}) at value[\"events\"][1][\"at\"]",
                        write_mismatch(column(:json), value)
         end
+      end
+
+      it 'takes nil for a nullable one' do
+        assert_nil write_mismatch(column(:json, nullable: true), nil)
+      end
+
+      it "refuses nil for one that isn't nullable" do
+        assert_equal "#{json}, not nil (NilClass)", write_mismatch(column(:json), nil)
       end
     end
 
@@ -327,15 +328,6 @@ describe Skyward::ORM::Tables::Values do
         assert_nil write_mismatch(column(:array, element: :string), [])
       end
 
-      it 'takes nil for a nullable one' do
-        assert_nil write_mismatch(column(:array, nullable: true, element: :string), nil)
-      end
-
-      it "refuses nil for one that isn't nullable" do
-        assert_equal "#{todo}.value is Array[String], not nil (NilClass)",
-                     write_mismatch(column(:array, element: :string), nil)
-      end
-
       it "refuses anything but an Array, writing a nullable one's type with ?" do
         assert_equal ["#{todo}.value is Array[String], not \"milk\" (String)",
                       "#{todo}.value is Array[String]?, not \"a\"..\"b\" (Range)"],
@@ -362,6 +354,15 @@ describe Skyward::ORM::Tables::Values do
             write_mismatch(column(:array, element: :float), [refused])
           end
         )
+      end
+
+      it 'takes nil for a nullable one' do
+        assert_nil write_mismatch(column(:array, nullable: true, element: :string), nil)
+      end
+
+      it "refuses nil for one that isn't nullable" do
+        assert_equal "#{todo}.value is Array[String], not nil (NilClass)",
+                     write_mismatch(column(:array, element: :string), nil)
       end
     end
 

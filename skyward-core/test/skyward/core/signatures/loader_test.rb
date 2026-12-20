@@ -19,7 +19,6 @@ describe Skyward::Core::Signatures::Loader do
     end
 
     it "ignores a path it already has, however it's spelled" do
-      # Loading the gem's sig/ twice would declare gem_id twice, which raises.
       loader.register(gem_sig)
       loader.register(File.join(gem_sig, '..', 'gem'))
 
@@ -47,7 +46,7 @@ describe Skyward::Core::Signatures::Loader do
       refute_same first, loader.load(app)
     end
 
-    it "loads again when a file's contents change" do
+    it "loads again when a file's contents change, though a rewrite within the same tick keeps its modification time" do
       Dir.mktmpdir do |directory|
         path = File.join(directory, 'todo.rbs')
         File.write(path, 'class Todo end')
@@ -69,12 +68,10 @@ describe Skyward::Core::Signatures::Loader do
     end
 
     it 'loads again once nothing holds the builder it returned' do
-      # Nothing holds what a thread's stack held once the thread ends, and an
-      # object_id is never reused.
-      first = Thread.new { loader.load(app).object_id }.value
+      id_from_an_ended_thread = Thread.new { loader.load(app).object_id }.value
       GC.start
 
-      refute_equal first, loader.load(app).object_id
+      refute_equal id_from_an_ended_thread, loader.load(app).object_id
     end
 
     it 'loads every .rbs file under the directory, however deep' do
@@ -122,6 +119,18 @@ describe Skyward::Core::Signatures::Loader do
       assert_raises_with_message(Skyward::Core::BootError, expected) { loader.load(File.join(fixtures, 'broken')) }
     end
 
+    it 'raises again on the next load of signatures that failed' do
+      broken = File.join(fixtures, 'broken')
+      raised = 2.times.count do
+        loader.load(broken)
+        false
+      rescue Skyward::Core::BootError
+        true
+      end
+
+      assert_equal 2, raised
+    end
+
     it 'raises BootError with an excerpt under each name of a duplicated declaration' do
       expected = <<~MESSAGE.chomp
         Can't load the RBS signatures: id is declared twice.
@@ -155,7 +164,7 @@ describe Skyward::Core::Signatures::Loader do
       end
     end
 
-    it 'raises BootError with an excerpt under the declaration whose generic parameters mismatch' do
+    it 'raises BootError at load, before any definition is built, under the declaration whose generics mismatch' do
       expected = <<~MESSAGE.chomp
         Can't load the RBS signatures: Generic parameters mismatch: ::Box
 
@@ -165,17 +174,6 @@ describe Skyward::Core::Signatures::Loader do
       MESSAGE
 
       assert_raises_with_message(Skyward::Core::BootError, expected) { loader.load(File.join(fixtures, 'generic')) }
-    end
-
-    it 'raises again on the next load of signatures that failed' do
-      broken = File.join(fixtures, 'broken')
-      begin
-        loader.load(broken)
-      rescue Skyward::Core::BootError
-        # The tests above pin the first load's error.
-      end
-
-      assert_raises(Skyward::Core::BootError) { loader.load(broken) }
     end
   end
 end

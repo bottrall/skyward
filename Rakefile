@@ -4,31 +4,22 @@ require 'bearings/rake'
 require 'bundler'
 require 'fileutils'
 require 'open3'
-require 'rake/testtask'
 require 'rubocop/rake_task'
 require 'tmpdir'
 require_relative 'tooling/lib/rbs_inline_lexer'
 require_relative 'tooling/lib/release'
+require_relative 'tooling/lib/sig_check'
 
 Bearings::Rake.install(lexers: { 'ruby' => RbsInlineLexer })
 
-# In dependency order, which is the order they're built, installed and
-# published in.
-GEMS = %w[skyward-core skyward-api skyward-orm skyward].freeze
-
-# Apps built on the gems. Each has its own bundle and signatures, like a gem,
-# but is never packaged or released.
+GEMS_IN_DEPENDENCY_ORDER = %w[skyward-core skyward-api skyward-orm skyward].freeze
 EXAMPLES = %w[examples/todos examples/todos_postgres].freeze
-
-# bin/bench's, laid out like an example.
 BENCHMARKS = 'benchmarks'
-
-BUNDLES = [*GEMS, *EXAMPLES, BENCHMARKS].freeze
+BUNDLES = [*GEMS_IN_DEPENDENCY_ORDER, *EXAMPLES, BENCHMARKS].freeze
+TOOLING = 'tooling'
 
 PKG = 'pkg'
 
-# Each bundle runs its own tests, so bin/test's comma-separated list is taken
-# out of ENV and split by the directory each file is in.
 REQUESTED_TESTS = ENV.delete('TEST')&.split(',')
 
 def requested_in(dir)
@@ -36,24 +27,19 @@ def requested_in(dir)
 
   prefix = File.expand_path(dir) + File::SEPARATOR
   REQUESTED_TESTS.map { |file| File.expand_path(file) }
-                 .select { |path| path.start_with?(prefix) }
-                 .map { |path| path.delete_prefix(prefix) }
+                 .filter_map { |path| path.delete_prefix(prefix) if path.start_with?(prefix) }
 end
 
-# A gem's Ruby is under lib/; an example's is also in modules/ and beside its app.rb, where its boot.rb loads it from.
+def signature_files(pattern) = Dir[pattern].to_h { |path| [path, File.read(path)] }
+
 def ruby_sources(dir) = Dir.glob(%w[lib/**/*.rb modules/**/*.rb *.rb], base: dir)
 
-# sig/manual mirrors where a bundle's Ruby is: lib/ in a gem and the
-# benchmarks, and an example's own root, which holds its lib/ and modules/.
 def manual_root(dir) = EXAMPLES.include?(dir) ? dir : File.join(dir, 'lib')
 
-# Third-party stubs that stay in sig/manual rather than sig/_private, because
-# skyward-orm's shipped signatures name their types; AGENTS.md says more.
 SHIPPED_STUBS = %w[skyward-orm/sig/manual/pg.rbs skyward-orm/sig/manual/sqlite3.rbs].freeze
 
 def write_signatures(dir, output)
   sources = ruby_sources(dir)
-  # Starting empty drops a deleted file's signatures.
   FileUtils.rm_rf(File.expand_path(output, dir))
   FileUtils.mkdir_p(File.expand_path(output, dir))
   return if sources.empty?
@@ -61,15 +47,10 @@ def write_signatures(dir, output)
   sh 'rbs-inline', '--opt-out', "--output=#{output}", *sources, chdir: dir, verbose: false
 end
 
-# examples/todos_postgres runs on TEST_POSTGRES_URL, the database Skyward
-# ORM's PostgreSQL tests use. Those leave their tables behind, todos among
-# them, so it's emptied first, in the example's bundle, which has pg.
 def empty_test_postgres(dir)
   url = ENV.fetch('TEST_POSTGRES_URL') do
     abort 'Set TEST_POSTGRES_URL to a PostgreSQL database the tests can empty. CONTRIBUTING.md says how.'
   end
-  # Required in the script, once bundler/setup has run: on Ruby head, -rpg
-  # couldn't find the bundle's pg.
   sh 'bundle', 'exec', 'ruby', '-e', <<~RUBY, url, chdir: dir, verbose: false
     require "pg"
     PG.connect(ARGV.fetch(0)).exec("SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public")
@@ -83,8 +64,6 @@ def prepare_test_database(dir)
   { 'TEST_DATABASE_URL' => empty_test_postgres(dir) }
 end
 
-# The database an example's skyward check migrates and boots against: an empty
-# PostgreSQL for examples/todos_postgres, and a new SQLite file for the rest.
 def check_database_url(dir)
   return empty_test_postgres(dir) if dir == 'examples/todos_postgres'
 
@@ -94,43 +73,26 @@ def check_database_url(dir)
   "sqlite://#{file}"
 end
 
-# Each gem's tests run in that gem's own bundle, which holds only the gem and
-# the Skyward gems it depends on, so a test that reaches for another fails.
-# Each example's run in its own bundle the same way.
-bundle_test_tasks = BUNDLES.filter_map do |dir|
+test_tasks = [*BUNDLES, TOOLING].filter_map do |dir|
   files = requested_in(dir)
   next if files == []
 
-  desc "Run #{dir}'s tests in its own bundle"
+  desc "Run #{dir}'s tests"
   task "test:#{dir}" do
-    # The unbundled environment predates rake setting TESTOPTS from its
-    # arguments, so it's passed on.
-    options = ENV.fetch('TESTOPTS', nil)
+    arguments = { 'TEST' => files&.join(','), 'TESTOPTS' => ENV.fetch('TESTOPTS', nil) }
     Bundler.with_unbundled_env do
-      env = { 'TEST' => files&.join(','), 'TESTOPTS' => options, **prepare_test_database(dir) }.compact
+      env = { **arguments, **prepare_test_database(dir) }.compact
       sh env, 'bundle', 'exec', 'rake', 'test', chdir: dir
     end
   end
   "test:#{dir}"
 end
 
-tooling_tests = requested_in('tooling') || Dir.glob('test/**/*_test.rb', base: 'tooling')
-unless tooling_tests.empty?
-  Rake::TestTask.new('test:tooling') do |t|
-    t.libs = %w[tooling/lib tooling/test]
-    t.test_files = tooling_tests.map { |file| File.expand_path(file, 'tooling') }
-    t.warning = false
-  end
-end
-
 desc "Run every gem's, example's and the benchmarks' tests, each in its own bundle, and the tooling's"
-task test: [*bundle_test_tasks, *('test:tooling' unless tooling_tests.empty?)]
+task test: test_tasks
 
 desc "Run the benchmarks whose names start with one of BENCH_ARGS's, or every one, in their own bundle"
 task :bench do
-  # YJIT is on unless the environment says otherwise, as apps run in
-  # production. Read first: the unbundled env is the one rake started with,
-  # before it set BENCH_ARGS from its arguments.
   env = { 'RUBY_YJIT_ENABLE' => ENV.fetch('RUBY_YJIT_ENABLE', '1') }
   names = ENV.fetch('BENCH_ARGS', '').split
   Bundler.with_unbundled_env do
@@ -139,9 +101,6 @@ task :bench do
 end
 
 RuboCop::RakeTask.new(:lint) do |t|
-  # RuboCop also applies AllCops/Exclude from every .rubocop.yml above the
-  # project, so a checkout inside another one (a worktree under .claude/)
-  # would otherwise inspect nothing and pass.
   t.options = ['--ignore-parent-exclusion', *ENV.fetch('RUBOCOP_OPTS', '').split]
 end
 
@@ -202,14 +161,46 @@ namespace :rbs do
     end - SHIPPED_STUBS
     abort "sig/manual files without a Ruby counterpart: #{stale.join(', ')}" unless stale.empty?
   end
+
+  desc "Fail if a class a bundle's sig/ declares `< Data` is declared again anywhere in that sig/"
+  task :lint_data do
+    offences = BUNDLES.flat_map { |dir| SigCheck.reopened_data_classes(signature_files("#{dir}/sig/**/*.rbs")) }
+    abort offences.join("\n") unless offences.empty?
+  end
+
+  desc "Fail if a bundle's sig/generated has a parameter `untyped` although its # @rbs tag gives it a type"
+  task :lint_tags do
+    offences = BUNDLES.flat_map do |dir|
+      SigCheck.untyped_tagged_parameters(signature_files("#{dir}/sig/generated/**/*.rbs"))
+    end
+    abort offences.join("\n") unless offences.empty?
+  end
+
+  desc 'Fail if a signature a gem ships names a type that only its sig/_private declares'
+  task :validate_shipped do
+    require 'steep'
+
+    steepfile = Pathname('Steepfile').expand_path
+    project = Steep::Project.new(steepfile_path: steepfile)
+    Steep::Project::DSL.parse(project, steepfile.read, filename: steepfile.to_s)
+    errors = GEMS_IN_DEPENDENCY_ORDER.flat_map do |gem|
+      target = project.targets.find { |candidate| candidate.signature_pattern.patterns.include?("#{gem}/sig/manual") }
+      SigCheck.shipped_errors(target.new_env_loader, %W[#{gem}/sig/generated #{gem}/sig/manual])
+    end
+    next if errors.empty?
+
+    abort [
+      *errors,
+      'A project that installs the gem loads sig/generated and sig/manual, not sig/_private: declare the type ' \
+      'in sig/manual, as an interface of the methods used, an empty module when a signature extends or ' \
+      'includes it, or an empty class when one inherits from it'
+    ].join("\n")
+  end
 end
 
 namespace :steep do
   desc 'Type-check every gem with Steep'
   task :check do
-    # --no-daemon: Steep 2.1 otherwise routes the check through whatever
-    # language server holds the project socket, including orphaned ones,
-    # which can hang or report stale results.
     sh "steep check --no-daemon #{ENV.fetch('STEEP_OPTS', '')}".strip
   end
 end
@@ -228,20 +219,22 @@ namespace :examples do
   end
 end
 
-desc "Check the RBS signatures and collection are current, run Steep, then run each example's skyward check"
-task typecheck: %w[rbs:check rbs:collection_check rbs:lint_manual steep:check examples:check]
+desc 'Check the RBS signatures and collection are current, lint the signatures, run Steep, then run each ' \
+     "example's skyward check"
+task typecheck: %w[
+  rbs:check rbs:collection_check rbs:lint_manual rbs:lint_data rbs:lint_tags rbs:validate_shipped steep:check
+  examples:check
+]
 
 desc "Build every gem into #{PKG}/, install them into an empty GEM_HOME, load them and run skyward, then check " \
      'the app skyward new writes passes its own bin/ci, as a user would'
 task :build do
-  # Each gem ships its own copy of the root LICENSE, since a gem can't package
-  # a file outside its directory.
-  stale = GEMS.reject { |gem| FileUtils.identical?('LICENSE', "#{gem}/LICENSE") }
+  stale = GEMS_IN_DEPENDENCY_ORDER.reject { |gem| FileUtils.identical?('LICENSE', "#{gem}/LICENSE") }
   abort "#{stale.map { |gem| "#{gem}/LICENSE" }.join(', ')}: out of date with LICENSE; copy it over" unless stale.empty?
 
   FileUtils.rm_rf(PKG)
   FileUtils.mkdir_p(PKG)
-  GEMS.each do |gem|
+  GEMS_IN_DEPENDENCY_ORDER.each do |gem|
     sh 'gem', 'build', '--quiet', "#{gem}.gemspec", chdir: gem
     FileUtils.mv(Dir["#{gem}/#{gem}-[0-9]*.gem"], PKG)
   end
@@ -250,20 +243,20 @@ task :build do
     env = { 'GEM_HOME' => home, 'GEM_PATH' => home }
     skyward = File.join(home, 'bin', 'skyward')
     Bundler.with_unbundled_env do
-      GEMS.each { |gem| sh env, 'gem', 'install', '--no-document', *Dir["#{PKG}/#{gem}-[0-9]*.gem"] }
-      # Eager loading every loader fails on a file the gemspec left out.
-      sh env, Gem.ruby, '-e', <<~RUBY
+      GEMS_IN_DEPENDENCY_ORDER.each do |gem|
+        sh env, 'gem', 'install', '--no-document', *Dir["#{PKG}/#{gem}-[0-9]*.gem"]
+      end
+      load_every_file = <<~RUBY
         require "skyward"
         require "skyward/generator"
         Zeitwerk::Loader.eager_load_all
         puts "Installed and loaded skyward \#{Skyward::VERSION} from #{PKG}/"
       RUBY
+      sh env, Gem.ruby, '-e', load_every_file
       output, status = Open3.capture2e(env, skyward)
       puts output
       usage = output.start_with?("Usage: skyward COMMAND [ARGS]\n")
       abort "The installed skyward didn't exit 0 and print its usage" unless status.success? && usage
-      # The app's Gemfile pins skyward at this version, which Bundler finds
-      # among the gems just installed, released or not.
       Dir.mktmpdir('skyward-new') do |apps|
         sh env, skyward, 'new', 'demo', chdir: apps
         sh env, 'bin/ci', chdir: File.join(apps, 'demo')

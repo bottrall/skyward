@@ -3,6 +3,8 @@
 /examples/*/.bundle/
 /examples/*/db/*.sqlite3
 /coverage/
+/*/coverage/
+/examples/*/coverage/
 /pkg/
 /_site/
 /tmp/

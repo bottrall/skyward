@@ -8,8 +8,25 @@ class Skyward::ORM::Connection::Instrumented
   # @rbs @adapter: Symbol
   # @rbs @clock_ms: ^() -> Float
 
-  # @rbs (Skyward::ORM::_Connection connection, Skyward::ORM::_Instrument instrument, Symbol adapter,
-  #   clock_ms: ^() -> Float) -> void
+  # @rbs instrument: Skyward::ORM::_Instrument?
+  # @rbs return: void
+  def self.require_callable(instrument)
+    case instrument
+    when nil then nil
+    when Object
+      unless instrument.respond_to?(:call)
+        raise Skyward::Core::BootError,
+              "Skyward.connect's instrument: takes something that responds to call, such as a lambda, " \
+              "not a #{instrument.class}"
+      end
+    end
+  end
+
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs instrument: Skyward::ORM::_Instrument
+  # @rbs adapter: Symbol
+  # @rbs clock_ms: ^() -> Float
+  # @rbs return: void
   def initialize(connection, instrument, adapter, clock_ms:)
     @connection = connection
     @instrument = instrument
@@ -51,15 +68,12 @@ class Skyward::ORM::Connection::Instrumented
   # @rbs [T] (String sql, Array[untyped] binds) { () -> T } -> T
   def instrumented(sql, binds)
     calls = 0
-    # Steep can't name the method's T inside its body.
     result = nil #: untyped
-    # Frozen copies, so the hook can't rewrite the SQL or the list of binds the block sends.
     execution = Skyward::ORM::Execution.new(sql: sql.dup.freeze, binds: binds.dup.freeze, adapter: @adapter)
     @instrument.call(execution) do
       calls += 1
       raise ONCE if calls > 1
 
-      # Timed around the driver's call alone, so the hook's own work isn't counted.
       started = @clock_ms.call
       result = yield
       @clock_ms.call - started

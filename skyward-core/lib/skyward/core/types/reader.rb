@@ -30,7 +30,6 @@ class Skyward::Core::Types::Reader
   # @rbs klass: Module
   # @rbs return: RBS::TypeName?
   def type_name(klass)
-    # An anonymous class has no name, whatever Module#name's signature says.
     return if klass.name.to_s.empty?
 
     type_name = RBS::TypeName.parse("::#{klass.name}")
@@ -51,8 +50,16 @@ class Skyward::Core::Types::Reader
   # @rbs error: RBS::DefinitionError
   # @rbs return: String
   def definition_failure(error)
-    # Not every RBS error has a location, and those that do share no ancestor.
-    location = error.location if error.respond_to?(:location) # steep:ignore NoMethod
+    location =
+      case error
+      when RBS::InvalidTypeApplicationError, RBS::RecursiveAncestorError, RBS::NoTypeFoundError,
+           RBS::NoSuperclassFoundError, RBS::NoSelfTypeFoundError, RBS::NoMixinFoundError,
+           RBS::DuplicatedMethodDefinitionError, RBS::DuplicatedInterfaceMethodDefinitionError,
+           RBS::VariableDuplicationError, RBS::UnknownMethodAliasError, RBS::InvalidOverloadMethodError,
+           RBS::InvalidVarianceAnnotationError, RBS::RecursiveAliasDefinitionError, RBS::MixinClassError,
+           RBS::InheritModuleError, RBS::TypeParamDefaultReferenceError
+        error.location
+      end
     case location
     when RBS::Location
       message = error.message.delete_prefix("#{RBS::Location.to_string(location)}: ")
@@ -63,22 +70,21 @@ class Skyward::Core::Types::Reader
   end
 
   # @rbs message: String
-  # @rbs location: RBS::Location[untyped, untyped]?
+  # @rbs location: RBS::Location[untyped, untyped]
   # @rbs suggestion: String?
   # @rbs return: String
   def explain(message, location, suggestion = nil)
-    spots = [location].compact.map { |found| Skyward::Core::Diagnostics::Spots.rbs(found) }
+    spots = [Skyward::Core::Diagnostics::Spots.rbs(location)]
     hint = "Did you mean #{suggestion}?" if suggestion
     [[message, Skyward::Core::Diagnostics::Excerpt.render(spots)].compact.join("\n\n"), hint].compact.join("\n")
   end
 
-  # Only a declared name of the same kind, as `String` and not `string` for `Strng`.
   # @rbs type_name: RBS::TypeName
   # @rbs return: String?
   def closest(type_name)
     env = @builder.env
-    names = [*env.class_decls.keys, *env.class_alias_decls.keys, *env.interface_decls.keys, *env.type_alias_decls.keys]
-    declared = names.select { |name| name.kind == type_name.kind }.map { |name| written(name) }
+    names = env.class_decls.keys + env.class_alias_decls.keys + env.interface_decls.keys + env.type_alias_decls.keys
+    declared = names.filter_map { |name| written(name) if name.kind == type_name.kind }
     Skyward::Core::Diagnostics::Suggestion.closest(written(type_name), declared)
   end
 
@@ -242,8 +248,10 @@ class Skyward::Core::Types::Reader
     return found if found.is_a?(Class)
 
     message = "#{name} has an RBS signature, but no Ruby class is loaded with that name"
-    location = @builder.env.class_entry(type_name, normalized: true)&.primary_decl&.location
-    raise Skyward::Core::BootError, explain(message, location&.[](:name))
+    entry = @builder.env.class_entry(type_name, normalized: true) #: RBS::Environment::ClassEntry
+    location = entry.primary_decl.location #: RBS::Location[untyped, untyped]
+    name_location = location[:name] #: RBS::Location[untyped, untyped]
+    raise Skyward::Core::BootError, explain(message, name_location)
   end
 
   # @rbs name: String
@@ -260,7 +268,7 @@ class Skyward::Core::Types::Reader
   # @rbs types: Array[Skyward::Core::Types::t]
   # @rbs return: Array[Skyward::Core::Types::Field]
   def fields(keys, types)
-    keys.each_with_index.map do |(name, required), index|
+    keys.map.with_index do |(name, required), index|
       Skyward::Core::Types::Field.new(name:, type: types.fetch(index), required:)
     end
   end
@@ -279,8 +287,11 @@ class Skyward::Core::Types::Reader
   # @rbs &: (Array[Skyward::Core::Types::t]) -> Skyward::Core::Types::result
   # @rbs return: Skyward::Core::Types::result
   def all_readable(results)
-    results.find { |result| result.is_a?(Skyward::Core::Types::Unreadable) } ||
-      yield(results.filter_map { |result| result.is_a?(Skyward::Core::Types::Unreadable) ? nil : result })
+    unreadable = results.find { |result| result.is_a?(Skyward::Core::Types::Unreadable) }
+    return unreadable if unreadable
+
+    readable = results #: Array[Skyward::Core::Types::t]
+    yield readable
   end
 
   # @rbs type: RBS::Types::t
@@ -291,6 +302,7 @@ class Skyward::Core::Types::Reader
     Skyward::Core::Types::Unreadable.new(type: written(type), at: nil, instead:, suggestion:)
   end
 
-  # @rbs (_ToS name) -> String
+  # @rbs name: _ToS
+  # @rbs return: String
   def written(name) = name.to_s.gsub(/(?<!\w)::/, '')
 end

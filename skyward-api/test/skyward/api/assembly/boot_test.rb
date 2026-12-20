@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'stringio'
+require 'tmpdir'
 require 'test_helper'
 require_relative '../../../fixtures/boot/boot_fixtures'
 
@@ -27,18 +28,19 @@ describe Skyward::API::Assembly::Boot do
     ]
   )
 
-  define_method(:boot) do |*mounts, providers: {}, strict: false|
+  define_method(:boot) do |*mounts, providers: {}, strict: false, env: {}|
     Skyward::API::Assembly::Boot.endpoints(
       mounts.map { |api, at| Skyward::API::Assembly::Builder::Mount.new(api:, at:) },
       providers:,
       reader:,
       max_body_size: 10,
-      strict:
+      strict:,
+      env:
     )
   end
 
-  define_method(:refusal) do |*mounts, providers: {}, strict: false|
-    assert_raises(Skyward::Core::BootError) { boot(*mounts, providers:, strict:) }.message
+  define_method(:refusal) do |*mounts, providers: {}, strict: false, env: {}|
+    assert_raises(Skyward::Core::BootError) { boot(*mounts, providers:, strict:, env:) }.message
   end
 
   def keyword(name, source, required, type)
@@ -59,7 +61,25 @@ describe Skyward::API::Assembly::Boot do
 
   def endpoint(endpoints, to, verb = 'GET') = endpoints.find { |found| found.to == to && found.verb == verb }
 
+  def load_api(path, source)
+    File.write(path, source)
+    namespace = Module.new
+    load(path, namespace)
+    namespace::API
+  end
+
   describe '.endpoints' do
+    it 'refuses a summary with a line break, with carets under the summary' do
+      assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::Summarised.new, '/'])
+        BootFixtures::Summarised#index (GET /)
+          Its summary: has a line break, but a summary is one line. Put the rest in description:.
+
+            #{at.call('Summarised', 'get ')}
+            get '/', to: :index, summary: "List todos.\\nNewest first."
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      MESSAGE
+    end
+
     it 'builds an endpoint for each route, in mount order and then declaration order' do
       endpoints = boot([todos, '/todos'], [BootFixtures::NewForm.new, '/forms'])
 
@@ -118,10 +138,6 @@ describe Skyward::API::Assembly::Boot do
 
     it 'puts a route mounted at / at its own path' do
       assert_equal ['', :id], endpoint(boot([todos, '/']), :show).pattern
-    end
-
-    it 'puts a root route mounted at / at /' do
-      assert_equal ['', ''], endpoint(boot([todos, '/']), :index).pattern
     end
 
     describe 'providers' do
@@ -194,15 +210,8 @@ describe Skyward::API::Assembly::Boot do
       end
     end
 
-    it 'refuses a summary with a line break, with carets under the summary' do
-      assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::Summarised.new, '/'])
-        BootFixtures::Summarised#index (GET /)
-          Its summary: has a line break, but a summary is one line. Put the rest in description:.
-
-            #{at.call('Summarised', 'get ')}
-            get '/', to: :index, summary: "List todos.\\nNewest first."
-                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-      MESSAGE
+    it 'puts a root route mounted at / at /' do
+      assert_equal ['', ''], endpoint(boot([todos, '/']), :index).pattern
     end
 
     describe 'shadowing' do
@@ -475,16 +484,30 @@ describe Skyward::API::Assembly::Boot do
       end
 
       it 'suggests nothing for a parameter list that runs on from the `def` line, with carets under the keyword' do
-        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::Continued.new, '/'])
-          BootFixtures::Continued#show (GET /:id)
-            The route has a path parameter :id, but the method has no `id:` keyword. Add `id:` to the method, or rename the path parameter.
-
-              #{at.call('Continued', 'def ')}
+        Dir.mktmpdir do |directory|
+          path = File.join(directory, 'continued.rb')
+          api = load_api(path, <<~RUBY)
+            API = Class.new(Skyward::API) do
               get '/:id', to: :show
-              ...
+
               def show(todo_id: nil,
-                       ^^^^^^^^^^^^
-        MESSAGE
+                       limit: 10)
+                { todo_id:, limit: }
+              end
+            end
+          RUBY
+
+          assert_equal <<~MESSAGE.chomp, refusal([api.new, '/'])
+            #{api}#show (GET /:id)
+              The route has a path parameter :id, but the method has no `id:` keyword. Add `id:` to the method, or rename the path parameter.
+
+                #{path}:4
+                get '/:id', to: :show
+                ...
+                def show(todo_id: nil,
+                         ^^^^^^^^^^^^
+          MESSAGE
+        end
       end
 
       it 'suggests the name written on the `def` for a routed alias' do
@@ -502,13 +525,15 @@ describe Skyward::API::Assembly::Boot do
       end
 
       it "gives no excerpt or hint for a route and method in a file that isn't on disk" do
-        api = Class.new(Skyward::API)
-        # rubocop:disable-next Style/EvalWithLocation -- the route and method must be in a file that isn't on disk.
-        api.class_eval(<<~RUBY, 'nowhere.rb', 1)
-          get "/:id", to: :show
+        api = Dir.mktmpdir do |directory|
+          load_api(File.join(directory, 'gone.rb'), <<~RUBY)
+            API = Class.new(Skyward::API) do
+              get '/:id', to: :show
 
-          def show(todo_id:) = { todo_id: }
-        RUBY
+              def show(todo_id:) = { todo_id: }
+            end
+          RUBY
+        end
 
         assert_equal "#{api}#show (GET /:id)\n  " \
                      'The route has a path parameter :id, but the method has no `id:` keyword. ' \
@@ -530,6 +555,24 @@ describe Skyward::API::Assembly::Boot do
               def show(current_user:) = Todo.new(id: 1, title: current_user)
                        ^^^^^^^^^^^^^
         MESSAGE
+      end
+
+      it "refuses a keyword typed other than its provider's value, with carets under the keyword" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::MistypedUser.new, '/'], providers: { current_user: })
+          BootFixtures::MistypedUser#index (GET /)
+            `current_user:` is typed as BootFixtures::Todo, but the :current_user provider returns BootFixtures::User, besides any responses. Give them the same type.
+
+              #{at.call('MistypedUser', 'def ')}
+              def index(current_user:) = [current_user]
+                        ^^^^^^^^^^^^^
+        MESSAGE
+      end
+
+      it 'refuses a keyword whose provider returns only responses' do
+        assert_match(
+          /`admin:` is typed as BootFixtures::User, but the :admin provider returns only responses\./,
+          refusal([BootFixtures::Guarded.new, '/'], providers: { admin: BootFixtures::Guard.new })
+        )
       end
 
       it 'takes a provided keyword from its provider, never the query string' do
@@ -562,24 +605,6 @@ describe Skyward::API::Assembly::Boot do
         assert_equal [response(Skyward::API::Responses::Unauthorized)], provider.responses
       end
 
-      it "refuses a keyword typed other than its provider's value, with carets under the keyword" do
-        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::MistypedUser.new, '/'], providers: { current_user: })
-          BootFixtures::MistypedUser#index (GET /)
-            `current_user:` is typed as BootFixtures::Todo, but the :current_user provider returns BootFixtures::User, besides any responses. Give them the same type.
-
-              #{at.call('MistypedUser', 'def ')}
-              def index(current_user:) = [current_user]
-                        ^^^^^^^^^^^^^
-        MESSAGE
-      end
-
-      it 'refuses a keyword whose provider returns only responses' do
-        assert_match(
-          /`admin:` is typed as BootFixtures::User, but the :admin provider returns only responses\./,
-          refusal([BootFixtures::Guarded.new, '/'], providers: { admin: BootFixtures::Guard.new })
-        )
-      end
-
       it "keeps an endpoint's providers in its keywords' order, apart from its other keywords" do
         index = endpoint(boot([authenticated, '/'], providers: { current_user:, tenant: }), :index)
 
@@ -594,20 +619,37 @@ describe Skyward::API::Assembly::Boot do
     end
 
     describe 'keywords and the return type' do
-      it 'takes a keyword named in the path from the path' do
-        assert_equal [keyword(:id, :path, true, integer)], endpoint(boot([todos, '/']), :show).keywords
+      it "refuses a keyword whose type can't be read, with carets under the keyword" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::TupleQuery.new, '/'])
+          BootFixtures::TupleQuery#index (GET /)
+            The type of `range:` can't be read: Skyward API doesn't read [ Integer, Integer ]. Use Array[T], or a record instead.
+
+              #{at.call('TupleQuery', 'def ')}
+              def index(range:) = { range: }
+                        ^^^^^^
+        MESSAGE
       end
 
-      it 'takes body: from the body, with any readable type' do
-        body = types::Record.new(
-          fields: [types::Field.new(name: :title, type: types::Scalar.new(name: :string), required: true)]
-        )
-
-        assert_equal [keyword(:body, :body, true, body)], endpoint(boot([todos, '/']), :create, 'POST').keywords
+      it "refuses a keyword whose type can't be read with no excerpt, for a method with no def to point at" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::DefinedTupleQuery.new, '/'])
+          BootFixtures::DefinedTupleQuery#index (GET /)
+            The type of `range:` can't be read: Skyward API doesn't read [ Integer, Integer ]. Use Array[T], or a record instead.
+        MESSAGE
       end
 
       describe 'request:' do
         let(:requesting) { boot([BootFixtures::Requesting.new, '/']) }
+
+        it 'refuses request: typed as anything but Skyward::API::Request, with carets under the keyword' do
+          assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::MistypedRequest.new, '/'])
+            BootFixtures::MistypedRequest#index (GET /)
+              `request:` is always the Skyward::API::Request, but its signature types it as String. Type it as Skyward::API::Request, or rename the keyword.
+
+                #{at.call('MistypedRequest', 'def ')}
+                def index(request:) = { request: }
+                          ^^^^^^^^
+          MESSAGE
+        end
 
         it 'takes request: from the request, never the query string' do
           expected = [keyword(:request, :request, true, Skyward::API::Assembly::Boot::REQUEST_TYPE)]
@@ -624,37 +666,6 @@ describe Skyward::API::Assembly::Boot do
           assert_equal keyword(:request, :request, false, Skyward::API::Assembly::Boot::REQUEST_TYPE),
                        endpoint(boot([BootFixtures::Inlined.new, '/']), :greet).keywords.last
         end
-
-        it 'refuses request: typed as anything but Skyward::API::Request, with carets under the keyword' do
-          assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::MistypedRequest.new, '/'])
-            BootFixtures::MistypedRequest#index (GET /)
-              `request:` is always the Skyward::API::Request, but its signature types it as String. Type it as Skyward::API::Request, or rename the keyword.
-
-                #{at.call('MistypedRequest', 'def ')}
-                def index(request:) = { request: }
-                          ^^^^^^^^
-          MESSAGE
-        end
-      end
-
-      it "takes any other keyword from the query string, in the method's order, required or not" do
-        expected = [
-          keyword(:done, :query, false, types::Nullable.new(type: types::Scalar.new(name: :bool))),
-          keyword(:tags, :query, false, types::ArrayOf.new(type: types::Enum.new(symbols: %i[low high])))
-        ]
-
-        assert_equal expected, endpoint(boot([todos, '/']), :index).keywords
-      end
-
-      it "refuses a keyword whose type can't be read, with carets under the keyword" do
-        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::TupleQuery.new, '/'])
-          BootFixtures::TupleQuery#index (GET /)
-            The type of `range:` can't be read: Skyward API doesn't read [ Integer, Integer ]. Use Array[T], or a record instead.
-
-              #{at.call('TupleQuery', 'def ')}
-              def index(range:) = { range: }
-                        ^^^^^^
-        MESSAGE
       end
 
       it 'names the class and reader where an unreadable type was found' do
@@ -736,20 +747,6 @@ describe Skyward::API::Assembly::Boot do
         )
       end
 
-      it 'records each member of a union return type' do
-        assert_equal [todo, types::Enum.new(symbols: [:gone])], endpoint(boot([todos, '/']), :show).returns
-      end
-
-      it 'records each member of a nullable return type, nil among them' do
-        expected = [todo, types::Enum.new(symbols: [:gone]), types::Literal.new(value: nil)]
-
-        assert_equal expected, endpoint(boot([todos, '/']), :destroy, 'DELETE').returns
-      end
-
-      it 'records any other return type as its only member' do
-        assert_equal [types::ArrayOf.new(type: todo)], endpoint(boot([todos, '/']), :index).returns
-      end
-
       it "refuses a return type that can't be read, with carets under the method's name" do
         assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::HashReturn.new, '/'])
           BootFixtures::HashReturn#index (GET /)
@@ -761,11 +758,11 @@ describe Skyward::API::Assembly::Boot do
         MESSAGE
       end
 
-      it "compiles the keywords into the endpoint's inputs, reading a body up to max_body_size" do
-        inputs = endpoint(boot([todos, '/']), :create, 'POST').inputs
-        env = { 'CONTENT_TYPE' => 'application/json', 'rack.input' => StringIO.new('{"title":"Ship it"}') }
-
-        assert_equal :content_too_large, inputs.call(env, {})
+      it "refuses a return type that can't be read with no excerpt, for a method with no def to point at" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::DefinedHashReturn.new, '/'])
+          BootFixtures::DefinedHashReturn#index (GET /)
+            The return type can't be read: Skyward API doesn't read Hash[Symbol, untyped]. Use Hash[String, T] (only String keys are supported) instead.
+        MESSAGE
       end
 
       it 'labels an RBS error from reading the signature, indenting its excerpt and suggestion' do
@@ -786,6 +783,62 @@ describe Skyward::API::Assembly::Boot do
                      'BootFixtures::Node -> BootFixtures::Node',
                      refusal([BootFixtures::SelfReferring.new, '/'])
       end
+
+      it 'takes a keyword named in the path from the path' do
+        assert_equal [keyword(:id, :path, true, integer)], endpoint(boot([todos, '/']), :show).keywords
+      end
+
+      it 'takes body: from the body, with any readable type' do
+        body = types::Record.new(
+          fields: [types::Field.new(name: :title, type: types::Scalar.new(name: :string), required: true)]
+        )
+
+        assert_equal [keyword(:body, :body, true, body)], endpoint(boot([todos, '/']), :create, 'POST').keywords
+      end
+
+      it "takes any other keyword from the query string, in the method's order, required or not" do
+        expected = [
+          keyword(:done, :query, false, types::Nullable.new(type: types::Scalar.new(name: :bool))),
+          keyword(:tags, :query, false, types::ArrayOf.new(type: types::Enum.new(symbols: %i[low high])))
+        ]
+
+        assert_equal expected, endpoint(boot([todos, '/']), :index).keywords
+      end
+
+      it 'takes no keyword for a block parameter' do
+        assert_empty endpoint(boot([BootFixtures::Blocking.new, '/']), :index).keywords
+      end
+
+      it 'records each member of a union return type' do
+        assert_equal [todo, types::Enum.new(symbols: [:gone])], endpoint(boot([todos, '/']), :show).returns
+      end
+
+      it 'records each member of a nullable return type, nil among them' do
+        expected = [todo, types::Enum.new(symbols: [:gone]), types::Literal.new(value: nil)]
+
+        assert_equal expected, endpoint(boot([todos, '/']), :destroy, 'DELETE').returns
+      end
+
+      it 'records any other return type as its only member' do
+        assert_equal [types::ArrayOf.new(type: todo)], endpoint(boot([todos, '/']), :index).returns
+      end
+
+      it 'records each member of a union a type alias names' do
+        assert_equal [integer, types::Scalar.new(name: :string)],
+                     endpoint(boot([BootFixtures::TypeAliased.new, '/']), :either).returns
+      end
+
+      it 'records each member of a nullable type an alias names, nil among them' do
+        assert_equal [integer, types::Literal.new(value: nil)],
+                     endpoint(boot([BootFixtures::TypeAliased.new, '/']), :maybe).returns
+      end
+
+      it "compiles the keywords into the endpoint's inputs, reading a body up to max_body_size" do
+        inputs = endpoint(boot([todos, '/']), :create, 'POST').inputs
+        env = { 'CONTENT_TYPE' => 'application/json', 'rack.input' => StringIO.new('{"title":"Ship it"}') }
+
+        assert_equal :content_too_large, inputs.call(env, {})
+      end
     end
 
     describe 'response values in the return type' do
@@ -793,15 +846,15 @@ describe Skyward::API::Assembly::Boot do
 
       def response(klass) = Skyward::API::Routing::Router::Response.new(klass:)
 
-      it 'records each response value of a nullable union, nil among them' do
-        expected = [
-          response(Skyward::API::Responses::NoContent),
-          response(Skyward::API::Responses::Conflict),
-          response(Skyward::API::Responses::Unprocessable),
-          types::Literal.new(value: nil)
-        ]
+      it "refuses a Created without the type of its value, with carets under the method's name" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::CreatedBare.new, '/'])
+          BootFixtures::CreatedBare#create (POST /)
+            The return type can't be read: Skyward API doesn't read Skyward::API::Responses::Created. Use Skyward::API::Responses::Created[T] instead.
 
-        assert_equal expected, endpoint(responding, :destroy, 'DELETE').returns
+              #{at.call('CreatedBare', 'def ')}
+              def create = created({})
+                  ^^^^^^
+        MESSAGE
       end
 
       describe 'a Rack triple' do
@@ -818,6 +871,24 @@ describe Skyward::API::Assembly::Boot do
         end
       end
 
+      it "refuses a Created whose value's type can't be read" do
+        assert_match(
+          /The return type can't be read: Skyward API doesn't read Hash\[Symbol, untyped\]\./,
+          refusal([BootFixtures::CreatedHash.new, '/'])
+        )
+      end
+
+      it 'records each response value of a nullable union, nil among them' do
+        expected = [
+          response(Skyward::API::Responses::NoContent),
+          response(Skyward::API::Responses::Conflict),
+          response(Skyward::API::Responses::Unprocessable),
+          types::Literal.new(value: nil)
+        ]
+
+        assert_equal expected, endpoint(responding, :destroy, 'DELETE').returns
+      end
+
       it 'records a response value as its class' do
         assert_equal [todo, response(Skyward::API::Responses::NotFound)], endpoint(responding, :show).returns
       end
@@ -825,24 +896,6 @@ describe Skyward::API::Assembly::Boot do
       it 'records Created[T] with the type of its value' do
         assert_equal [Skyward::API::Routing::Router::Created.new(type: todo)],
                      endpoint(responding, :create, 'POST').returns
-      end
-
-      it "refuses a Created without the type of its value, with carets under the method's name" do
-        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::CreatedBare.new, '/'])
-          BootFixtures::CreatedBare#create (POST /)
-            The return type can't be read: Skyward API doesn't read Skyward::API::Responses::Created. Use Skyward::API::Responses::Created[T] instead.
-
-              #{at.call('CreatedBare', 'def ')}
-              def create = created({})
-                  ^^^^^^
-        MESSAGE
-      end
-
-      it "refuses a Created whose value's type can't be read" do
-        assert_match(
-          /The return type can't be read: Skyward API doesn't read Hash\[Symbol, untyped\]\./,
-          refusal([BootFixtures::CreatedHash.new, '/'])
-        )
       end
     end
 
@@ -856,10 +909,6 @@ describe Skyward::API::Assembly::Boot do
     end
 
     describe 'strict:' do
-      it 'boots endpoints whose keywords and return type are typed' do
-        assert_equal 5, boot([todos, '/todos'], strict: true).size
-      end
-
       it 'refuses every endpoint with no signature, each with its label' do
         message = refusal(
           [todos, '/todos'], [BootFixtures::Unsigned.new, '/'], [BootFixtures::UnsignedMethod.new, '/'], strict: true
@@ -901,12 +950,29 @@ describe Skyward::API::Assembly::Boot do
                      refusal([BootFixtures::UntypedProvided.new, '/'], providers:, strict: true)
       end
 
+      it 'boots endpoints whose keywords and return type are typed' do
+        assert_equal 5, boot([todos, '/todos'], strict: true).size
+      end
+
       it 'boots an endpoint whose provider has no signature' do
         assert_equal 2, boot([authenticated, '/'], providers: { current_user:, tenant: }, strict: true).size
       end
 
       it 'boots untyped inside a type, as in Array[untyped]' do
         assert_equal 1, boot([BootFixtures::NestedUntyped.new, '/'], strict: true).size
+      end
+
+      describe 'with SKYWARD_STRICT in env:' do
+        it "leaves strict: as it is when it's anything else" do
+          assert_equal 1, boot([BootFixtures::Unsigned.new, '/'], env: { 'SKYWARD_STRICT' => 'true' }).size
+        end
+
+        it "refuses an untyped endpoint when it's 1, whatever strict: says" do
+          assert_match(
+            /It has no RBS signature/,
+            refusal([BootFixtures::Unsigned.new, '/'], env: { 'SKYWARD_STRICT' => '1' })
+          )
+        end
       end
     end
   end

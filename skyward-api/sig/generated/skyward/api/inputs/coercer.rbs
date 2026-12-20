@@ -9,6 +9,8 @@ module Skyward::API::Inputs::Coercer
 
   type coercer = ^(untyped raw, String at, seen seen) -> result
 
+  type unions = Hash[[ Skyward::Core::Types::Union, bool ], coercer]
+
   class Error < Data
     attr_reader at(): String
 
@@ -44,44 +46,28 @@ module Skyward::API::Inputs::Coercer
     def members: () -> [ :errors ]
   end
 
-  # Coercion stops once it has found this many problems, so a small body can't
-  # produce a large response.
   MAX_ERRORS: Integer
 
-  # A message's expected type and a hash's key in a path are cut to this many
-  # characters, so a large written type or key can't make a 422 many times
-  # larger than the body that caused it.
   MAX_SHOWN: Integer
 
-  # Stands for every problem a union's member finds, since the union reports
-  # none of them.
-  MISFIT: Invalid
+  MEMBER_MISFIT: Invalid
 
-  # INTEGER, DECIMAL, DATE and TIME match a String's bytes, because a path
-  # parameter can be any bytes, and Regexp#match raises on a String that isn't
-  # UTF-8.
   INTEGER: Regexp
 
-  # No exponent, NaN or Infinity: "1e1000000000" is short, but written without
-  # an exponent it's a billion digits long.
   DECIMAL: Regexp
 
   BOOLEANS: Hash[String, bool]
 
   DATE: Regexp
 
-  # The fraction is cut to nanoseconds, which bounds what converting it costs.
   TIME: Regexp
 
   NAMES: Hash[Skyward::Core::Types::scalar, String]
 
   FORMATS: Hash[Skyward::Core::Types::scalar, String]
 
-  # A Hash[String, T] says its keys are Strings, so an untyped value it holds
-  # keeps the JSON's String keys at every level.
   AS_PARSED: Array[Skyward::Core::Types::t]
 
-  # Path and query values are Strings, so with strings: true a coercer parses them.
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
   # @rbs return: t
@@ -99,21 +85,43 @@ module Skyward::API::Inputs::Coercer
 
   private
 
-  # A union reports its own mismatch, so with member: true a coercer stops at
-  # its first problem and never writes a message.
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: coercer
-  def build: (Skyward::Core::Types::t type, bool strings, bool member, Hash[[ Skyward::Core::Types::Union, bool ], coercer] unions) -> coercer
+  # @rbs unions: unions
+  # @rbs return: [coercer, unions]
+  def build: (Skyward::Core::Types::t type, bool strings, bool member, unions unions) -> [ coercer, unions ]
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs &: (coercer) -> coercer
+  # @rbs return: [coercer, unions]
+  def wrap: (Skyward::Core::Types::t type, bool strings, bool member, unions unions) { (coercer) -> coercer } -> [ coercer, unions ]
 
   # @rbs type: Skyward::Core::Types::Record | Skyward::Core::Types::Named
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: Array[[Skyward::Core::Types::Field, coercer]]
-  def fields: (Skyward::Core::Types::Record | Skyward::Core::Types::Named type, bool strings, bool member, Hash[[ Skyward::Core::Types::Union, bool ], coercer] unions) -> Array[[ Skyward::Core::Types::Field, coercer ]]
+  # @rbs unions: unions
+  # @rbs &: (Array[[Skyward::Core::Types::Field, coercer]]) -> coercer
+  # @rbs return: [coercer, unions]
+  def fields: (Skyward::Core::Types::Record | Skyward::Core::Types::Named type, bool strings, bool member, unions unions) { (Array[[ Skyward::Core::Types::Field, coercer ]]) -> coercer } -> [ coercer, unions ]
+
+  # @rbs type: Skyward::Core::Types::Union
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs expected: String?
+  # @rbs return: [coercer, unions]
+  def union_of: (Skyward::Core::Types::Union type, bool strings, bool member, unions unions, String? expected) -> [ coercer, unions ]
+
+  # @rbs types: Array[Skyward::Core::Types::t]
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs return: [Array[coercer], unions]
+  def build_all: (Array[Skyward::Core::Types::t] types, bool strings, bool member, unions unions) -> [ Array[coercer], unions ]
 
   # @rbs parse: ^(untyped) -> Ok?
   # @rbs expected: String?
@@ -125,8 +133,6 @@ module Skyward::API::Inputs::Coercer
   # @rbs return: ^(untyped) -> Ok?
   def parser: (Skyward::Core::Types::scalar name, bool strings) -> ^(untyped) -> Ok?
 
-  # A query key given more than once arrives as an Array of its values, of
-  # which untyped takes the last, as Rack's params do.
   # @rbs raw: String | Array[String]
   # @rbs return: String?
   def last: (String | Array[String] raw) -> String?
@@ -161,8 +167,6 @@ module Skyward::API::Inputs::Coercer
   # @rbs return: Ok?
   def time: (untyped raw) -> Ok?
 
-  # A JSON number isn't one, because JSON.parse has already made it a Float,
-  # which may have lost digits.
   # @rbs raw: untyped
   # @rbs return: Ok?
   def decimal: (untyped raw) -> Ok?

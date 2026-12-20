@@ -8,6 +8,7 @@ describe Skyward::API::Assembly::Static do
   let(:public_dir) { File.join(root, 'public') }
   let(:static) { files(['/assets', public_dir]) }
   let(:modified) { Time.at(1_700_000_000, 123_456_789, :nsec) }
+  let(:modified_nanoseconds_in_hex) { '17979cfe3d85cd15' }
   let(:last_modified) { 'Tue, 14 Nov 2023 22:13:20 GMT' }
 
   before do
@@ -44,8 +45,7 @@ describe Skyward::API::Assembly::Static do
     request(path, headers)&.first
   end
 
-  # The modification time in nanoseconds, then the size, both in hex.
-  def etag(size = 7) = %("17979cfe3d85cd15-#{size.to_s(16)}")
+  def etag(size = 7) = %("#{modified_nanoseconds_in_hex}-#{size.to_s(16)}")
 
   def validators(size)
     { 'last-modified' => last_modified, 'etag' => etag(size), 'cache-control' => 'no-cache' }
@@ -67,12 +67,12 @@ describe Skyward::API::Assembly::Static do
   end
 
   describe '#call' do
-    it 'serves a file under the prefix with its type, size, modification time, ETag and no-cache' do
-      assert_equal served('text/css', 'body {}'), request('/assets/style.css')
-    end
-
     it 'answers nothing to a method other than GET or HEAD' do
       assert_nil request('/assets/style.css', method: 'POST')
+    end
+
+    it 'serves a file under the prefix with its type, size, modification time, ETag and no-cache' do
+      assert_equal served('text/css', 'body {}'), request('/assets/style.css')
     end
 
     it 'answers HEAD like GET, leaving the app to drop the body' do
@@ -126,12 +126,18 @@ describe Skyward::API::Assembly::Static do
       assert_equal [nil, nil], responses
     end
 
-    it 'answers nothing for an escaped slash' do
+    it 'answers nothing for an escaped slash, which joining the decoded names would make a separator' do
       assert_nil request('/assets/..%2fsecret.txt')
     end
 
-    it 'answers nothing for an escaped NUL' do
+    it 'answers nothing for an escaped NUL, which File raises on' do
       assert_nil request('/assets/style.css%00')
+    end
+
+    it 'serves a file through a symlink under from:, which only whoever deployed the app can put there' do
+      File.symlink(File.join(root, 'secret.txt'), File.join(public_dir, 'linked.txt'))
+
+      assert_equal 'hunter2', body('/assets/linked.txt')
     end
 
     it 'answers nothing for a missing file' do
@@ -180,13 +186,13 @@ describe Skyward::API::Assembly::Static do
       assert_equal 200, status('/assets/style.css', { 'HTTP_IF_NONE_MATCH' => %("other") })
     end
 
-    it 'ignores If-Modified-Since when If-None-Match is sent' do
+    it 'ignores If-Modified-Since when If-None-Match is sent, as RFC 9110 says' do
       headers = { 'HTTP_IF_NONE_MATCH' => %("other"), 'HTTP_IF_MODIFIED_SINCE' => last_modified }
 
       assert_equal 200, status('/assets/style.css', headers)
     end
 
-    it 'answers 304 when If-Modified-Since is the modification time, to the second' do
+    it 'answers 304 when If-Modified-Since is the modification time, to the second, the precision of last-modified' do
       assert_equal 304, status('/assets/style.css', { 'HTTP_IF_MODIFIED_SINCE' => last_modified })
     end
 

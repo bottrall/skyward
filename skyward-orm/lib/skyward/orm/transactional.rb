@@ -8,7 +8,6 @@ module Skyward::ORM::Transactional
     super
   end
 
-  # Minitest calls this even when setup or the test raised.
   # @rbs return: void
   def after_teardown
     super

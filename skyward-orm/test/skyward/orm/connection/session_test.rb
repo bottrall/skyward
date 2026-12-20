@@ -7,25 +7,29 @@ describe Skyward::ORM::Connection::Session do
   sqlite = Skyward::ORM::Adapters::SQLite
   reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(File.expand_path('missing', __dir__)))
 
-  # Records each call, for a database whose hold or release raises.
-  recording = Data.define(:calls, :raises) do
+  recording = Class.new do
+    attr_reader :calls
+
+    def initialize(raises:)
+      @raises = raises
+      @calls = []
+    end
+
     def hold = record(:hold)
 
     def release = record(:release)
 
     def record(call)
-      calls << call
-      raise IOError, "raised at #{call}" if raises == call
+      @calls << call
+      raise IOError, "raised at #{call}" if @raises == call
     end
   end
 
   let(:session) { Skyward::ORM::Connection::Session.new }
-  let(:database) { connected }
-  let(:other) { connected }
+  let(:database) { one_connection_database }
+  let(:other) { one_connection_database }
 
-  # One connection, so a database held twice would wait for a second one, and
-  # its in-memory database keeps what's written while that connection is open.
-  define_method(:connected) do
+  define_method(:one_connection_database) do
     Skyward::ORM::Database.new(
       sqlite,
       Skyward::ORM::Connection::Pool.new(1, -> { sqlite.connect(':memory:') }, timeout: 0.1),
@@ -108,7 +112,7 @@ describe Skyward::ORM::Connection::Session do
     end
 
     it 'nests, making the outer one current again after the inner block' do
-      inner = connected
+      inner = one_connection_database
       seen = session.using(other) { [session.using(inner) { session.database }, session.database] }
 
       assert_equal [inner, other], seen
@@ -169,7 +173,7 @@ describe Skyward::ORM::Connection::Session do
       assert_empty names(database)
     end
 
-    it "doesn't hold a database a thread it starts switches to" do
+    it "doesn't hold a database a thread it starts switches to, since nothing would release it" do
       session.hold
       Thread.new { session.using(other) { insert(other, 'Home') } }.join
       session.release
@@ -184,7 +188,7 @@ describe Skyward::ORM::Connection::Session do
     end
 
     describe 'a database whose hold raises' do
-      let(:failing) { recording.new(calls: [], raises: :hold) }
+      let(:failing) { recording.new(raises: :hold) }
 
       before { session.connect(failing) }
 
@@ -211,7 +215,7 @@ describe Skyward::ORM::Connection::Session do
     end
 
     describe "when one database's release raises" do
-      let(:failing) { recording.new(calls: [], raises: :release) }
+      let(:failing) { recording.new(raises: :release) }
 
       before do
         session.connect(database)

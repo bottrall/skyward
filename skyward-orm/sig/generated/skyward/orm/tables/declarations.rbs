@@ -1,7 +1,7 @@
 # Generated from lib/skyward/orm/tables/declarations.rb with RBS::Inline
 
-# @rbs module-self Class
-module Skyward::ORM::Tables::Declarations : Class
+# @rbs module-self Module
+module Skyward::ORM::Tables::Declarations : Module
   EMPTY: Skyward::ORM::Tables::Schema
 
   ON_DELETE: Array[Skyward::ORM::Tables::on_delete]
@@ -13,8 +13,6 @@ module Skyward::ORM::Tables::Declarations : Class
   # @rbs return: Skyward::ORM::Tables::Schema
   def schema: () -> Skyward::ORM::Tables::Schema
 
-  # The schema is compared as a value, so where each name was declared is kept
-  # beside it, by the declaration and the column or table it names.
   # @rbs declaration: Symbol
   # @rbs name: Symbol
   # @rbs return: [String, Integer]?
@@ -23,7 +21,6 @@ module Skyward::ORM::Tables::Declarations : Class
   # @rbs return: Symbol
   def table_name: () -> Symbol
 
-  # Every attr_reader is a column, so each one compiles the row's methods again.
   # @rbs *names: interned
   # @rbs return: Array[Symbol]
   def attr_reader: (*interned names) -> Array[Symbol]
@@ -62,9 +59,6 @@ module Skyward::ORM::Tables::Declarations : Class
 
   private
 
-  # Only a declaration calls this, so its caller's caller is the class body.
-  # An anonymous class, from Class.new, keeps no location, and eval'd code has
-  # no file to point at.
   # @rbs declaration: Symbol
   # @rbs names: Array[Symbol]
   # @rbs **changes: untyped

@@ -11,29 +11,43 @@ module Skyward::ORM::CLI::Migration
 
   YES: Regexp
 
-  # @rbs (Array[String] args, directory: String, time: Time, input: IO, out: _Writer, kernel: singleton(Kernel),
-  #   session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)],
-  #   generate: ^() -> String?) -> void
-  def run: (Array[String] args, directory: String, time: Time, input: IO, out: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
+  # @rbs args: Array[String]
+  # @rbs directory: String
+  # @rbs time: Time
+  # @rbs input: IO
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs generate: ^() -> String?
+  # @rbs return: void
+  def run: (Array[String] args, directory: String, time: Time, input: IO, output: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
 
   private
 
-  # @rbs (String name, directory: String, time: Time, out: _Writer) -> void
-  def write_empty: (String name, directory: String, time: Time, out: _Writer) -> void
+  # @rbs name: String
+  # @rbs directory: String
+  # @rbs time: Time
+  # @rbs output: _Writer
+  # @rbs return: void
+  def write_empty: (String name, directory: String, time: Time, output: _Writer) -> void
 
-  # Writing a second migration before the first has run would write the same
-  # change twice, so a pending one stops it. With no terminal to ask whether a
-  # column was renamed, it stops rather than guess, since a guess of no drops
-  # the column's data.
-  # @rbs (String name, Skyward::ORM::Database database, directory: String, time: Time, input: IO,
-  #   out: _Writer, kernel: singleton(Kernel), discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
-  def write: (String name, Skyward::ORM::Database database, directory: String, time: Time, input: IO, out: _Writer, kernel: singleton(Kernel), discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
+  # @rbs name: String
+  # @rbs database: Skyward::ORM::Database
+  # @rbs directory: String
+  # @rbs time: Time
+  # @rbs input: IO
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: void
+  def write: (String name, Skyward::ORM::Database database, directory: String, time: Time, input: IO, output: _Writer, kernel: singleton(Kernel), discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
 
   # @rbs input: IO
-  # @rbs out: _Writer
+  # @rbs output: _Writer
   # @rbs question: String
   # @rbs return: bool
-  def renamed?: (IO input, untyped out, String question) -> bool
+  def renamed?: (IO input, _Writer output, String question) -> bool
 
   # @rbs renames: Array[String]
   # @rbs return: String

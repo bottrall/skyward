@@ -14,7 +14,6 @@ class Skyward::API::Middleware::LineLogger
   # @rbs return: void
   def info(message)
     @io.write("#{message}\n")
-    # $stdout is block-buffered when it isn't a terminal, which would hold lines back from a log collector.
     @io.flush
   end
 end

@@ -1,0 +1,4 @@
+# Generated from lib/skyward/namespace.rb with RBS::Inline
+
+module Skyward
+end

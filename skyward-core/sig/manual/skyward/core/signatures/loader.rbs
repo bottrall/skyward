@@ -1,0 +1,7 @@
+class Skyward::Core::Signatures::Loader
+  interface _WeakBuilder
+    def __getobj__: () -> RBS::DefinitionBuilder
+
+    def weakref_alive?: () -> boolish
+  end
+end

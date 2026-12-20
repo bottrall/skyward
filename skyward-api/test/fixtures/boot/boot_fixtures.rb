@@ -1,9 +1,5 @@
 # frozen_string_literal: true
 
-# Signed in sig/boot_fixtures.rbs, except Unsigned, UnsignedPositional, UnsignedRacking, UnsignedProvider,
-# ModuleProvider, ClassProvider, UnsignedProvided, the classes whose path parameter has no keyword but Unnamed, and
-# the classes refused before their signature is read: Unrouted, Misrouted, Private and Protected. Each class that
-# fails to boot has one problem.
 module BootFixtures
   Todo = Data.define(:id, :title)
   User = Data.define(:id, :name, :password_hash)
@@ -237,16 +233,6 @@ module BootFixtures
     end
   end
 
-  Continued = Class.new(Skyward::API) do
-    get '/:id', to: :show
-
-    # rubocop:disable-next Layout/FirstMethodParameterLineBreak -- an app can still write this layout, and that it gets no hint is tested.
-    def show(todo_id: nil,
-             limit: 10)
-      { todo_id:, limit: }
-    end
-  end
-
   Opened = Class.new(Skyward::API) do
     get '/:id', to: :show
 
@@ -365,6 +351,33 @@ module BootFixtures
     def index = {}
   end
 
+  DefinedTupleQuery = Class.new(Skyward::API) do
+    get '/', to: :index
+
+    define_method(:index) { |range:| { range: } }
+  end
+
+  DefinedHashReturn = Class.new(Skyward::API) do
+    get '/', to: :index
+
+    define_method(:index) { {} }
+  end
+
+  TypeAliased = Class.new(Skyward::API) do
+    get '/either', to: :either
+    get '/maybe', to: :maybe
+
+    def either = 1
+
+    def maybe = nil
+  end
+
+  Blocking = Class.new(Skyward::API) do
+    get '/', to: :index
+
+    def index(&) = []
+  end
+
   SelfReferring = Class.new(Skyward::API) do
     get '/', to: :index
 
@@ -421,7 +434,6 @@ module BootFixtures
     def text = [200, { 'content-type' => 'text/plain' }, @body]
   end
 
-  # Every kind of route the OpenAPI document describes, each method routed once.
   Documented = Class.new(Skyward::API) do
     description 'Things to do.'
 
@@ -503,7 +515,7 @@ module BootFixtures
   Visiting = Class.new(Skyward::API) do
     get '/', to: :index
 
-    def index(visitor:) = [visitor].compact
+    def index(visitor:) = visitor ? [visitor] : []
   end
 
   MistypedUser = Class.new(Skyward::API) do

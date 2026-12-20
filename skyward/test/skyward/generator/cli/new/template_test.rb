@@ -11,7 +11,7 @@ describe Skyward::Generator::CLI::New::Template do
       paths = %w[
         .gitignore AGENTS.md Gemfile Rakefile Steepfile app.rb bin/ci bin/setup bin/test boot.rb config.ru
         db/migrate/.keep lib/health_api.rb modules/.keep rbs_collection.yaml sig/generated/app.rbs
-        sig/generated/boot.rbs sig/generated/health_api.rbs test/app_test.rb test/lib/health_api_test.rb
+        sig/generated/boot.rbs sig/generated/health_api.rbs test/app_test.rb test/health_api_test.rb
         test/test_helper.rb
       ]
 

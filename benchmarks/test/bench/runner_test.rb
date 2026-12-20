@@ -9,9 +9,7 @@ describe Bench::Runner do
   let(:runs) { [] }
   let(:scenario_names) { %w[api.get api.routes.first orm.sqlite.find_by orm.postgresql.find_by] }
 
-  # Stands in for group.rb: it records each run, writes its results when given
-  # an output, and fails the groups it's told to, in the phase it's told to.
-  def group(failing: [], phase: :check)
+  def fake_group_rb(failing: [], phase: :check)
     lambda do |name, names, output|
       runs << [name, names, output && File.basename(output)]
       failed = failing.include?(name) && (phase == (output ? :time : :check))
@@ -22,7 +20,7 @@ describe Bench::Runner do
     end
   end
 
-  def bench(names, postgres_url: nil, run: group)
+  def bench(names, postgres_url: nil, run: fake_group_rb)
     Dir.mktmpdir do |scratch|
       Bench::Runner.call(
         names, scenario_names:, postgres_url:, environment:, scratch:, run:, say: ->(line) { said << line }
@@ -37,6 +35,18 @@ describe Bench::Runner do
 
     it "refuses, before it runs anything, a name no scenario's starts with, though a group's does" do
       assert_equal ["No benchmark's name starts with api.foo", []], [bench(%w[api api.foo]), runs]
+    end
+
+    it 'times nothing when a check fails' do
+      outcome = bench(%w[orm.sqlite api], run: fake_group_rb(failing: %w[api]))
+
+      assert_equal ["A scenario's check failed, so nothing was timed", [nil, nil]], [outcome, runs.map(&:last)]
+    end
+
+    it "stops at a group that fails while it's timed" do
+      outcome = bench(%w[api orm.sqlite], run: fake_group_rb(failing: %w[api], phase: :time))
+
+      assert_equal ['api failed while it was timed', 3], [outcome, runs.size]
     end
 
     it "says it skips PostgreSQL's group without TEST_POSTGRES_URL" do
@@ -59,18 +69,6 @@ describe Bench::Runner do
         ],
         runs
       )
-    end
-
-    it 'times nothing when a check fails' do
-      outcome = bench(%w[orm.sqlite api], run: group(failing: %w[api]))
-
-      assert_equal ["A scenario's check failed, so nothing was timed", [nil, nil]], [outcome, runs.map(&:last)]
-    end
-
-    it "stops at a group that fails while it's timed" do
-      outcome = bench(%w[api orm.sqlite], run: group(failing: %w[api], phase: :time))
-
-      assert_equal ['api failed while it was timed', 3], [outcome, runs.size]
     end
 
     it "reports every group's results, with its database's version, and what was skipped" do

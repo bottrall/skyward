@@ -7,7 +7,7 @@ require 'weakref'
 class Skyward::Core::Signatures::Loader
   # @rbs @gems: Array[String]
   # @rbs @key: Hash[String, Hash[String, String]]?
-  # @rbs @builder: WeakRef?
+  # @rbs @builder: _WeakBuilder?
 
   # @rbs return: void
   def initialize
@@ -25,13 +25,12 @@ class Skyward::Core::Signatures::Loader
   def load(directory)
     key = contents(directory)
     kept = @builder
-    return kept.__getobj__ if key == @key && kept&.weakref_alive?
+    return kept.__getobj__ if kept && key == @key && kept.weakref_alive?
 
     loader = RBS::EnvironmentLoader.new
     [directory, *@gems].each { |path| loader.add(path: Pathname(path)) }
     %w[date time bigdecimal].each { |library| loader.add(library:, version: nil) }
     env = RBS::Environment.from_loader(loader).resolve_type_names
-    # RBS otherwise defers this conflict until a definition is built, past boot.
     env.validate_type_params
     builder = RBS::DefinitionBuilder.new(env:)
     @key = key
@@ -43,9 +42,10 @@ class Skyward::Core::Signatures::Loader
     names = e.decls.filter_map { |decl| name_location(decl) }
     raise Skyward::Core::BootError, failure("#{e.name.to_s.delete_prefix('::')} is declared twice.", names)
   rescue RBS::GenericParameterMismatchError => e
-    location = e.decl.location
+    location = e.decl.location #: RBS::Location[untyped, untyped]
     message = e.message.delete_prefix("#{RBS::Location.to_string(location)}: ")
-    raise Skyward::Core::BootError, failure(message, [location&.[](:name)].compact)
+    name = location[:name] #: RBS::Location[untyped, untyped]
+    raise Skyward::Core::BootError, failure(message, [name])
   end
 
   private
@@ -55,7 +55,6 @@ class Skyward::Core::Signatures::Loader
   def contents(directory)
     [File.expand_path(directory), *@gems].to_h do |root|
       files = RBS::FileFinder.each_file(Pathname(root), skip_hidden: false).map(&:to_s)
-      # By contents, since a file rewritten within the same tick keeps its modification time.
       [root, files.to_h { |file| [file, Digest::SHA256.file(file).hexdigest] }]
     end
   end
@@ -63,9 +62,10 @@ class Skyward::Core::Signatures::Loader
   # @rbs decl: RBS::DuplicatedDeclarationError::declaration
   # @rbs return: RBS::Location[untyped, untyped]?
   def name_location(decl)
+    location = decl.location #: RBS::Location[untyped, untyped]
     case decl
-    when RBS::AST::Declarations::ClassAlias, RBS::AST::Declarations::ModuleAlias then decl.location&.[](:new_name)
-    else decl.location&.[](:name)
+    when RBS::AST::Declarations::ClassAlias, RBS::AST::Declarations::ModuleAlias then location[:new_name]
+    else location[:name]
     end
   end
 

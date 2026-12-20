@@ -4,12 +4,9 @@
 
 # @rbs use Skyward::API::*
 
-# The api group: requests through Skyward.app, called in-process as a Rack
-# server would call it, without a server or the test client's JSON.
 module Bench::Requests
   extend self
 
-  # Bench::RoutesAPI is mounted at each, so the routes app has 200 endpoints.
   PREFIXES = (1..10).map { |number| "/v#{number}" }.freeze #: Array[String]
 
   TODOS = (1..100).to_h do |id|
@@ -41,7 +38,13 @@ module Bench::Requests
     ]
   end
 
-  # @rbs (String name, _RackApp app, String method, String path, Hash[Symbol, untyped] expected, ?body: String) -> Bench::Scenario
+  # @rbs name: String
+  # @rbs app: _RackApp
+  # @rbs method: String
+  # @rbs path: String
+  # @rbs expected: Hash[Symbol, untyped]
+  # @rbs body: String
+  # @rbs return: Bench::Scenario
   def scenario(name, app, method, path, expected, body: '')
     env = env(method, path, body)
     fields = expected.keys - [:status]
@@ -79,8 +82,10 @@ module Bench::Requests
     }.freeze
   end
 
-  # A server gives each request an env of its own, which the app may write to.
-  # @rbs (_RackApp app, Hash[String, untyped] env, String body) -> [Integer, String]
+  # @rbs app: _RackApp
+  # @rbs env: Hash[String, untyped]
+  # @rbs body: String
+  # @rbs return: [Integer, String]
   def call(app, env, body)
     status, _headers, response = app.call(env.merge('rack.input' => StringIO.new(body)))
     [status, read(response)]

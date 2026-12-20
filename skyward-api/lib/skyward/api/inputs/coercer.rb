@@ -11,6 +11,7 @@ module Skyward::API::Inputs::Coercer
   #   type t = ^(untyped raw, String at) -> result
   #   type seen = Hash[[Integer, Integer], result]
   #   type coercer = ^(untyped raw, String at, seen seen) -> result
+  #   type unions = Hash[[Skyward::Core::Types::Union, bool], coercer]
 
   Error = Data.define(
     :at, #: String
@@ -25,33 +26,20 @@ module Skyward::API::Inputs::Coercer
     :errors #: Array[Error]
   )
 
-  # Coercion stops once it has found this many problems, so a small body can't
-  # produce a large response.
   MAX_ERRORS = 1_000 #: Integer
 
-  # A message's expected type and a hash's key in a path are cut to this many
-  # characters, so a large written type or key can't make a 422 many times
-  # larger than the body that caused it.
   MAX_SHOWN = 200 #: Integer
 
-  # Stands for every problem a union's member finds, since the union reports
-  # none of them.
-  MISFIT = Invalid.new(errors: [Error.new(at: '', message: "doesn't fit")]) #: Invalid
+  MEMBER_MISFIT = Invalid.new(errors: [Error.new(at: '', message: "doesn't fit")]) #: Invalid
 
-  # INTEGER, DECIMAL, DATE and TIME match a String's bytes, because a path
-  # parameter can be any bytes, and Regexp#match raises on a String that isn't
-  # UTF-8.
   INTEGER = /\A-?\d+\z/ #: Regexp
 
-  # No exponent, NaN or Infinity: "1e1000000000" is short, but written without
-  # an exponent it's a billion digits long.
   DECIMAL = /\A-?\d+(?:\.\d+)?\z/ #: Regexp
 
   BOOLEANS = { 'true' => true, 'false' => false, '1' => true, '0' => false }.freeze #: Hash[String, bool]
 
   DATE = /\A(\d{4})-(\d{2})-(\d{2})\z/ #: Regexp
 
-  # The fraction is cut to nanoseconds, which bounds what converting it costs.
   TIME = /
     \A(\d{4}-\d{2}-\d{2})
     T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.(\d{1,9})\d*+)?
@@ -75,19 +63,16 @@ module Skyward::API::Inputs::Coercer
     decimal: 'BigDecimal (a decimal string, such as "12.50")'
   }.freeze #: Hash[Skyward::Core::Types::scalar, String]
 
-  # A Hash[String, T] says its keys are Strings, so an untyped value it holds
-  # keeps the JSON's String keys at every level.
   AS_PARSED = [
     Skyward::Core::Types::Scalar.new(name: :untyped),
     Skyward::Core::Types::Nullable.new(type: Skyward::Core::Types::Scalar.new(name: :untyped))
   ].freeze #: Array[Skyward::Core::Types::t]
 
-  # Path and query values are Strings, so with strings: true a coercer parses them.
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
   # @rbs return: t
   def compile(type, strings:)
-    coercer = build(type, strings, false, {})
+    coercer, = build(type, strings, false, {})
     ->(raw, at) { coercer.call(raw, at, {}) }
   end
 
@@ -114,42 +99,84 @@ module Skyward::API::Inputs::Coercer
 
   private
 
-  # A union reports its own mismatch, so with member: true a coercer stops at
-  # its first problem and never writes a message.
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: coercer
+  # @rbs unions: unions
+  # @rbs return: [coercer, unions]
   def build(type, strings, member, unions)
     expected = expectation(type) unless member
     limit = member ? 1 : MAX_ERRORS
     case type
-    when Skyward::Core::Types::Scalar then scalar(parser(type.name, strings), expected)
-    when Skyward::Core::Types::Literal then literal(type.value, strings, expected)
-    when Skyward::Core::Types::Enum then enum(type.symbols, expected)
-    when Skyward::Core::Types::Nullable then nullable(build(type.type, strings, member, unions))
-    when Skyward::Core::Types::ArrayOf then array(build(type.type, strings, member, unions), strings, limit, expected)
+    when Skyward::Core::Types::Scalar then [scalar(parser(type.name, strings), expected), unions]
+    when Skyward::Core::Types::Literal then [literal(type.value, strings, expected), unions]
+    when Skyward::Core::Types::Enum then [enum(type.symbols, expected), unions]
+    when Skyward::Core::Types::Nullable then wrap(type.type, strings, member, unions) { |inner| nullable(inner) }
+    when Skyward::Core::Types::ArrayOf
+      wrap(type.type, strings, member, unions) { |item| array(item, strings, limit, expected) }
     when Skyward::Core::Types::HashOf
-      value = AS_PARSED.include?(type.type) ? as_parsed : build(type.type, strings, member, unions)
-      hash_of(value, limit, expected)
-    when Skyward::Core::Types::Record then object(fields(type, strings, member, unions), limit, expected, &:itself)
+      return [hash_of(as_parsed, limit, expected), unions] if AS_PARSED.include?(type.type)
+
+      wrap(type.type, strings, member, unions) { |value| hash_of(value, limit, expected) }
+    when Skyward::Core::Types::Record
+      fields(type, strings, member, unions) { |typed| object(typed, limit, expected, &:itself) }
     when Skyward::Core::Types::Named
       klass = type.klass
-      object(fields(type, strings, member, unions), limit, expected) { |values| klass.new(**values) }
+      fields(type, strings, member, unions) { |typed| object(typed, limit, expected) { |values| klass.new(**values) } }
     when Skyward::Core::Types::Refined then build(type.type, strings, member, unions)
-    # Equal unions share one coercer, which is what lets one remember its results.
-    else unions[[type, member]] ||= union(type.types.map { |one| build(one, strings, true, unions) }, member, expected)
+    else union_of(type, strings, member, unions, expected)
     end
+  end
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs &: (coercer) -> coercer
+  # @rbs return: [coercer, unions]
+  def wrap(type, strings, member, unions)
+    coercer, built = build(type, strings, member, unions)
+    [yield(coercer), built]
   end
 
   # @rbs type: Skyward::Core::Types::Record | Skyward::Core::Types::Named
   # @rbs strings: bool
   # @rbs member: bool
-  # @rbs unions: Hash[[Skyward::Core::Types::Union, bool], coercer]
-  # @rbs return: Array[[Skyward::Core::Types::Field, coercer]]
+  # @rbs unions: unions
+  # @rbs &: (Array[[Skyward::Core::Types::Field, coercer]]) -> coercer
+  # @rbs return: [coercer, unions]
   def fields(type, strings, member, unions)
-    type.fields.map { |field| [field, build(field.type, strings, member, unions)] }
+    coercers, built = build_all(type.fields.map(&:type), strings, member, unions)
+    [yield(type.fields.map.with_index { |field, index| [field, coercers.fetch(index)] }), built]
+  end
+
+  # @rbs type: Skyward::Core::Types::Union
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs expected: String?
+  # @rbs return: [coercer, unions]
+  def union_of(type, strings, member, unions, expected)
+    key = [type, member] #: [Skyward::Core::Types::Union, bool]
+    cached = unions[key]
+    return [cached, unions] if cached
+
+    coercers, built = build_all(type.types, strings, true, unions)
+    coercer = union(coercers, member, expected)
+    [coercer, built.merge(key => coercer)]
+  end
+
+  # @rbs types: Array[Skyward::Core::Types::t]
+  # @rbs strings: bool
+  # @rbs member: bool
+  # @rbs unions: unions
+  # @rbs return: [Array[coercer], unions]
+  def build_all(types, strings, member, unions)
+    none = [[], unions] #: [Array[coercer], unions]
+    types.reduce(none) do |(coercers, so_far), type|
+      coercer, built = build(type, strings, member, so_far)
+      [coercers + [coercer], built]
+    end
   end
 
   # @rbs parse: ^(untyped) -> Ok?
@@ -173,8 +200,6 @@ module Skyward::API::Inputs::Coercer
     end
   end
 
-  # A query key given more than once arrives as an Array of its values, of
-  # which untyped takes the last, as Rack's params do.
   # @rbs raw: String | Array[String]
   # @rbs return: String?
   def last(raw) = raw.is_a?(Array) ? raw.last : raw
@@ -238,7 +263,6 @@ module Skyward::API::Inputs::Coercer
   # @rbs return: Ok?
   def time(raw)
     match = TIME.match(raw.b) if raw.is_a?(String)
-    # Time.new rolls an impossible day, like February 30, into the next month.
     day = date(match[1]) if match
     return unless match && day
 
@@ -248,8 +272,6 @@ module Skyward::API::Inputs::Coercer
     Ok.new(value: Time.new(on.year, on.month, on.day, hour.to_i, minute.to_i, seconds, zone))
   end
 
-  # A JSON number isn't one, because JSON.parse has already made it a Float,
-  # which may have lost digits.
   # @rbs raw: untyped
   # @rbs return: Ok?
   def decimal(raw)
@@ -300,7 +322,6 @@ module Skyward::API::Inputs::Coercer
       values =
         case raw
         when Array then raw
-        # A query string repeats a key for each item, so one value is one item.
         when String then [raw] if strings
         end
       next mismatch(expected, raw, at) unless values
@@ -319,7 +340,6 @@ module Skyward::API::Inputs::Coercer
 
       keys = raw.keys
       coerced = items(raw.values, value, limit, seen) do |index|
-        # JSON-quoted so a dot or a bracket in a key can't be read as part of the path.
         "#{at}[#{JSON.generate(cut(keys.fetch(index)))}]"
       end
       collected(coerced) { |values| keys.zip(values).to_h }
@@ -339,7 +359,6 @@ module Skyward::API::Inputs::Coercer
       break state if count >= limit
 
       result = item.call(value, yield(index), seen)
-      # Appended in place: copying the array for each item would be quadratic.
       [done << result, count + errors([result]).size]
     end
     coerced.first
@@ -396,9 +415,6 @@ module Skyward::API::Inputs::Coercer
     end
     return fit unless member
 
-    # Overlapping members, such as two records with the same field, each coerce
-    # the same value as the same nested union, which costs 2^depth unless the
-    # first result is kept. A member's result doesn't depend on where it is.
     ->(raw, at, seen) { seen[[fit.__id__, raw.__id__]] ||= fit.call(raw, at, seen) }
   end
 
@@ -421,10 +437,8 @@ module Skyward::API::Inputs::Coercer
   # @rbs at: String
   # @rbs return: Invalid
   def mismatch(expected, raw, at)
-    return MISFIT unless expected
+    return MEMBER_MISFIT unless expected
 
-    # A path parameter can be any bytes, and a body any number, nested as deep
-    # as JSON.parse allows, all of which JSON.generate refuses by default.
     got = JSON.generate(raw.is_a?(String) ? raw.scrub : raw, allow_nan: true, max_nesting: false)
     Invalid.new(errors: [Error.new(at:, message: "expected #{expected}, got #{got}")])
   end

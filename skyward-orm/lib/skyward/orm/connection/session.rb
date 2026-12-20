@@ -9,7 +9,6 @@ class Skyward::ORM::Connection::Session
   # @rbs return: void
   def initialize
     @check = true
-    # Fiber storage takes only a Symbol key, and each session's switch is its own.
     @current = :"skyward_orm_database_#{object_id}"
     @holding = :"skyward_orm_holding_#{object_id}"
   end
@@ -29,8 +28,6 @@ class Skyward::ORM::Connection::Session
     )
   end
 
-  # Fiber storage is copied into the fibers and threads a fiber starts, so
-  # those it starts in the block inherit the switch.
   # @rbs [T] (Skyward::ORM::Database database) { () -> T } -> T
   def using(database)
     outer = Fiber[@current] #: Skyward::ORM::Database?
@@ -43,10 +40,6 @@ class Skyward::ORM::Connection::Session
     end
   end
 
-  # A transaction on the current database, for a test, and on each database
-  # its fiber switches to, until #release rolls them all back. The holding is
-  # kept before the database holds, so #release finds one that took a
-  # connection and then raised.
   # @rbs return: void
   def hold
     held = database
@@ -54,7 +47,6 @@ class Skyward::ORM::Connection::Session
     held.hold
   end
 
-  # Nothing is held when #hold raised before it could find a database.
   # @rbs return: void
   def release
     holding = Thread.current[@holding] #: Array[Skyward::ORM::Database]?
@@ -67,8 +59,6 @@ class Skyward::ORM::Connection::Session
   # @rbs return: bool
   def check? = @check
 
-  # The migration commands boot the app in here, because the migration is what
-  # fixes a schema that doesn't match, and its boot.rb connects with the default.
   # @rbs [T] () { () -> T } -> T
   def without_check
     @check = false
@@ -79,9 +69,6 @@ class Skyward::ORM::Connection::Session
 
   private
 
-  # Only the fiber that holds: the holding is fiber-local rather than in fiber
-  # storage, so a fiber or thread it starts doesn't inherit it, since nothing
-  # would release what one held.
   # @rbs database: Skyward::ORM::Database
   # @rbs return: void
   def hold_also(database)
@@ -92,7 +79,6 @@ class Skyward::ORM::Connection::Session
     database.hold
   end
 
-  # Each database is released even when one before it raises.
   # @rbs databases: Array[Skyward::ORM::Database]
   # @rbs return: void
   def release_each(databases)

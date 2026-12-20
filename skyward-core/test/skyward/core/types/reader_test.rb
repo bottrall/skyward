@@ -231,7 +231,7 @@ describe Skyward::Core::Types::Reader do
       assert_equal '[ Integer ]', read('::Hash[::String, [::Integer]]').type
     end
 
-    it "suggests the closest declared class for one RBS doesn't declare" do
+    it "suggests the closest declared class, not a type alias such as string, for one RBS doesn't declare" do
       expected = types::Unreadable.new(
         type: 'Strng',
         at: 'ReaderFixtures::Typo#title',
@@ -356,6 +356,19 @@ describe Skyward::Core::Types::Reader do
       expected = types::Unreadable.new(type: 'ReaderFixtures::_Named', at: nil, instead: record_hint, suggestion: nil)
 
       assert_equal expected, read('::ReaderFixtures::_Named')
+    end
+
+    it 'reads a class declared in Ruby, rather than RBS, as unreadable' do
+      source = "class Point\n  attr_reader :x #: Integer\nend\n"
+      buffer = RBS::Buffer.new(name: Pathname('point.rb'), content: source)
+      prism = Prism.parse(source)
+      parsed = RBS::InlineParser.parse(buffer, prism)
+      env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new(core_root: nil))
+      env.add_source(RBS::Source::Ruby.new(buffer, prism, parsed.declarations, parsed.diagnostics))
+      ruby = Skyward::Core::Types::Reader.new(RBS::DefinitionBuilder.new(env: env.resolve_type_names))
+      expected = types::Unreadable.new(type: 'Point', at: nil, instead: record_hint, suggestion: nil)
+
+      assert_equal expected, ruby.read(RBS::Parser.parse_type('::Point'))
     end
 
     it 'reads a proc as unreadable' do

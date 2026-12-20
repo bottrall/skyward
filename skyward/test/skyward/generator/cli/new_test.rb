@@ -31,12 +31,12 @@ describe Skyward::Generator::CLI::New do
     end.new(bundled)
   end
   let(:env) { { 'PATH' => '/usr/bin' } }
-  let(:out) { StringIO.new }
+  let(:output) { StringIO.new }
   let(:directory) { Dir.mktmpdir('skyward-new') }
 
   after { FileUtils.rm_rf(directory) }
 
-  def run_new(*args) = Skyward::Generator::CLI::New.run(args, directory:, env:, out:, kernel:)
+  def run_new(*args) = Skyward::Generator::CLI::New.run(args, directory:, env:, output:, kernel:)
 
   def written
     root = File.join(directory, 'todos')
@@ -57,7 +57,8 @@ describe Skyward::Generator::CLI::New do
       assert_equal [[[:abort, usage]], []], [kernel.calls, Dir.children(directory)]
     end
 
-    it "fails saying what a name needs when it isn't lowercase, writing nothing" do
+    it "fails saying what a name needs when it isn't lowercase, as only a lowercase name means one directory " \
+       'on every filesystem, writing nothing' do
       message = "skyward: My-App can't name an app. Use lowercase letters, digits and underscores, " \
                 'starting with a letter, as in my_app.'
       run_new('My-App')
@@ -91,7 +92,7 @@ describe Skyward::Generator::CLI::New do
       run_new('--skip-bundle', 'todos')
 
       assert_equal [files, files.keys.map { |path| "Wrote todos/#{path}\n" }.join],
-                   [written, out.string.delete_suffix(next_step)]
+                   [written, output.string.delete_suffix(next_step)]
     end
 
     it 'makes the scripts in bin/ executable, and nothing else' do
@@ -104,14 +105,15 @@ describe Skyward::Generator::CLI::New do
     it "says what's next without installing the gems when given --skip-bundle" do
       run_new('todos', '--skip-bundle')
 
-      assert_equal [[], next_step], [kernel.calls, out.string.lines.last]
+      assert_equal [[], next_step], [kernel.calls, output.string.lines.last]
     end
 
-    it "installs the gems in the app's directory with only the environment it's given, then says what's next" do
+    it "installs the gems in the app's directory with only the environment it's given, which system would " \
+       "otherwise merge into skyward's own, then says what's next" do
       run_new('todos')
       bundle = [:system, env, 'bundle', 'install', { chdir: File.join(directory, 'todos'), unsetenv_others: true }]
 
-      assert_equal [[bundle], next_step], [kernel.calls, out.string.lines.last]
+      assert_equal [[bundle], next_step], [kernel.calls, output.string.lines.last]
     end
 
     describe 'when bundle install fails' do
@@ -123,6 +125,23 @@ describe Skyward::Generator::CLI::New do
 
         assert_equal [:abort, message], kernel.calls.last
       end
+    end
+  end
+
+  describe '.install_env' do
+    unbundled = -> { { 'PATH' => '/usr/bin' } }
+    shell = { 'PATH' => '/usr/bin', 'BUNDLE_GEMFILE' => '/outer/Gemfile', 'BUNDLE_JOBS' => '4' }
+
+    it 'is the environment from before Bundler loaded, under a bundle' do
+      new_env = Skyward::Generator::CLI::New.install_env(bundled: true, unbundled:, env: shell)
+
+      assert_equal({ 'PATH' => '/usr/bin' }, new_env)
+    end
+
+    it "is the shell's environment as it is, BUNDLE_ variables and all, outside a bundle" do
+      new_env = Skyward::Generator::CLI::New.install_env(bundled: false, unbundled:, env: shell)
+
+      assert_equal shell, new_env
     end
   end
 end

@@ -43,11 +43,11 @@ describe Skyward::API::Middleware::RequestId do
       assert_equal response('generated'), request('a' * 201)
     end
 
-    it 'replaces an ID with a space' do
+    it 'replaces an ID with a space, keeping it out of the logs' do
       assert_equal response('generated'), request('abc 123')
     end
 
-    it 'replaces an ID with a control character' do
+    it 'replaces an ID with a control character, keeping a line break out of the logs' do
       assert_equal response('generated'), request("abc\r\nx-forged: 1")
     end
 
@@ -55,7 +55,7 @@ describe Skyward::API::Middleware::RequestId do
       assert_equal response('generated'), request('café')
     end
 
-    it "replaces an ID that isn't valid UTF-8" do
+    it "replaces an ID that isn't valid UTF-8, which Regexp#match? raises on" do
       assert_equal response('generated'), request((+"abc\xFF").force_encoding(Encoding::UTF_8))
     end
   end

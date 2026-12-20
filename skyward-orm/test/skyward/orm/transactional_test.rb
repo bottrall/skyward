@@ -17,7 +17,6 @@ describe Skyward::ORM::Transactional do
 
   before { database.execute("CREATE TABLE lists (id #{empty.primary_key}, name TEXT)") }
 
-  # Not named test_*, so Minitest never runs it as a test of its own.
   def run_test(&body)
     test = Class.new(Minitest::Spec, &body)
     test.include(Skyward::ORM::Transactional)

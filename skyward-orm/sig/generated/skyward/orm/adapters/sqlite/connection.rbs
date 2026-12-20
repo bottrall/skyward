@@ -1,7 +1,5 @@
 # Generated from lib/skyward/orm/adapters/sqlite/connection.rb with RBS::Inline
 
-# SQLite3::Database#execute prepares, runs and closes a new statement on every
-# call, so this keeps the statements it's asked to prepare, to run again.
 class Skyward::ORM::Adapters::SQLite::Connection
   @database: SQLite3::Database[SQLite3::result_as_array]
 
@@ -34,22 +32,19 @@ class Skyward::ORM::Adapters::SQLite::Connection
   # @rbs return: bool
   def transaction_active?: () -> bool
 
-  # SQLite holds a closed database open until each of its statements is closed too.
   # @rbs return: void
   def close: () -> void
 
   private
 
-  # @rbs sql: String
   # @rbs binds: Array[untyped]
   # @rbs prepare: bool
-  # @rbs return: SQLite3::Statement?
-  def kept: (String sql, Array[untyped] binds, bool prepare) -> SQLite3::Statement?
+  # @rbs return: bool
+  def kept?: (Array[untyped] binds, bool prepare) -> bool
 
-  # Reset however it ends, so no kept statement is left running, where it would
-  # stop a migration's DROP TABLE with "database table is locked".
-  # @rbs statement: SQLite3::Statement
+  # @rbs sql: String
   # @rbs binds: Array[untyped]
+  # @rbs &: (SQLite3::Statement) -> Array[Array[untyped]]
   # @rbs return: Array[Array[untyped]]
-  def run: (SQLite3::Statement statement, Array[untyped] binds) -> Array[Array[untyped]]
+  def bound: (String sql, Array[untyped] binds) { (SQLite3::Statement) -> Array[Array[untyped]] } -> Array[Array[untyped]]
 end

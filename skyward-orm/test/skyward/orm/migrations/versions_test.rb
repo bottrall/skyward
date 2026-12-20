@@ -10,7 +10,6 @@ describe Skyward::ORM::Migrations::Versions do
 
   let(:empty) { TestDatabase.empty }
   let(:connection) { empty.connect }
-  # Lazy, so it reads the schema a test has made.
   let(:database) do
     Skyward::ORM::Database.new(
       empty.adapter,

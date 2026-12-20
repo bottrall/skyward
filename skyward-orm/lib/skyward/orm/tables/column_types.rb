@@ -14,7 +14,6 @@ class Skyward::ORM::Tables::ColumnTypes
   ELEMENT_TYPES = 'An Array column is Array[T], where T is Integer, Float, BigDecimal, String, bool, Date, Time ' \
                   "or a union of symbols, and isn't nullable." #: String
 
-  # The aliases Skyward ORM declares, for its reader to keep as the column type each names.
   REFINEMENTS = {
     '::Skyward::ORM::uuid' => :uuid,
     '::Skyward::ORM::int32' => :int32,
@@ -28,8 +27,6 @@ class Skyward::ORM::Tables::ColumnTypes
     @resolved = {}
   end
 
-  # A class's types are resolved once for the signatures the reader loaded, so
-  # no query reads RBS.
   # @rbs klass: Class
   # @rbs return: Array[Skyward::ORM::Tables::Column]
   def columns(klass) = @resolved[klass] ||= resolve(klass)
@@ -61,8 +58,6 @@ class Skyward::ORM::Tables::ColumnTypes
   # @rbs return: Skyward::ORM::Tables::Column | [String, String?]
   def read(name, returned, written)
     column(name, @reader.read(returned), written)
-  # The reader raises for a type it can't read at all, such as one that refers
-  # to itself, and the column should still be named.
   rescue Skyward::Core::BootError => e
     ["is #{written}. #{e.message}", nil]
   end
@@ -89,7 +84,6 @@ class Skyward::ORM::Tables::ColumnTypes
     when Skyward::Core::Types::Enum
       Skyward::ORM::Tables::Column.new(name:, type: :enum, nullable:, symbols: carried.symbols, element: nil)
     when Skyward::Core::Types::Refined
-      # The reader refines only the aliases in REFINEMENTS.
       type = carried.as #: Skyward::ORM::Tables::refinement
       Skyward::ORM::Tables::Column.new(name:, type:, nullable:, symbols: [], element: nil)
     when Skyward::Core::Types::Unreadable

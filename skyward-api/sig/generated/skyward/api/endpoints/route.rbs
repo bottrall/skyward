@@ -1,7 +1,5 @@
 # Generated from lib/skyward/api/endpoints/route.rb with RBS::Inline
 
-# rbs-inline only types a Data.define assigned to a bare constant name, so
-# Route is assigned inside the module rather than as Skyward::API::Endpoints::Route.
 module Skyward::API::Endpoints
   class Route < Data
     attr_reader verb(): Symbol
@@ -14,12 +12,12 @@ module Skyward::API::Endpoints
 
     attr_reader description(): String?
 
-    attr_reader file(): String?
+    attr_reader file(): String
 
-    attr_reader line(): Integer?
+    attr_reader line(): Integer
 
-    def self.new: (Symbol verb, String path, Symbol to, String? summary, String? description, String? file, Integer? line) -> instance
-                | (verb: Symbol, path: String, to: Symbol, summary: String?, description: String?, file: String?, line: Integer?) -> instance
+    def self.new: (Symbol verb, String path, Symbol to, String? summary, String? description, String file, Integer line) -> instance
+                | (verb: Symbol, path: String, to: Symbol, summary: String?, description: String?, file: String, line: Integer) -> instance
 
     def self.members: () -> [ :verb, :path, :to, :summary, :description, :file, :line ]
 

@@ -1,11 +1,5 @@
 # frozen_string_literal: true
 
-# What a class's declarations make of its table, written as the catalog reads
-# a table back, so a migration can write it and compare it with the database.
-#
-# Every constraint and index is named, so a violation names the same
-# constraint on every database: SQLite reports an unnamed check by its
-# expression, where PostgreSQL would make up these names.
 module Skyward::ORM::Migrations::Definitions
   extend self
 
@@ -17,8 +11,6 @@ module Skyward::ORM::Migrations::Definitions
     no_action: 'NO ACTION'
   }.freeze #: Hash[Skyward::ORM::Tables::on_delete, String]
 
-  # Each column's constraints, in the order a column lists them, then each
-  # unique on more than one column.
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs return: Array[Skyward::ORM::Catalog::Constraint]
@@ -35,7 +27,7 @@ module Skyward::ORM::Migrations::Definitions
         *references.map { |reference| reference(table, reference) }
       ].compact
     end
-    [*on_columns, *schema.uniques.reject(&:one?).map { |columns| unique(table, columns) }]
+    on_columns + schema.uniques.reject(&:one?).map { |columns| unique(table, columns) }
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -53,7 +45,6 @@ module Skyward::ORM::Migrations::Definitions
     end
   end
 
-  # The SQL that follows the column's DEFAULT, or nil when it has none.
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs adapter: Skyward::ORM::_Adapter
@@ -67,12 +58,10 @@ module Skyward::ORM::Migrations::Definitions
     when Skyward::ORM::Tables::SQL then adapter.default_expression(value.expression)
     else
       encoded = Skyward::ORM::Statements.encode(adapter, column, value)
-      # A finite decimal's text is a number, which both catalogs read back unquoted.
-      column.type == :decimal && !value.nil? && value.finite? ? encoded : literal(encoded)
+      finite_decimal?(column, value) ? encoded : literal(encoded)
     end
   end
 
-  # The constraint as a column's own, in a column's definition.
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs return: String
   def inline(constraint)
@@ -98,6 +87,11 @@ module Skyward::ORM::Migrations::Definitions
 
   private
 
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs value: untyped
+  # @rbs return: bool
+  def finite_decimal?(column, value) = column.type == :decimal && !value.nil? && value.finite?
+
   # @rbs name: String
   # @rbs kind: Skyward::ORM::Catalog::constraint_kind
   # @rbs columns: Array[Symbol]
@@ -115,7 +109,6 @@ module Skyward::ORM::Migrations::Definitions
     constraint(name(table, columns, 'key'), :unique, columns, "UNIQUE (#{columns.join(', ')})")
   end
 
-  # A symbol union's check comes first, as part of the column's type.
   # @rbs table: Symbol
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs checks: Array[Skyward::ORM::Tables::Check]
@@ -123,12 +116,9 @@ module Skyward::ORM::Migrations::Definitions
   def checks(table, column, checks)
     name = column.name
     symbols = column.symbols.map { |symbol| literal(symbol.name) }.join(', ')
-    rules = [
-      *("#{name} IN (#{symbols})" if column.type == :enum),
-      *checks.select { |check| check.column == name }.map { |check| rule(name, check.rule) }
-    ]
-    # PostgreSQL numbers a column's second check the same way.
-    rules.each_with_index.map do |rule, index|
+    type_rules = column.type == :enum ? ["#{name} IN (#{symbols})"] : [] #: Array[String]
+    declared_rules = checks.filter_map { |check| rule(name, check.rule) if check.column == name }
+    (type_rules + declared_rules).map.with_index do |rule, index|
       constraint("#{table}_#{name}_check#{index unless index.zero?}", :check, [name], "CHECK (#{rule})")
     end
   end

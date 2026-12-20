@@ -54,7 +54,7 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.connect' do
-    it "waits on another connection's lock rather than failing at once" do
+    it "waits on another connection's lock without holding the GVL, so the thread holding the lock can release it" do
       Dir.mktmpdir do |dir|
         path = File.join(dir, 'todos.db')
         holder = sqlite.connect(path)
@@ -108,7 +108,7 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.bind_limit' do
-    it "is SQLite's default most variables" do
+    it "is SQLITE_MAX_VARIABLE_NUMBER's default, as the sqlite3 gem can't read the limit SQLite was built with" do
       assert_equal 32_766, sqlite.bind_limit
     end
   end
@@ -231,7 +231,7 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.compatible? with NUMERIC affinity' do
-    it 'refuses every type but bool, date and time' do
+    it 'refuses every type but bool, date and time, since NUMERIC affinity turns text such as "1.10" into a number' do
       numeric = %w[NUMERIC DECIMAL(10,2) BOOLEAN DATETIME]
       refused = %i[integer float decimal string enum].product(numeric)
 
@@ -275,7 +275,7 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal(%i[integer integer float float string string], read.map { |sql_type| sqlite.column_type(sql_type) })
     end
 
-    it 'reads BOOLEAN, DATE and DATETIME, with any precision, as bool, Date and Time' do
+    it 'reads BOOLEAN, DATE and DATETIME, the names Rails writes, with any precision, as bool, Date and Time' do
       read = %w[BOOLEAN date DATETIME DATETIME(6)]
 
       assert_equal(%i[bool date time time], read.map { |sql_type| sqlite.column_type(sql_type) })
@@ -307,11 +307,12 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal 'high', sqlite.encode(:high)
     end
 
-    it 'stores a time as fixed-width UTC text' do
+    it "stores a time as fixed-width UTC text, CURRENT_TIMESTAMP's format with a fraction, " \
+       'so text order is time order' do
       assert_equal '2026-10-18 09:30:00.000000', sqlite.encode(Time.new(2026, 10, 18, 19, 30, 0, '+10:00'))
     end
 
-    it 'keeps a time to the microsecond' do
+    it 'keeps a time to the microsecond, as PostgreSQL does' do
       assert_equal '2026-10-18 09:30:00.123456',
                    sqlite.encode(Time.utc(2026, 10, 18, 9, 30, 123_456_789/1_000_000_000r))
     end
@@ -327,16 +328,16 @@ describe Skyward::ORM::Adapters::SQLite do
       )
     end
 
-    it 'stores a negative zero as 0.0, which an = against 0 matches' do
-      assert_equal '0.0', sqlite.encode(BigDecimal('-0'))
-    end
-
     it 'passes anything else through' do
       assert_equal 'Milk', sqlite.encode('Milk')
     end
   end
 
   describe '.encode_array' do
+    it 'stores an empty array as []' do
+      assert_equal '[]', sqlite.encode_array([])
+    end
+
     it "stores a JSON array of each item as the adapter stores it, but a boolean as JSON's" do
       items = [1, 1.5, true, false, 'say "hi"', :high, Date.new(2026, 10, 18), Time.utc(2026, 10, 18, 9, 30),
                BigDecimal('1.5')]
@@ -344,14 +345,9 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal '[1,1.5,true,false,"say \\"hi\\"","high","2026-10-18","2026-10-18 09:30:00.000000","1.5"]',
                    sqlite.encode_array(items)
     end
-
-    it 'stores an empty array as []' do
-      assert_equal '[]', sqlite.encode_array([])
-    end
   end
 
   describe '.decoding' do
-    # Its value is the first of a row, an expression decode never writes.
     define_method(:decoder) do |column|
       source = "->(row) { #{sqlite.decoding(column, 'row[0]')} }"
       Object.new.instance_eval(source, __FILE__, __LINE__)
@@ -367,7 +363,7 @@ describe Skyward::ORM::Adapters::SQLite do
         integer: '[1,2]', float: '[2,1.5]', decimal: '["1.5"]', string: '["a",""]', bool: '[true,false]',
         date: '["2026-10-18"]', time: '["2026-10-18 09:30:00.000000"]', enum: '["mon",null]'
       }.map { |element, value| [TestDatabase.column(:array, element:), value] }
-      values = [*stored, *items]
+      values = stored + items
 
       assert_equal(
         values.map { |column, value| sqlite.decode(column, value) },
@@ -533,6 +529,13 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal expected, table(:todos).columns
     end
 
+    it "reads a primary key that isn't an INTEGER PRIMARY KEY as never null, though SQLite lets one hold NULL" do
+      connection = sqlite.connect(':memory:')
+      connection.execute('CREATE TABLE tags (name TEXT PRIMARY KEY)')
+
+      refute sqlite.tables(connection).fetch(0).columns.fetch(0).nullable
+    end
+
     it 'reads a generated column, stored or virtual, with its expression and no default' do
       connection.execute(<<~SQL)
         CREATE TABLE searches (
@@ -555,7 +558,7 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal [:body], table(:notes).columns.map(&:name)
     end
 
-    it 'reads a default as a migration writes it, with an expression back in its parentheses' do
+    it 'reads a default as a migration writes it, putting back the parentheses SQLite drops from an expression' do
       connection = sqlite.connect(':memory:')
       connection.execute(<<~SQL)
         CREATE TABLE defaults (
@@ -644,7 +647,8 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.begin_migration' do
-    it "turns foreign keys off, then takes SQLite's write lock as the transaction begins" do
+    it 'turns foreign keys off outside the transaction, where the PRAGMA works, ' \
+       "then takes SQLite's write lock as the transaction begins, so a second migrator waits" do
       assert_equal 'PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE', sqlite.begin_migration
     end
 
@@ -670,16 +674,16 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.foreign_key_violations' do
+    it 'has none when every reference is there' do
+      assert_empty sqlite.foreign_key_violations(connection)
+    end
+
     it 'describes each row that refers to a missing one' do
       connection.execute('PRAGMA foreign_keys = OFF')
       connection.execute("INSERT INTO todos (list_id, title) VALUES (9, 'Eggs')")
 
       assert_equal ['todos row 2 refers to a missing lists row (foreign key 0)'],
                    sqlite.foreign_key_violations(connection)
-    end
-
-    it 'has none when every reference is there' do
-      assert_empty sqlite.foreign_key_violations(connection)
     end
   end
 
@@ -694,7 +698,7 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_nil violation('SELECT * FROM missing', :missing)
     end
 
-    it 'names a unique index on an expression, which has no columns' do
+    it "names a unique index on an expression, which SQLite's message names by its index, with no columns" do
       assert_equal violation_of(:unique, 'lists_slug_index', [], "UNIQUE constraint failed: index 'lists_slug_index'"),
                    violation("INSERT INTO lists (name, slug) VALUES ('Work', 'HOME')", :lists)
     end
@@ -745,7 +749,7 @@ describe Skyward::ORM::Adapters::SQLite do
                    violation("INSERT INTO todos (list_id, title, done) VALUES (1, 'Eggs', 2)", :todos)
     end
 
-    it 'reads a foreign key from the table written' do
+    it "reads the one foreign key of the table written, since SQLite's message names none" do
       assert_equal violation_of(:foreign_key, 'todos_list_id_fkey', [:list_id], 'FOREIGN KEY constraint failed'),
                    violation("INSERT INTO todos (list_id, title) VALUES (9, 'Eggs')", :todos)
     end

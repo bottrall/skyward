@@ -51,9 +51,6 @@ module Skyward::ORM::Tables::Values
   # @rbs value: untyped
   # @rbs return: String?
   def mismatch(table, column, value)
-    # PostgreSQL compares jsonb by value, but SQLite compares the JSON's text,
-    # so the two would match different rows for anything but NULL. An Array
-    # would otherwise mean IN, which on an Array column could mean either.
     whole = WHOLE[column.type]
     if whole && !value.nil?
       return "#{table}.#{column.name} is #{whole} column, which where matches only to nil. " \
@@ -66,9 +63,6 @@ module Skyward::ORM::Tables::Values
     refusal(table, column, refused.first, UNTYPED)
   end
 
-  # A write binds each value to one placeholder, so an Array or a Range, which
-  # a where unpacks, is never one value, but for an Array column's whole Array,
-  # and the driver can't bind a Range.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
@@ -83,8 +77,6 @@ module Skyward::ORM::Tables::Values
 
   private
 
-  # SQLite holds the Array as JSON, which has no Infinity, so neither adapter
-  # takes one in an Array, though a Float column does.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
@@ -104,13 +96,10 @@ module Skyward::ORM::Tables::Values
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs return: Skyward::ORM::Tables::Column
   def item(column)
-    # Only an :array column, which always has an element, has items.
     type = column.element #: Skyward::ORM::Tables::column_type
     column.with(type:, nullable: false, element: nil)
   end
 
-  # A row reads back == to the one written only when its JSON holds each value
-  # as it is: a Symbol or a Time would come back a String.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
@@ -118,25 +107,24 @@ module Skyward::ORM::Tables::Values
   def json_mismatch(table, column, value)
     return refusal(table, column, value, UNTYPED_WRITE) unless value.is_a?(Hash)
 
-    found = stray(value, column.name.name)
+    found = lossy(value, column.name.name)
     return unless found
 
     refused, at = found
     "#{refusal(table, column, refused, UNTYPED_WRITE)} #{at}"
   end
 
-  # The first value JSON doesn't hold as it is, and where it is.
   # @rbs value: untyped
   # @rbs path: String
   # @rbs return: [untyped, String]?
-  def stray(value, path)
+  def lossy(value, path)
     case value
     when nil, true, false, Integer, String then nil
     when Float then [value, "at #{path}"] unless value.finite?
-    when Array then value.each_with_index.lazy.filter_map { |item, index| stray(item, "#{path}[#{index}]") }.first
+    when Array then value.each_with_index.lazy.filter_map { |item, index| lossy(item, "#{path}[#{index}]") }.first
     when Hash
       value.lazy.filter_map do |key, item|
-        if key.is_a?(String) then stray(item, "#{path}[#{key.inspect}]")
+        if key.is_a?(String) then lossy(item, "#{path}[#{key.inspect}]")
         else [key, "as a key of #{path}"] #: [untyped, String]
         end
       end.first
@@ -153,7 +141,6 @@ module Skyward::ORM::Tables::Values
     "#{table}.#{column.name} is #{written(column, untyped)}, not #{value.inspect} (#{value.class})"
   end
 
-  # A range's nil end leaves it open, so it isn't a NULL to check.
   # @rbs value: untyped
   # @rbs return: Array[untyped]
   def candidates(value)
@@ -168,27 +155,19 @@ module Skyward::ORM::Tables::Values
   # @rbs value: untyped
   # @rbs return: bool
   def accepts?(column, value)
-    # The driver spreads an Array or a Hash across several placeholders, so
-    # neither can be bound as one value, whatever the column's type.
     if column.type == :untyped then !value.is_a?(Array) && !value.is_a?(Hash)
     elsif value.nil? then column.nullable
     elsif column.type == :enum then column.symbols.include?(value)
-    # A DateTime is a Date, but it encodes with its time, so it never equals a
-    # stored date.
     elsif value.is_a?(DateTime) then false
     else ACCEPTED.fetch(column.type).any? { |klass| value.is_a?(klass) } && holds?(column.type, value)
     end
   end
 
-  # A value of the right class that the column can't store would only fail in
-  # the database, with an error that doesn't name the column.
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs value: untyped
   # @rbs return: bool
   def holds?(type, value)
     case type
-    # SQLite stores a Float NaN as NULL, and a BigDecimal NaN never equals
-    # itself, so a row holding one would never be == to itself.
     when :float, :decimal then value.is_a?(Integer) || !value.nan?
     when :uuid then UUID.match?(value)
     when :int32, :int16 then RANGES.fetch(type).cover?(value)

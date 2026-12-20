@@ -1,7 +1,5 @@
 # Generated from lib/skyward/orm/queries/clauses.rb with RBS::Inline
 
-# Skyward::ORM::Query and Skyward::ORM::Projection differ only in what a write
-# returns, so everything else is here.
 # @rbs generic R
 module Skyward::ORM::Queries::Clauses[R]
   include Enumerable[R]
@@ -120,9 +118,6 @@ module Skyward::ORM::Queries::Clauses[R]
 
   @table: singleton(Skyward::ORM::Record)
 
-  # scope: is :all only for an explicit Todo.all, which may update or delete
-  # every row, and :narrowed once a where or exclude has been called, even
-  # with nothing, which an insert refuses.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs joins: Array[Join]
@@ -186,30 +181,21 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: self
   def merge: (Skyward::ORM::Query[untyped] other) -> self
 
-  # Steep ties the row class to S only through its new, so the query keeps it
-  # as the Class it is.
   # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
   def into: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
 
-  # Ordered by the primary key when nothing else orders it, so both databases
-  # return the same row.
-  # @rbs () -> R?
-  #    | (Integer count) -> Array[R]
-  def first: () -> R?
-           | (Integer count) -> Array[R]
+  # @rbs override
+  def first: ...
 
   # @rbs **conditions: untyped
   # @rbs return: R?
   def find_by: (**untyped conditions) -> R?
 
-  # PostgreSQL refuses an ORDER BY beside COUNT(*), so the count leaves it out.
-  # A LIMIT beside it would limit the one row COUNT(*) returns, so a page is
-  # counted through a subquery, as the groups of a grouped query are.
-  # @rbs (*untyped args) ?{ (R) -> boolish } -> Integer
+  # @rbs *args: untyped
+  # @rbs &block: ? (R) -> boolish
+  # @rbs return: Integer
   def count: (*untyped args) ?{ (R) -> boolish } -> Integer
 
-  # Order can't change whether the query has a row, so it's left out, and a
-  # limit of 0 has none.
   # @rbs return: bool
   def exists?: () -> bool
 
@@ -221,16 +207,12 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Array[untyped]]
   def to_sql: () -> [ String, Array[untyped] ]
 
-  # rbs-inline writes a protected method as public, so Steep would let an app
-  # call this, though Ruby won't.
   # @rbs return: parts
   def parts: () -> parts
 
   private
 
-  # Steep can't tie the class it builds to self, or the row class to S, so
-  # each public method types the query it returns.
-  # @rbs query: Class
+  # @rbs query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection)
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
@@ -241,7 +223,7 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
   # @rbs return: untyped
-  def with: (?query: Class, ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?scope: scope, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> untyped
+  def with: (?query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection), ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?scope: scope, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> untyped
 
   # @rbs keyword: String
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -253,14 +235,10 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: void
   def require_query: (untyped other) -> void
 
-  # Two scopes that each join a table the same way compose, so an identical
-  # join is kept once.
   # @rbs joins: Array[Join]
   # @rbs return: Array[Join]
   def merged_joins: (Array[Join] joins) -> Array[Join]
 
-  # Merging only ever narrows, so every row may be changed only when both
-  # queries said so with an explicit all.
   # @rbs scope: scope
   # @rbs return: scope
   def merged_scope: (scope scope) -> scope
@@ -283,9 +261,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: String
   def listing: (Array[String] clauses) -> String
 
-  # Neither PostgreSQL nor SQLite (as it's usually built) takes a JOIN,
-  # ORDER BY, GROUP BY, LIMIT or OFFSET on an UPDATE or DELETE, and an into
-  # expression, such as an aggregate, means nothing portable in its RETURNING.
   # @rbs method: Symbol
   # @rbs return: void
   def require_writable: (Symbol method) -> void
@@ -306,8 +281,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Array[untyped]]
   def statement: (Skyward::ORM::Database database, Array[[ Symbol, direction ]] orders, Integer? limit) -> [ String, Array[untyped] ]
 
-  # The SQL is rendered from the conditions' shapes, not the conditions, so
-  # two queries that share a key can't render different SQL.
   # @rbs database: Skyward::ORM::Database
   # @rbs kind: Symbol | Array[untyped]
   # @rbs orders: Array[[Symbol, direction]]
@@ -316,7 +289,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Array[untyped]]
   def selecting: (Skyward::ORM::Database database, Symbol | Array[untyped] kind, Array[[ Symbol, direction ]] orders, Integer? limit) { (String from) -> String } -> [ String, Array[untyped] ]
 
-  # The binds follow the order in which from numbers their placeholders.
   # @rbs database: Skyward::ORM::Database
   # @rbs return: [Array[condition], Array[untyped]]
   def bound: (Skyward::ORM::Database database) -> [ Array[condition], Array[untyped] ]
@@ -350,8 +322,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: String
   def joining: (Join join) -> String
 
-  # An UPDATE binds its SET values first, so its WHERE's numbered placeholders
-  # start after them.
   # @rbs database: Skyward::ORM::Database
   # @rbs shapes: Array[condition]
   # @rbs position: Integer
@@ -382,9 +352,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Integer]
   def fragment: (Skyward::ORM::_Adapter adapter, Fragment fragment, Integer position) -> [ String, Integer ]
 
-  # NOT of an unknown is unknown, so a row whose column is NULL would be left
-  # out, though it doesn't match. An untyped column may hold NULL, and an SQL
-  # string's columns can't be known.
   # @rbs database: Skyward::ORM::Database
   # @rbs shapes: Array[condition]
   # @rbs position: Integer
@@ -397,7 +364,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Integer]
   def alternative: (Skyward::ORM::Database database, Array[condition] shapes, Integer position) -> [ String, Integer ]
 
-  # PostgreSQL refuses an empty IN (), and IN never matches NULL.
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs name: String
   # @rbs list: InList
@@ -405,8 +371,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Integer]
   def within: (Skyward::ORM::_Adapter adapter, String name, InList list, Integer position) -> [ String, Integer ]
 
-  # Steep can't tie the row class to R, so the rows are untyped here and each
-  # public method types them.
   # @rbs orders: Array[[Symbol, direction]]
   # @rbs limit: Integer?
   # @rbs return: Array[untyped]
@@ -415,8 +379,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: Array[singleton(Skyward::ORM::Record)]
   def tables: () -> Array[singleton(Skyward::ORM::Record)]
 
-  # A table that's in a query twice needs an alias to tell the two apart,
-  # which a query can't give it.
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: bool
   def present?: (singleton(Skyward::ORM::Record) table) -> bool
@@ -425,8 +387,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: void
   def prepare: (Skyward::ORM::Database database) -> void
 
-  # Once a query has a join, a column's name could be in more than one table,
-  # so each is qualified with its own.
   # @rbs name: Symbol
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: String
@@ -441,8 +401,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Array[untyped]]
   def deleting: (Class? returned_row) -> [ String, Array[untyped] ]
 
-  # require_writable leaves a write no clause but its conditions, so they and
-  # what it sets and returns are its shape.
   # @rbs method: Symbol
   # @rbs columns: Array[Symbol]
   # @rbs set: Array[untyped]

@@ -10,8 +10,6 @@ module Skyward::ORM::Migrations::Summary
 
   private
 
-  # Each change is a line, marked + for what's added, - for what's dropped,
-  # and ~ for what's changed, and the lines line up after what each names.
   # @rbs change: Skyward::ORM::Migrations::change
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: String

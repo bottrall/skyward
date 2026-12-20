@@ -1,14 +1,15 @@
 # Generated from lib/skyward/api/middleware/request_id.rb with RBS::Inline
 
 class Skyward::API::Middleware::RequestId
-  # Visible ASCII only, so a client can't put a space or a line break in the logs.
   VALID: Regexp
 
   @app: Skyward::API::_RackApp
 
   @generate: ^() -> String
 
-  # @rbs (Skyward::API::_RackApp app, generate: ^() -> String) -> void
+  # @rbs app: Skyward::API::_RackApp
+  # @rbs generate: ^() -> String
+  # @rbs return: void
   def initialize: (Skyward::API::_RackApp app, generate: ^() -> String) -> void
 
   # @rbs env: Hash[String, untyped]

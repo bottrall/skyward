@@ -3,8 +3,7 @@
 module Skyward::ORM::Migrations::Script
   extend self
 
-  # The column types of a primary key the database numbers.
-  NUMBERED = %i[integer int32 int16].freeze #: Array[Skyward::ORM::Tables::column_type]
+  NUMBERED_KEY_TYPES = %i[integer int32 int16].freeze #: Array[Skyward::ORM::Tables::column_type]
 
   # @rbs changes: Array[Skyward::ORM::Migrations::change]
   # @rbs adapter: Skyward::ORM::_Adapter
@@ -18,9 +17,6 @@ module Skyward::ORM::Migrations::Script
 
   private
 
-  # A rebuild makes the table from its class, which can't say how the database
-  # generates a column, and the catalog keeps only a generated column's
-  # expression, not whether it's STORED, so the rebuild can't carry one over.
   # @rbs changes: Array[Skyward::ORM::Migrations::change]
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: void
@@ -28,7 +24,7 @@ module Skyward::ORM::Migrations::Script
     problems = changes.filter_map do |change|
       case change
       when Skyward::ORM::Migrations::AlterTable
-        generated = change.table.columns.select(&:generated).map(&:name)
+        generated = change.table.columns.filter_map { |column| column.name if column.generated }
         next if generated.empty? || in_place?(change, adapter)
 
         "Changing table :#{change.table.name} rebuilds it, which would lose its generated " \
@@ -67,29 +63,29 @@ module Skyward::ORM::Migrations::Script
     end
   end
 
-  # SQLite can't alter a column or a constraint, so only what ALTER TABLE does
-  # on every database is done in place: adding, dropping and renaming a
-  # column, and indexes. It can't add a key column, or one whose default is an
-  # expression, either.
   # @rbs change: Skyward::ORM::Migrations::AlterTable
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: bool
   def in_place?(change, adapter)
     schema = change.klass.schema
-    adapter.alters_in_place? || change.edits.all? do |edit|
-      case edit
-      when Skyward::ORM::Migrations::AddColumn
-        name = edit.column.name
-        !(schema.primary_key == name || schema.uniques.include?([name]) ||
-          schema.defaults[name].is_a?(Skyward::ORM::Tables::SQL))
-      when Skyward::ORM::Migrations::DropColumn, Skyward::ORM::Migrations::RenameColumn,
-           Skyward::ORM::Migrations::AddIndex, Skyward::ORM::Migrations::DropIndex then true
-      else false
-      end
+    adapter.alters_in_place? || change.edits.all? { |edit| every_database_alters?(schema, edit) }
+  end
+
+  # @rbs schema: Skyward::ORM::Tables::Schema
+  # @rbs edit: Skyward::ORM::Migrations::edit
+  # @rbs return: bool
+  def every_database_alters?(schema, edit)
+    case edit
+    when Skyward::ORM::Migrations::AddColumn
+      name = edit.column.name
+      !(schema.primary_key == name || schema.uniques.include?([name]) ||
+        schema.defaults[name].is_a?(Skyward::ORM::Tables::SQL))
+    when Skyward::ORM::Migrations::DropColumn, Skyward::ORM::Migrations::RenameColumn,
+         Skyward::ORM::Migrations::AddIndex, Skyward::ORM::Migrations::DropIndex then true
+    else false
     end
   end
 
-  # PostgreSQL changes a column's type with USING, which casts each value it has.
   # @rbs change: Skyward::ORM::Migrations::AlterTable
   # @rbs edit: Skyward::ORM::Migrations::edit
   # @rbs adapter: Skyward::ORM::_Adapter
@@ -133,12 +129,6 @@ module Skyward::ORM::Migrations::Script
     end
   end
 
-  # SQLite rebuilds the table as its class has it, with what it keeps that the
-  # class can't declare: create the new one, copy the rows of each column it
-  # keeps, drop the old one, rename the new one and recreate its indexes.
-  # Dropping a table another one references would run that one's ON DELETE,
-  # so `skyward migrate` turns SQLite's foreign keys off around each
-  # migration, and checks them before it commits.
   # @rbs change: Skyward::ORM::Migrations::AlterTable
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: String
@@ -163,7 +153,6 @@ module Skyward::ORM::Migrations::Script
     ].join
   end
 
-  # The table goes back as the database had it, from what was read of it.
   # @rbs change: Skyward::ORM::Migrations::AlterTable
   # @rbs return: String
   def unbuild(change)
@@ -177,12 +166,10 @@ module Skyward::ORM::Migrations::Script
     end
     name_width = had.columns.map { |column| column.name.length }.max || 0
     type_width = had.columns.map { |column| column.type.length }.max || 0
-    lines = [
-      *had.columns.map do |column|
-        "#{column.name.name.ljust(name_width)}  #{column.type.ljust(type_width)} #{clauses(column)}".rstrip
-      end,
-      *had.constraints.map { |constraint| table_constraint(constraint) }
-    ]
+    column_lines = had.columns.map do |column|
+      "#{column.name.name.ljust(name_width)}  #{column.type.ljust(type_width)} #{clauses(column)}".rstrip
+    end
+    lines = column_lines + had.constraints.map { |constraint| table_constraint(constraint) }
     [
       *restored,
       "CREATE TABLE #{table}_new (\n#{lines.map { |line| "  #{line}" }.join(",\n")}\n);\n",
@@ -212,12 +199,13 @@ module Skyward::ORM::Migrations::Script
       "ALTER TABLE #{table}_new RENAME TO #{table};\n"
   end
 
-  # Columns line up as a person would write them. A generated key's type runs
-  # on into its identity clause, so it doesn't set the width. A rebuild keeps
-  # the type an untyped column has, and the constraints the class can't declare.
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::_Adapter adapter, Symbol name, Hash[Symbol, Skyward::ORM::Catalog::Column] kept,
-  #   Array[Skyward::ORM::Catalog::Constraint] undeclared) -> String
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs name: Symbol
+  # @rbs kept: Hash[Symbol, Skyward::ORM::Catalog::Column]
+  # @rbs undeclared: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs return: String
   def create_table(klass, columns, adapter, name, kept, undeclared)
     schema = klass.schema
     constraints = Skyward::ORM::Migrations::Definitions.constraints(klass, columns)
@@ -234,18 +222,17 @@ module Skyward::ORM::Migrations::Script
       [true, "#{column.name.name.ljust(name_width)}  #{spec.ljust(type_width)} #{clauses}".rstrip]
     end #: Array[[bool, String]]
     multi_column = constraints.reject { |constraint| constraint.columns.one? }
-    table_constraints = [*multi_column, *undeclared].map do |constraint|
+    table_constraints = (multi_column + undeclared).map do |constraint|
       [true, table_constraint(constraint)]
     end #: Array[[bool, String]]
-    entries = [*lines, *table_constraints]
+    entries = lines + table_constraints
     last = entries.rindex { |definition, _| definition }
-    body = entries.each_with_index.map do |(definition, text), index|
+    body = entries.map.with_index do |(definition, text), index|
       "  #{text}#{',' if definition && index != last}\n"
     end
     ["CREATE TABLE #{name} (\n", *body, ");\n"].join
   end
 
-  # SQLite can hold a constraint with no name.
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs return: String
   def table_constraint(constraint) = "#{"CONSTRAINT #{constraint.name} " if constraint.name}#{constraint.definition}"
@@ -256,8 +243,11 @@ module Skyward::ORM::Migrations::Script
     Skyward::ORM::Migrations::Definitions.indexes(klass).map { |index| "#{index.definition};\n" }.join
   end
 
-  # @rbs (singleton(Skyward::ORM::Record) klass, Array[Skyward::ORM::Tables::Column] columns,
-  #   Skyward::ORM::Tables::Column column, Skyward::ORM::_Adapter adapter) -> String
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Skyward::ORM::Tables::Column]
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def add_column(klass, columns, column, adapter)
     table = klass.table_name
     constraints = Skyward::ORM::Migrations::Definitions.constraints(klass, columns)
@@ -268,23 +258,28 @@ module Skyward::ORM::Migrations::Script
     "#{needs_default(klass, column)}ALTER TABLE #{table} ADD COLUMN #{"#{column.name} #{spec} #{clauses}".rstrip};\n"
   end
 
-  # A column's type, and the clauses that follow it, or nil when it has no
-  # type. One with no type keeps the one the table has, if it has one.
-  # @rbs (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Tables::Column column, Skyward::ORM::_Adapter adapter,
-  #   Array[Skyward::ORM::Catalog::Constraint] constraints, Skyward::ORM::Catalog::Column? kept) -> [String, String]?
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs constraints: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs kept: Skyward::ORM::Catalog::Column?
+  # @rbs return: [String, String]?
   def definition(klass, column, adapter, constraints, kept)
     typed = adapter.sql_type(column)
-    sql_type = typed || kept&.type
-    return unless sql_type
+    declared = typed ? [typed, column.nullable] : kept && [kept.type, kept.nullable] #: [String, bool]?
+    return unless declared
+
+    sql_type, nullable = declared
 
     name = column.name
     generated = generated?(klass.schema, column)
     default = Skyward::ORM::Migrations::Definitions.default(klass, column, adapter)
     clauses = [
-      ('NOT NULL' unless (typed ? column.nullable : kept&.nullable) || generated),
+      ('NOT NULL' unless nullable || generated),
       ("DEFAULT #{default}" if default),
-      *constraints.select { |constraint| constraint.columns == [name] }
-                  .map { |constraint| Skyward::ORM::Migrations::Definitions.inline(constraint) }
+      *constraints.filter_map do |constraint|
+        Skyward::ORM::Migrations::Definitions.inline(constraint) if constraint.columns == [name]
+      end
     ].compact
     [[sql_type, (adapter.identity if generated)].compact.join(' '), clauses.join(' ')]
   end
@@ -292,9 +287,8 @@ module Skyward::ORM::Migrations::Script
   # @rbs schema: Skyward::ORM::Tables::Schema
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs return: bool
-  def generated?(schema, column) = schema.primary_key == column.name && NUMBERED.include?(column.type)
+  def generated?(schema, column) = schema.primary_key == column.name && NUMBERED_KEY_TYPES.include?(column.type)
 
-  # A column as the database has it.
   # @rbs column: Skyward::ORM::Catalog::Column
   # @rbs return: String
   def column(column) = [column.name, (column.type unless column.type.empty?), clauses(column)].compact.join(' ').rstrip
@@ -355,7 +349,6 @@ module Skyward::ORM::Migrations::Script
   # @rbs return: String
   def rename_constraint(table, from, to) = "ALTER TABLE #{table} RENAME CONSTRAINT #{from} TO #{to};\n"
 
-  # The rows a table already has need a value for a new required column.
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs return: String?

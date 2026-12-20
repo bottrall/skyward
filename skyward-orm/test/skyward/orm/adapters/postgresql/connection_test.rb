@@ -8,10 +8,8 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
   ids = 'SELECT id FROM lists'
 
   let(:statements) { Skyward::ORM::Adapters::StatementCache.new }
-  let(:connection) do
-    url = TestDatabase.empty('postgresql').url
-    Skyward::ORM::Adapters::PostgreSQL::Connection.new(PG.connect(url), statements)
-  end
+  let(:session) { PG.connect(TestDatabase.empty('postgresql').url) }
+  let(:connection) { Skyward::ORM::Adapters::PostgreSQL::Connection.new(session, statements) }
 
   def prepared = connection.execute('SELECT name, statement FROM pg_prepared_statements ORDER BY name')
 
@@ -24,6 +22,12 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
   def placeholders(count) = "SELECT #{(1..count).map { |position| "$#{position}::integer" }.join(', ')}"
 
   describe '#execute' do
+    it "doesn't keep a statement whose prepare fails" do
+      error { connection.execute('SELEC 1', prepare: true) }
+
+      assert_nil statements.fetch('SELEC 1')
+    end
+
     it "returns each row's values, bound to numbered placeholders" do
       assert_equal [%w[Milk 2]], connection.execute('SELECT $1::text, $2::bigint', ['Milk', 2])
     end
@@ -50,7 +54,8 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
       assert_empty prepared
     end
 
-    it "prepares a statement it's asked to, named from its counter, and keeps it" do
+    it "prepares a statement it's asked to, named from a counter that never reuses a name an error left on " \
+       'the server, and keeps it' do
       connection.execute(select, [1], prepare: true)
 
       assert_equal [['skyward_1', select]], prepared
@@ -66,12 +71,6 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
       2.times { |number| connection.execute(select, [number], prepare: true) }
 
       assert_equal [['2']], connection.execute('SELECT generic_plans + custom_plans FROM pg_prepared_statements')
-    end
-
-    it "doesn't keep a statement whose prepare fails" do
-      error { connection.execute('SELEC 1', prepare: true) }
-
-      assert_nil statements.fetch('SELEC 1')
     end
 
     describe 'with its cache full' do
@@ -91,7 +90,8 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
         assert_equal [['2']], connection.execute('SELECT 2', prepare: true)
       end
 
-      it 'prepares another in a transaction once DISCARD ALL has dropped the one it evicts, leaving it usable' do
+      it 'prepares another in a transaction once DISCARD ALL has dropped the one it evicts, leaving it usable, ' \
+         "as the protocol's Close, unlike DEALLOCATE, succeeds on a missing name" do
         connection.execute('SELECT 1', prepare: true)
         connection.execute_batch('DISCARD ALL')
         connection.execute('BEGIN')
@@ -164,7 +164,7 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
           connection.execute_batch('ALTER TABLE lists ALTER COLUMN id TYPE text')
         end
 
-        it 'prepares it again and runs it outside a transaction' do
+        it 'prepares it again and runs it outside a transaction, as the refused run wrote nothing to repeat' do
           assert_equal [['1']], connection.execute(ids, prepare: true)
         end
 
@@ -174,7 +174,7 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
           assert_equal [['skyward_3', ids]], prepared
         end
 
-        it 'raises inside a transaction, which PostgreSQL has aborted' do
+        it "raises inside a transaction, which PostgreSQL has aborted, so it can't deallocate or run it again" do
           connection.execute('BEGIN')
 
           assert_raises(PG::FeatureNotSupported) { connection.execute(ids, prepare: true) }
@@ -245,6 +245,12 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
 
     it 'is true inside a transaction' do
       connection.execute('BEGIN')
+
+      assert_predicate connection, :transaction_active?
+    end
+
+    it "is true mid-command, so the pool doesn't reuse a connection left that way" do
+      session.send_query('SELECT 1')
 
       assert_predicate connection, :transaction_active?
     end

@@ -7,7 +7,7 @@ require 'tmpdir'
 describe Skyward::API::CLI::AppFile do
   let(:signatures) { File.expand_path('../../../fixtures/boot/sig', __dir__) }
   let(:app) { %(App = Skyward.app(signatures: #{signatures.inspect}, logger: nil) { |_app| nil }\n) }
-  let(:generations) { [] }
+  let(:app_defined_at_each_generate) { [] }
 
   after do
     Object.send(:remove_const, :App) if Object.const_defined?(:App)
@@ -23,10 +23,9 @@ describe Skyward::API::CLI::AppFile do
     end
   end
 
-  # Records whether app.rb was already required, so a test can see generate ran first.
   def generate(failure = nil)
     lambda do
-      generations << Object.const_defined?(:App)
+      app_defined_at_each_generate << Object.const_defined?(:App)
       failure
     end
   end
@@ -41,7 +40,7 @@ describe Skyward::API::CLI::AppFile do
     end
     let(:out) { StringIO.new }
 
-    def run_in(directory, &output) = Skyward::API::CLI::AppFile.run(directory, out:, kernel:, generate:, &output)
+    def run_in(directory, &output) = Skyward::API::CLI::AppFile.run(directory, output: out, kernel:, generate:, &output)
 
     it "fails with what's wrong when app.rb has no App to load" do
       directory(nil) do |path|
@@ -82,7 +81,7 @@ describe Skyward::API::CLI::AppFile do
       directory(nil) do |path|
         assert_equal ["skyward: no app.rb in #{path}. Run skyward where your app's app.rb assigns " \
                       'App = Skyward.app { ... }.', []],
-                     [Skyward::API::CLI::AppFile.load(path, generate), generations]
+                     [Skyward::API::CLI::AppFile.load(path, generate), app_defined_at_each_generate]
       end
     end
 
@@ -99,7 +98,7 @@ describe Skyward::API::CLI::AppFile do
       directory do |path|
         loaded = Skyward::API::CLI::AppFile.load(path, generate)
 
-        assert_equal [true, [false]], [loaded.equal?(App), generations]
+        assert_equal [true, [false]], [loaded.equal?(App), app_defined_at_each_generate]
       end
     end
 

@@ -6,8 +6,7 @@ require 'test_helper'
 require 'tmpdir'
 
 describe Skyward::ORM::CLI::Migrate do
-  # Loaded, so boot.rb's Skyward.connect would refuse it with the check on.
-  note = Class.new(Skyward::ORM::Record) do
+  note_connect_would_refuse = Class.new(Skyward::ORM::Record) do
     table :notes
     attr_reader :id
   end
@@ -24,7 +23,6 @@ describe Skyward::ORM::CLI::Migrate do
 
   let(:empty) { TestDatabase.empty }
 
-  # An app whose boot.rb connects to an empty database, with these files in db/migrate.
   def app(migrations = {})
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)
@@ -43,7 +41,7 @@ describe Skyward::ORM::CLI::Migrate do
   def run_in(directory, discover: -> { [] }, generate: -> {})
     Skyward::ORM::CLI::Migrate.run(
       directory:,
-      out:,
+      output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
       discover:,
@@ -62,7 +60,7 @@ describe Skyward::ORM::CLI::Migrate do
 
     it 'checks the classes it finds against the tables it made' do
       app(create_notes) do |directory|
-        run_in(directory, discover: -> { [note] })
+        run_in(directory, discover: -> { [note_connect_would_refuse] })
 
         assert_equal ["Migrated 20261001000000\n", nil], [out.string, kernel.aborted]
       end
@@ -90,9 +88,9 @@ describe Skyward::ORM::CLI::Migrate do
 
     it "prints what it migrated, then fails with only the mismatch of a class that still doesn't match" do
       app({ '20261001000000_create_a.sql' => "CREATE TABLE a (id INTEGER);\n" }) do |directory|
-        run_in(directory, discover: -> { [note] })
+        run_in(directory, discover: -> { [note_connect_would_refuse] })
 
-        assert_equal ["Migrated 20261001000000\n", "#{note} doesn't match the notes table"],
+        assert_equal ["Migrated 20261001000000\n", "#{note_connect_would_refuse} doesn't match the notes table"],
                      [out.string, kernel.aborted.lines.first.chomp]
       end
     end

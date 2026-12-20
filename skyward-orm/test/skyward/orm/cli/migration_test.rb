@@ -19,7 +19,6 @@ describe Skyward::ORM::CLI::Migration do
   end
   let(:out) { StringIO.new }
 
-  # An app whose boot.rb connects to an empty database, which the block can set up first.
   def app
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)
@@ -39,7 +38,6 @@ describe Skyward::ORM::CLI::Migration do
     File.write(File.join(directory, 'db/migrate', name), '')
   end
 
-  # A terminal that answers each question in turn, or input that isn't one.
   def terminal(*answers, tty: true)
     Class.new do
       define_method(:tty?) { tty }
@@ -59,7 +57,7 @@ describe Skyward::ORM::CLI::Migration do
       directory:,
       time: Time.utc(2026, 10, 18, 9, 30),
       input:,
-      out:,
+      output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
       discover: -> { classes },
@@ -252,9 +250,7 @@ describe Skyward::ORM::CLI::Migration do
     end
 
     describe 'when a column went and another came' do
-      # lists has title where List has name. The migration's first line, or
-      # nil when it wrote none.
-      def renaming(input)
+      def first_line_written(input)
         app do |directory, connection|
           connection.execute('CREATE TABLE lists (id INTEGER CONSTRAINT lists_pkey PRIMARY KEY, title TEXT NOT NULL)')
           run_in(directory, 'rename_title', classes: [MigrationsFixtures::List], input:)
@@ -263,7 +259,7 @@ describe Skyward::ORM::CLI::Migration do
       end
 
       it 'asks whether it was renamed, and renames it on yes, in any case' do
-        found = ["y\n", " YES \n"].map { |answer| renaming(terminal(answer)) }
+        found = ["y\n", " YES \n"].map { |answer| first_line_written(terminal(answer)) }
         renamed = "ALTER TABLE lists RENAME COLUMN title TO name;\n"
 
         assert_equal [[renamed] * 2, 'Did you rename lists.title to lists.name? [y/N] '],
@@ -271,13 +267,13 @@ describe Skyward::ORM::CLI::Migration do
       end
 
       it 'drops the column and adds the other on anything else, or at the end of input' do
-        found = ["n\n", nil].map { |answer| renaming(terminal(answer)) }
+        found = ["n\n", nil].map { |answer| first_line_written(terminal(answer)) }
 
         assert_equal ["ALTER TABLE lists DROP COLUMN title;\n"] * 2, found
       end
 
       it 'writes nothing without a terminal to ask, and names the columns to answer for' do
-        found = renaming(terminal(tty: false))
+        found = first_line_written(terminal(tty: false))
 
         assert_equal [
           nil,

@@ -8,12 +8,8 @@ module Skyward::Core::Signatures::Inline
 
   OUTPUT = 'sig/generated' #: String
 
-  # None holds the app's contract: its tests, its installed gems and scratch.
   UNCHECKED = %w[test spec vendor tmp].freeze #: Array[String]
 
-  # rbs-inline writes to scratch, so a file it no longer generates can be
-  # removed, and only a file whose content changed is written: skyward serve
-  # reloads on every .rbs file written.
   # @rbs directory: String
   # @rbs rbs_inline: String?
   # @rbs capture: Skyward::Core::CLI::Executable::capture
@@ -46,7 +42,7 @@ module Skyward::Core::Signatures::Inline
   def sources(directory)
     roots = Dir.glob('*/', base: directory).map { |root| root.delete_suffix('/') } - UNCHECKED
     files = Dir.glob('*.rb', base: directory)
-    [*files, *roots.reject { |root| Dir.glob("#{root}/**/*.rb", base: directory).empty? }].sort
+    (files + roots.reject { |root| Dir.glob("#{root}/**/*.rb", base: directory).empty? }).sort
   end
 
   # @rbs directory: String
@@ -68,7 +64,6 @@ module Skyward::Core::Signatures::Inline
       File.write(path, source)
     end
     (current.keys - files.keys).each { |file| File.delete(File.join(generated, file)) }
-    # Deepest first, so a directory emptied of directories goes too.
     Dir.glob('**/*/', base: generated).sort.reverse_each do |dir|
       path = File.join(generated, dir)
       Dir.rmdir(path) if Dir.empty?(path)

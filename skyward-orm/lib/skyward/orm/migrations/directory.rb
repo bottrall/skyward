@@ -14,7 +14,6 @@ module Skyward::ORM::Migrations::Directory
     files(directory).find { |file| File.basename(file).match?(/\A\d+_#{Regexp.escape(name)}\.sql\z/) }
   end
 
-  # A migration's version is the timestamp its file name starts with.
   # @rbs directory: String
   # @rbs ran: Array[String]
   # @rbs return: Array[String]

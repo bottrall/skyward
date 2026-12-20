@@ -28,23 +28,19 @@ describe Skyward::ORM::CLI::Scaffold::Source do
 
   define_method(:lists) { table(:lists, [column(:id, 'bigint'), column(:name, 'text')]) }
 
-  # The class's body between its table and its readers, for a table with an
-  # id, the columns and constraints given, and lists to reference.
-  define_method(:body) do |columns = [], adapter: postgresql, classes: [], **keys|
+  define_method(:declarations) do |columns = [], adapter: postgresql, classes: [], **keys|
     todos = table(:todos, [column(:id, 'bigint'), *columns], **keys)
     text = source.text(todos, [lists, todos], adapter, classes)
     text[/^  table :todos\n(.*?)\n\n  # @dynamic/m, 1]
   end
 
-  # Each column's reader, and any comment above it.
   define_method(:readers) do |columns, adapter: postgresql, constraints: []|
     todos = table(:todos, [column(:id, 'bigint'), *columns], constraints:)
     source.text(todos, [todos], adapter, []).lines.drop_while { |line| !line.include?('@dynamic') }.drop(1)[0...-1]
   end
 
-  # The default line's value for one column.
-  define_method(:default) do |type, default, adapter: postgresql|
-    body([column(:value, type, default:)], adapter:)[/^  default value: (.*)$/, 1]
+  define_method(:default_value) do |type, default, adapter: postgresql|
+    declarations([column(:value, type, default:)], adapter:)[/^  default value: (.*)$/, 1]
   end
 
   describe '.text' do
@@ -155,19 +151,19 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         #   CREATE INDEX todos_b_desc_idx ON public.todos USING btree (b DESC)
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), body(columns, constraints:, indexes:)
+      assert_equal expected.gsub(/^/, '  '), declarations(columns, constraints:, indexes:)
     end
 
     it 'comments every line of a definition that spans several, as SQLite keeps one written so, and as PostgreSQL ' \
        'keeps a string holding a newline' do
       columns = [column(:a, 'text'), column(:b, 'text')]
-      sqlite_body = body(
+      sqlite_body = declarations(
         columns,
         adapter: sqlite,
         constraints: [constraint(nil, :check, %i[a b], "CHECK (a IS NOT NULL\n    OR b IS NOT NULL)")],
         indexes: [index('todos_open', [:a], "CREATE INDEX todos_open ON todos (a)\n  WHERE b IS NULL")]
       )
-      postgresql_body = body(
+      postgresql_body = declarations(
         columns,
         constraints: [constraint('todos_check', :check, %i[a b], "CHECK (((a <> 'x\ny'::text) OR (b IS NULL)))")],
         indexes: [
@@ -208,7 +204,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         #   CONSTRAINT todos_a_fkey FOREIGN KEY (a) REFERENCES users(id)
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), body([column(:a, 'bigint')], constraints: [reference])
+      assert_equal expected.gsub(/^/, '  '), declarations([column(:a, 'bigint')], constraints: [reference])
     end
 
     it 'declares a primary key other than id' do
@@ -230,7 +226,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       ]
 
       assert_equal "  references :a, MigrationsFixtures::List\n  references :b, MigrationsFixtures::List",
-                   body([column(:a, 'bigint'), column(:b, 'bigint')], constraints:, classes: [MigrationsFixtures::List])
+                   declarations([column(:a, 'bigint'), column(:b, 'bigint')], constraints:, classes: [MigrationsFixtures::List])
     end
 
     it 'reads on_delete: from ON DELETE' do
@@ -244,7 +240,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         )
       end
       declared = constraints.map do |reference|
-        body([column(:a, 'bigint')], constraints: [reference], classes: [MigrationsFixtures::List])
+        declarations([column(:a, 'bigint')], constraints: [reference], classes: [MigrationsFixtures::List])
       end
 
       expected = %w[restrict set_null set_default].map do |action|
@@ -258,7 +254,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       reference = constraint('todos_a_fkey', :foreign_key, [:a], 'FOREIGN KEY (a) REFERENCES lists', references: :lists)
 
       assert_equal "  # lists has no class yet. Scaffold it too: skyward scaffold lists\n  references :a, List",
-                   body([column(:a, 'bigint')], constraints: [reference])
+                   declarations([column(:a, 'bigint')], constraints: [reference])
     end
 
     it 'names the class itself for a reference to its own table' do
@@ -270,7 +266,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         references: :todos
       )
 
-      assert_equal '  references :a, Todo', body([column(:a, 'bigint')], constraints: [reference])
+      assert_equal '  references :a, Todo', declarations([column(:a, 'bigint')], constraints: [reference])
     end
 
     it 'declares a unique constraint, and a unique index as one, saying skyward migration will replace it' do
@@ -283,7 +279,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         unique :b
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), body(columns, adapter: sqlite, constraints:, indexes:)
+      assert_equal expected.gsub(/^/, '  '), declarations(columns, adapter: sqlite, constraints:, indexes:)
     end
 
     it "comments every line of a unique index's name that holds a newline" do
@@ -299,7 +295,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         unique :b
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), body([column(:b, 'text')], indexes:)
+      assert_equal expected.gsub(/^/, '  '), declarations([column(:b, 'text')], indexes:)
     end
 
     it 'declares a check on one column, holding its expression, and an index on columns' do
@@ -307,7 +303,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       indexes = [index('todos_a', [:a], 'CREATE INDEX todos_a ON todos(a)')]
 
       assert_equal "  check :a, Skyward.sql('length(a) BETWEEN 1 AND 200')\n  index :a",
-                   body([column(:a, 'TEXT')], adapter: sqlite, constraints:, indexes:)
+                   declarations([column(:a, 'TEXT')], adapter: sqlite, constraints:, indexes:)
     end
 
     it "aligns each reader's type, and starts each type the database has no column type for with a comment" do
@@ -349,7 +345,8 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       constraints = [constraint(nil, :check, [:status], "CHECK (status IN ('to do', 'it''s done'))")]
 
       assert_equal [%(  attr_reader :status  #: (:"to do" | :"it's done")?\n), nil],
-                   [readers(columns, adapter: sqlite, constraints:).last, body(columns, adapter: sqlite, constraints:)]
+                   [readers(columns, adapter: sqlite, constraints:).last,
+                    declarations(columns, adapter: sqlite, constraints:)]
     end
 
     it 'types a varchar column with a check that lists only strings as a symbol union, as PostgreSQL rewrites it' do
@@ -371,29 +368,29 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         check :b, Skyward.sql("(b = ANY (ARRAY['x'::citext]))")
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), body([column(:a, 'text'), column(:b, 'citext')], constraints:)
+      assert_equal expected.gsub(/^/, '  '), declarations([column(:a, 'text'), column(:b, 'citext')], constraints:)
     end
 
     it 'writes no default for NULL' do
-      assert_nil body([column(:a, 'text', nullable: true, default: 'NULL')])
+      assert_nil declarations([column(:a, 'text', nullable: true, default: 'NULL')])
     end
 
     it "writes a literal default as the value the column's type reads" do
       defaults = [
         ['bigint', '-1'], ['double precision', '1.5'], ['real', '0'], ['text', "'it''s'"], ['uuid', "'x'"],
         ['boolean', 'true'], ['date', "'2026-01-01'"], ['bytea', "'{}'"]
-      ].map { |type, default| default(type, default) }
+      ].map { |type, default| default_value(type, default) }
 
       assert_equal ['-1', '1.5', '0', %("it's"), "'x'", 'true', 'Date.new(2026, 1, 1)', "'{}'"], defaults
     end
 
     it "reads SQLite's 0 and 1 as a bool's false and true" do
-      assert_equal(%w[false true], %w[0 1].map { |default| default('BOOLEAN', default, adapter: sqlite) })
+      assert_equal(%w[false true], %w[0 1].map { |default| default_value('BOOLEAN', default, adapter: sqlite) })
     end
 
     it 'writes a time SQLite keeps as its adapter encodes one as a Time' do
       defaults = ["'2026-01-02 03:04:05.000000'", "'2026-01-02 03:04:05.123456'"].map do |default|
-        default('DATETIME', default, adapter: sqlite)
+        default_value('DATETIME', default, adapter: sqlite)
       end
 
       assert_equal ['Time.utc(2026, 1, 2, 3, 4, 5)', 'Time.utc(2026, 1, 2, 3, 4, 5, 123456)'], defaults
@@ -402,15 +399,24 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     it "writes a symbol union's default as a Symbol" do
       check = constraint(nil, :check, [:a], "CHECK (a IN ('low', 'high'))")
 
-      assert_includes body([column(:a, 'TEXT', default: "'low'")], adapter: sqlite, constraints: [check]),
+      assert_includes declarations([column(:a, 'TEXT', default: "'low'")], adapter: sqlite, constraints: [check]),
                       '  default a: :low'
     end
 
     it 'writes a symbol that needs quoting in single quotes' do
       check = constraint(nil, :check, [:a], "CHECK (a IN ('two words', 'one'))")
 
-      assert_includes body([column(:a, 'TEXT', default: "'two words'")], adapter: sqlite, constraints: [check]),
+      assert_includes declarations([column(:a, 'TEXT', default: "'two words'")], adapter: sqlite, constraints: [check]),
                       "  default a: :'two words'"
+    end
+
+    it "writes a symbol union's default that isn't a quoted string as SQL" do
+      check = constraint(nil, :check, [:a], "CHECK (a IN ('low', 'high'))")
+
+      columns = [column(:a, 'TEXT', default: "(lower('LOW'))")]
+
+      assert_includes declarations(columns, adapter: sqlite, constraints: [check]),
+                      %(  default a: Skyward.sql("lower('LOW')"))
     end
 
     it "writes any other default as SQL, without the parentheses SQLite's adapter puts back" do
@@ -419,7 +425,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         ['numeric(10,2)', '1.10', postgresql], ['date', 'CURRENT_DATE', postgresql],
         ['date', "'2026-02-30'", postgresql], ['boolean', "'t'", postgresql],
         ['DATETIME', '(CURRENT_TIMESTAMP)', sqlite], ['TEXT', "('a' || 'b')", sqlite]
-      ].map { |type, default, adapter| default(type, default, adapter:) }
+      ].map { |type, default, adapter| default_value(type, default, adapter:) }
       expected = [
         %(Skyward.sql('now()')), %(Skyward.sql("nextval('todos_id_seq'::regclass)")), %(Skyward.sql('1.10')),
         %(Skyward.sql('CURRENT_DATE')), %(Skyward.sql("'2026-02-30'")), %(Skyward.sql("'t'")),
@@ -429,8 +435,8 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal expected, defaults
     end
 
-    it 'writes a literal SQLite keeps that no value writes back the same as the value it reads as, saying ' \
-       'skyward migration will rewrite it once' do
+    it 'writes a literal SQLite keeps that no value writes back the same as the value it reads as, ' \
+       "reading 010 as SQLite's 10 rather than Ruby's octal 8, and saying skyward migration will rewrite it once" do
       columns = [
         column(:a, 'NUMERIC', default: '1.50'),
         column(:b, 'BOOLEAN', default: 'TRUE'),
@@ -443,7 +449,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         default a: 1.5, b: true, c: Time.utc(2026, 1, 2, 3, 4, 5), d: 10, e: 'x'
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), body(columns, adapter: sqlite)
+      assert_equal expected.gsub(/^/, '  '), declarations(columns, adapter: sqlite)
     end
 
     it "comments on a literal SQLite keeps that no value of its column's type reads, as what skyward migration " \
@@ -460,7 +466,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         default c: 'x'
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), body(columns, adapter: sqlite)
+      assert_equal expected.gsub(/^/, '  '), declarations(columns, adapter: sqlite)
     end
   end
 

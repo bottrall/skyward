@@ -190,7 +190,7 @@ describe Skyward::API::CLI::Serve::Reloader do
       assert_equal 500, reloader(world_with(SyntaxError.new('unexpected end'))).call(env).first
     end
 
-    it "shows a message that isn't valid UTF-8 with its bad bytes replaced" do
+    it "shows a message that isn't valid UTF-8, which JSON.generate raises on, with its bad bytes replaced" do
       assert_equal 'RuntimeError: bad � byte', detail(reloader(world_with(RuntimeError.new(+"bad \xFF byte"))))
     end
 
@@ -250,28 +250,6 @@ describe Skyward::API::CLI::Serve::Reloader do
                    detail(served)
     end
 
-    it 'has the next reload regenerate again when regenerating raised, and answer with its error' do
-      world = world_with(app('first'), app('second'))
-      world.failures = [nil, Errno::EACCES.new('sig/generated'), Errno::EACCES.new('sig/generated')]
-      served = reloader(world)
-      world.change
-      served.regenerate
-
-      assert_equal ['Errno::EACCES: Permission denied - sig/generated', %i[generate load generate generate]],
-                   [detail(served), world.log]
-    end
-
-    it "keeps working after a file is removed while it's watched" do
-      world = world_with(app('first'))
-      served = reloader(world)
-      world.files = Errno::ENOENT.new('app.rb')
-      served.regenerate
-      world.files = { 'app.rb' => Time.at(1) }
-      served.regenerate
-
-      assert_equal %i[generate load generate], world.log
-    end
-
     it "waits for a reload in progress, then doesn't regenerate what it regenerated" do
       gate = Thread::Queue.new
       world = world_with(app('first'), gate)
@@ -286,6 +264,28 @@ describe Skyward::API::CLI::Serve::Reloader do
       [reloading, regenerating].each(&:join)
 
       assert_equal ['sleep', %i[generate load generate load]], [waited, world.log]
+    end
+
+    it 'has the next reload regenerate again when regenerating raised, and answer with its error' do
+      world = world_with(app('first'), app('second'))
+      world.failures = [nil, Errno::EACCES.new('sig/generated'), Errno::EACCES.new('sig/generated')]
+      served = reloader(world)
+      world.change
+      served.regenerate
+
+      assert_equal ['Errno::EACCES: Permission denied - sig/generated', %i[generate load generate generate]],
+                   [detail(served), world.log]
+    end
+
+    it "keeps working after a file is removed while it's watched, without raising, which would end serve's thread" do
+      world = world_with(app('first'))
+      served = reloader(world)
+      world.files = Errno::ENOENT.new('app.rb')
+      served.regenerate
+      world.files = { 'app.rb' => Time.at(1) }
+      served.regenerate
+
+      assert_equal %i[generate load generate], world.log
     end
   end
 end

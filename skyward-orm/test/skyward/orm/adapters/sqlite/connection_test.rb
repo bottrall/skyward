@@ -34,18 +34,18 @@ describe Skyward::ORM::Adapters::SQLite::Connection do
       assert_nil kept(select)
     end
 
-    it 'keeps a statement with 100 values' do
-      sql = "SELECT #{Array.new(100, '?').join(', ')}"
-      connection.execute(sql, Array.new(100, 1), prepare: true)
-
-      refute_nil kept(sql)
-    end
-
     it "doesn't keep one with more" do
       sql = "SELECT #{Array.new(101, '?').join(', ')}"
       connection.execute(sql, Array.new(101, 1), prepare: true)
 
       assert_nil kept(sql)
+    end
+
+    it 'keeps a statement with 100 values' do
+      sql = "SELECT #{Array.new(100, '?').join(', ')}"
+      connection.execute(sql, Array.new(100, 1), prepare: true)
+
+      refute_nil kept(sql)
     end
 
     it "keeps a statement it's asked to prepare" do
@@ -84,7 +84,7 @@ describe Skyward::ORM::Adapters::SQLite::Connection do
       end
     end
 
-    it 'resets a kept statement once it has run' do
+    it "resets a kept statement once it has run, so a migration's DROP TABLE doesn't find its table locked" do
       connection.execute(select, [1], prepare: true)
 
       refute_predicate kept(select), :done?
@@ -122,7 +122,8 @@ describe Skyward::ORM::Adapters::SQLite::Connection do
       assert_equal [['title'], ['Tea']], connection.execute2('SELECT ? AS title', 'Tea', prepare: true)
     end
 
-    it 'names the columns a kept statement returns once a migration has added one' do
+    it 'names the columns a kept statement returns once a migration has added one, ' \
+       'which Statement#columns would have cached' do
       connection.execute("INSERT INTO lists VALUES ('Home')")
       connection.execute2('SELECT * FROM lists', prepare: true)
       connection.execute_batch("ALTER TABLE lists ADD COLUMN slug TEXT DEFAULT 'home'")
@@ -161,7 +162,7 @@ describe Skyward::ORM::Adapters::SQLite::Connection do
   end
 
   describe '#close' do
-    it 'closes every statement it kept' do
+    it 'closes every statement it kept, without which SQLite would hold the database open' do
       connection.execute(select, [1], prepare: true)
       statement = kept(select)
       connection.close

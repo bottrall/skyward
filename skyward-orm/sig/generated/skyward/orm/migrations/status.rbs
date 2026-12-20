@@ -9,21 +9,16 @@ module Skyward::ORM::Migrations::Status
 
   CLEAN: String
 
-  # A migration whose file is gone is named by its version, which is all the
-  # database keeps of its name, and sorts among the files as it did.
   # @rbs migrations: Array[Skyward::ORM::Migrations::Runner::Migration]
   # @rbs ran: Hash[String, String]
   # @rbs return: Array[[String, state]]
   def migrations: (Array[Skyward::ORM::Migrations::Runner::Migration] migrations, Hash[String, String] ran) -> Array[[ String, state ]]
 
-  # schema_migrations is Skyward ORM's own, so it never needs a class.
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[Symbol]
   def unowned: (Array[Skyward::ORM::Catalog::Table] tables, Array[singleton(Skyward::ORM::Record)] classes) -> Array[Symbol]
 
-  # Each class whose table has what the class can't declare, with the name of
-  # each such index and constraint. SQLite can hold a constraint with no name.
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
@@ -36,9 +31,12 @@ module Skyward::ORM::Migrations::Status
   # @rbs return: bool
   def clean?: (Array[[ String, state ]] migrations, Array[Skyward::ORM::Migrations::change] changes, Array[Symbol] unowned) -> bool
 
-  # @rbs (Array[[String, state]] migrations, Array[Skyward::ORM::Migrations::change] changes,
-  #   Array[[singleton(Skyward::ORM::Record), Array[String]]] kept, Array[Symbol] unowned,
-  #   Skyward::ORM::_Adapter adapter) -> String
+  # @rbs migrations: Array[[String, state]]
+  # @rbs changes: Array[Skyward::ORM::Migrations::change]
+  # @rbs kept: Array[[singleton(Skyward::ORM::Record), Array[String]]]
+  # @rbs unowned: Array[Symbol]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String
   def text: (Array[[ String, state ]] migrations, Array[Skyward::ORM::Migrations::change] changes, Array[[ singleton(Skyward::ORM::Record), Array[String] ]] kept, Array[Symbol] unowned, Skyward::ORM::_Adapter adapter) -> String
 
   private

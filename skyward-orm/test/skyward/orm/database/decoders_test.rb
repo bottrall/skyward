@@ -2,11 +2,26 @@
 
 require 'test_helper'
 
+module DecodersFixtures
+  Todo = Data.define(:id, :title)
+  Titled = Data.define(:title)
+  Reserved = Data.define(:end)
+
+  class Keyworded
+    attr_reader :id, :title
+
+    def initialize(id:, title:)
+      @id = id
+      @title = title
+      freeze
+    end
+  end
+end
+
 describe Skyward::ORM::Database::Decoders do
   decoders = Skyward::ORM::Database::Decoders
+  todo = DecodersFixtures::Todo
 
-  # Decodes a value as its column's type beside it, so a row shows which
-  # column decoded each value.
   tagging = Module.new do
     extend self
 
@@ -21,8 +36,6 @@ describe Skyward::ORM::Database::Decoders do
     decoders.compile(row, [column(:id, :integer), column(:title, :string)], positions, tagging).call(values)
   end
 
-  let(:todo) { Data.define(:id, :title) }
-
   describe '.compile' do
     it 'decodes each value by its column' do
       assert_equal todo.new(id: [:integer, 1], title: [:string, 'Milk']), decode(todo, [1, 'Milk'])
@@ -34,6 +47,17 @@ describe Skyward::ORM::Database::Decoders do
 
     it 'keeps nil as nil, without decoding it' do
       assert_equal todo.new(id: nil, title: nil), decode(todo, [nil, nil])
+    end
+
+    it "freezes the String literals a decoding writes, so they aren't allocated again for every row" do
+      literal = Module.new do
+        extend self
+
+        def decoding(_column, _value) = "'decoded'"
+      end
+      titled = DecodersFixtures::Titled
+
+      assert_predicate decoders.compile(titled, [column(:title, :string)], [0], literal).call(['Milk']).title, :frozen?
     end
 
     it "loads a table class's row, without new" do
@@ -59,13 +83,13 @@ describe Skyward::ORM::Database::Decoders do
     end
 
     it "builds a class by its members' keywords" do
-      keyworded = Struct.new(:id, :title, keyword_init: true)
+      keyworded = decode(DecodersFixtures::Keyworded, [1, 'Milk'])
 
-      assert_equal keyworded.new(id: [:integer, 1], title: [:string, 'Milk']), decode(keyworded, [1, 'Milk'])
+      assert_equal [[:integer, 1], [:string, 'Milk']], [keyworded.id, keyworded.title]
     end
 
     it 'names a member called after a Ruby keyword' do
-      reserved = Data.define(:end)
+      reserved = DecodersFixtures::Reserved
 
       assert_equal reserved.new(end: [:integer, 2]),
                    decoders.compile(reserved, [column(:end, :integer)], [0], tagging).call([2])

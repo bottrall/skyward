@@ -36,7 +36,7 @@ describe Skyward::API::CLI::Check do
     let(:out) { StringIO.new }
 
     def run_check(directory, rbs_inline: '/gems/rbs-inline', steep: '/gems/steep', answers: {})
-      Skyward::API::CLI::Check.run(directory, out:, capture: capture(answers), rbs_inline:, steep:)
+      Skyward::API::CLI::Check.run(directory, output: out, capture: capture(answers), rbs_inline:, steep:)
     end
 
     it 'reports each check in turn, and returns 0 when every one passes' do
@@ -87,12 +87,12 @@ describe Skyward::API::CLI::Check do
       ]
       app(files.to_h { |file| [file, ''] }) do |directory|
         signatures(directory)
-        # The --output= path is a random tmpdir.
-        run = calls.map do |env, command, chdir|
+        run_without_its_random_output_directory = calls.map do |env, command, chdir|
           [env, command.map { |arg| arg.start_with?('--output=') ? '--output=' : arg }, chdir]
         end
 
-        assert_equal [[{}, [Gem.ruby, '/gems/rbs-inline', '--output=', 'app', 'app.rb', 'lib'], directory]], run
+        assert_equal [[{}, [Gem.ruby, '/gems/rbs-inline', '--output=', 'app', 'app.rb', 'lib'], directory]],
+                     run_without_its_random_output_directory
       end
     end
 
@@ -132,7 +132,7 @@ describe Skyward::API::CLI::Check do
       Skyward::API::CLI::Check.strict_boot(directory, capture: capture({ '-e' => answer }))
     end
 
-    it 'boots app.rb in a Ruby of its own, in the directory, with SKYWARD_STRICT=1' do
+    it 'boots app.rb with SKYWARD_STRICT=1 in a Ruby of its own, in the directory, keeping its side effects there' do
       app do |directory|
         strict_boot(directory)
         command = [Gem.ruby, '-e', Skyward::API::CLI::Check::BOOT]
@@ -173,7 +173,7 @@ describe Skyward::API::CLI::Check do
       end
     end
 
-    it 'runs steep check in the directory, without a daemon' do
+    it 'runs steep check in the directory, without a daemon, whose language server can report stale results' do
       app('Steepfile' => '') do |directory|
         type_check(directory)
 

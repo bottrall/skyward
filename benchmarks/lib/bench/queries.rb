@@ -2,8 +2,6 @@
 
 # rbs_inline: enabled
 
-# The orm groups: Bench::Task's rows, read and queried on the database the
-# process connected to.
 module Bench::Queries
   extend self
 
@@ -16,21 +14,18 @@ module Bench::Queries
     'postgresql' => "SELECT current_setting('server_version') AS version"
   }.freeze #: Hash[String, String]
 
-  # SQLite's database is in memory, so it starts empty. PostgreSQL's keeps the
-  # table from the last run, and the version of the migration that created it,
-  # so both go first.
   # @rbs database: String
   # @rbs return: void
   def prepare(database)
     migrations = File.join(MIGRATIONS, database)
-    forget(migrations) if database == 'postgresql'
+    forget_last_run(migrations) if database == 'postgresql'
     Skyward.migrate(migrations)
     Bench::Task.insert_all!(rows(ROWS))
   end
 
   # @rbs migrations: String
   # @rbs return: void
-  def forget(migrations)
+  def forget_last_run(migrations)
     Skyward.query('DROP TABLE IF EXISTS bench_tasks')
     return if Skyward.query("SELECT to_regclass('schema_migrations')::text AS name").fetch(0).fetch(:name).nil?
 
@@ -65,12 +60,11 @@ module Bench::Queries
       Bench::Scenario.new(
         name: "#{group}.find_by",
         run: -> { Bench::Task.find_by(id: 500) },
-        answer: ->(task) { summary([task].compact) },
+        answer: ->(task) { summary(task ? [task] : []) },
         expected: { rows: 1, first_id: 500 },
         unit: nil,
         per_iteration: 1
       ),
-      # Built and not run, so its answer is what it would bind.
       Bench::Scenario.new(
         name: "#{group}.build",
         run: -> { Bench::Task.where(done: false, id: 1..).order(:id).limit(20).to_sql },

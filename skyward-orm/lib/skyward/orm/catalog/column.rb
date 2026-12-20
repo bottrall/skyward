@@ -5,8 +5,6 @@ module Skyward::ORM::Catalog
     :name, #: Symbol
     :type, #: String
     :nullable, #: bool
-    # The SQL that follows DEFAULT, as a migration writes it, so a class's
-    # default compares with it as text.
     :default, #: String?
     :generated #: String?
   )
