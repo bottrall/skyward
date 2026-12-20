@@ -13,6 +13,12 @@ module Skyward::Generator::CLI::New
   # @rbs return: void
   def run: (Array[String] args, directory: String, env: Hash[String, String], output: _Writer, kernel: singleton(Kernel)) -> void
 
+  # @rbs bundled: bool
+  # @rbs unbundled: ^() -> Hash[String, String]
+  # @rbs env: Hash[String, String]
+  # @rbs return: Hash[String, String]
+  def install_env: (bundled: bool, unbundled: ^() -> Hash[String, String], env: Hash[String, String]) -> Hash[String, String]
+
   private
 
   # @rbs names: Array[String]
