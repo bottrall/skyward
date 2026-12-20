@@ -2,7 +2,6 @@
 
 require 'delegate'
 require 'test_helper'
-require 'sqlite3'
 require 'tmpdir'
 
 describe Skyward::ORM::Migrations::Runner do

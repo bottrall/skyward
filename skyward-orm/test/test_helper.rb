@@ -13,6 +13,8 @@ require_relative '../../tooling/test/support/test_order_reporter'
 module TestDatabase
   extend self
 
+  Skyward::ORM::Adapters::SCHEMES.each_value { |adapter| require adapter.driver }
+
   class Empty
     attr_reader :url, :adapter
 
@@ -129,11 +131,7 @@ module TestDatabase
           when 'postgresql' then reset(second ? beside(postgres_url) : postgres_url)
           else raise ArgumentError, "TEST_DATABASE is sqlite or postgresql, not #{kind.inspect}"
           end
-    adapter, location = Skyward::ORM::Adapters.resolve(
-      url,
-      schemes: Skyward::ORM::Adapters::SCHEMES,
-      requirer: ->(feature) { require feature }
-    )
+    adapter, location = resolve(url)
     Empty.new(url:, adapter:, location:)
   end
 
@@ -145,13 +143,25 @@ module TestDatabase
     end
   end
 
+  def resolve(url)
+    Skyward::ORM::Adapters.resolve(
+      url,
+      schemes: Skyward::ORM::Adapters::SCHEMES,
+      requirer: ->(feature) { require feature }
+    )
+  end
+
+  def postgresql(url)
+    adapter, location = resolve(url)
+    adapter.connect(location)
+  end
+
   def beside(url)
-    require 'pg'
     uri = URI(url)
     name = "#{uri.path.delete_prefix('/')}_second"
-    connection = PG.connect(url)
-    if connection.exec_params('SELECT 1 FROM pg_database WHERE datname = $1', [name]).ntuples.zero?
-      connection.exec("CREATE DATABASE #{connection.quote_ident(name)}")
+    connection = postgresql(url)
+    if connection.execute('SELECT 1 FROM pg_database WHERE datname = $1', [name]).empty?
+      connection.execute_batch("CREATE DATABASE #{Skyward::ORM::Statements.quote(name.to_sym)}")
     end
     uri.path = "/#{name}"
     uri.to_s
@@ -160,10 +170,9 @@ module TestDatabase
   end
 
   def reset(url)
-    require 'pg'
-    connection = PG.connect(url)
-    connection.exec(CLOSE_CONNECTIONS_HOLDING_LOCKS_OR_SLOTS)
-    connection.exec(EMPTY_PUBLIC_SCHEMA)
+    connection = postgresql(url)
+    connection.execute_batch(CLOSE_CONNECTIONS_HOLDING_LOCKS_OR_SLOTS)
+    connection.execute_batch(EMPTY_PUBLIC_SCHEMA)
     url
   ensure
     connection&.close

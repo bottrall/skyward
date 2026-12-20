@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require 'test_helper'
-require 'pg'
-require 'sqlite3'
 require_relative '../../../fixtures/migrations/migrations_fixtures'
 require_relative '../../../fixtures/changes/changes_fixtures'
 require_relative '../../../fixtures/tables/tables_fixtures'

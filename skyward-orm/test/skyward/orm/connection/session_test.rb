@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'test_helper'
-require 'sqlite3'
 
 describe Skyward::ORM::Connection::Session do
   sqlite = Skyward::ORM::Adapters::SQLite
