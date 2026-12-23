@@ -3,7 +3,7 @@
 class Skyward::Core::Signatures::Loader
   @gems: Array[String]
 
-  @key: Hash[String, Hash[String, String]]?
+  @key: Hash[String, String]?
 
   @builder: _WeakBuilder?
 
@@ -20,9 +20,9 @@ class Skyward::Core::Signatures::Loader
 
   private
 
-  # @rbs directory: String
-  # @rbs return: Hash[String, Hash[String, String]]
-  def contents: (String directory) -> Hash[String, Hash[String, String]]
+  # @rbs root: String
+  # @rbs return: String
+  def digest: (String root) -> String
 
   # @rbs decl: RBS::DuplicatedDeclarationError::declaration
   # @rbs return: RBS::Location[untyped, untyped]?

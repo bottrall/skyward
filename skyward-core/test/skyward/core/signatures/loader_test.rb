@@ -67,6 +67,18 @@ describe Skyward::Core::Signatures::Loader do
       end
     end
 
+    it "loads again when characters move from the end of a file's contents to the start of the next file's name" do
+      Dir.mktmpdir do |directory|
+        File.write(File.join(directory, 'a.rbs'), 'class A end # b')
+        File.write(File.join(directory, 'c.rbs'), 'class C end')
+        first = loader.load(directory)
+        File.write(File.join(directory, 'a.rbs'), 'class A end # ')
+        File.rename(File.join(directory, 'c.rbs'), File.join(directory, 'bc.rbs'))
+
+        refute_same first, loader.load(directory)
+      end
+    end
+
     it 'loads again once nothing holds the builder it returned' do
       id_from_an_ended_thread = Thread.new { loader.load(app).object_id }.value
       GC.start

@@ -6,7 +6,7 @@ require 'weakref'
 
 class Skyward::Core::Signatures::Loader
   # @rbs @gems: Array[String]
-  # @rbs @key: Hash[String, Hash[String, String]]?
+  # @rbs @key: Hash[String, String]?
   # @rbs @builder: _WeakBuilder?
 
   # @rbs return: void
@@ -23,7 +23,7 @@ class Skyward::Core::Signatures::Loader
   # @rbs directory: String
   # @rbs return: RBS::DefinitionBuilder
   def load(directory)
-    key = contents(directory)
+    key = [File.expand_path(directory), *@gems].to_h { |root| [root, digest(root)] }
     kept = @builder
     return kept.__getobj__ if kept && key == @key && kept.weakref_alive?
 
@@ -50,13 +50,13 @@ class Skyward::Core::Signatures::Loader
 
   private
 
-  # @rbs directory: String
-  # @rbs return: Hash[String, Hash[String, String]]
-  def contents(directory)
-    [File.expand_path(directory), *@gems].to_h do |root|
-      files = RBS::FileFinder.each_file(Pathname(root), skip_hidden: false).map(&:to_s)
-      [root, files.to_h { |file| [file, Digest::SHA256.file(file).hexdigest] }]
-    end
+  # @rbs root: String
+  # @rbs return: String
+  def digest(root)
+    Dir.glob('**/*.rbs', base: root).each_with_object(Digest::SHA256.new) do |file, sha|
+      contents = File.binread(File.join(root, file))
+      sha << "#{file}\0#{contents.bytesize}\0" << contents
+    end.hexdigest
   end
 
   # @rbs decl: RBS::DuplicatedDeclarationError::declaration
