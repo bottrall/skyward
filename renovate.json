@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>bottrall/workshop"]
+  "extends": ["github>bottrall/workshop"],
+  "packageRules": [
+    {
+      "description": "Steep 2.2.0 drops a target's own signatures when another target loads its gem with `library`, as the Steepfile does: https://github.com/soutaro/steep/issues/2389",
+      "matchPackageNames": ["steep"],
+      "allowedVersions": "!/^2\\.2\\.0$/"
+    }
+  ]
 }
