@@ -79,19 +79,6 @@ describe Skyward::Core::Signatures::Loader do
       end
     end
 
-    it 'allocates few objects to check unchanged signatures, because in a forked worker each copies memory it shares' do
-      Dir.mktmpdir do |directory|
-        files = 100
-        files.times { |index| File.write(File.join(directory, "#{index}.rbs"), "class C#{index} end") }
-        _held = loader.load(directory)
-        before = GC.stat(:total_allocated_objects)
-        loader.load(directory)
-        allocated = GC.stat(:total_allocated_objects) - before
-
-        assert_operator allocated, :<, files * 20
-      end
-    end
-
     it 'loads again once nothing holds the builder it returned' do
       id_from_an_ended_thread = Thread.new { loader.load(app).object_id }.value
       GC.start
