@@ -13,7 +13,7 @@ group :development, :test do
   gem 'rake', '~> 13.4'
   gem 'simplecov', '~> 1.3', require: false
 
-  gem 'rubocop-bottrall', '~> 0.4', '>= 0.4.1', require: false
+  gem 'rubocop-bottrall', '~> 0.6', require: false
 
   gem 'sqlite3', '~> 2.10'
 
