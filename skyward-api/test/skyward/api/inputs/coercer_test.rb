@@ -210,7 +210,7 @@ describe Skyward::API::Inputs::Coercer do
                      coerce(time, '2026-10-18T24:00:00Z')
       end
 
-      it "refuses a day that doesn't exist, which Time.new would roll into the next month" do
+      it "refuses a day that doesn't exist" do
         assert_equal mismatch('expected Time (ISO 8601), got "2026-02-30T09:30:00Z"'),
                      coerce(time, '2026-02-30T09:30:00Z')
       end

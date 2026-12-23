@@ -59,8 +59,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   end
 
   describe '.connect' do
-    it 'sets the session to UTC, with dates written as ISO 8601, and only warnings and worse sent, ' \
-       'as libpq prints every notice' do
+    it 'sets the session to UTC, with dates written as ISO 8601, and only warnings and worse sent' do
       settings = %w[TimeZone DateStyle client_min_messages].map { |name| "current_setting('#{name}')" }.join(', ')
 
       assert_equal [['UTC', 'ISO, MDY', 'warning']], empty.connect.execute("SELECT #{settings}")
