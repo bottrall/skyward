@@ -134,6 +134,8 @@ module Skyward::ORM::Adapters::PostgreSQL
   def connect(location)
     require_close_prepared(PG::Connection)
     connection = PG.connect("postgresql://#{location}")
+    # libpq prints every notice the server sends to stderr:
+    # https://www.postgresql.org/docs/current/libpq-notice-processing.html
     connection.exec("SET TimeZone = 'UTC'; SET DateStyle = 'ISO'; SET client_min_messages = warning")
     Connection.new(connection, Skyward::ORM::Adapters::StatementCache.new)
   end

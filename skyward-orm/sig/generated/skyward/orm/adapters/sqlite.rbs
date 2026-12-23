@@ -125,6 +125,8 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables: (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
 
+  # The PRAGMA does nothing inside a transaction, so it can't follow the BEGIN:
+  # https://www.sqlite.org/pragma.html#pragma_foreign_keys
   # @rbs return: String
   def begin_migration: () -> String
 

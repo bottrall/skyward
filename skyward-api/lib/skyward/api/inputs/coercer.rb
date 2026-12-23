@@ -263,6 +263,7 @@ module Skyward::API::Inputs::Coercer
   # @rbs return: Ok?
   def time(raw)
     match = TIME.match(raw.b) if raw.is_a?(String)
+    # Time.new rolls a day that doesn't exist into the next month: https://bugs.ruby-lang.org/issues/21307
     day = date(match[1]) if match
     return unless match && day
 

@@ -78,6 +78,8 @@ class Skyward::ORM::Adapters::PostgreSQL::Connection
     name = "skyward_#{@prepared += 1}"
     @connection.prepare(name, sql).clear
     evicted = @statements.store(sql, name)
+    # Unlike DEALLOCATE, the protocol's Close succeeds on a statement DISCARD ALL has already dropped:
+    # https://www.postgresql.org/docs/current/protocol-flow.html#PROTOCOL-FLOW-EXT-QUERY
     @connection.close_prepared(evicted).clear if evicted
     name
   end
@@ -87,6 +89,8 @@ class Skyward::ORM::Adapters::PostgreSQL::Connection
   def stale?(error)
     return true if error.is_a?(PG::InvalidSqlStatementName)
 
+    # PostgreSQL reports a changed result as 0A000, which it uses for unrelated errors too:
+    # https://www.postgresql.org/message-id/CAKFQuwYMDbB9FJJAACDKoxzeNqtL5wAz%3D9Oiz3qQ604GtC7Q7A%40mail.gmail.com
     result = error.result #: PG::Result
     result.error_field(PG::PG_DIAG_SOURCE_FUNCTION) == RESULT_CHANGED_SOURCE_FUNCTION
   end

@@ -149,6 +149,7 @@ class Skyward::API::Inputs
   # @rbs text: String
   # @rbs return: Coercer::result
   def parse(text)
+    # JSON.parse accepts invalid UTF-8: https://github.com/ruby/json/issues/138
     return INVALID_JSON unless text.valid_encoding?
 
     Coercer::Ok.new(value: JSON.parse(text))
