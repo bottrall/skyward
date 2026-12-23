@@ -89,6 +89,8 @@ module Skyward::ORM::Adapters::SQLite
   def connect(location)
     connection = SQLite3::Database.new(location)
     connection.extended_result_codes = true
+    # busy_timeout= holds the GVL while it waits, so the thread holding the lock could never release it:
+    # https://github.com/sparklemotion/sqlite3-ruby/pull/443
     connection.busy_handler_timeout = BUSY_TIMEOUT_MS
     connection.execute('PRAGMA foreign_keys = ON')
     require_version(connection.execute('SELECT sqlite_version()').dig(0, 0).to_s)
@@ -212,6 +214,8 @@ module Skyward::ORM::Adapters::SQLite
         Skyward::ORM::Catalog::Column.new(
           name: column.to_sym,
           type:,
+          # SQLite lets a primary key hold NULL, a bug it keeps for compatibility, so it doesn't report one as NOT NULL:
+          # https://www.sqlite.org/quirks.html#primary_keys_can_sometimes_contain_nulls
           nullable: not_null.zero? && primary_key.zero?,
           default: as_written(default),
           generated: generated[column.to_sym]
@@ -226,6 +230,8 @@ module Skyward::ORM::Adapters::SQLite
     end
   end
 
+  # The PRAGMA does nothing inside a transaction, so it can't follow the BEGIN:
+  # https://www.sqlite.org/pragma.html#pragma_foreign_keys
   # @rbs return: String
   def begin_migration = 'PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE'
 
@@ -248,6 +254,8 @@ module Skyward::ORM::Adapters::SQLite
     return unless error.is_a?(SQLite3::ConstraintException)
 
     message = error.message
+    # SQLite enforces ON DELETE RESTRICT with a trigger, so only the message tells it from a trigger of the app's:
+    # https://github.com/tada5hi/typeorm-extension/issues/1491
     restricted = error.code == SQLITE_CONSTRAINT_TRIGGER && message == RESTRICTED_FOREIGN_KEY
     case restricted ? :foreign_key : VIOLATIONS[error.code]
     when :unique then unique(message, tables)

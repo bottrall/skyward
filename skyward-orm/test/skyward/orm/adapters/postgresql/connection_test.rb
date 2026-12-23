@@ -90,8 +90,7 @@ describe Skyward::ORM::Adapters::PostgreSQL::Connection do
         assert_equal [['2']], connection.execute('SELECT 2', prepare: true)
       end
 
-      it 'prepares another in a transaction once DISCARD ALL has dropped the one it evicts, leaving it usable, ' \
-         "as the protocol's Close, unlike DEALLOCATE, succeeds on a missing name" do
+      it 'prepares another in a transaction once DISCARD ALL has dropped the one it evicts, leaving it usable' do
         connection.execute('SELECT 1', prepare: true)
         connection.execute_batch('DISCARD ALL')
         connection.execute('BEGIN')

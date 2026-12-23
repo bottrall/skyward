@@ -81,6 +81,8 @@ module Skyward::API::CLI::Check
   # @rbs capture: capture
   # @rbs return: Outcome
   def strict_boot(directory, capture:)
+    # BOOT requires skyward/api because a -r here would run before RUBYOPT's -rbundler/setup, without the bundle:
+    # https://bugs.ruby-lang.org/issues/17883
     output, ok = capture.call({ 'SKYWARD_STRICT' => '1' }, [Gem.ruby, '-e', BOOT], directory)
     Outcome.new(passed: ok, detail: output)
   end
@@ -98,6 +100,8 @@ module Skyward::API::CLI::Check
       )
     end
 
+    # Steep otherwise checks through the editor's language server, which doesn't read the files open there from disk:
+    # https://github.com/soutaro/steep/pull/2273
     output, ok = capture.call({}, [Gem.ruby, steep, 'check', '--no-daemon'], directory)
     Outcome.new(passed: ok, detail: output)
   end

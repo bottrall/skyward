@@ -159,7 +159,7 @@ describe Skyward::API::Inputs do
         assert_equal ok({ body: { title: 'Go' } }), body.call(json, {})
       end
 
-      it "refuses a body that isn't UTF-8, which JSON.parse lets through" do
+      it "refuses a body that isn't UTF-8" do
         assert_equal invalid(['body', 'is not valid JSON']), body.call(env(body: "\"\xFF\"".b), {})
       end
 

@@ -54,7 +54,7 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.connect' do
-    it "waits on another connection's lock without holding the GVL, so the thread holding the lock can release it" do
+    it "waits on another connection's lock while the thread holding it runs" do
       Dir.mktmpdir do |dir|
         path = File.join(dir, 'todos.db')
         holder = sqlite.connect(path)
@@ -529,7 +529,7 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal expected, table(:todos).columns
     end
 
-    it "reads a primary key that isn't an INTEGER PRIMARY KEY as never null, though SQLite lets one hold NULL" do
+    it "reads a primary key that isn't an INTEGER PRIMARY KEY as never null" do
       connection = sqlite.connect(':memory:')
       connection.execute('CREATE TABLE tags (name TEXT PRIMARY KEY)')
 
@@ -647,8 +647,7 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.begin_migration' do
-    it 'turns foreign keys off outside the transaction, where the PRAGMA works, ' \
-       "then takes SQLite's write lock as the transaction begins, so a second migrator waits" do
+    it "turns foreign keys off, then takes SQLite's write lock as the transaction begins, so a second migrator waits" do
       assert_equal 'PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE', sqlite.begin_migration
     end
 
@@ -754,7 +753,7 @@ describe Skyward::ORM::Adapters::SQLite do
                    violation("INSERT INTO todos (list_id, title) VALUES (9, 'Eggs')", :todos)
     end
 
-    it "reads a RESTRICT foreign key that refers to the table written, which SQLite reports as a trigger's" do
+    it 'reads a RESTRICT foreign key that refers to the table written' do
       assert_equal violation_of(:foreign_key, 'todos_list_id_fkey', [:list_id], 'FOREIGN KEY constraint failed'),
                    violation('DELETE FROM lists', :lists)
     end

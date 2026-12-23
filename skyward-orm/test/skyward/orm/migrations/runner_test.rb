@@ -233,8 +233,7 @@ describe Skyward::ORM::Migrations::Runner do
                      [migrate(create_a, create_b, adapter: another_migrator_runs_create_a), tables]
       end
 
-      it 'runs each migration once when two migrators start together on one database, though two making ' \
-         "schema_migrations at once can collide in PostgreSQL's catalog, even with IF NOT EXISTS" do
+      it 'runs each migration once when two migrators start together on one database' do
         empty.connect.execute('CREATE TABLE runs (version TEXT NOT NULL)')
         counted = (10..19).map do |number|
           runner.parse("#{number}_count.sql", "INSERT INTO runs (version) VALUES ('#{number}');\n")
@@ -354,8 +353,7 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal [failed, true, []], [migrate(conflicting), idle?, connection.execute('SELECT id FROM d')]
       end
 
-      it "makes schema_migrations only when it's missing, as SQLite can't commit even nothing under the migration " \
-         'lock while another connection reads' do
+      it "makes schema_migrations only when it's missing, so having nothing to run doesn't wait for a reader" do
         migrate(create_a)
         reader = empty.connect
         reader.execute('BEGIN')

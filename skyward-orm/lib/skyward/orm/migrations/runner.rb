@@ -45,6 +45,8 @@ module Skyward::ORM::Migrations::Runner
   # @rbs migrations: Array[Migration]
   # @rbs return: outcome
   def run(adapter, connection, migrations)
+    # SQLite's COMMIT can fail while another connection is reading, so a table that exists isn't left to IF NOT EXISTS:
+    # https://www.sqlite.org/lang_transaction.html#implicit_versus_explicit_transactions
     refused = create_table(adapter, connection) unless versioned?(adapter, connection)
     if refused
       return migrations.empty? ? [] : Locked.new(file: migrations.fetch(0).file, message: refused)
@@ -158,6 +160,8 @@ module Skyward::ORM::Migrations::Runner
   # @rbs connection: Skyward::ORM::_Connection
   # @rbs return: String?
   def create_table(adapter, connection)
+    # Even with IF NOT EXISTS, two migrators that start together can collide in PostgreSQL's catalog without the lock:
+    # https://www.postgresql.org/message-id/CA%2BTgmoZAdYVtwBfp1FL2sMZbiHCWT4UPrzRLNnX1Nb30Ku3-gg%40mail.gmail.com
     connection.execute_batch(adapter.begin_migration)
   rescue StandardError => e
     cancel(connection)
@@ -226,6 +230,8 @@ module Skyward::ORM::Migrations::Runner
   def cancel(connection)
     connection.execute('ROLLBACK')
   rescue StandardError
+    # SQLite ends the transaction itself on some errors, and then ROLLBACK raises:
+    # https://www.sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction
     nil
   end
 

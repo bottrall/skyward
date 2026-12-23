@@ -173,7 +173,7 @@ describe Skyward::API::CLI::Check do
       end
     end
 
-    it 'runs steep check in the directory, without a daemon, whose language server can report stale results' do
+    it 'runs steep check in the directory, without a daemon' do
       app('Steepfile' => '') do |directory|
         type_check(directory)
 

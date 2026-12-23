@@ -101,6 +101,8 @@ class Skyward::ORM::Record
   # @rbs **columns: untyped
   # @rbs return: void
   def initialize(**columns)
+    # Ruby warns when initialize is removed, so a table class redefines this method as it gains columns instead:
+    # https://bugs.ruby-lang.org/issues/15817
     initialize_columns(columns)
     freeze
   end
