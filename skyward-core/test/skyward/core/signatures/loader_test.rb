@@ -67,6 +67,31 @@ describe Skyward::Core::Signatures::Loader do
       end
     end
 
+    it "loads again when characters move from the end of a file's contents to the start of the next file's name" do
+      Dir.mktmpdir do |directory|
+        File.write(File.join(directory, 'a.rbs'), 'class A end # b')
+        File.write(File.join(directory, 'c.rbs'), 'class C end')
+        first = loader.load(directory)
+        File.write(File.join(directory, 'a.rbs'), 'class A end # ')
+        File.rename(File.join(directory, 'c.rbs'), File.join(directory, 'bc.rbs'))
+
+        refute_same first, loader.load(directory)
+      end
+    end
+
+    it 'allocates few objects to check unchanged signatures, because in a forked worker each copies memory it shares' do
+      Dir.mktmpdir do |directory|
+        files = 100
+        files.times { |index| File.write(File.join(directory, "#{index}.rbs"), "class C#{index} end") }
+        _held = loader.load(directory)
+        before = GC.stat(:total_allocated_objects)
+        loader.load(directory)
+        allocated = GC.stat(:total_allocated_objects) - before
+
+        assert_operator allocated, :<, files * 20
+      end
+    end
+
     it 'loads again once nothing holds the builder it returned' do
       id_from_an_ended_thread = Thread.new { loader.load(app).object_id }.value
       GC.start
