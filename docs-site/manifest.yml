@@ -21,6 +21,9 @@ groups:
         slug: getting-started
         featured: true
         description: From installing Skyward to a running, tested, documented API, step by step
+      - source: docs/production.md
+        slug: production
+        description: Running an app in a container behind a proxy, with a health check and its migrations run at start
 
   - label: The gems
     pages:

@@ -5,6 +5,7 @@
 ## Docs
 
 - [Getting started](https://raw.githubusercontent.com/bottrall/skyward/main/docs/getting-started.md): from installing Skyward to a running, tested, documented API, step by step
+- [Production](https://raw.githubusercontent.com/bottrall/skyward/main/docs/production.md): running an app in a container behind a proxy, with a health check and its migrations run at start
 - [skyward](https://raw.githubusercontent.com/bottrall/skyward/main/skyward/README.md): installs Skyward API and Skyward ORM, and adds `skyward new` and the app it writes
 - [Skyward API](https://raw.githubusercontent.com/bottrall/skyward/main/skyward-api/README.md): endpoints, inputs, responses, types, the OpenAPI document, providers, errors, testing and the `skyward` commands for an API
 - [Skyward ORM](https://raw.githubusercontent.com/bottrall/skyward/main/skyward-orm/README.md): tables, migrations, queries, writes, transactions, types, testing and the `skyward` commands for a database

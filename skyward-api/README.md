@@ -605,7 +605,7 @@ Without any configuration, you get:
 - **Strict mode.** Use `Skyward.app(strict: true)` and the app refuses to boot if any endpoint is untyped. `SKYWARD_STRICT=1` in the environment turns it on whatever `strict:` says, which is how `skyward check` boots the app.
 - **YJIT-friendly.** Hot paths are plain method calls with stable object shapes, with no `instance_exec` and no `method_missing`.
 
-Skyward API doesn't manage processes. Run it under Falcon or Puma like any Rack app.
+Skyward API doesn't manage processes. Run it under Falcon or Puma like any Rack app. [The production guide](../docs/production.md) runs one under Falcon in a container, behind a proxy, with a health check and its migrations run at start.
 
 ---
 

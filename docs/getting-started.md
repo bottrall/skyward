@@ -510,6 +510,7 @@ $ docker run --rm -v "$PWD:/local" openapitools/openapi-generator-cli generate -
 
 ## Next
 
+- [Running Skyward in production](production.md) puts this app in a container behind a proxy, with a health check and its migrations run at start.
 - [Skyward API](../skyward-api/README.md) covers endpoints, inputs, responses, providers, errors and the OpenAPI document in full.
 - [Skyward ORM](../skyward-orm/README.md) covers tables, queries, writes, transactions and migrations.
 - [`examples/todos`](../examples/todos/README.md) is a larger version of this app on SQLite, the database `skyward new` sets up, with lists, priorities, due dates and a service between the API and the table, and [`examples/todos_postgres`](../examples/todos_postgres/README.md) is the same app on PostgreSQL, each with the migration `skyward migration` wrote on its database.
