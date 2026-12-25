@@ -7,8 +7,8 @@ describe Skyward::API::Assembly::Builder do
   let(:builder) { Skyward::API::Assembly::Builder.new }
   let(:todos) { Class.new(Skyward::API).new }
 
-  def mount(api, at:)
-    Skyward::API::Assembly::Builder::Mount.new(api:, at:)
+  def mount(api, at:, requires: nil)
+    Skyward::API::Assembly::Builder::Mount.new(api:, at:, requires:)
   end
 
   describe '#mount' do
@@ -33,6 +33,12 @@ describe Skyward::API::Assembly::Builder do
       builder.mount todos, at: '/todos'
 
       assert_equal [mount(todos, at: '/todos')], builder.mounts
+    end
+
+    it 'keeps the name of the provider the mount requires' do
+      builder.mount todos, at: '/todos', requires: :current_user
+
+      assert_equal [mount(todos, at: '/todos', requires: :current_user)], builder.mounts
     end
 
     it 'mounts one object at several prefixes, in order' do

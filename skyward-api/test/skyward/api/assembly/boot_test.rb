@@ -30,7 +30,7 @@ describe Skyward::API::Assembly::Boot do
 
   define_method(:boot) do |*mounts, providers: {}, strict: false, env: {}|
     Skyward::API::Assembly::Boot.endpoints(
-      mounts.map { |api, at| Skyward::API::Assembly::Builder::Mount.new(api:, at:) },
+      mounts.map { |api, at, requires| Skyward::API::Assembly::Builder::Mount.new(api:, at:, requires:) },
       providers:,
       reader:,
       max_body_size: 10,
@@ -207,6 +207,37 @@ describe Skyward::API::Assembly::Boot do
 
         assert_equal [[response(Skyward::API::Responses::Unauthorized)], [rbs('::BootFixtures::User')]],
                      [provider.responses, provider.value]
+      end
+    end
+
+    describe 'a provider a mount requires' do
+      it 'refuses one nothing provides, suggesting the closest provided name' do
+        assert_equal <<~MESSAGE.chomp, refusal([authenticated, '/todos', :curent_user], providers: { current_user: })
+          mount BootFixtures::Authenticated at "/todos": it requires :curent_user, but nothing provides it. Provide it, or change requires:.
+            Did you mean requires: :current_user?
+        MESSAGE
+      end
+
+      it 'suggests nothing when no provided name is close' do
+        assert_equal 'mount BootFixtures::Authenticated at "/": it requires :current_user, but nothing provides it. ' \
+                     'Provide it, or change requires:.',
+                     refusal([authenticated, '/', :current_user], providers: { tenant: })
+      end
+
+      it 'boots a mount whose every endpoint asks for it' do
+        endpoints = boot([authenticated, '/', :current_user], providers: { current_user:, tenant: })
+
+        assert_equal %i[me index], endpoints.map(&:to)
+      end
+
+      it "doesn't ask it of another mount's endpoints" do
+        endpoints = boot(
+          [authenticated, '/', :current_user],
+          [BootFixtures::Hello.new, '/hello'],
+          providers: { current_user: }
+        )
+
+        assert_equal %i[me index greet], endpoints.map(&:to)
       end
     end
 
@@ -573,6 +604,19 @@ describe Skyward::API::Assembly::Boot do
           /`admin:` is typed as BootFixtures::User, but the :admin provider returns only responses\./,
           refusal([BootFixtures::Guarded.new, '/'], providers: { admin: BootFixtures::Guard.new })
         )
+      end
+
+      it "refuses an endpoint that doesn't ask for the provider its mount requires, with carets under its name" do
+        message = refusal([authenticated, '/', :tenant], providers: { current_user:, tenant: })
+
+        assert_equal <<~MESSAGE.chomp, message
+          BootFixtures::Authenticated#me (GET /me)
+            Its mount requires :tenant, but the method has no `tenant:` keyword. Add `tenant:` to the method, or move the endpoint to an API mounted without requires:.
+
+              #{at.call('Authenticated', 'def ')}
+              def me(current_user:) = current_user
+                  ^^
+        MESSAGE
       end
 
       it 'takes a provided keyword from its provider, never the query string' do

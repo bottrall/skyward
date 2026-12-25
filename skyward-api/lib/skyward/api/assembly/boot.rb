@@ -38,6 +38,9 @@ module Skyward::API::Assembly::Boot
     single = providers.filter_map { |name, callable| single_object(name, callable) }.first
     raise Skyward::Core::BootError, single if single
 
+    unprovided = mounts.filter_map { |mount| unprovided(mount, providers.keys) }.first
+    raise Skyward::Core::BootError, unprovided if unprovided
+
     provided = providers.to_h { |name, callable| [name, provider(name, callable, reader)] }
     none = [] #: Array[[Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint]]
     routed = mounts.reduce(none) do |booted, mount|
@@ -69,6 +72,19 @@ module Skyward::API::Assembly::Boot
 
     "The :#{name} provider's `#{method.name}` is defined on a single object, such as a module or a class, " \
       "and Skyward API can't read the signature of those. Provide an instance of a class."
+  end
+
+  # @rbs mount: Skyward::API::Assembly::Builder::Mount
+  # @rbs provided: Array[Symbol]
+  # @rbs return: String?
+  def unprovided(mount, provided)
+    required = mount.requires
+    return if required.nil? || provided.include?(required)
+
+    closest = Skyward::Core::Diagnostics::Suggestion.closest(required.to_s, provided.map(&:to_s))
+    problem = "mount #{mount.api.class} at #{mount.at.inspect}: it requires #{required.inspect}, but nothing " \
+              'provides it. Provide it, or change requires:.'
+    [problem, ("Did you mean requires: :#{closest}?" if closest)].compact.join("\n  ")
   end
 
   # @rbs name: Symbol
@@ -104,7 +120,7 @@ module Skyward::API::Assembly::Boot
     pattern = pattern(path)
     label = "#{mount.api.class}##{route.to} (#{verb} #{path})"
     result = summary(route) || shadowing(route, verb, pattern, built) ||
-             endpoint(mount.api, route, verb, pattern, label, providers, reader, max_body_size)
+             endpoint(mount, route, verb, pattern, label, providers, reader, max_body_size)
     case result
     when Refusal then raise Skyward::Core::BootError, explained(label, result)
     else result
@@ -199,7 +215,7 @@ module Skyward::API::Assembly::Boot
       pattern.zip(other).all? { |part, other_part| part == other_part || (part.is_a?(Symbol) && other_part != '') }
   end
 
-  # @rbs api: Skyward::API
+  # @rbs mount: Skyward::API::Assembly::Builder::Mount
   # @rbs route: Skyward::API::Endpoints::Route
   # @rbs verb: String
   # @rbs pattern: Array[String | Symbol]
@@ -208,7 +224,8 @@ module Skyward::API::Assembly::Boot
   # @rbs reader: Skyward::Core::Types::Reader
   # @rbs max_body_size: Integer
   # @rbs return: Skyward::API::Routing::Router::Endpoint | Refusal
-  def endpoint(api, route, verb, pattern, label, providers, reader, max_body_size)
+  def endpoint(mount, route, verb, pattern, label, providers, reader, max_body_size)
+    api = mount.api
     method_type = method_type(api.class, route, reader)
     return method_type if method_type.is_a?(Refusal)
 
@@ -243,6 +260,8 @@ module Skyward::API::Assembly::Boot
 
     keywords = read.values.grep(Skyward::API::Routing::Router::Keyword) #: Array[Skyward::API::Routing::Router::Keyword]
     provided = read.values.grep(Skyward::API::Routing::Router::Provider) #: Array[Skyward::API::Routing::Router::Provider]
+    unasked = unasked(mount.requires, method, provided)
+    return unasked if unasked
 
     returns = returns(function&.return_type || ANY, reader)
     if returns.is_a?(Refusal)
@@ -269,6 +288,20 @@ module Skyward::API::Assembly::Boot
     )
   rescue Skyward::Core::BootError => e
     refused(e.message)
+  end
+
+  # @rbs required: Symbol?
+  # @rbs method: UnboundMethod
+  # @rbs provided: Array[Skyward::API::Routing::Router::Provider]
+  # @rbs return: Refusal?
+  def unasked(required, method, provided)
+    return if required.nil? || provided.any? { |provider| provider.name == required }
+
+    refused(
+      "Its mount requires :#{required}, but the method has no `#{required}:` keyword. " \
+      "Add `#{required}:` to the method, or move the endpoint to an API mounted without requires:.",
+      spots: [Skyward::Core::Diagnostics::Spots.method_name(method)]
+    )
   end
 
   # @rbs klass: Class
