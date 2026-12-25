@@ -93,7 +93,7 @@ jobs:
       matrix:
         gem: [skyward-core, skyward-api, examples/todos]
         # Every Ruby that isn't end-of-life.
-        ruby: ["3.3", "3.4", "4.0", head]
+        ruby: ["3.3", "3.4", "4.0", "4.1", head]
         include:
           - gem: skyward-core
             run: bin/test skyward-core/test
@@ -137,7 +137,7 @@ jobs:
       fail-fast: false
       matrix:
         gem: [skyward-orm, skyward]
-        ruby: ["3.3", "3.4", "4.0", head]
+        ruby: ["3.3", "3.4", "4.0", "4.1", head]
         include:
           - gem: skyward-orm
             run: bin/test skyward-orm/test
@@ -196,7 +196,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ["3.3", "3.4", "4.0", head]
+        ruby: ["3.3", "3.4", "4.0", "4.1", head]
         include:
           - run: bin/test examples/todos_postgres/test
 
