@@ -45,7 +45,7 @@ class Skyward::ORM::Database
 
   @column_types: Skyward::ORM::Tables::ColumnTypes
 
-  @tables: Array[Skyward::ORM::Catalog::Table]
+  @tables: Array[Skyward::ORM::Catalog::Table]?
 
   @check: bool
 
@@ -66,11 +66,11 @@ class Skyward::ORM::Database
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs pool: Skyward::ORM::Connection::Pool
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]?
   # @rbs check: bool
   # @rbs prepared_statements: bool
   # @rbs return: void
-  def initialize: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Connection::Pool pool, Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, check: bool, ?prepared_statements: bool) -> void
+  def initialize: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Connection::Pool pool, Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table]? tables, check: bool, ?prepared_statements: bool) -> void
 
   # @rbs [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
   def connection: [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
@@ -93,8 +93,8 @@ class Skyward::ORM::Database
   # @dynamic column_types
   attr_reader column_types: Skyward::ORM::Tables::ColumnTypes
 
-  # @dynamic tables
-  attr_reader tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
+  def tables: () -> Array[Skyward::ORM::Catalog::Table]
 
   # @rbs sql: String
   # @rbs binds: Array[untyped]
@@ -163,6 +163,9 @@ class Skyward::ORM::Database
   def write_returning: (singleton(Skyward::ORM::Record) table, Class row, String sql, Array[untyped] binds) -> (Array[untyped] | Skyward::ORM::Violation)
 
   private
+
+  # @rbs return: Skyward::ORM::Connection::Pool
+  def pool_with_schema_read: () -> Skyward::ORM::Connection::Pool
 
   # @rbs [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
   def changing_schema: [T] () { (Skyward::ORM::_Connection connection) -> T } -> T

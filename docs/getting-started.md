@@ -500,7 +500,7 @@ $ head -6 openapi.json
   },
 ```
 
-It's the same document the app serves at `/openapi.json`, and the same app always writes the same bytes, so you can commit it and see in review how a change alters the contract.
+It's the same document the app serves at `/openapi.json`, and the same app always writes the same bytes, so you can commit it and see in review how a change alters the contract. Writing it doesn't need a database, so CI can do it without one.
 
 Skyward doesn't write clients. Each consumer generates its own from the document, with whatever tooling suits its code. For example, a TypeScript frontend could use [OpenAPI Generator](https://openapi-generator.tech), which isn't part of Skyward:
 

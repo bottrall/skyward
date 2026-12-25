@@ -82,6 +82,26 @@ describe Skyward::ORM::Functions do
       assert_same database, Skyward::ORM::Connection::SESSION.database
     end
 
+    describe 'in a command that boots without a database' do
+      def connect_without_database(url)
+        Skyward::Core::CLI::BOOT.without_database do
+          Skyward.connect(url, signatures: File.expand_path('../../fixtures/tables/sig', __dir__))
+        end
+      end
+
+      it "keeps the database without opening a connection, so it needn't exist" do
+        database = connect_without_database('sqlite:///no/such/directory/todos.sqlite3')
+
+        assert_same database, Skyward::ORM::Connection::SESSION.database
+      end
+
+      it 'connects at the first query, checking its table class then' do
+        connect_without_database(empty.url)
+
+        assert_raises(Skyward::ORM::SchemaMismatch) { todo.where(id: 1).to_a }
+      end
+    end
+
     it "checks a database it doesn't keep" do
       script = <<~RUBY
         require "skyward/orm"

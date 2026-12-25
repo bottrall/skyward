@@ -103,6 +103,18 @@ describe 'skyward/api/commands.rb' do
       end
     end
 
+    it 'boots app.rb without a database' do
+      Dir.mktmpdir do |directory|
+        File.write(File.join(directory, 'app.rb'), <<~RUBY)
+          require 'skyward/api'
+          App = Skyward.app(title: "database: \#{Skyward::Core::CLI::BOOT.database?}") { |_app| nil }
+        RUBY
+        written, status = skyward('openapi', chdir: directory)
+
+        assert_equal [0, 'database: false'], [status, JSON.parse(written).dig('info', 'title')]
+      end
+    end
+
     it "writes the app.rb app's document as pretty JSON with a trailing newline" do
       written, status = skyward('openapi', chdir: fixture)
       document = JSON.parse(written)

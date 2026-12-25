@@ -1,0 +1,14 @@
+# Generated from lib/skyward/core/cli/boot.rb with RBS::Inline
+
+class Skyward::Core::CLI::Boot
+  @database: bool
+
+  # @rbs return: void
+  def initialize: () -> void
+
+  # @rbs return: bool
+  def database?: () -> bool
+
+  # @rbs [T] () { () -> T } -> T
+  def without_database: [T] () { () -> T } -> T
+end

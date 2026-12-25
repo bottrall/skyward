@@ -102,6 +102,11 @@ describe Skyward::ORM::Database do
       check:
     )
   end
+  let(:unread) do
+    Skyward::ORM::Database.new(
+      adapter, Skyward::ORM::Connection::Pool.new(1, -> { connection }), column_types, nil, check:
+    )
+  end
   let(:two_connections) { pooled(-> { empty.connect }) }
   let(:prepared) { [] }
   let(:todo) { TablesFixtures::Todo }
@@ -142,6 +147,8 @@ describe Skyward::ORM::Database do
     database.connection { |connection| connection.execute('SELECT name FROM lists ORDER BY id') }
   end
 
+  def add_notes_table(database) = database.execute('CREATE TABLE notes (id INTEGER)')
+
   def shared
     two_connections.tap { |database| database.connection { |connection| create_lists_with_nullable_name(connection) } }
   end
@@ -149,6 +156,12 @@ describe Skyward::ORM::Database do
   describe '#connection' do
     it 'checks one out for the query alone outside a transaction' do
       assert_same(connection, database.connection { |checked_out| checked_out })
+    end
+
+    it "reads the schema it wasn't given before it yields one" do
+      add_notes_table(unread)
+
+      assert_equal %i[lists todos], unread.tables.map(&:name)
     end
 
     it 'refuses a child fiber the transaction it inherited' do
@@ -180,6 +193,12 @@ describe Skyward::ORM::Database do
   end
 
   describe '#transaction' do
+    it "reads the schema it wasn't given before it begins" do
+      unread.transaction { add_notes_table(unread) }
+
+      assert_equal %i[lists todos], unread.tables.map(&:name)
+    end
+
     it 'nests as a savepoint, which rolls back only its own writes' do
       database.transaction do
         insert(database, 'Work')
@@ -496,6 +515,15 @@ describe Skyward::ORM::Database do
   end
 
   describe '#hold' do
+    it "reads the schema it wasn't given before it begins" do
+      unread.hold
+      add_notes_table(unread)
+
+      assert_equal %i[lists todos], unread.tables.map(&:name)
+    ensure
+      unread.release
+    end
+
     it "runs its fiber's queries on the connection it holds" do
       database = two_connections
       database.hold
@@ -611,6 +639,10 @@ describe Skyward::ORM::Database do
     it 'is the schema it was given' do
       assert_equal %i[lists todos], database.tables.map(&:name)
     end
+
+    it 'is the schema it reads when it was given none' do
+      assert_equal %i[lists todos], unread.tables.map(&:name)
+    end
   end
 
   describe '#execute' do
@@ -657,6 +689,10 @@ describe Skyward::ORM::Database do
       assert_raises_with_message(Skyward::ORM::SchemaMismatch, "#{mismatch(list)}\n\n#{mismatch(missing)}") do
         database.check([todo, list, missing])
       end
+    end
+
+    it "compares with the schema it reads when it wasn't given one" do
+      assert_raises_with_message(Skyward::ORM::SchemaMismatch, mismatch(list)) { unread.check([todo, list]) }
     end
 
     it 'passes table classes that match the schema' do
@@ -862,10 +898,14 @@ describe Skyward::ORM::Database do
   end
 
   describe '#violation' do
-    def violation(sql)
+    def violation(sql, database = self.database)
       connection.execute(sql)
     rescue StandardError => e
       database.violation(e, :lists)
+    end
+
+    it 'is nil before it has read a schema' do
+      assert_nil violation("INSERT INTO lists (name) VALUES ('Home')", unread)
     end
 
     it 'fills the violation from the schema it was given' do
