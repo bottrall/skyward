@@ -136,7 +136,7 @@ class Skyward::API::Serializer
 
   # @rbs written: untyped
   # @rbs status: Integer
-  # @rbs headers: Hash[String, String]
+  # @rbs headers: Skyward::API::headers
   # @rbs return: untyped
   def json(written, status, headers)
     written.is_a?(Writers::Misfit) ? written : [status, headers, [JSON.generate(written)]]

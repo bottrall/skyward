@@ -3,6 +3,8 @@
 class Skyward::API::Assembly::Static
   TYPES: Hash[String, String]
 
+  ACCEPTS_HTML: Regexp
+
   @statics: Array[Skyward::API::Assembly::Builder::Static]
 
   # @rbs statics: Array[Skyward::API::Assembly::Builder::Static]
@@ -19,15 +21,29 @@ class Skyward::API::Assembly::Static
 
   private
 
+  # @rbs path: String
+  # @rbs return: [Skyward::API::Assembly::Builder::Static, String]?
+  def match: (String path) -> [ Skyward::API::Assembly::Builder::Static, String ]?
+
   # @rbs static: Skyward::API::Assembly::Builder::Static
   # @rbs path: String
   # @rbs return: String?
   def find: (Skyward::API::Assembly::Builder::Static static, String path) -> String?
 
+  # @rbs path: String
+  # @rbs return: String?
+  def fallback: (String path) -> String?
+
+  # @rbs path: String
+  # @rbs prefix: String
+  # @rbs return: bool
+  def under?: (String path, String prefix) -> bool
+
   # @rbs file: String
+  # @rbs cache_control: String
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::Assembly::Dispatcher::response
-  def serve: (String file, Hash[String, untyped] env) -> Skyward::API::Assembly::Dispatcher::response
+  def serve: (String file, String cache_control, Hash[String, untyped] env) -> Skyward::API::Assembly::Dispatcher::response
 
   # @rbs stat: File::Stat
   # @rbs return: String

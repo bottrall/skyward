@@ -4,6 +4,6 @@ module Skyward::API::Responses
   Redirect = Data.define(
     :to, #: String
     :status, #: Integer
-    :headers #: Hash[String, String]
+    :headers #: Skyward::API::headers
   )
 end

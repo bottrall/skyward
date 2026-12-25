@@ -3,7 +3,7 @@
 require 'json'
 
 class Skyward::API::Assembly::Dispatcher
-  # @rbs! type response = [Integer, Hash[String, String], Array[String]]
+  # @rbs! type response = [Integer, Skyward::API::headers, Array[String]]
 
   INPUT_TITLES = { 413 => 'Content Too Large', 415 => 'Unsupported Media Type' }.freeze #: Hash[Integer, String]
 

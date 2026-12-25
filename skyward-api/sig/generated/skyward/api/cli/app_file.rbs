@@ -8,10 +8,11 @@ module Skyward::API::CLI::AppFile
   # @rbs directory: String
   # @rbs output: _Writer
   # @rbs kernel: singleton(Kernel)
+  # @rbs boot: Skyward::Core::CLI::Boot
   # @rbs generate: ^() -> String?
   # @rbs &: (Skyward::API::Assembly::Application) -> String
   # @rbs return: void
-  def run: (String directory, output: _Writer, kernel: singleton(Kernel), generate: ^() -> String?) { (Skyward::API::Assembly::Application) -> String } -> void
+  def run: (String directory, output: _Writer, kernel: singleton(Kernel), boot: Skyward::Core::CLI::Boot, generate: ^() -> String?) { (Skyward::API::Assembly::Application) -> String } -> void
 
   # @rbs directory: String
   # @rbs generate: ^() -> String?

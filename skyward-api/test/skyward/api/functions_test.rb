@@ -249,6 +249,15 @@ describe Skyward::API::Functions do
         Skyward::API::Test.client(app)
       end
 
+      it 'lets a mount require a provider the block provides after it' do
+        app = Skyward.app(signatures:, logger: nil) do |builder|
+          builder.mount BootFixtures::Authenticated.new, requires: :current_user
+          builder.provide :current_user, BootFixtures::CurrentUser.new
+        end
+
+        assert_equal 401, Skyward::API::Test.client(app).get('/me').status
+      end
+
       it 'answers an endpoint behind an authentication provider with its 401, without running it' do
         response = client.get('/me')
 

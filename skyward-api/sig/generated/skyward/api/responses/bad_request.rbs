@@ -4,10 +4,10 @@ module Skyward::API::Responses
   class BadRequest < Data
     attr_reader detail(): String
 
-    attr_reader headers(): Hash[String, String]
+    attr_reader headers(): Skyward::API::headers
 
-    def self.new: (String detail, Hash[String, String] headers) -> instance
-                | (detail: String, headers: Hash[String, String]) -> instance
+    def self.new: (String detail, Skyward::API::headers headers) -> instance
+                | (detail: String, headers: Skyward::API::headers) -> instance
 
     def self.members: () -> [ :detail, :headers ]
 

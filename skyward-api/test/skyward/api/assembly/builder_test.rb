@@ -7,8 +7,8 @@ describe Skyward::API::Assembly::Builder do
   let(:builder) { Skyward::API::Assembly::Builder.new }
   let(:todos) { Class.new(Skyward::API).new }
 
-  def mount(api, at:)
-    Skyward::API::Assembly::Builder::Mount.new(api:, at:)
+  def mount(api, at:, requires: nil)
+    Skyward::API::Assembly::Builder::Mount.new(api:, at:, requires:)
   end
 
   describe '#mount' do
@@ -33,6 +33,12 @@ describe Skyward::API::Assembly::Builder do
       builder.mount todos, at: '/todos'
 
       assert_equal [mount(todos, at: '/todos')], builder.mounts
+    end
+
+    it 'keeps the name of the provider the mount requires' do
+      builder.mount todos, at: '/todos', requires: :current_user
+
+      assert_equal [mount(todos, at: '/todos', requires: :current_user)], builder.mounts
     end
 
     it 'mounts one object at several prefixes, in order' do
@@ -74,16 +80,17 @@ describe Skyward::API::Assembly::Builder do
 
   describe '#static' do
     let(:root) { Dir.mktmpdir }
+    let(:public_dir) { File.join(root, 'public') }
 
     before do
-      Dir.mkdir(File.join(root, 'public'))
+      Dir.mkdir(public_dir)
       Dir.mkdir(File.join(root, 'assets'))
     end
 
     after { FileUtils.remove_entry(root) }
 
-    def static(prefix, from)
-      Skyward::API::Assembly::Builder::Static.new(prefix:, from:)
+    def static(prefix, from, cache_control: 'no-cache', fallback: nil)
+      Skyward::API::Assembly::Builder::Static.new(prefix:, from:, cache_control:, fallback:)
     end
 
     it "raises a BootError when the directory doesn't exist" do
@@ -92,6 +99,21 @@ describe Skyward::API::Assembly::Builder do
       assert_raises_with_message(Skyward::Core::BootError, %(static "/": no directory at #{missing})) do
         builder.static '/', from: missing
       end
+    end
+
+    it "raises a BootError naming what's wrong with cache_control" do
+      assert_raises_with_message(
+        Skyward::Core::BootError,
+        'static "/": cache_control: private: contradicts public:. Keep only one of them.'
+      ) { builder.static '/', from: root, cache_control: { public: true, private: true } }
+    end
+
+    it "raises a BootError when the directory doesn't have the file to fall back to" do
+      missing = File.join(public_dir, 'index.html')
+
+      assert_raises_with_message(
+        Skyward::Core::BootError, %(static "/": no file at #{missing} to fall back to)
+      ) { builder.static '/', from: public_dir, fallback: 'index.html' }
     end
 
     it 'resolves from against the current directory' do
@@ -103,11 +125,25 @@ describe Skyward::API::Assembly::Builder do
       assert_equal expected, builder.statics
     end
 
+    it 'keeps the file to fall back to, found in the directory' do
+      page = File.join(public_dir, 'app.html')
+      File.write(page, '<h1>Home</h1>')
+      builder.static '/', from: public_dir, fallback: 'app.html'
+
+      assert_equal [static('/', public_dir, fallback: page)], builder.statics
+    end
+
     it "keeps statics in the order they're declared" do
-      builder.static '/', from: File.join(root, 'public')
+      builder.static '/', from: public_dir
       builder.static '/', from: File.join(root, 'assets')
 
-      assert_equal [static('/', File.join(root, 'public')), static('/', File.join(root, 'assets'))], builder.statics
+      assert_equal [static('/', public_dir), static('/', File.join(root, 'assets'))], builder.statics
+    end
+
+    it 'keeps cache_control as the header it makes' do
+      builder.static '/', from: root, cache_control: { public: true, max_age: 60 }
+
+      assert_equal [static('/', root, cache_control: 'public, max-age=60')], builder.statics
     end
 
     it 'raises a FrozenError once the builder is frozen' do

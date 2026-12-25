@@ -2,6 +2,6 @@
 
 module Skyward::API::Responses
   NoContent = Data.define(
-    :headers #: Hash[String, String]
+    :headers #: Skyward::API::headers
   )
 end

@@ -14,6 +14,18 @@ describe 'skyward/api/commands.rb' do
     [output, status.exitstatus]
   end
 
+  def database_reported_by_app_rb(command)
+    Dir.mktmpdir do |directory|
+      File.write(File.join(directory, 'app.rb'), <<~RUBY)
+        require 'skyward/api'
+        puts "database: \#{Skyward::Core::CLI::BOOT.database?}"
+        App = Skyward.app { |_app| nil }
+      RUBY
+      output, = skyward(command, chdir: directory)
+      output[/^database: (.*)$/, 1]
+    end
+  end
+
   describe 'serve' do
     it "serves the directory it's run in" do
       Dir.mktmpdir do |directory|
@@ -39,6 +51,10 @@ describe 'skyward/api/commands.rb' do
     def check(app)
       output, status = skyward('check', chdir: File.join(fixtures, app))
       [output, status, output.lines.grep(/\A(Signatures|Strict boot|Steep): /)]
+    end
+
+    it 'boots app.rb without a database' do
+      assert_equal 'false', database_reported_by_app_rb('check')
     end
 
     it "passes an app that's current, strict and well-typed" do
@@ -76,6 +92,10 @@ describe 'skyward/api/commands.rb' do
       end
     end
 
+    it 'boots app.rb without a database' do
+      assert_equal 'false', database_reported_by_app_rb('routes')
+    end
+
     it "prints the routes of the app.rb in the directory it's run in, laid out as the README shows" do
       readme = File.read(File.expand_path('../../../README.md', __dir__))
       example = readme[/^\$ skyward routes\n(.*?)^```/m, 1]
@@ -101,6 +121,10 @@ describe 'skyward/api/commands.rb' do
 
         assert_equal [0, { 'type' => 'integer' }], [status, message]
       end
+    end
+
+    it 'boots app.rb without a database' do
+      assert_equal 'false', database_reported_by_app_rb('openapi')
     end
 
     it "writes the app.rb app's document as pretty JSON with a trailing newline" do

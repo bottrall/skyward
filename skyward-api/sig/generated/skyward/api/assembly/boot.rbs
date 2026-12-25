@@ -48,6 +48,11 @@ module Skyward::API::Assembly::Boot
   # @rbs return: String?
   def single_object: (Symbol name, Skyward::API::_Provider & Object callable) -> String?
 
+  # @rbs mount: Skyward::API::Assembly::Builder::Mount
+  # @rbs provided: Array[Symbol]
+  # @rbs return: String?
+  def unprovided: (Skyward::API::Assembly::Builder::Mount mount, Array[Symbol] provided) -> String?
+
   # @rbs name: Symbol
   # @rbs callable: Skyward::API::_Provider & Object
   # @rbs reader: Skyward::Core::Types::Reader
@@ -113,7 +118,7 @@ module Skyward::API::Assembly::Boot
   # @rbs return: bool
   def covers?: (Array[String | Symbol] pattern, Array[String | Symbol] other) -> bool
 
-  # @rbs api: Skyward::API
+  # @rbs mount: Skyward::API::Assembly::Builder::Mount
   # @rbs route: Skyward::API::Endpoints::Route
   # @rbs verb: String
   # @rbs pattern: Array[String | Symbol]
@@ -122,7 +127,13 @@ module Skyward::API::Assembly::Boot
   # @rbs reader: Skyward::Core::Types::Reader
   # @rbs max_body_size: Integer
   # @rbs return: Skyward::API::Routing::Router::Endpoint | Refusal
-  def endpoint: (Skyward::API api, Skyward::API::Endpoints::Route route, String verb, Array[String | Symbol] pattern, String label, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader, Integer max_body_size) -> (Skyward::API::Routing::Router::Endpoint | Refusal)
+  def endpoint: (Skyward::API::Assembly::Builder::Mount mount, Skyward::API::Endpoints::Route route, String verb, Array[String | Symbol] pattern, String label, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader, Integer max_body_size) -> (Skyward::API::Routing::Router::Endpoint | Refusal)
+
+  # @rbs required: Symbol?
+  # @rbs method: UnboundMethod
+  # @rbs provided: Array[Skyward::API::Routing::Router::Provider]
+  # @rbs return: Refusal?
+  def unasked: (Symbol? required, UnboundMethod method, Array[Skyward::API::Routing::Router::Provider] provided) -> Refusal?
 
   # @rbs klass: Class
   # @rbs route: Skyward::API::Endpoints::Route

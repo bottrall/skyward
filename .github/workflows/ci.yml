@@ -45,29 +45,10 @@ jobs:
           bundler-cache: true
       - run: ${{ matrix.run }}
 
-  # Besides Steep, bin/typecheck runs skyward check in each example's own
-  # bundle, as an app's CI does. Its strict boot connects, so
-  # examples/todos_postgres needs a PostgreSQL to migrate and boot against.
   typecheck:
     runs-on: ubuntu-latest
     name: typecheck
     timeout-minutes: 15
-
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
-
-    env:
-      TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

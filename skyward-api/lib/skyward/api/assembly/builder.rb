@@ -3,7 +3,8 @@
 class Skyward::API::Assembly::Builder
   Mount = Data.define(
     :api, #: Skyward::API
-    :at #: String
+    :at, #: String
+    :requires #: Symbol?
   )
 
   Use = Data.define(
@@ -15,7 +16,9 @@ class Skyward::API::Assembly::Builder
 
   Static = Data.define(
     :prefix, #: String
-    :from #: String
+    :from, #: String
+    :cache_control, #: String
+    :fallback #: String?
   )
 
   # @dynamic mounts
@@ -40,11 +43,12 @@ class Skyward::API::Assembly::Builder
 
   # @rbs api: Skyward::API
   # @rbs at: String
+  # @rbs requires: Symbol?
   # @rbs return: void
-  def mount(api, at: '/')
+  def mount(api, at: '/', requires: nil)
     mounted = api #: top
     case mounted
-    when Skyward::API then @mounts = [*@mounts, Mount.new(api: mounted, at:)]
+    when Skyward::API then @mounts = [*@mounts, Mount.new(api: mounted, at:, requires:)]
     else raise Skyward::Core::BootError, "mount takes a Skyward::API instance, got #{api.inspect}"
     end
   end
@@ -60,14 +64,25 @@ class Skyward::API::Assembly::Builder
 
   # @rbs prefix: String
   # @rbs from: String
+  # @rbs cache_control: Skyward::API::Assembly::Builder::CacheControl::directives
+  # @rbs fallback: String?
   # @rbs return: void
-  def static(prefix, from:)
+  def static(prefix, from:, cache_control: { no_cache: true }, fallback: nil)
     directory = File.expand_path(from)
     unless File.directory?(directory)
       raise Skyward::Core::BootError, "static #{prefix.inspect}: no directory at #{directory}"
     end
 
-    @statics = [*@statics, Static.new(prefix:, from: directory)]
+    problem = Skyward::API::Assembly::Builder::CacheControl.problem(cache_control)
+    raise Skyward::Core::BootError, "static #{prefix.inspect}: cache_control: #{problem}" if problem
+
+    page = File.join(directory, fallback) if fallback
+    if page && !File.file?(page)
+      raise Skyward::Core::BootError, "static #{prefix.inspect}: no file at #{page} to fall back to"
+    end
+
+    header = Skyward::API::Assembly::Builder::CacheControl.header(cache_control)
+    @statics = [*@statics, Static.new(prefix:, from: directory, cache_control: header, fallback: page)]
   end
 
   # @rbs name: Symbol

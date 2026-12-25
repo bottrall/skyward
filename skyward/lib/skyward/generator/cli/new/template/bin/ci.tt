@@ -18,9 +18,4 @@ if ! diff -r "$scratch/committed" sig/generated; then
 fi
 
 bin/test
-
-# skyward check boots the app, which connects with the schema check on, so it
-# runs on a database of its own, migrated from empty.
-export DATABASE_URL="sqlite://$scratch/check.sqlite3"
-bundle exec skyward migrate
 bundle exec skyward check

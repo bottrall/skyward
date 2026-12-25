@@ -73,23 +73,23 @@ module Skyward::API::Functions
   end
 
   # @rbs detail: String
-  # @rbs headers: Hash[String, String]
+  # @rbs headers: Skyward::API::headers
   # @rbs return: Skyward::API::Responses::BadRequest
   def bad_request(detail, headers: {}) = Skyward::API::Responses::BadRequest.new(detail:, headers:)
 
   # @rbs detail: String
-  # @rbs headers: Hash[String, String]
+  # @rbs headers: Skyward::API::headers
   # @rbs return: Skyward::API::Responses::Unauthorized
   def unauthorized(detail, headers: {}) = Skyward::API::Responses::Unauthorized.new(detail:, headers:)
 
   # @rbs detail: String
-  # @rbs headers: Hash[String, String]
+  # @rbs headers: Skyward::API::headers
   # @rbs return: Skyward::API::Responses::Forbidden
   def forbidden(detail, headers: {}) = Skyward::API::Responses::Forbidden.new(detail:, headers:)
 
   # @rbs to: String
   # @rbs status: Integer
-  # @rbs headers: Hash[String, String]
+  # @rbs headers: Skyward::API::headers
   # @rbs return: Skyward::API::Responses::Redirect
   def redirect(to, status: 303, headers: {})
     statuses = [301, 302, 303, 307, 308]

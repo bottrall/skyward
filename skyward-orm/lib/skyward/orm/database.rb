@@ -23,7 +23,7 @@ class Skyward::ORM::Database
   # @rbs @adapter: Skyward::ORM::_Adapter
   # @rbs @pool: Skyward::ORM::Connection::Pool
   # @rbs @column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs @tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs @tables: Array[Skyward::ORM::Catalog::Table]?
   # @rbs @check: bool
   # @rbs @checked: Set[singleton(Skyward::ORM::Record)]
   # @rbs @lock: Thread::Mutex
@@ -36,7 +36,7 @@ class Skyward::ORM::Database
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs pool: Skyward::ORM::Connection::Pool
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs tables: Array[Skyward::ORM::Catalog::Table]?
   # @rbs check: bool
   # @rbs prepared_statements: bool
   # @rbs return: void
@@ -59,7 +59,7 @@ class Skyward::ORM::Database
   # @rbs [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
   def connection(&)
     held = Fiber[@held_key] #: Held?
-    return @pool.with(&) unless held
+    return pool_with_schema_read.with(&) unless held
     raise FiberError, FOREIGN unless owned?(held)
 
     yield held.connection
@@ -70,7 +70,7 @@ class Skyward::ORM::Database
     held = Fiber[@held_key] #: Held?
     return atomically(held.connection, held.depth + 1, &block) if held && owned?(held)
 
-    @pool.with { |connection| atomically(connection, 0, &block) }
+    pool_with_schema_read.with { |connection| atomically(connection, 0, &block) }
   end
 
   # @rbs return: bool
@@ -81,7 +81,7 @@ class Skyward::ORM::Database
 
   # @rbs return: void
   def hold
-    connection = @pool.checkout
+    connection = pool_with_schema_read.checkout
     Fiber[@held_key] = Held.new(connection:, fiber: Fiber.current, transaction: false, depth: 0)
     connection.execute(TRANSACTION.start)
   end
@@ -105,8 +105,8 @@ class Skyward::ORM::Database
   # @dynamic column_types
   attr_reader :column_types #: Skyward::ORM::Tables::ColumnTypes
 
-  # @dynamic tables
-  attr_reader :tables #: Array[Skyward::ORM::Catalog::Table]
+  # @rbs return: Array[Skyward::ORM::Catalog::Table]
+  def tables = @tables ||= @pool.with { |connection| @adapter.tables(connection) }
 
   # @rbs sql: String
   # @rbs binds: Array[untyped]
@@ -122,7 +122,7 @@ class Skyward::ORM::Database
       unchecked = tables.reject { |table| @checked.include?(table) }
       unchecked.each { |table| Skyward::ORM::Tables::Validation.validate(table) }
       mismatches = unchecked.filter_map do |table|
-        SchemaCheck.mismatch(table, @column_types.columns(table), @tables, @adapter)
+        SchemaCheck.mismatch(table, @column_types.columns(table), self.tables, @adapter)
       end
       raise Skyward::ORM::SchemaMismatch, mismatches.join("\n\n") unless mismatches.empty?
 
@@ -155,7 +155,10 @@ class Skyward::ORM::Database
   # @rbs error: StandardError
   # @rbs table: Symbol?
   # @rbs return: Skyward::ORM::Violation?
-  def violation(error, table) = @adapter.violation(error, @tables, table)
+  def violation(error, table)
+    tables = @tables
+    @adapter.violation(error, tables, table) if tables
+  end
 
   # @rbs row: Skyward::ORM::_Row[untyped] | String
   # @rbs *arguments: untyped
@@ -226,6 +229,12 @@ class Skyward::ORM::Database
   end
 
   private
+
+  # @rbs return: Skyward::ORM::Connection::Pool
+  def pool_with_schema_read
+    tables
+    @pool
+  end
 
   # @rbs [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
   def changing_schema

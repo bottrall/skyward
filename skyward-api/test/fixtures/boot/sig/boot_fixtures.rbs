@@ -217,7 +217,8 @@ module BootFixtures
   class Racking < Skyward::API
     def stream: () -> Skyward::API::rack
     def letters: () -> Array[String]
-    def written: () -> [Integer, Hash[String, String], untyped]
+    def written: () -> [Integer, Hash[String, String | Array[String]], untyped]
+    def single_valued: () -> [Integer, Hash[String, String], untyped]
     def download: (id: Integer) -> (Todo | Skyward::API::Responses::NotFound | Skyward::API::rack)
   end
 

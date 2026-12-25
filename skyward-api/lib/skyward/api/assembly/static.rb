@@ -29,6 +29,12 @@ class Skyward::API::Assembly::Static
     '.xml' => 'application/xml'
   }.freeze #: Hash[String, String]
 
+  ACCEPTS_HTML = %r{
+    (?:\A|,)\s*text/html
+    (?![^,]*;\s*q=0(?:\.0*)?\s*(?:[,;]|\z))
+    \s*(?:[,;]|\z)
+  }xi #: Regexp
+
   # @rbs @statics: Array[Skyward::API::Assembly::Builder::Static]
 
   # @rbs statics: Array[Skyward::API::Assembly::Builder::Static]
@@ -42,21 +48,39 @@ class Skyward::API::Assembly::Static
   def call(env)
     return unless %w[GET HEAD].include?(env['REQUEST_METHOD'])
 
-    file = file(env['PATH_INFO'])
-    serve(file, env) if file
+    path = env['PATH_INFO']
+    match = match(path)
+    if match
+      static, file = match
+      return serve(file, static.cache_control, env)
+    end
+
+    page = fallback(path) if ACCEPTS_HTML.match?(env.fetch('HTTP_ACCEPT', '').b)
+    serve(page, 'no-cache', env) if page
   end
 
   # @rbs path: String
   # @rbs return: String?
-  def file(path) = @statics.lazy.filter_map { |static| find(static, path) }.first
+  def file(path) = match(path)&.last
 
   private
+
+  # @rbs path: String
+  # @rbs return: [Skyward::API::Assembly::Builder::Static, String]?
+  def match(path)
+    @statics.lazy.filter_map do |static|
+      file = find(static, path)
+      next unless file
+
+      [static, file] #: [Skyward::API::Assembly::Builder::Static, String]
+    end.first
+  end
 
   # @rbs static: Skyward::API::Assembly::Builder::Static
   # @rbs path: String
   # @rbs return: String?
   def find(static, path)
-    return unless path == static.prefix || path.start_with?("#{static.prefix}/")
+    return unless under?(path, static.prefix)
 
     rest = path.delete_prefix(static.prefix)
     rest = "#{rest}index.html" if rest.empty? || rest.end_with?('/')
@@ -67,13 +91,25 @@ class Skyward::API::Assembly::Static
     file if File.file?(file)
   end
 
+  # @rbs path: String
+  # @rbs return: String?
+  def fallback(path)
+    @statics.find { |static| static.fallback && under?(path, static.prefix) }&.fallback
+  end
+
+  # @rbs path: String
+  # @rbs prefix: String
+  # @rbs return: bool
+  def under?(path, prefix) = path == prefix || path.start_with?("#{prefix}/")
+
   # @rbs file: String
+  # @rbs cache_control: String
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::Assembly::Dispatcher::response
-  def serve(file, env)
+  def serve(file, cache_control, env)
     stat = File.stat(file)
     etag = etag(stat)
-    validators = { 'last-modified' => stat.mtime.httpdate, 'etag' => etag, 'cache-control' => 'no-cache' }
+    validators = { 'last-modified' => stat.mtime.httpdate, 'etag' => etag, 'cache-control' => cache_control }
     return [304, validators, []] if fresh?(env, etag, stat.mtime)
 
     type = TYPES.fetch(File.extname(file).downcase(:ascii), 'application/octet-stream')
