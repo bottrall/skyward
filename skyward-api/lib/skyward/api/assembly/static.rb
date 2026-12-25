@@ -34,7 +34,12 @@ class Skyward::API::Assembly::Static
   # @rbs statics: Array[Skyward::API::Assembly::Builder::Static]
   # @rbs return: void
   def initialize(statics)
-    @statics = statics.map { |static| static.with(prefix: static.prefix.delete_suffix('/')) }
+    @statics = statics.map do |static|
+      static.with(
+        prefix: static.prefix.delete_suffix('/'),
+        fallback_except: static.fallback_except&.map { |prefix| prefix.delete_suffix('/') }
+      )
+    end
   end
 
   # @rbs env: Hash[String, untyped]
@@ -42,7 +47,8 @@ class Skyward::API::Assembly::Static
   def call(env)
     return unless %w[GET HEAD].include?(env['REQUEST_METHOD'])
 
-    file = file(env['PATH_INFO'])
+    path = env['PATH_INFO']
+    file = file(path) || fallback(path)
     serve(file, env) if file
   end
 
@@ -56,7 +62,7 @@ class Skyward::API::Assembly::Static
   # @rbs path: String
   # @rbs return: String?
   def find(static, path)
-    return unless path == static.prefix || path.start_with?("#{static.prefix}/")
+    return unless under?(path, static.prefix)
 
     rest = path.delete_prefix(static.prefix)
     rest = "#{rest}index.html" if rest.empty? || rest.end_with?('/')
@@ -66,6 +72,28 @@ class Skyward::API::Assembly::Static
     file = File.join(static.from, *names)
     file if File.file?(file)
   end
+
+  # @rbs path: String
+  # @rbs return: String?
+  def fallback(path)
+    static = @statics.find { |candidate| falls_back?(candidate, path) }
+    File.join(static.from, 'index.html') if static
+  end
+
+  # @rbs static: Skyward::API::Assembly::Builder::Static
+  # @rbs path: String
+  # @rbs return: bool
+  def falls_back?(static, path)
+    except = static.fallback_except
+    return false unless except && under?(path, static.prefix)
+
+    except.none? { |prefix| under?(path, prefix) }
+  end
+
+  # @rbs path: String
+  # @rbs prefix: String
+  # @rbs return: bool
+  def under?(path, prefix) = path == prefix || path.start_with?("#{prefix}/")
 
   # @rbs file: String
   # @rbs env: Hash[String, untyped]

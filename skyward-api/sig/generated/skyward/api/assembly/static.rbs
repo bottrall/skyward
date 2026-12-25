@@ -24,6 +24,20 @@ class Skyward::API::Assembly::Static
   # @rbs return: String?
   def find: (Skyward::API::Assembly::Builder::Static static, String path) -> String?
 
+  # @rbs path: String
+  # @rbs return: String?
+  def fallback: (String path) -> String?
+
+  # @rbs static: Skyward::API::Assembly::Builder::Static
+  # @rbs path: String
+  # @rbs return: bool
+  def falls_back?: (Skyward::API::Assembly::Builder::Static static, String path) -> bool
+
+  # @rbs path: String
+  # @rbs prefix: String
+  # @rbs return: bool
+  def under?: (String path, String prefix) -> bool
+
   # @rbs file: String
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::Assembly::Dispatcher::response

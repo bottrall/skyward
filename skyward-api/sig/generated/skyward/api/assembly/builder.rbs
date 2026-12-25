@@ -36,12 +36,14 @@ class Skyward::API::Assembly::Builder
 
     attr_reader from(): String
 
-    def self.new: (String prefix, String from) -> instance
-                | (prefix: String, from: String) -> instance
+    attr_reader fallback_except(): Array[String]?
 
-    def self.members: () -> [ :prefix, :from ]
+    def self.new: (String prefix, String from, Array[String]? fallback_except) -> instance
+                | (prefix: String, from: String, fallback_except: Array[String]?) -> instance
 
-    def members: () -> [ :prefix, :from ]
+    def self.members: () -> [ :prefix, :from, :fallback_except ]
+
+    def members: () -> [ :prefix, :from, :fallback_except ]
   end
 
   # @dynamic mounts
@@ -73,8 +75,9 @@ class Skyward::API::Assembly::Builder
 
   # @rbs prefix: String
   # @rbs from: String
+  # @rbs fallback_except: Array[String]?
   # @rbs return: void
-  def static: (String prefix, from: String) -> void
+  def static: (String prefix, from: String, ?fallback_except: Array[String]?) -> void
 
   # @rbs name: Symbol
   # @rbs provider: Skyward::API::_Provider & Object

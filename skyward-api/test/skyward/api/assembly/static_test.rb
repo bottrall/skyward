@@ -6,7 +6,9 @@ require 'tmpdir'
 describe Skyward::API::Assembly::Static do
   let(:root) { Dir.mktmpdir }
   let(:public_dir) { File.join(root, 'public') }
+  let(:other_dir) { File.join(root, 'other') }
   let(:static) { files(['/assets', public_dir]) }
+  let(:app_routes) { files(['/', public_dir, ['/api', '/assets']]) }
   let(:modified) { Time.at(1_700_000_000, 123_456_789, :nsec) }
   let(:modified_nanoseconds_in_hex) { '17979cfe3d85cd15' }
   let(:last_modified) { 'Tue, 14 Nov 2023 22:13:20 GMT' }
@@ -22,7 +24,9 @@ describe Skyward::API::Assembly::Static do
 
   def files(*statics)
     Skyward::API::Assembly::Static.new(
-      statics.map { |prefix, from| Skyward::API::Assembly::Builder::Static.new(prefix:, from:) }
+      statics.map do |prefix, from, fallback_except|
+        Skyward::API::Assembly::Builder::Static.new(prefix:, from:, fallback_except:)
+      end
     )
   end
 
@@ -61,6 +65,10 @@ describe Skyward::API::Assembly::Static do
       assert_equal 'body {}', body('/assets/style.css', server: files(['/assets/', public_dir]))
     end
 
+    it 'drops a trailing slash from a path the fallback leaves out' do
+      assert_nil request('/api/missing', server: files(['/', public_dir, ['/api/']]))
+    end
+
     it 'serves every path from a static at /' do
       assert_equal 'body {}', body('/style.css', server: files(['/', public_dir]))
     end
@@ -81,13 +89,13 @@ describe Skyward::API::Assembly::Static do
 
     it 'tries each static in order, and the first that has the file answers' do
       write 'other/style.css', 'p {}'
-      server = files(['/assets', File.join(root, 'other')], ['/assets', public_dir])
+      server = files(['/assets', other_dir], ['/assets', public_dir])
 
       assert_equal 'p {}', body('/assets/style.css', server:)
     end
 
     it "falls through to the next static when one doesn't have the file" do
-      server = files(['/assets', File.join(root, 'other')], ['/assets', public_dir])
+      server = files(['/assets', other_dir], ['/assets', public_dir])
 
       assert_equal 'body {}', body('/assets/style.css', server:)
     end
@@ -146,6 +154,46 @@ describe Skyward::API::Assembly::Static do
 
     it 'answers nothing for a directory without a trailing slash' do
       assert_nil request('/assets/docs')
+    end
+
+    it 'answers nothing for a missing file outside the prefix of a static that falls back' do
+      assert_nil request('/spending', server: files(['/app', public_dir, []]))
+    end
+
+    it 'answers nothing for a missing file under a path the fallback leaves out' do
+      assert_nil request('/assets/missing.js', server: app_routes)
+    end
+
+    it 'answers nothing for the path the fallback leaves out itself' do
+      assert_nil request('/api', server: app_routes)
+    end
+
+    it 'serves a file under a path the fallback leaves out' do
+      write 'public/assets/app.js', 'let a'
+
+      assert_equal 'let a', body('/assets/app.js', server: app_routes)
+    end
+
+    it 'falls back to index.html for any other missing file, served as the file is' do
+      assert_equal served('text/html', '<h1>Home</h1>'), request('/spending/2026', server: app_routes)
+    end
+
+    it 'falls back for a path that only starts with one the fallback leaves out' do
+      assert_equal '<h1>Home</h1>', body('/apiary', server: app_routes)
+    end
+
+    it 'tries every static for the file before falling back' do
+      write 'other/logo.svg', '<svg/>'
+      server = files(['/', public_dir, []], ['/', other_dir])
+
+      assert_equal '<svg/>', body('/logo.svg', server:)
+    end
+
+    it 'falls back to the first static that falls back for the path' do
+      write 'other/index.html', '<h1>Other</h1>'
+      server = files(['/', public_dir, ['/other']], ['/', other_dir, []], ['/', public_dir, []])
+
+      assert_equal '<h1>Other</h1>', body('/other/page', server:)
     end
 
     it 'answers 304 with the validators and no body when If-None-Match has the ETag' do
@@ -212,6 +260,10 @@ describe Skyward::API::Assembly::Static do
 
     it 'finds nothing for a path no static has a file at' do
       assert_nil static.file('/assets/missing.css')
+    end
+
+    it 'finds nothing for a path that would only fall back' do
+      assert_nil app_routes.file('/docs')
     end
   end
 end

@@ -132,7 +132,7 @@ describe Skyward::API::OpenAPI do
         Dir.mktmpdir do |root|
           File.write(File.join(root, 'openapi.json'), '{}')
           static = Skyward::API::Assembly::Static.new(
-            [Skyward::API::Assembly::Builder::Static.new(prefix: '/', from: root)]
+            [Skyward::API::Assembly::Builder::Static.new(prefix: '/', from: root, fallback_except: nil)]
           )
 
           assert_equal "static serves #{root}/openapi.json at /openapi.json, where docs: true serves the OpenAPI " \
@@ -152,7 +152,7 @@ describe Skyward::API::OpenAPI do
         Dir.mktmpdir do |root|
           File.write(File.join(root, 'docs'), '<h1>Docs</h1>')
           static = Skyward::API::Assembly::Static.new(
-            [Skyward::API::Assembly::Builder::Static.new(prefix: '/', from: root)]
+            [Skyward::API::Assembly::Builder::Static.new(prefix: '/', from: root, fallback_except: nil)]
           )
 
           assert_equal "static serves #{root}/docs at /docs, where docs: true serves the API reference. " \

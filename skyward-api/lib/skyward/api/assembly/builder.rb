@@ -15,7 +15,8 @@ class Skyward::API::Assembly::Builder
 
   Static = Data.define(
     :prefix, #: String
-    :from #: String
+    :from, #: String
+    :fallback_except #: Array[String]?
   )
 
   # @dynamic mounts
@@ -60,14 +61,19 @@ class Skyward::API::Assembly::Builder
 
   # @rbs prefix: String
   # @rbs from: String
+  # @rbs fallback_except: Array[String]?
   # @rbs return: void
-  def static(prefix, from:)
+  def static(prefix, from:, fallback_except: nil)
     directory = File.expand_path(from)
     unless File.directory?(directory)
       raise Skyward::Core::BootError, "static #{prefix.inspect}: no directory at #{directory}"
     end
 
-    @statics = [*@statics, Static.new(prefix:, from: directory)]
+    if fallback_except && !File.file?(File.join(directory, 'index.html'))
+      raise Skyward::Core::BootError, "static #{prefix.inspect}: no index.html in #{directory} to fall back to"
+    end
+
+    @statics = [*@statics, Static.new(prefix:, from: directory, fallback_except:)]
   end
 
   # @rbs name: Symbol
