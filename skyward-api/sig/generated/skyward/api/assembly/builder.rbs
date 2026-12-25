@@ -6,12 +6,14 @@ class Skyward::API::Assembly::Builder
 
     attr_reader at(): String
 
-    def self.new: (Skyward::API api, String at) -> instance
-                | (api: Skyward::API, at: String) -> instance
+    attr_reader requires(): Symbol?
 
-    def self.members: () -> [ :api, :at ]
+    def self.new: (Skyward::API api, String at, Symbol? requires) -> instance
+                | (api: Skyward::API, at: String, requires: Symbol?) -> instance
 
-    def members: () -> [ :api, :at ]
+    def self.members: () -> [ :api, :at, :requires ]
+
+    def members: () -> [ :api, :at, :requires ]
   end
 
   class Use < Data
@@ -63,8 +65,9 @@ class Skyward::API::Assembly::Builder
 
   # @rbs api: Skyward::API
   # @rbs at: String
+  # @rbs requires: Symbol?
   # @rbs return: void
-  def mount: (Skyward::API api, ?at: String) -> void
+  def mount: (Skyward::API api, ?at: String, ?requires: Symbol?) -> void
 
   # @rbs middleware: Skyward::API::_Middleware
   # @rbs *args: untyped
