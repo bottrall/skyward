@@ -3,7 +3,9 @@
 class Skyward::API
   type rack_response = [ Integer, Hash[String, untyped], untyped ]
 
-  type rack = [ Integer, Hash[String, String], untyped ]
+  type headers = Hash[String, String | Array[String]]
+
+  type rack = [ Integer, headers, untyped ]
 
   extend Endpoints::Declarations
 

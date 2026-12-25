@@ -78,9 +78,25 @@ describe Skyward::API::Endpoints::Helpers do
       end
     end
 
-    it 'refuses a same_site other than :strict or :lax' do
-      assert_raises_with_message(ArgumentError, "A cookie's same_site must be :strict or :lax, not :none") do
-        cookie('session', 'abc', same_site: :none)
+    it 'refuses an empty domain, or one with anything but ASCII letters, digits, dots and hyphens' do
+      ['', 'example.com; Path=/', "example.com\n", 'é.com'].each do |domain|
+        message = "A cookie's domain can only have letters, digits, dots and hyphens, not #{domain.inspect}"
+
+        assert_raises_with_message(ArgumentError, message) { cookie('session', 'abc', domain:) }
+      end
+    end
+
+    it "refuses a path that doesn't start with /, or has a ; or anything but printable ASCII" do
+      ['', 'admin', '/; Domain=example.com', "/\n", '/é'].each do |path|
+        message = "A cookie's path must start with / and be printable ASCII without a ;, not #{path.inspect}"
+
+        assert_raises_with_message(ArgumentError, message) { cookie('session', 'abc', path:) }
+      end
+    end
+
+    it 'refuses a same_site other than :strict, :lax or :none' do
+      assert_raises_with_message(ArgumentError, "A cookie's same_site must be :strict, :lax or :none, not :any") do
+        cookie('session', 'abc', same_site: :any)
       end
     end
 
@@ -92,8 +108,37 @@ describe Skyward::API::Endpoints::Helpers do
       assert_equal 'session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict', cookie('session', '', max_age: 0)
     end
 
-    it 'is SameSite=Lax given same_site: :lax' do
-      assert_equal 'session=abc; Path=/; Secure; HttpOnly; SameSite=Lax', cookie('session', 'abc', same_site: :lax)
+    it "lasts until the time it's given, in GMT" do
+      expires = Time.new(2027, 1, 1, 9, 30, 0, '+10:00')
+
+      assert_equal 'session=abc; Path=/; Expires=Thu, 31 Dec 2026 23:30:00 GMT; Secure; HttpOnly; SameSite=Strict',
+                   cookie('session', 'abc', expires:)
+    end
+
+    it "goes to the domain and path it's given" do
+      assert_equal 'session=abc; Domain=example.com; Path=/admin; Secure; HttpOnly; SameSite=Strict',
+                   cookie('session', 'abc', domain: 'example.com', path: '/admin')
+    end
+
+    it 'leaves out Secure given secure: false' do
+      assert_equal 'session=abc; Path=/; HttpOnly; SameSite=Strict', cookie('session', 'abc', secure: false)
+    end
+
+    it 'leaves out HttpOnly given http_only: false' do
+      assert_equal 'session=abc; Path=/; Secure; SameSite=Strict', cookie('session', 'abc', http_only: false)
+    end
+
+    it "has the same_site it's given" do
+      assert_equal(
+        ['session=abc; Path=/; Secure; HttpOnly; SameSite=Lax',
+         'session=abc; Path=/; Secure; HttpOnly; SameSite=None'],
+        %i[lax none].map { |same_site| cookie('session', 'abc', same_site:) }
+      )
+    end
+
+    it 'is Partitioned given partitioned: true' do
+      assert_equal 'session=abc; Path=/; Secure; HttpOnly; SameSite=Strict; Partitioned',
+                   cookie('session', 'abc', partitioned: true)
     end
 
     it 'encodes a value so that Request#cookies reads it back' do

@@ -6,10 +6,10 @@ class Skyward::API::Responses::Created[out T]
   attr_reader value: T
 
   # @dynamic headers
-  attr_reader headers: Hash[String, String]
+  attr_reader headers: Skyward::API::headers
 
   # @rbs value: T
-  # @rbs headers: Hash[String, String]
+  # @rbs headers: Skyward::API::headers
   # @rbs return: void
-  def initialize: (value: T, headers: Hash[String, String]) -> void
+  def initialize: (value: T, headers: Skyward::API::headers) -> void
 end

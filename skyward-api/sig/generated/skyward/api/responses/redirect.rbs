@@ -6,10 +6,10 @@ module Skyward::API::Responses
 
     attr_reader status(): Integer
 
-    attr_reader headers(): Hash[String, String]
+    attr_reader headers(): Skyward::API::headers
 
-    def self.new: (String to, Integer status, Hash[String, String] headers) -> instance
-                | (to: String, status: Integer, headers: Hash[String, String]) -> instance
+    def self.new: (String to, Integer status, Skyward::API::headers headers) -> instance
+                | (to: String, status: Integer, headers: Skyward::API::headers) -> instance
 
     def self.members: () -> [ :to, :status, :headers ]
 

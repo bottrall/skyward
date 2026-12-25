@@ -913,6 +913,10 @@ describe Skyward::API::Assembly::Boot do
         it 'records the tuple Skyward::API::rack names as a Rack triple' do
           assert_equal [Skyward::API::Routing::Router::Rack.new], endpoint(racking, :written).returns
         end
+
+        it 'records that tuple with only String header values as a Rack triple' do
+          assert_equal [Skyward::API::Routing::Router::Rack.new], endpoint(racking, :single_valued).returns
+        end
       end
 
       it "refuses a Created whose value's type can't be read" do

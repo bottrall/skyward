@@ -77,9 +77,9 @@ class Skyward::API::Serializer
 
   # @rbs written: untyped
   # @rbs status: Integer
-  # @rbs headers: Hash[String, String]
+  # @rbs headers: Skyward::API::headers
   # @rbs return: untyped
-  def json: (untyped written, Integer status, Hash[String, String] headers) -> untyped
+  def json: (untyped written, Integer status, Skyward::API::headers headers) -> untyped
 
   # @rbs misfit: Writers::Misfit
   # @rbs return: String

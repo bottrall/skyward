@@ -3,6 +3,6 @@
 module Skyward::API::Responses
   Forbidden = Data.define(
     :detail, #: String
-    :headers #: Hash[String, String]
+    :headers #: Skyward::API::headers
   )
 end
