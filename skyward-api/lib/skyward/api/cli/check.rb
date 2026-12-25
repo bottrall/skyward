@@ -17,7 +17,8 @@ module Skyward::API::CLI::Check
   STEEPFILE = 'Steepfile' #: String
 
   BOOT = 'require "skyward/api"; ' \
-         'Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate: -> {}) { "" }' #: String
+         'Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, ' \
+         'boot: Skyward::Core::CLI::BOOT, generate: -> {}) { "" }' #: String
 
   INSTALL_RBS_INLINE = "rbs-inline isn't installed. Add `gem \"rbs-inline\", require: false` to the Gemfile " \
                        "and run `bundle install`.\n" #: String

@@ -27,7 +27,7 @@ end
 
 `skyward` with no command, `skyward help`, `--help` or `-h` lists every registered command with its description. An unknown command prints the same list and exits with status 1. A command fails by exiting (`abort "why"`); one that returns has succeeded.
 
-A command that boots the app but doesn't need its database boots it in `Skyward::Core::CLI::BOOT.without_database { ... }`, as `skyward openapi` does. Skyward ORM's `Skyward.connect` then opens no connection until something queries.
+A command that boots the app but doesn't need its database boots it in `Skyward::Core::CLI::BOOT.without_database { ... }`, as `skyward routes` does. Skyward ORM's `Skyward.connect` then opens no connection until something queries.
 
 ## Ruby
 
