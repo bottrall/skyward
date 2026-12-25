@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.4.3 · pre-1.0</span>
+  <span class="ver">0.5.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -549,7 +549,6 @@ Run options: <span class="nt">--seed</span> 53426
 Finished <span class="k">in </span>0.004623s, 2811.7671 runs/s, 3028.0569 assertions/s.
 
 13 runs, 14 assertions, 0 failures, 0 errors, 0 skips
-Migrated 20261110050204
 Signatures: passed
 Strict boot: passed
 Steep: passed
@@ -560,8 +559,6 @@ Steep: passed
 No <span class="nb">type </span>error detected. 🧉
 </code></pre></div>  </div>
 </div>
-
-<p>The <code>Migrated</code> line is for a database <code>bin/ci</code> makes for <code>skyward check</code> and deletes after, not your development database.</p>
 
 <h2 id="10-run-it">10. Run it</h2>
 
@@ -646,7 +643,7 @@ content-length: 40
 </code></pre></div>  </div>
 </div>
 
-<p>It’s the same document the app serves at <code>/openapi.json</code>, and the same app always writes the same bytes, so you can commit it and see in review how a change alters the contract.</p>
+<p>It’s the same document the app serves at <code>/openapi.json</code>, and the same app always writes the same bytes, so you can commit it and see in review how a change alters the contract. Writing it doesn’t need a database, so CI can do it without one.</p>
 
 <p>Skyward doesn’t write clients. Each consumer generates its own from the document, with whatever tooling suits its code. For example, a TypeScript frontend could use <a href="https://openapi-generator.tech">OpenAPI Generator</a>, which isn’t part of Skyward:</p>
 

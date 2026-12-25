@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.4.3 · pre-1.0</span>
+  <span class="ver">0.5.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -277,7 +277,7 @@ bundle <span class="nb">exec </span>skyward serve     <span class="c"># http://l
 </code></pre></div>  </div>
 </div>
 
-<p>checks that <code>sig/generated</code> is current, boots <code>app.rb</code> in strict mode and runs Steep with this directory’s <code>Steepfile</code>. The boot connects, so it needs a migrated database: run <code>bundle exec skyward migrate</code> first, as <a href="#running-it">Running it</a> does. CI runs both on every change.</p>
+<p>checks that <code>sig/generated</code> is current, boots <code>app.rb</code> in strict mode and runs Steep with this directory’s <code>Steepfile</code>. It needs no database. CI runs it on every change.</p>
 
         </article>
         <nav class="pager" aria-label="Previous and next">
