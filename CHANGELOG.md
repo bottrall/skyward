@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0](https://github.com/bottrall/skyward/compare/v0.4.3...v0.5.0) (2026-12-25)
+
+
+### Features
+
+* **api:** add a cookie helper with safe defaults ([#307](https://github.com/bottrall/skyward/issues/307)) ([808b2e7](https://github.com/bottrall/skyward/commit/808b2e72f7778e4835e5f2371afe718ddcca3184))
+* **api:** add cache_control: to static ([4a16877](https://github.com/bottrall/skyward/commit/4a16877130371f25bdc9d3a00dd9b4f5ced4d38e))
+* **api:** add fallback: to static, for a single-page app's routes ([c73b5ec](https://github.com/bottrall/skyward/commit/c73b5ec83b724f15bd65143e4f03650e7a98cbb8))
+* **api:** let cookie set every attribute, and send several ([#315](https://github.com/bottrall/skyward/issues/315)) ([824664a](https://github.com/bottrall/skyward/commit/824664a4eb90cda4d418c411e4375279295c1eff))
+* **api:** require a provider for a whole mount ([#308](https://github.com/bottrall/skyward/issues/308)) ([0719022](https://github.com/bottrall/skyward/commit/071902279e33a8ed2625c7fed66b691c345489ba))
+* **api:** run skyward openapi without a database ([#311](https://github.com/bottrall/skyward/issues/311)) ([1857cca](https://github.com/bottrall/skyward/commit/1857cca545d72f3cfa115b84c2261dd031f39225))
+* **api:** run skyward routes and check without a database ([#313](https://github.com/bottrall/skyward/issues/313)) ([c5a6c6e](https://github.com/bottrall/skyward/commit/c5a6c6e697ca4a4039fe4e7e8a40a9f0d3c6257c))
+
+
+### Performance Improvements
+
+* **core:** check unchanged signatures with less memory ([#302](https://github.com/bottrall/skyward/issues/302)) ([5d7333a](https://github.com/bottrall/skyward/commit/5d7333a88fda3f3fc9ca675049dff6be5194271f))
+
+
+### Documentation
+
+* remove the homepage's "All guides" link ([#301](https://github.com/bottrall/skyward/issues/301)) ([031bba3](https://github.com/bottrall/skyward/commit/031bba380974adeef1156a31338140983d9bae89))
+
 ## [0.4.3](https://github.com/bottrall/skyward/compare/v0.4.2...v0.4.3) (2026-12-20)
 
 
