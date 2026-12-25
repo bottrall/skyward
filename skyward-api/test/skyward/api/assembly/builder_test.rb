@@ -80,16 +80,17 @@ describe Skyward::API::Assembly::Builder do
 
   describe '#static' do
     let(:root) { Dir.mktmpdir }
+    let(:public_dir) { File.join(root, 'public') }
 
     before do
-      Dir.mkdir(File.join(root, 'public'))
+      Dir.mkdir(public_dir)
       Dir.mkdir(File.join(root, 'assets'))
     end
 
     after { FileUtils.remove_entry(root) }
 
-    def static(prefix, from, immutable: false)
-      Skyward::API::Assembly::Builder::Static.new(prefix:, from:, immutable:)
+    def static(prefix, from, immutable: false, fallback_except: nil)
+      Skyward::API::Assembly::Builder::Static.new(prefix:, from:, immutable:, fallback_except:)
     end
 
     it "raises a BootError when the directory doesn't exist" do
@@ -98,6 +99,12 @@ describe Skyward::API::Assembly::Builder do
       assert_raises_with_message(Skyward::Core::BootError, %(static "/": no directory at #{missing})) do
         builder.static '/', from: missing
       end
+    end
+
+    it 'raises a BootError when it falls back and the directory has no index.html' do
+      assert_raises_with_message(
+        Skyward::Core::BootError, %(static "/": no index.html in #{public_dir} to fall back to)
+      ) { builder.static '/', from: public_dir, fallback_except: [] }
     end
 
     it 'resolves from against the current directory' do
@@ -109,11 +116,18 @@ describe Skyward::API::Assembly::Builder do
       assert_equal expected, builder.statics
     end
 
+    it 'keeps the paths the fallback leaves out' do
+      File.write(File.join(public_dir, 'index.html'), '<h1>Home</h1>')
+      builder.static '/', from: public_dir, fallback_except: ['/api']
+
+      assert_equal [static('/', public_dir, fallback_except: ['/api'])], builder.statics
+    end
+
     it "keeps statics in the order they're declared" do
-      builder.static '/', from: File.join(root, 'public')
+      builder.static '/', from: public_dir
       builder.static '/', from: File.join(root, 'assets')
 
-      assert_equal [static('/', File.join(root, 'public')), static('/', File.join(root, 'assets'))], builder.statics
+      assert_equal [static('/', public_dir), static('/', File.join(root, 'assets'))], builder.statics
     end
 
     it 'keeps immutable' do
