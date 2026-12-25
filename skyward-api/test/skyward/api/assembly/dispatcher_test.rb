@@ -55,7 +55,7 @@ describe Skyward::API::Assembly::Dispatcher do
       )
     end
     static = Skyward::API::Assembly::Static.new(
-      [Skyward::API::Assembly::Builder::Static.new(prefix: '/', from: File.join(root, 'public'))]
+      [Skyward::API::Assembly::Builder::Static.new(prefix: '/', from: File.join(root, 'public'), immutable: false)]
     )
     Skyward::API::Assembly::Dispatcher.new(Skyward::API::Routing::Router.new(endpoints), static, middleware, documents)
   end

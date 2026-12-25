@@ -20,9 +20,9 @@ describe Skyward::API::Assembly::Static do
 
   after { FileUtils.remove_entry(root) }
 
-  def files(*statics)
+  def files(*statics, immutable: false)
     Skyward::API::Assembly::Static.new(
-      statics.map { |prefix, from| Skyward::API::Assembly::Builder::Static.new(prefix:, from:) }
+      statics.map { |prefix, from| Skyward::API::Assembly::Builder::Static.new(prefix:, from:, immutable:) }
     )
   end
 
@@ -150,6 +150,18 @@ describe Skyward::API::Assembly::Static do
 
     it 'answers 304 with the validators and no body when If-None-Match has the ETag' do
       assert_equal [304, validators(7), []], request('/assets/style.css', { 'HTTP_IF_NONE_MATCH' => etag })
+    end
+
+    it 'lets browsers keep a file from an immutable static for a year, on a 200 and a 304' do
+      server = files(['/assets', public_dir], immutable: true)
+      responses = [{}, { 'HTTP_IF_NONE_MATCH' => etag }].map do |headers|
+        request('/assets/style.css', headers, server:)
+      end
+
+      assert_equal(
+        [[200, 'public, max-age=31536000, immutable'], [304, 'public, max-age=31536000, immutable']],
+        responses.map { |status, headers, _| [status, headers.fetch('cache-control')] }
+      )
     end
 
     it 'types a file by its extension, in any case' do

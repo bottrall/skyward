@@ -36,12 +36,14 @@ class Skyward::API::Assembly::Builder
 
     attr_reader from(): String
 
-    def self.new: (String prefix, String from) -> instance
-                | (prefix: String, from: String) -> instance
+    attr_reader immutable(): bool
 
-    def self.members: () -> [ :prefix, :from ]
+    def self.new: (String prefix, String from, bool immutable) -> instance
+                | (prefix: String, from: String, immutable: bool) -> instance
 
-    def members: () -> [ :prefix, :from ]
+    def self.members: () -> [ :prefix, :from, :immutable ]
+
+    def members: () -> [ :prefix, :from, :immutable ]
   end
 
   # @dynamic mounts
@@ -73,8 +75,9 @@ class Skyward::API::Assembly::Builder
 
   # @rbs prefix: String
   # @rbs from: String
+  # @rbs immutable: bool
   # @rbs return: void
-  def static: (String prefix, from: String) -> void
+  def static: (String prefix, from: String, ?immutable: bool) -> void
 
   # @rbs name: Symbol
   # @rbs provider: Skyward::API::_Provider & Object
