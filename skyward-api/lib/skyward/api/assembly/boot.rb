@@ -7,9 +7,11 @@ module Skyward::API::Assembly::Boot
 
   KEYWORD = %i[keyreq key].freeze #: Array[Symbol]
 
-  RACK = ['::Skyward::API::rack', '[::Integer, ::Hash[::String, ::String], untyped]'].map do |type|
-    RBS::Parser.parse_type(type)
-  end.freeze #: Array[RBS::Types::t?]
+  RACK = [
+    '::Skyward::API::rack',
+    '[::Integer, ::Hash[::String, ::String | ::Array[::String]], untyped]',
+    '[::Integer, ::Hash[::String, ::String], untyped]'
+  ].map { |type| RBS::Parser.parse_type(type) }.freeze #: Array[RBS::Types::t?]
 
   REQUEST = RBS::Parser.parse_type('::Skyward::API::Request') #: RBS::Types::t?
 

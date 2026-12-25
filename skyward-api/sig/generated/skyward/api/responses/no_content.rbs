@@ -2,10 +2,10 @@
 
 module Skyward::API::Responses
   class NoContent < Data
-    attr_reader headers(): Hash[String, String]
+    attr_reader headers(): Skyward::API::headers
 
-    def self.new: (Hash[String, String] headers) -> instance
-                | (headers: Hash[String, String]) -> instance
+    def self.new: (Skyward::API::headers headers) -> instance
+                | (headers: Skyward::API::headers) -> instance
 
     def self.members: () -> [ :headers ]
 

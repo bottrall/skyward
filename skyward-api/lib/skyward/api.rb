@@ -15,7 +15,8 @@ Skyward::Core::Signatures.register(File.expand_path('../../sig', dir))
 
 class Skyward::API
   # @rbs! type rack_response = [Integer, Hash[String, untyped], untyped]
-  # @rbs! type rack = [Integer, Hash[String, String], untyped]
+  # @rbs! type headers = Hash[String, String | Array[String]]
+  # @rbs! type rack = [Integer, headers, untyped]
 
   extend Endpoints::Declarations
   include Endpoints::Helpers

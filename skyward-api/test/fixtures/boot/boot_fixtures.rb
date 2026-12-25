@@ -406,6 +406,7 @@ module BootFixtures
     get '/stream', to: :stream
     get '/letters', to: :letters
     get '/written', to: :written
+    get '/single_valued', to: :single_valued
     get '/:id', to: :download
 
     def stream
@@ -419,6 +420,8 @@ module BootFixtures
     def letters = %w[a b c]
 
     def written = [204, {}, []]
+
+    def single_valued = [204, {}, []]
 
     def download(id:) = not_found("Todo #{id} does not exist")
   end

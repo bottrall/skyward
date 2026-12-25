@@ -3,6 +3,6 @@
 module Skyward::API::Responses
   BadRequest = Data.define(
     :detail, #: String
-    :headers #: Hash[String, String]
+    :headers #: Skyward::API::headers
   )
 end
