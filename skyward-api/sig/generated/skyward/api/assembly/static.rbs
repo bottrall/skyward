@@ -3,6 +3,8 @@
 class Skyward::API::Assembly::Static
   TYPES: Hash[String, String]
 
+  ACCEPTS_HTML: Regexp
+
   @statics: Array[Skyward::API::Assembly::Builder::Static]
 
   # @rbs statics: Array[Skyward::API::Assembly::Builder::Static]
@@ -29,13 +31,8 @@ class Skyward::API::Assembly::Static
   def find: (Skyward::API::Assembly::Builder::Static static, String path) -> String?
 
   # @rbs path: String
-  # @rbs return: [Skyward::API::Assembly::Builder::Static, String]?
-  def fallback: (String path) -> [ Skyward::API::Assembly::Builder::Static, String ]?
-
-  # @rbs static: Skyward::API::Assembly::Builder::Static
-  # @rbs path: String
-  # @rbs return: bool
-  def falls_back?: (Skyward::API::Assembly::Builder::Static static, String path) -> bool
+  # @rbs return: String?
+  def fallback: (String path) -> String?
 
   # @rbs path: String
   # @rbs prefix: String
