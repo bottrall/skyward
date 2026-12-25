@@ -39,8 +39,11 @@ describe Skyward::API::CLI::AppFile do
       end.new
     end
     let(:out) { StringIO.new }
+    let(:boot) { Skyward::Core::CLI::Boot.new }
 
-    def run_in(directory, &output) = Skyward::API::CLI::AppFile.run(directory, output: out, kernel:, generate:, &output)
+    def run_in(directory, generate: self.generate, &output)
+      Skyward::API::CLI::AppFile.run(directory, output: out, kernel:, boot:, generate:, &output)
+    end
 
     it "fails with what's wrong when app.rb has no App to load" do
       directory(nil) do |path|
@@ -55,6 +58,19 @@ describe Skyward::API::CLI::AppFile do
         run_in(path) { |loaded| "#{loaded.equal?(App)} #{loaded.endpoints.size}\n" }
 
         assert_equal ["true 0\n", nil], [out.string, kernel.aborted]
+      end
+    end
+
+    it 'loads app.rb without a database' do
+      directory do |path|
+        database_at_load = nil
+        note_database = lambda do
+          database_at_load = boot.database?
+          nil
+        end
+        run_in(path, generate: note_database) { '' }
+
+        assert_same false, database_at_load
       end
     end
 

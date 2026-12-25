@@ -67,7 +67,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 
 ## Workflow
 
-- `bin/test` and `bin/typecheck`, and so `bin/check` and `bin/ci`, need a PostgreSQL at `TEST_POSTGRES_URL`; [CONTRIBUTING.md](CONTRIBUTING.md#postgresql) says how to run one.
+- `bin/test`, and so `bin/check` and `bin/ci`, need a PostgreSQL at `TEST_POSTGRES_URL`; [CONTRIBUTING.md](CONTRIBUTING.md#postgresql) says how to run one.
 - `bin/test <directory>` runs that suite whole, coverage gate included, in its own bundle, as each of CI's test jobs does for one gem's, example's or the tooling's suite.
 - `bin/typecheck` fails when any gem's, example's or the benchmarks' `sig/generated` is out of date with its Ruby. It also runs each example's `skyward check` in the example's own bundle, as an app's CI does.
 - PR titles are Conventional Commits with a scope naming the gem (`feat(api): ...`, `fix(orm): ...`, `core`, `skyward`), and become the squash commit on `main`. release-please builds the changelog from them, and a `feat`, `fix`, `perf`, `revert` or `docs` commit, or any breaking one, opens a release PR; other types wait for the next release.

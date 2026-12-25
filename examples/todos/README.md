@@ -89,4 +89,4 @@ Every test runs in a transaction that's rolled back after it, the HTTP tests inc
 bundle exec skyward check
 ```
 
-checks that `sig/generated` is current, boots `app.rb` in strict mode and runs Steep with this directory's `Steepfile`. The boot connects, so it needs a migrated database: run `bundle exec skyward migrate` first, as [Running it](#running-it) does. CI runs both on every change.
+checks that `sig/generated` is current, boots `app.rb` in strict mode and runs Steep with this directory's `Steepfile`. It needs no database. CI runs it on every change.

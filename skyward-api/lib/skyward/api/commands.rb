@@ -3,6 +3,7 @@
 require 'json'
 require 'skyward/api'
 
+boot = Skyward::Core::CLI::BOOT
 generate = lambda do
   Skyward::Core::Signatures::Inline.generate(
     Dir.pwd,
@@ -32,15 +33,13 @@ Skyward::Core::CLI.register('check', 'Check signatures, boot app.rb in strict mo
 end
 
 Skyward::Core::CLI.register('routes', 'Print every route with its handler and signature') do |_args|
-  Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate:) do |app|
+  Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, boot:, generate:) do |app|
     Skyward::API::CLI::Routes.table(app.endpoints)
   end
 end
 
 Skyward::Core::CLI.register('openapi', 'Write the OpenAPI document to stdout') do |_args|
-  Skyward::Core::CLI::BOOT.without_database do
-    Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate:) do |app|
-      "#{JSON.pretty_generate(app.openapi)}\n"
-    end
+  Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, boot:, generate:) do |app|
+    "#{JSON.pretty_generate(app.openapi)}\n"
   end
 end

@@ -10,11 +10,12 @@ module Skyward::API::CLI::AppFile
   # @rbs directory: String
   # @rbs output: _Writer
   # @rbs kernel: singleton(Kernel)
+  # @rbs boot: Skyward::Core::CLI::Boot
   # @rbs generate: ^() -> String?
   # @rbs &: (Skyward::API::Assembly::Application) -> String
   # @rbs return: void
-  def run(directory, output:, kernel:, generate:, &)
-    app = load(directory, generate)
+  def run(directory, output:, kernel:, boot:, generate:, &)
+    app = boot.without_database { load(directory, generate) }
     case app
     when String then kernel.abort(app)
     else output.write(yield app)

@@ -410,7 +410,6 @@ Run options: --seed 53426
 Finished in 0.004623s, 2811.7671 runs/s, 3028.0569 assertions/s.
 
 13 runs, 14 assertions, 0 failures, 0 errors, 0 skips
-Migrated 20261110050204
 Signatures: passed
 Strict boot: passed
 Steep: passed
@@ -420,8 +419,6 @@ Steep: passed
 
 No type error detected. 🧉
 ```
-
-The `Migrated` line is for a database `bin/ci` makes for `skyward check` and deletes after, not your development database.
 
 ## 10. Run it
 
