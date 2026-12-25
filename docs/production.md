@@ -61,17 +61,7 @@ exec bundle exec falcon host
 
 Make it executable with `chmod +x bin/start`.
 
-`set -e` stops the script when `skyward migrate` fails, so Falcon doesn't start. It fails when a migration does, which is rolled back, and when the database is missing a table or column your table classes declare, or has a column whose type isn't compatible or whose nullability differs:
-
-```
-No pending migrations.
-Todos::Record doesn't match the todos table
-
-  notes  todos has no column notes.
-         Run `skyward migrate`, or `skyward migration` if you haven't generated one.
-```
-
-It doesn't compare defaults, indexes or constraints. `skyward status` does, so run it before you deploy, though it can't tell when only a `check`'s rule has changed.
+`set -e` stops the script when `skyward migrate` fails, so Falcon doesn't start. It fails when a migration does, which is rolled back, and when [a table class doesn't match its table](../skyward-orm/README.md#connecting). That check leaves out defaults, indexes and constraints. `skyward status` compares them, so run it before you deploy, though it can't tell when only a `check`'s rule has changed.
 
 `exec` replaces the shell with Falcon, so Falcon gets the signal that stops the container. It then stops taking requests, and gives the ones it's serving up to 10 seconds to finish.
 
@@ -164,7 +154,7 @@ The database is on the `data` volume, so it outlives the container. Keep that vo
 
 What the app sees through a proxy:
 
-- **The client's address.** `request.ip` is the last public address in `X-Forwarded-For`, as long as the proxy connects from a private one, as Caddy does here. Caddy drops any `X-Forwarded-For` the client sent. With a second proxy in front, such as a CDN, `request.ip` is that proxy's address.
+- **The client's address.** `request.ip` is the last public address in `X-Forwarded-For`, as long as the proxy connects from a private one, as Caddy does here. Caddy drops any `X-Forwarded-For` the client sent. With a second proxy in front, such as a CDN, `request.ip` is that proxy's address. If the domain has an AAAA record, also add a top-level `networks:` with `default:` and `enable_ipv6: true` to `compose.yaml`. Without it, Docker passes IPv6 connections to Caddy from its own private address, and that's what `request.ip` is.
 - **No published port.** `app` has no `ports:`, so only the proxy can reach it. Keep it that way: Skyward believes the `X-Forwarded-For` of anything that connects from a private address.
 - **HTTP, not HTTPS.** Skyward doesn't read `X-Forwarded-Proto`, so mark a cookie `Secure` yourself rather than by the request's scheme.
 - **The request ID.** An `X-Request-Id` the proxy or the client sends is the one in the logs and the response. Without one, Skyward makes its own.
@@ -214,5 +204,5 @@ The image runs anywhere that runs containers. Point the platform's health check 
 Many platforms, such as Kubernetes and Kamal, start the new container beside the old one and send it requests once it's healthy. A failed start then costs nothing, because the old container keeps serving. But the migrations run while the old code is still in use, so each has to work with both:
 
 - **Add in one deploy.** The old code ignores a new table or column. A new required column needs a default, for the rows the old code inserts.
-- **Remove in a later one.** Drop a column once no running code names it. A rename is an add, a copy and a drop.
+- **Remove in a later one.** Give a required column a default, stop naming it, then drop it once no running code does. A rename is an add, a copy and a drop.
 - **On SQLite, keep migrations quick.** Both containers have to be on one server, sharing the volume, and a write waits up to 5 seconds for a migration to finish before it fails.
