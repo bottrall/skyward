@@ -37,9 +37,10 @@ module Skyward::ORM::Functions
       end
     end
     connections = Skyward::ORM::Connection::Pool.new(adapter.pool_size(location, pool), opener)
-    tables = connections.with { |connection| adapter.tables(connection) }
+    connect_now = Skyward::Core::CLI::BOOT.database?
+    tables = connections.with { |connection| adapter.tables(connection) } if connect_now
     database = Skyward::ORM::Database.new(adapter, connections, column_types, tables, check:, prepared_statements:)
-    database.check(Skyward::ORM::Tables::Loaded.table_classes(Skyward::ORM::Record)) if check
+    database.check(Skyward::ORM::Tables::Loaded.table_classes(Skyward::ORM::Record)) if connect_now && check
     default ? Skyward::ORM::Connection::SESSION.connect(database) : database
   end
 

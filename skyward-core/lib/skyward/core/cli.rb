@@ -5,6 +5,8 @@ module Skyward::Core::CLI
 
   REGISTRY = Registry.new #: Registry
 
+  BOOT = Boot.new #: Boot
+
   # @rbs name: String
   # @rbs description: String
   # @rbs &: (Array[String]) -> void

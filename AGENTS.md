@@ -41,7 +41,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 
 | Gem | Group | Holds |
 | --- | --- | --- |
-| core | `Skyward::Core::CLI` | the `skyward` executable's registry and dispatch, and finding and running the executables its commands use |
+| core | `Skyward::Core::CLI` | the `skyward` executable's registry and dispatch, how its commands boot an app, and finding and running the executables they use |
 | core | `Skyward::Core::Signatures` | generating, finding and loading RBS files |
 | core | `Skyward::Core::Types` | turning RBS types into values |
 | core | `Skyward::Core::Diagnostics` | pointing a boot error at its source: excerpts of Ruby and RBS files, and Did you mean suggestions |

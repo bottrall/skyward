@@ -38,7 +38,9 @@ Skyward::Core::CLI.register('routes', 'Print every route with its handler and si
 end
 
 Skyward::Core::CLI.register('openapi', 'Write the OpenAPI document to stdout') do |_args|
-  Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate:) do |app|
-    "#{JSON.pretty_generate(app.openapi)}\n"
+  Skyward::Core::CLI::BOOT.without_database do
+    Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, generate:) do |app|
+      "#{JSON.pretty_generate(app.openapi)}\n"
+    end
   end
 end
