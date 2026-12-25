@@ -82,8 +82,8 @@ describe Skyward::API::Assembly::Builder do
 
     after { FileUtils.remove_entry(root) }
 
-    def static(prefix, from)
-      Skyward::API::Assembly::Builder::Static.new(prefix:, from:)
+    def static(prefix, from, immutable: false)
+      Skyward::API::Assembly::Builder::Static.new(prefix:, from:, immutable:)
     end
 
     it "raises a BootError when the directory doesn't exist" do
@@ -108,6 +108,12 @@ describe Skyward::API::Assembly::Builder do
       builder.static '/', from: File.join(root, 'assets')
 
       assert_equal [static('/', File.join(root, 'public')), static('/', File.join(root, 'assets'))], builder.statics
+    end
+
+    it 'keeps immutable' do
+      builder.static '/', from: root, immutable: true
+
+      assert_equal [static('/', root, immutable: true)], builder.statics
     end
 
     it 'raises a FrozenError once the builder is frozen' do

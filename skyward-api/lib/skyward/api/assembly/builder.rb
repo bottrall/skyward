@@ -15,7 +15,8 @@ class Skyward::API::Assembly::Builder
 
   Static = Data.define(
     :prefix, #: String
-    :from #: String
+    :from, #: String
+    :immutable #: bool
   )
 
   # @dynamic mounts
@@ -60,14 +61,15 @@ class Skyward::API::Assembly::Builder
 
   # @rbs prefix: String
   # @rbs from: String
+  # @rbs immutable: bool
   # @rbs return: void
-  def static(prefix, from:)
+  def static(prefix, from:, immutable: false)
     directory = File.expand_path(from)
     unless File.directory?(directory)
       raise Skyward::Core::BootError, "static #{prefix.inspect}: no directory at #{directory}"
     end
 
-    @statics = [*@statics, Static.new(prefix:, from: directory)]
+    @statics = [*@statics, Static.new(prefix:, from: directory, immutable:)]
   end
 
   # @rbs name: Symbol

@@ -42,15 +42,29 @@ class Skyward::API::Assembly::Static
   def call(env)
     return unless %w[GET HEAD].include?(env['REQUEST_METHOD'])
 
-    file = file(env['PATH_INFO'])
-    serve(file, env) if file
+    match = match(env['PATH_INFO'])
+    return unless match
+
+    static, file = match
+    serve(file, static.immutable ? 'public, max-age=31536000, immutable' : 'no-cache', env)
   end
 
   # @rbs path: String
   # @rbs return: String?
-  def file(path) = @statics.lazy.filter_map { |static| find(static, path) }.first
+  def file(path) = match(path)&.last
 
   private
+
+  # @rbs path: String
+  # @rbs return: [Skyward::API::Assembly::Builder::Static, String]?
+  def match(path)
+    @statics.lazy.filter_map do |static|
+      file = find(static, path)
+      next unless file
+
+      [static, file] #: [Skyward::API::Assembly::Builder::Static, String]
+    end.first
+  end
 
   # @rbs static: Skyward::API::Assembly::Builder::Static
   # @rbs path: String
@@ -68,12 +82,13 @@ class Skyward::API::Assembly::Static
   end
 
   # @rbs file: String
+  # @rbs cache_control: String
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::Assembly::Dispatcher::response
-  def serve(file, env)
+  def serve(file, cache_control, env)
     stat = File.stat(file)
     etag = etag(stat)
-    validators = { 'last-modified' => stat.mtime.httpdate, 'etag' => etag, 'cache-control' => 'no-cache' }
+    validators = { 'last-modified' => stat.mtime.httpdate, 'etag' => etag, 'cache-control' => cache_control }
     return [304, validators, []] if fresh?(env, etag, stat.mtime)
 
     type = TYPES.fetch(File.extname(file).downcase(:ascii), 'application/octet-stream')
