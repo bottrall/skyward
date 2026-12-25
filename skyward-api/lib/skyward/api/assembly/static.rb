@@ -29,17 +29,18 @@ class Skyward::API::Assembly::Static
     '.xml' => 'application/xml'
   }.freeze #: Hash[String, String]
 
+  ACCEPTS_HTML = %r{
+    (?:\A|,)\s*text/html
+    (?![^,]*;\s*q=0(?:\.0*)?\s*(?:[,;]|\z))
+    \s*(?:[,;]|\z)
+  }xi #: Regexp
+
   # @rbs @statics: Array[Skyward::API::Assembly::Builder::Static]
 
   # @rbs statics: Array[Skyward::API::Assembly::Builder::Static]
   # @rbs return: void
   def initialize(statics)
-    @statics = statics.map do |static|
-      static.with(
-        prefix: static.prefix.delete_suffix('/'),
-        fallback_except: static.fallback_except&.map { |prefix| prefix.delete_suffix('/') }
-      )
-    end
+    @statics = statics.map { |static| static.with(prefix: static.prefix.delete_suffix('/')) }
   end
 
   # @rbs env: Hash[String, untyped]
@@ -48,11 +49,14 @@ class Skyward::API::Assembly::Static
     return unless %w[GET HEAD].include?(env['REQUEST_METHOD'])
 
     path = env['PATH_INFO']
-    match = match(path) || fallback(path)
-    return unless match
+    match = match(path)
+    if match
+      static, file = match
+      return serve(file, static.cache_control, env)
+    end
 
-    static, file = match
-    serve(file, static.immutable ? 'public, max-age=31536000, immutable' : 'no-cache', env)
+    page = fallback(path) if ACCEPTS_HTML.match?(env.fetch('HTTP_ACCEPT', '').b)
+    serve(page, 'no-cache', env) if page
   end
 
   # @rbs path: String
@@ -88,20 +92,9 @@ class Skyward::API::Assembly::Static
   end
 
   # @rbs path: String
-  # @rbs return: [Skyward::API::Assembly::Builder::Static, String]?
+  # @rbs return: String?
   def fallback(path)
-    static = @statics.find { |candidate| falls_back?(candidate, path) }
-    [static.with(immutable: false), File.join(static.from, 'index.html')] if static
-  end
-
-  # @rbs static: Skyward::API::Assembly::Builder::Static
-  # @rbs path: String
-  # @rbs return: bool
-  def falls_back?(static, path)
-    except = static.fallback_except
-    return false unless except && under?(path, static.prefix)
-
-    except.none? { |prefix| under?(path, prefix) }
+    @statics.find { |static| static.fallback && under?(path, static.prefix) }&.fallback
   end
 
   # @rbs path: String

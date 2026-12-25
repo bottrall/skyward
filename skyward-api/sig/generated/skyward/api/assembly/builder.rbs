@@ -38,16 +38,16 @@ class Skyward::API::Assembly::Builder
 
     attr_reader from(): String
 
-    attr_reader immutable(): bool
+    attr_reader cache_control(): String
 
-    attr_reader fallback_except(): Array[String]?
+    attr_reader fallback(): String?
 
-    def self.new: (String prefix, String from, bool immutable, Array[String]? fallback_except) -> instance
-                | (prefix: String, from: String, immutable: bool, fallback_except: Array[String]?) -> instance
+    def self.new: (String prefix, String from, String cache_control, String? fallback) -> instance
+                | (prefix: String, from: String, cache_control: String, fallback: String?) -> instance
 
-    def self.members: () -> [ :prefix, :from, :immutable, :fallback_except ]
+    def self.members: () -> [ :prefix, :from, :cache_control, :fallback ]
 
-    def members: () -> [ :prefix, :from, :immutable, :fallback_except ]
+    def members: () -> [ :prefix, :from, :cache_control, :fallback ]
   end
 
   # @dynamic mounts
@@ -80,10 +80,10 @@ class Skyward::API::Assembly::Builder
 
   # @rbs prefix: String
   # @rbs from: String
-  # @rbs immutable: bool
-  # @rbs fallback_except: Array[String]?
+  # @rbs cache_control: Skyward::API::Assembly::Builder::CacheControl::directives
+  # @rbs fallback: String?
   # @rbs return: void
-  def static: (String prefix, from: String, ?immutable: bool, ?fallback_except: Array[String]?) -> void
+  def static: (String prefix, from: String, ?cache_control: Skyward::API::Assembly::Builder::CacheControl::directives, ?fallback: String?) -> void
 
   # @rbs name: Symbol
   # @rbs provider: Skyward::API::_Provider & Object

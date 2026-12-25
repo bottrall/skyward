@@ -136,8 +136,8 @@ describe Skyward::API::OpenAPI do
               Skyward::API::Assembly::Builder::Static.new(
                 prefix: '/',
                 from: root,
-                immutable: false,
-                fallback_except: nil
+                cache_control: 'no-cache',
+                fallback: nil
               )
             ]
           )
@@ -163,8 +163,8 @@ describe Skyward::API::OpenAPI do
               Skyward::API::Assembly::Builder::Static.new(
                 prefix: '/',
                 from: root,
-                immutable: false,
-                fallback_except: nil
+                cache_control: 'no-cache',
+                fallback: nil
               )
             ]
           )

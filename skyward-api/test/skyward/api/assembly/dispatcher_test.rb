@@ -59,8 +59,8 @@ describe Skyward::API::Assembly::Dispatcher do
         Skyward::API::Assembly::Builder::Static.new(
           prefix: '/',
           from: File.join(root, 'public'),
-          immutable: false,
-          fallback_except: nil
+          cache_control: 'no-cache',
+          fallback: nil
         )
       ]
     )

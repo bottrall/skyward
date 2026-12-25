@@ -17,8 +17,8 @@ class Skyward::API::Assembly::Builder
   Static = Data.define(
     :prefix, #: String
     :from, #: String
-    :immutable, #: bool
-    :fallback_except #: Array[String]?
+    :cache_control, #: String
+    :fallback #: String?
   )
 
   # @dynamic mounts
@@ -64,20 +64,25 @@ class Skyward::API::Assembly::Builder
 
   # @rbs prefix: String
   # @rbs from: String
-  # @rbs immutable: bool
-  # @rbs fallback_except: Array[String]?
+  # @rbs cache_control: Skyward::API::Assembly::Builder::CacheControl::directives
+  # @rbs fallback: String?
   # @rbs return: void
-  def static(prefix, from:, immutable: false, fallback_except: nil)
+  def static(prefix, from:, cache_control: { no_cache: true }, fallback: nil)
     directory = File.expand_path(from)
     unless File.directory?(directory)
       raise Skyward::Core::BootError, "static #{prefix.inspect}: no directory at #{directory}"
     end
 
-    if fallback_except && !File.file?(File.join(directory, 'index.html'))
-      raise Skyward::Core::BootError, "static #{prefix.inspect}: no index.html in #{directory} to fall back to"
+    problem = Skyward::API::Assembly::Builder::CacheControl.problem(cache_control)
+    raise Skyward::Core::BootError, "static #{prefix.inspect}: cache_control: #{problem}" if problem
+
+    page = File.join(directory, fallback) if fallback
+    if page && !File.file?(page)
+      raise Skyward::Core::BootError, "static #{prefix.inspect}: no file at #{page} to fall back to"
     end
 
-    @statics = [*@statics, Static.new(prefix:, from: directory, immutable:, fallback_except:)]
+    header = Skyward::API::Assembly::Builder::CacheControl.header(cache_control)
+    @statics = [*@statics, Static.new(prefix:, from: directory, cache_control: header, fallback: page)]
   end
 
   # @rbs name: Symbol

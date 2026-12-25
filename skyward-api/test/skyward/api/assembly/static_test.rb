@@ -8,7 +8,9 @@ describe Skyward::API::Assembly::Static do
   let(:public_dir) { File.join(root, 'public') }
   let(:other_dir) { File.join(root, 'other') }
   let(:static) { files(['/assets', public_dir]) }
-  let(:app_routes) { files(['/', public_dir, ['/api', '/assets']]) }
+  let(:index) { File.join(public_dir, 'index.html') }
+  let(:app_routes) { files(['/', public_dir, index]) }
+  let(:html) { accept('text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8') }
   let(:modified) { Time.at(1_700_000_000, 123_456_789, :nsec) }
   let(:modified_nanoseconds_in_hex) { '17979cfe3d85cd15' }
   let(:last_modified) { 'Tue, 14 Nov 2023 22:13:20 GMT' }
@@ -22,10 +24,10 @@ describe Skyward::API::Assembly::Static do
 
   after { FileUtils.remove_entry(root) }
 
-  def files(*statics, immutable: false)
+  def files(*statics, cache_control: 'no-cache')
     Skyward::API::Assembly::Static.new(
-      statics.map do |prefix, from, fallback_except|
-        Skyward::API::Assembly::Builder::Static.new(prefix:, from:, immutable:, fallback_except:)
+      statics.map do |prefix, from, fallback|
+        Skyward::API::Assembly::Builder::Static.new(prefix:, from:, cache_control:, fallback:)
       end
     )
   end
@@ -37,12 +39,14 @@ describe Skyward::API::Assembly::Static do
     File.utime(modified, modified, file)
   end
 
+  def accept(range) = { 'HTTP_ACCEPT' => range }
+
   def request(path, headers = {}, method: 'GET', server: static)
     server.call({ 'REQUEST_METHOD' => method, 'PATH_INFO' => path, **headers })
   end
 
-  def body(path, **)
-    request(path, **)&.last&.first
+  def body(path, headers: {}, server: static)
+    request(path, headers, server:)&.last&.first
   end
 
   def status(path, headers = {})
@@ -63,10 +67,6 @@ describe Skyward::API::Assembly::Static do
   describe '.new' do
     it 'drops a trailing slash from the prefix' do
       assert_equal 'body {}', body('/assets/style.css', server: files(['/assets/', public_dir]))
-    end
-
-    it 'drops a trailing slash from a path the fallback leaves out' do
-      assert_nil request('/api/missing', server: files(['/', public_dir, ['/api/']]))
     end
 
     it 'serves every path from a static at /' do
@@ -156,64 +156,80 @@ describe Skyward::API::Assembly::Static do
       assert_nil request('/assets/docs')
     end
 
+    it "answers nothing for a missing file to a request that doesn't explicitly accept text/html" do
+      ranges = [
+        '*/*',
+        'text/*',
+        'image/avif,image/webp,*/*;q=0.8',
+        'application/xhtml+xml',
+        'x-text/html',
+        'text/html-fragment',
+        'text/html;q=0',
+        'text/html ; level=1 ; Q=0.000 , */*'
+      ]
+      responses = [{}, *ranges.map { |range| accept(range) }].map do |headers|
+        request('/spending', headers, server: app_routes)
+      end
+
+      assert_equal [nil] * 9, responses
+    end
+
     it 'answers nothing for a missing file outside the prefix of a static that falls back' do
-      assert_nil request('/spending', server: files(['/app', public_dir, []]))
+      assert_nil request('/spending', html, server: files(['/app', public_dir, index]))
     end
 
-    it 'answers nothing for a missing file under a path the fallback leaves out' do
-      assert_nil request('/assets/missing.js', server: app_routes)
+    it 'falls back for a missing file, served as the file is, to a request that explicitly accepts text/html' do
+      assert_equal served('text/html', '<h1>Home</h1>'), request('/spending/2026', html, server: app_routes)
     end
 
-    it 'answers nothing for the path the fallback leaves out itself' do
-      assert_nil request('/api', server: app_routes)
+    it 'finds text/html anywhere in Accept, in any case, with any parameters but a weight of 0' do
+      ranges = ['application/json, Text/HTML', 'text/html;level=1;q=0.01,*/*;q=0', 'text/html;q=0, text/html ;q=1.0']
+      bodies = ranges.map { |range| body('/spending', headers: accept(range), server: app_routes) }
+
+      assert_equal ['<h1>Home</h1>'] * 3, bodies
     end
 
-    it 'serves a file under a path the fallback leaves out' do
-      write 'public/assets/app.js', 'let a'
-
-      assert_equal 'let a', body('/assets/app.js', server: app_routes)
-    end
-
-    it 'falls back to index.html for any other missing file, served as the file is' do
-      assert_equal served('text/html', '<h1>Home</h1>'), request('/spending/2026', server: app_routes)
-    end
-
-    it 'falls back for a path that only starts with one the fallback leaves out' do
-      assert_equal '<h1>Home</h1>', body('/apiary', server: app_routes)
+    it 'reads Accept by its bytes, whatever its encoding' do
+      assert_equal '<h1>Home</h1>', body('/spending', headers: accept("\xFF, text/html"), server: app_routes)
     end
 
     it 'tries every static for the file before falling back' do
       write 'other/logo.svg', '<svg/>'
-      server = files(['/', public_dir, []], ['/', other_dir])
+      server = files(['/', public_dir, index], ['/', other_dir])
 
-      assert_equal '<svg/>', body('/logo.svg', server:)
+      assert_equal '<svg/>', body('/logo.svg', headers: html, server:)
     end
 
-    it 'falls back to the first static that falls back for the path' do
+    it 'falls back to the first static under the path that has a file to fall back to' do
       write 'other/index.html', '<h1>Other</h1>'
-      server = files(['/', public_dir, ['/other']], ['/', other_dir, []], ['/', public_dir, []])
+      server = files(
+        ['/', root],
+        ['/app', public_dir, index],
+        ['/', other_dir, File.join(other_dir, 'index.html')],
+        ['/', public_dir, index]
+      )
 
-      assert_equal '<h1>Other</h1>', body('/other/page', server:)
+      assert_equal '<h1>Other</h1>', body('/other/page', headers: html, server:)
     end
 
-    it 'falls back with no-cache from an immutable static' do
-      server = files(['/', public_dir, []], immutable: true)
+    it "falls back with no-cache, whatever the static's cache-control" do
+      server = files(['/', public_dir, index], cache_control: 'public, max-age=60')
 
-      assert_equal served('text/html', '<h1>Home</h1>'), request('/spending', server:)
+      assert_equal served('text/html', '<h1>Home</h1>'), request('/spending', html, server:)
     end
 
     it 'answers 304 with the validators and no body when If-None-Match has the ETag' do
       assert_equal [304, validators(7), []], request('/assets/style.css', { 'HTTP_IF_NONE_MATCH' => etag })
     end
 
-    it 'lets browsers keep a file from an immutable static for a year, on a 200 and a 304' do
-      server = files(['/assets', public_dir], immutable: true)
+    it "sends a file with its static's cache-control, on a 200 and a 304" do
+      server = files(['/assets', public_dir], cache_control: 'public, max-age=60')
       responses = [{}, { 'HTTP_IF_NONE_MATCH' => etag }].map do |headers|
         request('/assets/style.css', headers, server:)
       end
 
       assert_equal(
-        [[200, 'public, max-age=31536000, immutable'], [304, 'public, max-age=31536000, immutable']],
+        [[200, 'public, max-age=60'], [304, 'public, max-age=60']],
         responses.map { |status, headers, _| [status, headers.fetch('cache-control')] }
       )
     end
