@@ -45,4 +45,11 @@ module Skyward::API::Endpoints::Helpers
   # @rbs headers: Hash[String, String]
   # @rbs return: Skyward::API::Responses::Redirect
   def redirect: (String to, ?status: Integer, ?headers: Hash[String, String]) -> Skyward::API::Responses::Redirect
+
+  # @rbs name: String
+  # @rbs value: String
+  # @rbs max_age: Integer?
+  # @rbs same_site: :strict | :lax
+  # @rbs return: String
+  def cookie: (String name, String value, ?max_age: Integer?, ?same_site: :strict | :lax) -> String
 end
