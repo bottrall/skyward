@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 module Skyward::API::Endpoints::Helpers
   private
 
@@ -45,4 +47,21 @@ module Skyward::API::Endpoints::Helpers
   # @rbs headers: Hash[String, String]
   # @rbs return: Skyward::API::Responses::Redirect
   def redirect(to, status: 303, headers: {}) = Skyward.redirect(to, status:, headers:)
+
+  # @rbs name: String
+  # @rbs value: String
+  # @rbs max_age: Integer?
+  # @rbs same_site: :strict | :lax
+  # @rbs return: String
+  def cookie(name, value, max_age: nil, same_site: :strict)
+    unless name.match?(/\A[\w!#$%&'*+.^`|~-]+\z/)
+      raise ArgumentError, "A cookie's name can only have letters, digits and !#$%&'*+-.^_`|~, not #{name.inspect}"
+    end
+
+    site = { strict: 'Strict', lax: 'Lax' }.fetch(same_site) do
+      raise ArgumentError, "A cookie's same_site must be :strict or :lax, not #{same_site.inspect}"
+    end
+    lifetime = "; Max-Age=#{max_age}" if max_age
+    "#{name}=#{URI.encode_uri_component(value)}; Path=/#{lifetime}; Secure; HttpOnly; SameSite=#{site}"
+  end
 end
