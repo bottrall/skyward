@@ -177,7 +177,8 @@ module Skyward::ORM::CLI::Scaffold::Source
 
     read = values(sql, type)
     literal = read.filter_map do |value|
-      ruby(value) if Skyward::ORM::Migrations::Definitions.literal(adapter.encode(value)) == sql
+      written = Skyward::ORM::Migrations::Definitions.value_default(adapter, type, value, adapter.encode(value))
+      ruby(value) if written == sql
     end.first
     return Default.new(column:, ruby: literal, round_trips: true) if literal
 
@@ -202,6 +203,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     when :enum then [string&.to_sym]
     when :date then [date(string)]
     when :time then [time(string)]
+    when :decimal then [Skyward::ORM::Adapters.read_decimal(string || sql)]
     when nil then [integer, float, string]
     else [] #: Array[untyped]
     end.compact
@@ -227,6 +229,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs return: String
   def ruby(value)
     case value
+    when BigDecimal then "BigDecimal(#{literal(Skyward::ORM::Adapters.decimal_text(value))})"
     when Date then "Date.new(#{value.year}, #{value.month}, #{value.day})"
     when Time
       parts = [value.year, value.month, value.day, value.hour, value.min, value.sec,

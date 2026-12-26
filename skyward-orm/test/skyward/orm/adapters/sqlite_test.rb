@@ -73,6 +73,30 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal [[1]], sqlite.connect(':memory:').execute('PRAGMA foreign_keys')
     end
 
+    it "compares a column with the decimal collation by value, in SQL's own comparisons" do
+      connection.execute_batch(<<~SQL)
+        CREATE TABLE prices (price TEXT COLLATE decimal UNIQUE CHECK (price < 1000));
+        INSERT INTO prices VALUES ('10.5'), ('9.0'), ('-1.5'), ('100.0');
+      SQL
+      queries = ['SELECT price FROM prices ORDER BY price', 'SELECT max(price) FROM prices',
+                 'SELECT price FROM prices WHERE price BETWEEN 9 AND 10.50 ORDER BY price']
+
+      assert_equal(
+        [%w[-1.5 9.0 10.5 100.0], %w[100.0], %w[9.0 10.5]],
+        queries.map { |sql| connection.execute(sql).flatten }
+      )
+    end
+
+    it 'sums decimals exactly with decimal_sum, each group from nothing' do
+      connection.execute_batch(<<~SQL)
+        CREATE TABLE prices (shop INTEGER, price TEXT COLLATE decimal);
+        INSERT INTO prices VALUES (1, '0.1'), (1, '0.2'), (2, '12345678901234567890.12');
+      SQL
+
+      assert_equal [[1, '0.3'], [2, '12345678901234567890.12']],
+                   connection.execute('SELECT shop, decimal_sum(price) FROM prices GROUP BY shop ORDER BY shop')
+    end
+
     it "returns a connection that keeps the statements it's asked to prepare" do
       assert_instance_of Skyward::ORM::Adapters::SQLite::Connection, sqlite.connect(':memory:')
     end
@@ -126,8 +150,9 @@ describe Skyward::ORM::Adapters::SQLite do
       end
 
       assert_equal(
-        { integer: 'INTEGER', float: 'REAL', decimal: 'TEXT', string: 'TEXT', bool: 'INTEGER', date: 'TEXT',
-          time: 'TEXT', enum: 'TEXT', uuid: 'TEXT', int32: 'INTEGER', int16: 'INTEGER', json: 'TEXT' },
+        { integer: 'INTEGER', float: 'REAL', decimal: 'TEXT COLLATE decimal', string: 'TEXT',
+          bool: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', uuid: 'TEXT', int32: 'INTEGER',
+          int16: 'INTEGER', json: 'TEXT' },
         types
       )
     end
@@ -167,6 +192,17 @@ describe Skyward::ORM::Adapters::SQLite do
     end
   end
 
+  describe '.finite_decimal_default' do
+    it 'quotes the digits, since SQLite would store an unquoted number through a REAL' do
+      digits = '12345678901234567890.123456789'
+      default = sqlite.finite_decimal_default(digits)
+      connection.execute("CREATE TABLE prices (price TEXT COLLATE decimal DEFAULT #{default})")
+      connection.execute('INSERT INTO prices DEFAULT VALUES')
+
+      assert_equal [[digits]], connection.execute('SELECT price FROM prices')
+    end
+  end
+
   describe '.catalog_default' do
     it "is the default as it's written, which the catalog reads back the same" do
       written = ["(datetime('now'))", "'{}'"]
@@ -180,6 +216,12 @@ describe Skyward::ORM::Adapters::SQLite do
       assert sqlite.compatible?(TestDatabase.column(:untyped), 'BLOB')
     end
 
+    it 'refuses a decimal without the decimal collation, and the collation for any other type' do
+      declared = [[:decimal, 'TEXT'], [:string, 'TEXT COLLATE decimal'], [:enum, 'TEXT COLLATE decimal']]
+
+      assert(declared.none? { |type, sql_type| sqlite.compatible?(TestDatabase.column(type), sql_type) })
+    end
+
     it 'accepts a declared type with the same affinity as the one a migration writes' do
       declared = [
         [:integer, 'INTEGER'],
@@ -187,7 +229,7 @@ describe Skyward::ORM::Adapters::SQLite do
         [:bool, 'int'],
         [:float, 'DOUBLE PRECISION'],
         [:float, 'float'],
-        [:decimal, 'varchar(40)'],
+        [:decimal, 'varchar(40) COLLATE decimal'],
         [:string, 'varchar(255)'],
         [:enum, 'CLOB'],
         [:date, 'text'],
@@ -253,22 +295,11 @@ describe Skyward::ORM::Adapters::SQLite do
     end
   end
 
-  describe '.comparable' do
-    it "compares a decimal's text as a REAL, which orders 9 before 10" do
-      connection.execute_batch(
-        "CREATE TABLE prices (price TEXT); INSERT INTO prices VALUES ('10.5'), ('9.0'), ('-1.5'), ('100.0')"
-      )
-      ordered = connection.execute("SELECT price FROM prices ORDER BY #{sqlite.comparable(:decimal, 'price')}")
-
-      assert_equal %w[-1.5 9.0 10.5 100.0], ordered.flatten
-    end
-
-    it 'compares any other column as it is' do
-      assert_equal ['"title"', '"note"'], [sqlite.comparable(:string, '"title"'), sqlite.comparable(:untyped, '"note"')]
-    end
-  end
-
   describe '.column_type' do
+    it 'reads TEXT with the decimal collation as BigDecimal' do
+      assert_equal :decimal, sqlite.column_type('TEXT COLLATE decimal')
+    end
+
     it 'reads INTEGER, REAL and TEXT affinity as Integer, Float and String' do
       read = %w[INTEGER bigint REAL float TEXT varchar(255)]
 
@@ -282,7 +313,7 @@ describe Skyward::ORM::Adapters::SQLite do
     end
 
     it 'returns only a type compatible? accepts for the same SQL type' do
-      read = %w[INTEGER REAL TEXT BOOLEAN DATE DATETIME(6)]
+      read = ['INTEGER', 'REAL', 'TEXT', 'TEXT COLLATE decimal', 'BOOLEAN', 'DATE', 'DATETIME(6)']
 
       assert(read.all? { |sql_type| sqlite.compatible?(TestDatabase.column(sqlite.column_type(sql_type)), sql_type) })
     end
@@ -319,6 +350,18 @@ describe Skyward::ORM::Adapters::SQLite do
 
     it 'stores a date as ISO 8601' do
       assert_equal '2026-10-18', sqlite.encode(Date.new(2026, 10, 18))
+    end
+
+    it 'refuses a BigDecimal of more than 1,000 digits on either side of its point, before writing them out' do
+      { '1e1000' => 1001, '1e-1001' => 1001, '1e999999999' => 1_000_000_000 }.each do |text, digits|
+        message = "SQLite takes a BigDecimal of at most 1000 digits, not #{digits}"
+        assert_raises_with_message(ArgumentError, message) { sqlite.encode(BigDecimal(text)) }
+      end
+    end
+
+    it 'stores a BigDecimal of 1,000 digits, and Infinity' do
+      assert_equal ['9' * 1000, 'Infinity'],
+                   [sqlite.encode(BigDecimal('9' * 1000)).delete_suffix('.0'), sqlite.encode(BigDecimal('Infinity'))]
     end
 
     it 'stores a BigDecimal as its digits, without an exponent' do
@@ -527,6 +570,16 @@ describe Skyward::ORM::Adapters::SQLite do
       ]
 
       assert_equal expected, table(:todos).columns
+    end
+
+    it 'reads the decimal collation as part of a TEXT type, in any case, and no other collation' do
+      connection.execute(<<~SQL)
+        CREATE TABLE prices (
+          price TEXT NOT NULL COLLATE Decimal, name TEXT COLLATE NOCASE, amount INTEGER COLLATE decimal
+        )
+      SQL
+
+      assert_equal ['TEXT COLLATE decimal', 'TEXT', 'INTEGER'], table(:prices).columns.map(&:type)
     end
 
     it "reads a primary key that isn't an INTEGER PRIMARY KEY as never null" do

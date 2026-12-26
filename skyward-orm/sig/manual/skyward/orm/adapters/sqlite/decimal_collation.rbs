@@ -1,0 +1,3 @@
+module Skyward::ORM::Adapters::SQLite::DecimalCollation
+  extend ::Skyward::ORM::Adapters::SQLite::DecimalCollation
+end

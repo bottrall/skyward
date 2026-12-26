@@ -5,10 +5,15 @@ module Skyward::ORM::Adapters::SQLite
 
   MINIMUM_VERSION = Gem::Version.new('3.35') #: Gem::Version
 
+  DECIMAL_COLLATION = 'decimal' #: String
+  COLLATE_DECIMAL = " COLLATE #{DECIMAL_COLLATION}".freeze #: String
+
+  MAX_DECIMAL_DIGITS = 1_000 #: Integer
+
   SQL_TYPES = {
     integer: 'INTEGER',
     float: 'REAL',
-    decimal: 'TEXT',
+    decimal: "TEXT#{COLLATE_DECIMAL}",
     string: 'TEXT',
     bool: 'INTEGER',
     date: 'TEXT',
@@ -94,6 +99,8 @@ module Skyward::ORM::Adapters::SQLite
     connection.busy_handler_timeout = BUSY_TIMEOUT_MS
     connection.execute('PRAGMA foreign_keys = ON')
     require_version(connection.execute('SELECT sqlite_version()').dig(0, 0).to_s)
+    connection.collation(DECIMAL_COLLATION, DecimalCollation)
+    connection.define_aggregator('decimal_sum', DecimalSum.new)
     Connection.new(connection, Skyward::ORM::Adapters::StatementCache.new)
   end
 
@@ -135,6 +142,10 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def default_expression(expression) = "(#{expression})"
 
+  # @rbs digits: String
+  # @rbs return: String
+  def finite_decimal_default(digits) = "'#{digits}'"
+
   # @rbs default: String
   # @rbs return: String
   def catalog_default(default) = default
@@ -144,19 +155,20 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: bool
   def compatible?(column, sql_type)
     type = column.type
-    expected = SQL_TYPES[type]
-    declared = affinity(sql_type)
-    expected.nil? || declared == affinity(expected) || (declared == :numeric && NUMERIC_AFFINITY_SAFE.include?(type))
-  end
+    return true if type == :untyped
 
-  # @rbs type: Skyward::ORM::Tables::column_type
-  # @rbs column: String
-  # @rbs return: String
-  def comparable(type, column) = type == :decimal ? "CAST(#{column} AS REAL)" : column
+    expected = SQL_TYPES.fetch(type)
+    return false unless collates_decimal?(sql_type) == collates_decimal?(expected)
+
+    declared = affinity(sql_type)
+    declared == affinity(expected) || (declared == :numeric && NUMERIC_AFFINITY_SAFE.include?(type))
+  end
 
   # @rbs sql_type: String
   # @rbs return: Skyward::ORM::Tables::column_type?
   def column_type(sql_type)
+    return :decimal if collates_decimal?(sql_type)
+
     RAILS_NUMERIC_NAMES[sql_type.upcase.sub(PRECISION, '')] || AFFINITY_TYPES[affinity(sql_type)]
   end
 
@@ -167,7 +179,7 @@ module Skyward::ORM::Adapters::SQLite
     when true then 1
     when false then 0
     when Symbol then value.name
-    when BigDecimal then Skyward::ORM::Adapters.decimal_text(value)
+    when BigDecimal then decimal(value)
     when Time then value.getutc.strftime(TIME_FORMAT)
     when Date then value.iso8601
     else value
@@ -210,10 +222,11 @@ module Skyward::ORM::Adapters::SQLite
     connection.execute(COLUMNS).group_by(&:first).map do |name, rows|
       sql = rows.fetch(0).fetch(1)
       generated = Constraints.generated(sql)
+      collations = Constraints.collations(sql)
       columns = rows.map do |_, _, column, type, not_null, primary_key, default|
         Skyward::ORM::Catalog::Column.new(
           name: column.to_sym,
-          type:,
+          type: collated(type, collations[column.to_sym]),
           # SQLite lets a primary key hold NULL, a bug it keeps for compatibility, so it doesn't report one as NOT NULL:
           # https://www.sqlite.org/quirks.html#primary_keys_can_sometimes_contain_nulls
           nullable: not_null.zero? && primary_key.zero?,
@@ -272,6 +285,17 @@ module Skyward::ORM::Adapters::SQLite
 
   private
 
+  # @rbs value: BigDecimal
+  # @rbs return: String
+  def decimal(value)
+    digits = value.precision
+    if digits > MAX_DECIMAL_DIGITS
+      raise ArgumentError, "SQLite takes a BigDecimal of at most #{MAX_DECIMAL_DIGITS} digits, not #{digits}"
+    end
+
+    Skyward::ORM::Adapters.decimal_text(value)
+  end
+
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs value: String
   # @rbs return: String
@@ -297,6 +321,17 @@ module Skyward::ORM::Adapters::SQLite
     when :enum then "::String.try_convert(#{value})&.to_sym"
     else scalar(type, value)
     end
+  end
+
+  # @rbs sql_type: String
+  # @rbs return: bool
+  def collates_decimal?(sql_type) = sql_type.end_with?(COLLATE_DECIMAL)
+
+  # @rbs sql_type: String
+  # @rbs collation: String?
+  # @rbs return: String
+  def collated(sql_type, collation)
+    affinity(sql_type) == :text && collation&.casecmp?(DECIMAL_COLLATION) ? "#{sql_type}#{COLLATE_DECIMAL}" : sql_type
   end
 
   # @rbs sql_type: String

@@ -26,6 +26,10 @@ module Skyward::ORM::Adapters::SQLite::Constraints
   # @rbs return: Hash[Symbol, String]
   def generated: (String sql) -> Hash[Symbol, String]
 
+  # @rbs sql: String
+  # @rbs return: Hash[Symbol, String]
+  def collations: (String sql) -> Hash[Symbol, String]
+
   private
 
   # @rbs sql: String

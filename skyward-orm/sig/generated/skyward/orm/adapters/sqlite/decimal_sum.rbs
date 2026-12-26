@@ -1,0 +1,15 @@
+# Generated from lib/skyward/orm/adapters/sqlite/decimal_sum.rb with RBS::Inline
+
+class Skyward::ORM::Adapters::SQLite::DecimalSum
+  @total: BigDecimal?
+
+  # @rbs return: void
+  def initialize: () -> void
+
+  # @rbs value: String | Integer | Float | nil
+  # @rbs return: void
+  def step: (String | Integer | Float | nil value) -> void
+
+  # @rbs return: String?
+  def finalize: () -> String?
+end

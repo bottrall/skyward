@@ -1,10 +1,5 @@
-# The collection's signatures leave out the errors, whose extended result codes
-# classify a violation, extended_result_codes=, which turns those codes on,
-# busy_handler_timeout=, which waits on a lock without holding the GVL,
-# execute2, which returns a result's column names, execute_batch, which runs a
-# migration, transaction_active? and close, with which the pool finds a
-# connection that comes back mid-transaction, and closes one it can't roll back,
-# and prepare and the Statement it returns, which a connection keeps to run again.
+# The collection's signatures leave these out, so these declare only what the
+# SQLite adapter uses.
 module SQLite3
   class Exception < ::StandardError
     def code: () -> Integer
@@ -20,6 +15,8 @@ module SQLite3
     def execute_batch: (String sql) -> void
     def transaction_active?: () -> bool
     def prepare: (String sql) -> Statement
+    def collation: (String name, untyped comparator) -> void
+    def define_aggregator: (String name, untyped aggregator) -> void
     def close: () -> void
   end
 

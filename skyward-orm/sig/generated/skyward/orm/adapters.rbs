@@ -21,6 +21,10 @@ module Skyward::ORM::Adapters
   # @rbs return: String
   def decimal_text: (BigDecimal decimal) -> String
 
+  # @rbs text: String
+  # @rbs return: BigDecimal?
+  def read_decimal: (String text) -> BigDecimal?
+
   private
 
   # @rbs scheme: String?

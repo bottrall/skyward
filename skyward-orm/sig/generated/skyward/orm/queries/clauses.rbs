@@ -340,11 +340,11 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: [String, Integer]
   def render: (Skyward::ORM::Database database, condition shape, Integer position) -> [ String, Integer ]
 
-  # @rbs database: Skyward::ORM::Database
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs comparison: Comparison
   # @rbs position: Integer
   # @rbs return: [String, Integer]
-  def comparison: (Skyward::ORM::Database database, Comparison comparison, Integer position) -> [ String, Integer ]
+  def comparison: (Skyward::ORM::_Adapter adapter, Comparison comparison, Integer position) -> [ String, Integer ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs fragment: Fragment

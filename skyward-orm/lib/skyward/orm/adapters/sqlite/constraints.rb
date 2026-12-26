@@ -53,6 +53,15 @@ module Skyward::ORM::Adapters::SQLite::Constraints
     end.to_h
   end
 
+  # @rbs sql: String
+  # @rbs return: Hash[Symbol, String]
+  def collations(sql)
+    definitions(sql).filter_map do |definition|
+      collate = definition.index { |token, depth| depth.zero? && word(token) == 'COLLATE' }
+      [definition.fetch(0).first[1].to_sym, definition.fetch(collate + 1).first[1]] if collate
+    end.to_h
+  end
+
   private
 
   # @rbs sql: String

@@ -494,10 +494,7 @@ module Skyward::ORM::Queries::Clauses
   def from(database, shapes, orders, limit)
     adapter = database.adapter
     where, count = filter(database, shapes, 1)
-    columns = Skyward::ORM::Statements.by_name(database.column_types, @table)
-    ordered = orders.map do |column, direction|
-      "#{adapter.comparable(columns.fetch(column).type, qualified(column))} #{direction.upcase}"
-    end
+    ordered = orders.map { |column, direction| "#{qualified(column)} #{direction.upcase}" }
     paging = [limit, @offset].compact
     [
       "FROM #{Skyward::ORM::Statements.quote(@table.table_name)}",
@@ -545,7 +542,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: [String, Integer]
   def render(database, shape, position)
     case shape
-    when Comparison then comparison(database, shape, position)
+    when Comparison then comparison(database.adapter, shape, position)
     when Fragment then fragment(database.adapter, shape, position)
     when Negation then negation(database, shape.conditions, position)
     else
@@ -555,21 +552,17 @@ module Skyward::ORM::Queries::Clauses
     end
   end
 
-  # @rbs database: Skyward::ORM::Database
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs comparison: Comparison
   # @rbs position: Integer
   # @rbs return: [String, Integer]
-  def comparison(database, comparison, position)
-    adapter = database.adapter
+  def comparison(adapter, comparison, position)
     name = qualified(comparison.column)
     value = comparison.value
     case value
     when nil then ["#{name} IS NULL", 0]
     when InList then within(adapter, name, value, position)
-    else
-      column = Skyward::ORM::Statements.by_name(database.column_types, @table).fetch(comparison.column)
-      compared = comparison.operator == '=' ? name : adapter.comparable(column.type, name)
-      ["#{compared} #{comparison.operator} #{adapter.placeholder(position)}", 1]
+    else ["#{name} #{comparison.operator} #{adapter.placeholder(position)}", 1]
     end
   end
 

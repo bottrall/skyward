@@ -99,39 +99,44 @@ describe Skyward::ORM::Migrations::Definitions do
                    written
     end
 
-    it "writes a BigDecimal column's default unquoted, an Integer as a decimal, on both adapters" do
+    it "writes a BigDecimal column's default as each adapter does, an Integer as a decimal" do
       columns = [column(fixtures::Product, :price), column(fixtures::Product, :fee)]
       written = [Skyward::ORM::Adapters::PostgreSQL, Skyward::ORM::Adapters::SQLite].map do |adapter|
         columns.map { |column| definitions.default(fixtures::Product, column, adapter) }
       end
 
-      assert_equal [%w[1.5 -2.0], %w[1.5 -2.0]], written
+      assert_equal [%w[1.5 -2.0], ["'1.5'", "'-2.0'"]], written
+    end
+  end
+
+  describe '.value_default' do
+    postgresql = Skyward::ORM::Adapters::PostgreSQL
+    sqlite = Skyward::ORM::Adapters::SQLite
+
+    it 'writes a value of any type but a decimal as its literal, and one of no type Skyward ORM reads' do
+      assert_equal(
+        ['1.5', '1.5', "'x'"],
+        [[:float, 1.5], [nil, 1.5], [:string, 'x']].map do |type, value|
+          definitions.value_default(sqlite, type, value, value)
+        end
+      )
     end
 
-    it "writes a BigDecimal column's nil default as NULL" do
-      product = Class.new(Skyward::ORM::Record) { default discount: nil }
-      discount = Skyward::ORM::Tables::Column.new(
-        name: :discount,
-        type: :decimal,
-        nullable: true,
-        symbols: [],
-        element: nil
-      )
-
-      assert_equal 'NULL', definitions.default(product, discount, Skyward::ORM::Adapters::SQLite)
+    it 'writes a nil decimal as NULL' do
+      assert_equal 'NULL', definitions.value_default(sqlite, :decimal, nil, nil)
     end
 
-    it "quotes a BigDecimal column's Infinity default, which isn't a number SQL reads" do
-      product = Class.new(Skyward::ORM::Record) { default discount: BigDecimal('Infinity') }
-      discount = Skyward::ORM::Tables::Column.new(
-        name: :discount,
-        type: :decimal,
-        nullable: true,
-        symbols: [],
-        element: nil
-      )
+    it "quotes a decimal Infinity, which isn't a number SQL reads" do
+      assert_equal "'Infinity'", definitions.value_default(postgresql, :decimal, BigDecimal('Infinity'), 'Infinity')
+    end
 
-      assert_equal "'Infinity'", definitions.default(product, discount, Skyward::ORM::Adapters::PostgreSQL)
+    it 'writes a finite decimal as each adapter does' do
+      assert_equal(
+        ['1.5', "'1.5'"],
+        [postgresql, sqlite].map do |adapter|
+          definitions.value_default(adapter, :decimal, BigDecimal('1.5'), '1.5')
+        end
+      )
     end
   end
 

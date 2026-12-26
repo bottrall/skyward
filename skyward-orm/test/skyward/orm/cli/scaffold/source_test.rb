@@ -378,14 +378,25 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     it "writes a literal default as the value the column's type reads" do
       defaults = [
         ['bigint', '-1'], ['double precision', '1.5'], ['real', '0'], ['text', "'it''s'"], ['uuid', "'x'"],
-        ['boolean', 'true'], ['date', "'2026-01-01'"], ['bytea', "'{}'"]
+        ['boolean', 'true'], ['date', "'2026-01-01'"], ['bytea', "'{}'"], ['numeric', '1.5'], ['numeric', '-2.0']
       ].map { |type, default| default_value(type, default) }
 
-      assert_equal ['-1', '1.5', '0', %("it's"), "'x'", 'true', 'Date.new(2026, 1, 1)', "'{}'"], defaults
+      expected = ['-1', '1.5', '0', %("it's"), "'x'", 'true', 'Date.new(2026, 1, 1)', "'{}'", "BigDecimal('1.5')",
+                  "BigDecimal('-2.0')"]
+
+      assert_equal expected, defaults
     end
 
     it "reads SQLite's 0 and 1 as a bool's false and true" do
       assert_equal(%w[false true], %w[0 1].map { |default| default_value('BOOLEAN', default, adapter: sqlite) })
+    end
+
+    it 'writes a decimal SQLite keeps as its adapter encodes one as a BigDecimal' do
+      defaults = ["'1.5'", "'-2.0'", "'Infinity'"].map do |default|
+        default_value('TEXT COLLATE decimal', default, adapter: sqlite)
+      end
+
+      assert_equal ["BigDecimal('1.5')", "BigDecimal('-2.0')", "BigDecimal('Infinity')"], defaults
     end
 
     it 'writes a time SQLite keeps as its adapter encodes one as a Time' do
@@ -423,13 +434,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       defaults = [
         ['timestamp with time zone', 'now()', postgresql], ['integer', "nextval('todos_id_seq'::regclass)", postgresql],
         ['numeric(10,2)', '1.10', postgresql], ['date', 'CURRENT_DATE', postgresql],
-        ['date', "'2026-02-30'", postgresql], ['boolean', "'t'", postgresql],
+        ['date', "'2026-02-30'", postgresql], ['boolean', "'t'", postgresql], ['jsonb', "'{}'", postgresql],
         ['DATETIME', '(CURRENT_TIMESTAMP)', sqlite], ['TEXT', "('a' || 'b')", sqlite]
       ].map { |type, default, adapter| default_value(type, default, adapter:) }
       expected = [
         %(Skyward.sql('now()')), %(Skyward.sql("nextval('todos_id_seq'::regclass)")), %(Skyward.sql('1.10')),
         %(Skyward.sql('CURRENT_DATE')), %(Skyward.sql("'2026-02-30'")), %(Skyward.sql("'t'")),
-        %(Skyward.sql('CURRENT_TIMESTAMP')), %(Skyward.sql("'a' || 'b'"))
+        %(Skyward.sql("'{}'")), %(Skyward.sql('CURRENT_TIMESTAMP')), %(Skyward.sql("'a' || 'b'"))
       ]
 
       assert_equal expected, defaults
@@ -442,11 +453,12 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         column(:b, 'BOOLEAN', default: 'TRUE'),
         column(:c, 'DATETIME', default: "'2026-01-02 03:04:05'"),
         column(:d, 'INTEGER', default: '010'),
-        column(:e, 'TEXT', default: "'x'")
+        column(:e, 'TEXT COLLATE decimal', default: '-1.50'),
+        column(:f, 'TEXT', default: "'x'")
       ]
       expected = <<~RUBY.chomp
-        # `skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each as it was written: a, b, c, d
-        default a: 1.5, b: true, c: Time.utc(2026, 1, 2, 3, 4, 5), d: 10, e: 'x'
+        # `skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each as it was written: a, b, c, d, e
+        default a: 1.5, b: true, c: Time.utc(2026, 1, 2, 3, 4, 5), d: 10, e: BigDecimal('-1.5'), f: 'x'
       RUBY
 
       assert_equal expected.gsub(/^/, '  '), declarations(columns, adapter: sqlite)
@@ -457,13 +469,17 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       columns = [
         column(:a, 'DATETIME', default: "'2026-02-30 03:04:05.000000'"),
         column(:b, 'INTEGER', default: "'x'"),
-        column(:c, 'TEXT', default: "'x'")
+        column(:c, 'TEXT COLLATE decimal', default: "'NaN'"),
+        column(:d, 'TEXT COLLATE decimal', default: "'x'"),
+        column(:e, 'TEXT', default: "'x'")
       ]
       expected = <<~RUBY.chomp
         # `skyward migration` will drop these, since a table class can't declare them:
         #   a DEFAULT '2026-02-30 03:04:05.000000'
         #   b DEFAULT 'x'
-        default c: 'x'
+        #   c DEFAULT 'NaN'
+        #   d DEFAULT 'x'
+        default e: 'x'
       RUBY
 
       assert_equal expected.gsub(/^/, '  '), declarations(columns, adapter: sqlite)

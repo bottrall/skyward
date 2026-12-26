@@ -56,10 +56,17 @@ module Skyward::ORM::Migrations::Definitions
     value = defaults.fetch(column.name)
     case value
     when Skyward::ORM::Tables::SQL then adapter.default_expression(value.expression)
-    else
-      encoded = Skyward::ORM::Statements.encode(adapter, column, value)
-      finite_decimal?(column, value) ? encoded : literal(encoded)
+    else value_default(adapter, column.type, value, Skyward::ORM::Statements.encode(adapter, column, value))
     end
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs value: untyped
+  # @rbs encoded: untyped
+  # @rbs return: String
+  def value_default(adapter, type, value, encoded)
+    type == :decimal && value&.finite? ? adapter.finite_decimal_default(encoded) : literal(encoded)
   end
 
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
@@ -86,11 +93,6 @@ module Skyward::ORM::Migrations::Definitions
   end
 
   private
-
-  # @rbs column: Skyward::ORM::Tables::Column
-  # @rbs value: untyped
-  # @rbs return: bool
-  def finite_decimal?(column, value) = column.type == :decimal && !value.nil? && value.finite?
 
   # @rbs name: String
   # @rbs kind: Skyward::ORM::Catalog::constraint_kind

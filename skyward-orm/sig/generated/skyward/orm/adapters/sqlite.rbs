@@ -3,6 +3,12 @@
 module Skyward::ORM::Adapters::SQLite
   MINIMUM_VERSION: Gem::Version
 
+  DECIMAL_COLLATION: String
+
+  COLLATE_DECIMAL: String
+
+  MAX_DECIMAL_DIGITS: Integer
+
   SQL_TYPES: Hash[Skyward::ORM::Tables::column_type, String]
 
   TIME_FORMAT: String
@@ -85,6 +91,10 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def default_expression: (String expression) -> String
 
+  # @rbs digits: String
+  # @rbs return: String
+  def finite_decimal_default: (String digits) -> String
+
   # @rbs default: String
   # @rbs return: String
   def catalog_default: (String default) -> String
@@ -93,11 +103,6 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs sql_type: String
   # @rbs return: bool
   def compatible?: (Skyward::ORM::Tables::Column column, String sql_type) -> bool
-
-  # @rbs type: Skyward::ORM::Tables::column_type
-  # @rbs column: String
-  # @rbs return: String
-  def comparable: (Skyward::ORM::Tables::column_type type, String column) -> String
 
   # @rbs sql_type: String
   # @rbs return: Skyward::ORM::Tables::column_type?
@@ -145,6 +150,10 @@ module Skyward::ORM::Adapters::SQLite
 
   private
 
+  # @rbs value: BigDecimal
+  # @rbs return: String
+  def decimal: (BigDecimal value) -> String
+
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs value: String
   # @rbs return: String
@@ -154,6 +163,15 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs value: String
   # @rbs return: String
   def item: (Skyward::ORM::Tables::column_type type, String value) -> String
+
+  # @rbs sql_type: String
+  # @rbs return: bool
+  def collates_decimal?: (String sql_type) -> bool
+
+  # @rbs sql_type: String
+  # @rbs collation: String?
+  # @rbs return: String
+  def collated: (String sql_type, String? collation) -> String
 
   # @rbs sql_type: String
   # @rbs return: Symbol
