@@ -6,7 +6,7 @@ class Skyward::ORM::Tables::ColumnTypes
 
   UNTYPED = Skyward::Core::Types::Scalar.new(name: :untyped) #: Skyward::Core::Types::Scalar
 
-  COLUMN_TYPES = 'A column is Integer, Float, BigDecimal, String, bool, Date, Time, uuid, int32, int16, ' \
+  COLUMN_TYPES = 'A column is Integer, Float, BigDecimal, String, bool, Date, Time, uuid, bytes, int32, int16, ' \
                  'a union of symbols, Hash[String, untyped] or Array[T], any of them nullable, or untyped.' #: String
 
   ELEMENTS = %i[integer float decimal string bool date time].freeze #: Array[Skyward::Core::Types::scalar]
@@ -16,6 +16,7 @@ class Skyward::ORM::Tables::ColumnTypes
 
   REFINEMENTS = {
     '::Skyward::ORM::uuid' => :uuid,
+    '::Skyward::ORM::bytes' => :bytes,
     '::Skyward::ORM::int32' => :int32,
     '::Skyward::ORM::int16' => :int16
   }.freeze #: Hash[String, Skyward::ORM::Tables::refinement]

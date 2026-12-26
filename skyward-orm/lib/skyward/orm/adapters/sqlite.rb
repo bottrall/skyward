@@ -20,6 +20,7 @@ module Skyward::ORM::Adapters::SQLite
     time: 'TEXT',
     enum: 'TEXT',
     uuid: 'TEXT',
+    bytes: 'BLOB',
     int32: 'INTEGER',
     int16: 'INTEGER',
     json: 'TEXT',
@@ -57,7 +58,8 @@ module Skyward::ORM::Adapters::SQLite
   AFFINITY_TYPES = {
     integer: :integer,
     real: :float,
-    text: :string
+    text: :string,
+    blob: :bytes
   }.freeze #: Hash[Symbol, Skyward::ORM::Tables::column_type]
 
   UNIQUE_KINDS = %i[unique primary_key].freeze #: Array[Skyward::ORM::Catalog::constraint_kind]
@@ -167,6 +169,7 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs sql_type: String
   # @rbs return: Skyward::ORM::Tables::column_type?
   def column_type(sql_type)
+    return if sql_type.empty?
     return :decimal if collates_decimal?(sql_type)
 
     RAILS_NUMERIC_NAMES[sql_type.upcase.sub(PRECISION, '')] || AFFINITY_TYPES[affinity(sql_type)]
@@ -183,6 +186,25 @@ module Skyward::ORM::Adapters::SQLite
     when Time then value.getutc.strftime(TIME_FORMAT)
     when Date then value.iso8601
     else value
+    end
+  end
+
+  # @rbs bytes: String
+  # @rbs return: String
+  def encode_bytes(bytes) = bytes.b
+
+  # @rbs bytes: String
+  # @rbs return: String
+  def bytes_literal(bytes) = "x'#{bytes.unpack1('H*')}'"
+
+  # @rbs column: String
+  # @rbs from: String
+  # @rbs to: String
+  # @rbs return: String
+  def conversion(column, from, to)
+    case [column_type(from), column_type(to)]
+    when %i[string bytes], %i[bytes string] then "CAST(#{column} AS #{to})"
+    else column
     end
   end
 
@@ -306,6 +328,7 @@ module Skyward::ORM::Adapters::SQLite
     when :date then "::Date.iso8601(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\")"
     when :enum then "#{value}.to_sym"
+    when :bytes then "#{value}.b.freeze"
     when :json then "::JSON.parse(#{value}, freeze: true)"
     else "#{value}.freeze"
     end

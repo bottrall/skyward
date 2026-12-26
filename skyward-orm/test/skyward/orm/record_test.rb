@@ -16,7 +16,8 @@ describe Skyward::ORM::Record do
 
   describe 'querying the connected database' do
     reader = Skyward::Core::Types::Reader.new(
-      Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__))
+      Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__)),
+      refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
     )
     todo = TablesFixtures::Todo
     violations = {
@@ -264,6 +265,23 @@ describe Skyward::ORM::Record do
         connection.execute("CREATE TABLE counters (id #{empty.primary_key})")
 
         assert_equal [1, 1], [counter.insert, counter.all.count]
+      end
+
+      describe 'into a bytes column' do
+        upload = TablesFixtures::Upload
+        every_byte = Array.new(256, &:itself).pack('C*')
+
+        before do
+          bytes = empty.adapter.sql_type(TestDatabase.column(:bytes))
+          connection.execute(
+            "CREATE TABLE uploads (id #{empty.primary_key}, content #{bytes} NOT NULL, thumbnail #{bytes})"
+          )
+        end
+
+        it 'keeps every byte, and reads them back ==' do
+          assert_equal [1, upload.new(id: 1, content: every_byte, thumbnail: nil)],
+                       [upload.insert(content: every_byte), upload.all.first]
+        end
       end
 
       describe 'into a JSON column' do

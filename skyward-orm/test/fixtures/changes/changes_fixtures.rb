@@ -34,6 +34,15 @@ module ChangesFixtures
     attr_reader(*COLUMNS, :added_at)
   end
   Retyped = item { attr_reader(*COLUMNS) }
+  Noted = item do
+    default note: 'a\\b é'
+    attr_reader(*COLUMNS)
+  end
+  Encoded = item do
+    default note: 'a\\b é'
+    attr_reader(*COLUMNS)
+  end
+  EncodedWithoutDefault = item { attr_reader(*COLUMNS) }
   Required = item { attr_reader(*COLUMNS) }
   Redefaulted = item(status: :closed) { attr_reader(*COLUMNS) }
   Unchecked = item(title: false) { attr_reader(*COLUMNS) }

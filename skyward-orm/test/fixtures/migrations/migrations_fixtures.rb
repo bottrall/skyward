@@ -73,6 +73,13 @@ module MigrationsFixtures
     attr_reader :id, :invited_by
   end
 
+  class Upload < Skyward::ORM::Record
+    table :uploads
+    default content: "it's \\ \xFF\x00", thumbnail: ''
+
+    attr_reader :id, :content, :thumbnail, :digest
+  end
+
   class Webhook < Skyward::ORM::Record
     table :webhooks
     default settings: { 'retries' => 3, "it's" => [1.5, nil, { 'on' => true }], 'ü' => '' }

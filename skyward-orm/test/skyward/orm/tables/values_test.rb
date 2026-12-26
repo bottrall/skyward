@@ -156,6 +156,7 @@ describe Skyward::ORM::Tables::Values do
       date: ['Date', Date.new(2026, 10, 20), Time.utc(2026, 10, 20)],
       time: ['Time', Time.utc(2026, 10, 18, 9, 30), Date.new(2026, 10, 18)],
       uuid: ['uuid', '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', :id],
+      bytes: ['bytes', "\xFF\x00".b, 255],
       int32: ['int32', 1, 1.0],
       int16: ['int16', 1, '1']
     }.each do |type, (written, taken, refused)|

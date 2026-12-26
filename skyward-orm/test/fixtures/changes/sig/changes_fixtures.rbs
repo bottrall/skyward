@@ -82,6 +82,36 @@ module ChangesFixtures
     attr_reader rank: String?
   end
 
+  class Noted < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed
+    attr_reader note: String?
+    attr_reader rank: Integer?
+  end
+
+  class Encoded < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed
+    attr_reader note: ::Skyward::ORM::bytes?
+    attr_reader rank: Integer?
+  end
+
+  class EncodedWithoutDefault < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed
+    attr_reader note: ::Skyward::ORM::bytes?
+    attr_reader rank: Integer?
+  end
+
   # note is required now.
   class Required < ::Skyward::ORM::Record
     attr_reader id: Integer

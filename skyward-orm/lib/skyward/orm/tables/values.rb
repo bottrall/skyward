@@ -12,6 +12,7 @@ module Skyward::ORM::Tables::Values
     date: [Date],
     time: [Time],
     uuid: [String],
+    bytes: [String],
     int32: [Integer],
     int16: [Integer]
   }.freeze #: Hash[Symbol, Array[Module]]
@@ -25,6 +26,7 @@ module Skyward::ORM::Tables::Values
     date: 'Date',
     time: 'Time',
     uuid: 'uuid',
+    bytes: 'bytes',
     int32: 'int32',
     int16: 'int16',
     json: 'Hash[String, untyped]'

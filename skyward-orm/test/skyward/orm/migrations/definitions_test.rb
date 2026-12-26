@@ -113,21 +113,17 @@ describe Skyward::ORM::Migrations::Definitions do
     postgresql = Skyward::ORM::Adapters::PostgreSQL
     sqlite = Skyward::ORM::Adapters::SQLite
 
-    it 'writes a value of any type but a decimal as its literal, and one of no type Skyward ORM reads' do
-      assert_equal(
-        ['1.5', '1.5', "'x'"],
-        [[:float, 1.5], [nil, 1.5], [:string, 'x']].map do |type, value|
-          definitions.value_default(sqlite, type, value, value)
-        end
-      )
-    end
-
     it 'writes a nil decimal as NULL' do
       assert_equal 'NULL', definitions.value_default(sqlite, :decimal, nil, nil)
     end
 
-    it "quotes a decimal Infinity, which isn't a number SQL reads" do
-      assert_equal "'Infinity'", definitions.value_default(postgresql, :decimal, BigDecimal('Infinity'), 'Infinity')
+    it "writes bytes as each adapter's bytes literal" do
+      assert_equal(
+        ["'\\xff00'", "x'ff00'"],
+        [postgresql, sqlite].map do |adapter|
+          definitions.value_default(adapter, :bytes, "\xFF\x00", "\xFF\x00")
+        end
+      )
     end
 
     it 'writes a finite decimal as each adapter does' do
@@ -137,6 +133,19 @@ describe Skyward::ORM::Migrations::Definitions do
           definitions.value_default(adapter, :decimal, BigDecimal('1.5'), '1.5')
         end
       )
+    end
+
+    it 'writes a value of any type but bytes or a decimal as its literal, and one of no type Skyward ORM reads' do
+      assert_equal(
+        ['1.5', '1.5', "'x'"],
+        [[:float, 1.5], [nil, 1.5], [:string, 'x']].map do |type, value|
+          definitions.value_default(sqlite, type, value, value)
+        end
+      )
+    end
+
+    it "quotes a decimal Infinity, which isn't a number SQL reads" do
+      assert_equal "'Infinity'", definitions.value_default(postgresql, :decimal, BigDecimal('Infinity'), 'Infinity')
     end
   end
 

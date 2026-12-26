@@ -8,6 +8,7 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   QUOTED = /'((?:[^']|'')*)'/ #: Regexp
   LITERAL = /\A#{QUOTED}\z/ #: Regexp
+  QUOTED_HEX = /(\h*)'\z/ #: Regexp
   ISO_DATE = /\A(\d{4})-(\d{2})-(\d{2})\z/ #: Regexp
   SQLITE_TIME = /\A(\d{4}-\d{2}-\d{2}) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?\z/ #: Regexp
 
@@ -175,7 +176,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     sql = column.default
     return if sql.nil? || sql == Skyward::ORM::Migrations::Diff::NULL
 
-    read = values(sql, type)
+    read = values(sql, type, adapter)
     literal = read.filter_map do |value|
       written = Skyward::ORM::Migrations::Definitions.value_default(adapter, type, value, adapter.encode(value))
       ruby(value) if written == sql
@@ -190,8 +191,9 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # @rbs sql: String
   # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: Array[untyped]
-  def values(sql, type)
+  def values(sql, type, adapter)
     string = sql[LITERAL, 1]&.gsub("''", "'")
     integer = Integer(sql, 10, exception: false)
     float = Float(sql, exception: false)
@@ -200,6 +202,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     when :float then [integer, float]
     when :bool then [BOOLS[sql.downcase]]
     when :string, :uuid then [string]
+    when :bytes then [bytes(sql, adapter)]
     when :enum then [string&.to_sym]
     when :date then [date(string)]
     when :time then [time(string)]
@@ -207,6 +210,14 @@ module Skyward::ORM::CLI::Scaffold::Source
     when nil then [integer, float, string]
     else [] #: Array[untyped]
     end.compact
+  end
+
+  # @rbs sql: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String?
+  def bytes(sql, adapter)
+    read = [sql[QUOTED_HEX, 1].to_s].pack('H*')
+    read if adapter.bytes_literal(read).casecmp?(sql)
   end
 
   # @rbs string: String?

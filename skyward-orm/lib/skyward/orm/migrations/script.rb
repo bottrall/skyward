@@ -57,9 +57,9 @@ module Skyward::ORM::Migrations::Script
     case change
     when Skyward::ORM::Migrations::CreateTable then "DROP TABLE #{change.klass.table_name};\n"
     else
-      return unbuild(change) unless in_place?(change, adapter)
+      return unbuild(change, adapter) unless in_place?(change, adapter)
 
-      change.edits.reverse.map { |edit| backward(change, edit) }.join
+      change.edits.reverse.map { |edit| backward(change, edit, adapter) }.join
     end
   end
 
@@ -97,7 +97,7 @@ module Skyward::ORM::Migrations::Script
     when Skyward::ORM::Migrations::AddColumn then add_column(klass, change.columns, edit.column, adapter)
     when Skyward::ORM::Migrations::DropColumn then "ALTER TABLE #{table} DROP COLUMN #{edit.column.name};\n"
     when Skyward::ORM::Migrations::RenameColumn then rename(table, edit.from, edit.to)
-    when Skyward::ORM::Migrations::ChangeType then retype(table, edit.column, edit.to)
+    when Skyward::ORM::Migrations::ChangeType then retype(table, edit.column, edit.from, edit.to, adapter)
     when Skyward::ORM::Migrations::ChangeNullable then nullable(table, edit.column, edit.nullable)
     when Skyward::ORM::Migrations::ChangeDefault then default(table, edit.column, edit.to)
     when Skyward::ORM::Migrations::AddConstraint then add_constraint(table, edit.constraint)
@@ -110,15 +110,16 @@ module Skyward::ORM::Migrations::Script
 
   # @rbs change: Skyward::ORM::Migrations::AlterTable
   # @rbs edit: Skyward::ORM::Migrations::edit
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: String
-  def backward(change, edit)
+  def backward(change, edit, adapter)
     table = change.klass.table_name
     case edit
     when Skyward::ORM::Migrations::AddColumn then "ALTER TABLE #{table} DROP COLUMN #{edit.column.name};\n"
     when Skyward::ORM::Migrations::DropColumn
       "#{restored(table, edit.column)}ALTER TABLE #{table} ADD COLUMN #{column(edit.column)};\n"
     when Skyward::ORM::Migrations::RenameColumn then rename(table, edit.to, edit.from)
-    when Skyward::ORM::Migrations::ChangeType then retype(table, edit.column, edit.from)
+    when Skyward::ORM::Migrations::ChangeType then retype(table, edit.column, edit.to, edit.from, adapter)
     when Skyward::ORM::Migrations::ChangeNullable then nullable(table, edit.column, !edit.nullable)
     when Skyward::ORM::Migrations::ChangeDefault then default(table, edit.column, edit.from)
     when Skyward::ORM::Migrations::AddConstraint then drop_constraint(table, edit.constraint)
@@ -147,20 +148,28 @@ module Skyward::ORM::Migrations::Script
     [
       *todos,
       create_table(klass, change.columns, adapter, :"#{table}_new", kept, change.kept_constraints),
-      copy(table, copied.map(&:name), copied.map { |column| kept.fetch(column.name).name }),
+      copy(
+        table,
+        copied.map(&:name),
+        copied.map do |column|
+          had = kept.fetch(column.name)
+          adapter.conversion(had.name.name, had.type, adapter.sql_type(column) || had.type)
+        end
+      ),
       indexes(klass),
       *change.kept_indexes.map { |index| "#{index.definition};\n" }
     ].join
   end
 
   # @rbs change: Skyward::ORM::Migrations::AlterTable
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: String
-  def unbuild(change)
+  def unbuild(change, adapter)
     had = change.table
     table = had.name
     moved = renames(change)
-    current = change.columns.map(&:name)
-    copied = had.columns.select { |column| current.include?(moved.fetch(column.name, column.name)) }
+    current = change.columns.to_h { |column| [column.name, column] }
+    copied = had.columns.select { |column| current.key?(moved.fetch(column.name, column.name)) }
     restored = change.edits.filter_map do |edit|
       restored(table, edit.column) if edit.is_a?(Skyward::ORM::Migrations::DropColumn)
     end
@@ -173,7 +182,14 @@ module Skyward::ORM::Migrations::Script
     [
       *restored,
       "CREATE TABLE #{table}_new (\n#{lines.map { |line| "  #{line}" }.join(",\n")}\n);\n",
-      copy(table, copied.map(&:name), copied.map { |column| moved.fetch(column.name, column.name) }),
+      copy(
+        table,
+        copied.map(&:name),
+        copied.map do |column|
+          name = moved.fetch(column.name, column.name)
+          adapter.conversion(name.name, adapter.sql_type(current.fetch(name)) || column.type, column.type)
+        end
+      ),
       *had.indexes.map { |index| "#{index.definition};\n" }
     ].join
   end
@@ -191,7 +207,7 @@ module Skyward::ORM::Migrations::Script
 
   # @rbs table: Symbol
   # @rbs into: Array[Symbol]
-  # @rbs from: Array[Symbol]
+  # @rbs from: Array[String]
   # @rbs return: String
   def copy(table, into, from)
     "INSERT INTO #{table}_new (#{into.join(', ')}) SELECT #{from.join(', ')} FROM #{table};\n" \
@@ -307,10 +323,12 @@ module Skyward::ORM::Migrations::Script
 
   # @rbs table: Symbol
   # @rbs column: Symbol
-  # @rbs type: String
+  # @rbs from: String
+  # @rbs to: String
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: String
-  def retype(table, column, type)
-    "ALTER TABLE #{table} ALTER COLUMN #{column} TYPE #{type} USING #{column}::#{type};\n"
+  def retype(table, column, from, to, adapter)
+    "ALTER TABLE #{table} ALTER COLUMN #{column} TYPE #{to} USING #{adapter.conversion(column.name, from, to)};\n"
   end
 
   # @rbs table: Symbol

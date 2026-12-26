@@ -9,7 +9,7 @@ describe Skyward::ORM::Tables::ColumnTypes do
     Skyward::Core::Signatures.load(signatures),
     refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
   )
-  column_types = 'A column is Integer, Float, BigDecimal, String, bool, Date, Time, uuid, int32, int16, ' \
+  column_types = 'A column is Integer, Float, BigDecimal, String, bool, Date, Time, uuid, bytes, int32, int16, ' \
                  'a union of symbols, Hash[String, untyped] or Array[T], any of them nullable, or untyped.'
   elements = 'An Array column is Array[T], where T is Integer, Float, BigDecimal, String, bool, Date, Time ' \
              "or a union of symbols, and isn't nullable."
@@ -101,7 +101,8 @@ describe Skyward::ORM::Tables::ColumnTypes do
         column(:id, :uuid),
         column(:logins, :int32),
         column(:rank, :int16),
-        column(:invited_by, :uuid, nullable: true)
+        column(:invited_by, :uuid, nullable: true),
+        column(:avatar, :bytes)
       ]
 
       assert_equal expected, types.columns(TablesFixtures::Refined)

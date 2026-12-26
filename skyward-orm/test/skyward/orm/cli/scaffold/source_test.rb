@@ -104,13 +104,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal expected, source.text(todos, [lists, todos], postgresql, [MigrationsFixtures::List])
     end
 
-    it 'starts with @rbs use Skyward::ORM::* when a column is a uuid, int32 or int16' do
-      header = %w[uuid integer smallint].map do |type|
+    it 'starts with @rbs use Skyward::ORM::* when a column is a uuid, bytes, int32 or int16' do
+      header = %w[uuid bytea integer smallint].map do |type|
         todos = table(:todos, [column(:id, 'bigint'), column(:value, type)])
         source.text(todos, [todos], postgresql, []).lines.take(2)
       end
 
-      assert_equal [["# rbs_inline: enabled\n", "# @rbs use Skyward::ORM::*\n"]] * 3, header
+      assert_equal [["# rbs_inline: enabled\n", "# @rbs use Skyward::ORM::*\n"]] * 4, header
     end
 
     it "comments on what the class can't declare below table, as what skyward migration will drop" do
@@ -309,13 +309,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     it "aligns each reader's type, and starts each type the database has no column type for with a comment" do
       expected = [
         "  attr_reader :id     #: Integer\n",
-        "  # total is bytea, which has no column type, so it's untyped.\n",
+        "  # total is inet, which has no column type, so it's untyped.\n",
         "  attr_reader :total  #: untyped\n",
-        "  # meta is bytea, which has no column type, so it's untyped.\n",
+        "  # meta is inet, which has no column type, so it's untyped.\n",
         "  attr_reader :meta   #: untyped\n"
       ]
 
-      assert_equal expected, readers([column(:total, 'bytea'), column(:meta, 'bytea', nullable: true)])
+      assert_equal expected, readers([column(:total, 'inet'), column(:meta, 'inet', nullable: true)])
     end
 
     it 'says a column SQLite declares with no type has none, and comments every line of a type that spans several' do
@@ -378,10 +378,10 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     it "writes a literal default as the value the column's type reads" do
       defaults = [
         ['bigint', '-1'], ['double precision', '1.5'], ['real', '0'], ['text', "'it''s'"], ['uuid', "'x'"],
-        ['boolean', 'true'], ['date', "'2026-01-01'"], ['bytea', "'{}'"], ['numeric', '1.5'], ['numeric', '-2.0']
+        ['boolean', 'true'], ['date', "'2026-01-01'"], ['inet', "'::1'"], ['numeric', '1.5'], ['numeric', '-2.0']
       ].map { |type, default| default_value(type, default) }
 
-      expected = ['-1', '1.5', '0', %("it's"), "'x'", 'true', 'Date.new(2026, 1, 1)', "'{}'", "BigDecimal('1.5')",
+      expected = ['-1', '1.5', '0', %("it's"), "'x'", 'true', 'Date.new(2026, 1, 1)', "'::1'", "BigDecimal('1.5')",
                   "BigDecimal('-2.0')"]
 
       assert_equal expected, defaults
@@ -397,6 +397,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       end
 
       assert_equal ["BigDecimal('1.5')", "BigDecimal('-2.0')", "BigDecimal('Infinity')"], defaults
+    end
+
+    it "writes a bytes literal as the String it holds, as each adapter's catalog keeps one" do
+      defaults = [['bytea', "'\\xff00'", postgresql], ['BLOB', "x'ff00'", sqlite], ['BLOB', "x''", sqlite]]
+                 .map { |type, default, adapter| default_value(type, default, adapter:) }
+
+      assert_equal ['"\\xFF\\x00"', '"\\xFF\\x00"', "''"], defaults
     end
 
     it 'writes a time SQLite keeps as its adapter encodes one as a Time' do
@@ -454,11 +461,12 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         column(:c, 'DATETIME', default: "'2026-01-02 03:04:05'"),
         column(:d, 'INTEGER', default: '010'),
         column(:e, 'TEXT COLLATE decimal', default: '-1.50'),
-        column(:f, 'TEXT', default: "'x'")
+        column(:f, 'TEXT', default: "'x'"),
+        column(:g, 'BLOB', default: "X'6F6B'")
       ]
       expected = <<~RUBY.chomp
-        # `skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each as it was written: a, b, c, d, e
-        default a: 1.5, b: true, c: Time.utc(2026, 1, 2, 3, 4, 5), d: 10, e: BigDecimal('-1.5'), f: 'x'
+        # `skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each as it was written: a, b, c, d, e, g
+        default a: 1.5, b: true, c: Time.utc(2026, 1, 2, 3, 4, 5), d: 10, e: BigDecimal('-1.5'), f: 'x', g: 'ok'
       RUBY
 
       assert_equal expected.gsub(/^/, '  '), declarations(columns, adapter: sqlite)
@@ -471,7 +479,8 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         column(:b, 'INTEGER', default: "'x'"),
         column(:c, 'TEXT COLLATE decimal', default: "'NaN'"),
         column(:d, 'TEXT COLLATE decimal', default: "'x'"),
-        column(:e, 'TEXT', default: "'x'")
+        column(:e, 'TEXT', default: "'x'"),
+        column(:f, 'BLOB', default: "'\\x61'")
       ]
       expected = <<~RUBY.chomp
         # `skyward migration` will drop these, since a table class can't declare them:
@@ -479,6 +488,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         #   b DEFAULT 'x'
         #   c DEFAULT 'NaN'
         #   d DEFAULT 'x'
+        #   f DEFAULT '\\x61'
         default e: 'x'
       RUBY
 

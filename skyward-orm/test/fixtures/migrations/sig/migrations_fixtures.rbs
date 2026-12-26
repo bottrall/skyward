@@ -97,4 +97,11 @@ module MigrationsFixtures
     attr_reader id: ::Skyward::ORM::uuid
     attr_reader invited_by: ::Skyward::ORM::uuid?
   end
+
+  class Upload < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader content: ::Skyward::ORM::bytes
+    attr_reader thumbnail: ::Skyward::ORM::bytes
+    attr_reader digest: ::Skyward::ORM::bytes?
+  end
 end

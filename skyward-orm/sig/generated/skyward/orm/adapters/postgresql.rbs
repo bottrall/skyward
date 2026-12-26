@@ -108,6 +108,20 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: untyped
   def encode: (untyped value) -> untyped
 
+  # @rbs bytes: String
+  # @rbs return: String
+  def encode_bytes: (String bytes) -> String
+
+  # @rbs bytes: String
+  # @rbs return: String
+  def bytes_literal: (String bytes) -> String
+
+  # @rbs column: String
+  # @rbs from: String
+  # @rbs to: String
+  # @rbs return: String
+  def conversion: (String column, String from, String to) -> String
+
   # @rbs items: Array[untyped]
   # @rbs return: String
   def encode_array: (Array[untyped] items) -> String
