@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/bottrall/skyward/compare/v0.5.0...v0.6.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **orm:** a BigDecimal column on SQLite must be declared TEXT COLLATE decimal, and Skyward.connect refuses a plain TEXT one. Run skyward migration, then skyward migrate, which rebuilds each table and keeps its rows. A check that compares the column now compares numbers, so fix any row that only passed it as text first, or the rebuild fails. A BigDecimal of more than 1,000 digits raises an ArgumentError on SQLite.
+
+### Features
+
+* **orm:** add bytes columns ([#318](https://github.com/bottrall/skyward/issues/318)) ([eaea008](https://github.com/bottrall/skyward/commit/eaea008c2840212a70423d017d11f8c5c0ca0dfe))
+* **orm:** compare and sum exact decimals on SQLite ([#316](https://github.com/bottrall/skyward/issues/316)) ([d3f030a](https://github.com/bottrall/skyward/commit/d3f030a95d9abd472f8b30745fe57f28b9b4a84a))
+
 ## [0.5.0](https://github.com/bottrall/skyward/compare/v0.4.3...v0.5.0) (2026-12-25)
 
 
