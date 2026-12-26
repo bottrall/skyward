@@ -308,7 +308,7 @@ describe Skyward::ORM::Statements do
                    Skyward::ORM::Statements.encode(adapter, column(arrayed, :decimals), [2, BigDecimal('1.5')])
     end
 
-    it 'binds an Integer for a BigDecimal column as the BigDecimal it is, so 2 is 2.0, as SQLite compares its text' do
+    it 'binds an Integer for a BigDecimal column as the BigDecimal it is, so 2 is 2.0' do
       price = column(TablesFixtures::Product, :price)
       bound = [2, BigDecimal(2), BigDecimal('1.50')].map do |value|
         Skyward::ORM::Statements.encode(adapter, price, value)

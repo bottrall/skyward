@@ -46,6 +46,13 @@ module Skyward::ORM::Adapters
   # @rbs return: String
   def decimal_text(decimal) = (decimal.zero? ? BigDecimal(0) : decimal).to_s('F')
 
+  # @rbs text: String
+  # @rbs return: BigDecimal?
+  def read_decimal(text)
+    number = BigDecimal(text, exception: false)
+    number unless number&.nan?
+  end
+
   private
 
   # @rbs scheme: String?

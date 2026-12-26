@@ -84,4 +84,16 @@ describe Skyward::ORM::Adapters do
       assert_equal '0.0', adapters.decimal_text(BigDecimal('-0'))
     end
   end
+
+  describe '.read_decimal' do
+    it "reads neither text that isn't a number nor NaN" do
+      assert_equal([nil, nil, nil], ['x', '', 'NaN'].map { |text| adapters.read_decimal(text) })
+    end
+
+    it 'reads back every digit decimal_text writes, and Infinity' do
+      texts = %w[12345678901234567890.123456789 -0.0000001 Infinity]
+
+      assert_equal(texts, texts.map { |text| adapters.decimal_text(adapters.read_decimal(text)) })
+    end
+  end
 end

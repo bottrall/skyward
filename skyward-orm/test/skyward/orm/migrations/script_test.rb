@@ -105,12 +105,14 @@ describe Skyward::ORM::Migrations::Script do
                    columns
     end
 
-    it 'writes a BigDecimal column as numeric on PostgreSQL and TEXT on SQLite, with its default unquoted' do
+    it 'writes a BigDecimal column as numeric on PostgreSQL and TEXT COLLATE decimal on SQLite, with its default' do
       columns = [postgres, sqlite].map { |adapter| write([create(fixtures::Product)], adapter).lines[2..4].join }
 
       assert_equal [
         "  price     numeric NOT NULL DEFAULT 1.5,\n  fee       numeric NOT NULL DEFAULT -2.0,\n  discount  numeric\n",
-        "  price     TEXT    NOT NULL DEFAULT 1.5,\n  fee       TEXT    NOT NULL DEFAULT -2.0,\n  discount  TEXT\n"
+        "  price     TEXT COLLATE decimal NOT NULL DEFAULT '1.5',\n  " \
+        "fee       TEXT COLLATE decimal NOT NULL DEFAULT '-2.0',\n  " \
+        "discount  TEXT COLLATE decimal\n"
       ],
                    columns
     end

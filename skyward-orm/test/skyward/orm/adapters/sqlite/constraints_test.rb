@@ -151,4 +151,20 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
       assert_equal({ search: "lower(title) || ' (' || id || ')'", length: 'length(title)' }, generated(sql))
     end
   end
+
+  describe '.collations' do
+    def collations(sql) = Skyward::ORM::Adapters::SQLite::Constraints.collations(sql)
+
+    it "reads none from a column that has none, whatever its constraints' expressions compare with" do
+      assert_empty collations(<<~SQL)
+        CREATE TABLE todos (title TEXT CHECK (title COLLATE NOCASE <> ''), UNIQUE (title COLLATE NOCASE))
+      SQL
+    end
+
+    it "reads each column's collation, quoted or not, anywhere among its clauses" do
+      sql = 'CREATE TABLE products (price TEXT COLLATE decimal NOT NULL, "name" TEXT NOT NULL collate "NOCASE")'
+
+      assert_equal({ price: 'decimal', name: 'NOCASE' }, collations(sql))
+    end
+  end
 end

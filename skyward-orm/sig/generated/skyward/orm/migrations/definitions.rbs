@@ -18,6 +18,13 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs return: String?
   def default: (singleton(Skyward::ORM::Record) klass, Skyward::ORM::Tables::Column column, Skyward::ORM::_Adapter adapter) -> String?
 
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs value: untyped
+  # @rbs encoded: untyped
+  # @rbs return: String
+  def value_default: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::column_type? type, untyped value, untyped encoded) -> String
+
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs return: String
   def inline: (Skyward::ORM::Catalog::Constraint constraint) -> String
@@ -27,11 +34,6 @@ module Skyward::ORM::Migrations::Definitions
   def literal: (untyped value) -> String
 
   private
-
-  # @rbs column: Skyward::ORM::Tables::Column
-  # @rbs value: untyped
-  # @rbs return: bool
-  def finite_decimal?: (Skyward::ORM::Tables::Column column, untyped value) -> bool
 
   # @rbs name: String
   # @rbs kind: Skyward::ORM::Catalog::constraint_kind

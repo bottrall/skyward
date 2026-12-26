@@ -393,9 +393,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     describe 'on a BigDecimal column' do
-      let(:price) { adapter.comparable(:decimal, %("price")) }
-
-      it "matches a value with = on the text it's stored as, binding an Integer as the BigDecimal it is" do
+      it 'matches a value with =, binding an Integer as the BigDecimal it is' do
         assert_equal [empty.shown(%(#{select_products} WHERE "price" = ?), ['2.0']), [BigDecimal(2)]],
                      [products.where(price: 2).to_sql, products.where(price: 2).map(&:price)]
       end
@@ -406,8 +404,8 @@ describe Skyward::ORM::Queries::Clauses do
                       products.where(price: [2, BigDecimal('10.5')]).map(&:price)]
       end
 
-      it "compares a range's ends as the adapter orders a decimal, across 9 and 10" do
-        assert_equal [empty.shown(%(#{select_products} WHERE #{price} >= ? AND #{price} < ?), %w[9.0 100.0]),
+      it "compares a range's ends by value, across 9 and 10" do
+        assert_equal [empty.shown(%(#{select_products} WHERE "price" >= ? AND "price" < ?), %w[9.0 100.0]),
                       [10.5, 9]],
                      [products.where(price: 9...100).to_sql, products.where(price: 9...100).map(&:price)]
       end
@@ -665,10 +663,8 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal [%(#{select} ORDER BY "done" DESC, "title" ASC), []], query.order(done: :desc).order(:title).to_sql
     end
 
-    it 'orders a BigDecimal column as the adapter orders a decimal, across 9 and 10' do
-      price = adapter.comparable(:decimal, %("price"))
-
-      assert_equal [[%(#{select_products} ORDER BY #{price} DESC), []], [100, 10.5, 9, 2]],
+    it 'orders a BigDecimal column by value, across 9 and 10' do
+      assert_equal [[%(#{select_products} ORDER BY "price" DESC), []], [100, 10.5, 9, 2]],
                    [products.order(price: :desc).to_sql, products.order(price: :desc).map(&:price)]
     end
   end

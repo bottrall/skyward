@@ -189,6 +189,10 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: String
   def default_expression(expression) = expression
 
+  # @rbs digits: String
+  # @rbs return: String
+  def finite_decimal_default(digits) = digits
+
   # @rbs default: String
   # @rbs return: String
   def catalog_default(default)
@@ -208,9 +212,6 @@ module Skyward::ORM::Adapters::PostgreSQL
 
     sql_type.end_with?('[]') && accepts?(element, sql_type.delete_suffix('[]'))
   end
-
-  # @rbs (Skyward::ORM::Tables::column_type _type, String column) -> String
-  def comparable(_type, column) = column
 
   # @rbs sql_type: String
   # @rbs return: Skyward::ORM::Tables::column_type?

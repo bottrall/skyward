@@ -87,6 +87,10 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: String
   def default_expression: (String expression) -> String
 
+  # @rbs digits: String
+  # @rbs return: String
+  def finite_decimal_default: (String digits) -> String
+
   # @rbs default: String
   # @rbs return: String
   def catalog_default: (String default) -> String
@@ -95,9 +99,6 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs sql_type: String
   # @rbs return: bool
   def compatible?: (Skyward::ORM::Tables::Column column, String sql_type) -> bool
-
-  # @rbs (Skyward::ORM::Tables::column_type _type, String column) -> String
-  def comparable: (Skyward::ORM::Tables::column_type _type, String column) -> String
 
   # @rbs sql_type: String
   # @rbs return: Skyward::ORM::Tables::column_type?

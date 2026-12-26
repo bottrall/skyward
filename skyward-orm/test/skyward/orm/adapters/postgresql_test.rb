@@ -187,6 +187,12 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
   end
 
+  describe '.finite_decimal_default' do
+    it 'leaves the digits unquoted, as the catalog reads them back' do
+      assert_equal '1.5', postgresql.finite_decimal_default('1.5')
+    end
+  end
+
   describe '.catalog_default' do
     it "drops the cast PostgreSQL reads a literal back with, and a number's quotes, but not an expression's" do
       written = ["'{}'::text[]", "'normal'::text", "'-1'::integer", 'now()']
@@ -271,13 +277,6 @@ describe Skyward::ORM::Adapters::PostgreSQL do
           postgresql.compatible?(TestDatabase.column(:array, element:), sql_type)
         end
       )
-    end
-  end
-
-  describe '.comparable' do
-    it 'compares every column as it is, a numeric included' do
-      assert_equal ['"price"', '"title"'],
-                   [postgresql.comparable(:decimal, '"price"'), postgresql.comparable(:string, '"title"')]
     end
   end
 
