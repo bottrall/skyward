@@ -445,6 +445,17 @@ describe Skyward::ORM::Migrations::Script do
         assert_empty diff.call
       end
 
+      it 'creates bytes columns, and then finds nothing to change, their defaults included' do
+        diff = lambda do
+          Skyward::ORM::Migrations::Diff.changes(
+            [fixtures::Upload], column_types, adapter.tables(connection), adapter, ->(*) { true }
+          )
+        end
+        migrate(section(diff.call, :up))
+
+        assert_empty diff.call
+      end
+
       it 'names a check, so its violation names it' do
         migrate(section([create(fixtures::List), create(fixtures::Todo)], :up))
         connection.execute("INSERT INTO lists (name) VALUES ('Home')")
@@ -454,8 +465,8 @@ describe Skyward::ORM::Migrations::Script do
       end
 
       %i[
-        Dropped Renamed Added Serialed Stamped Retyped Required Redefaulted
-        Unchecked Checked Paired Reindexed Restricted
+        Dropped Renamed Added Serialed Stamped Retyped Noted Encoded EncodedWithoutDefault
+        Required Redefaulted Unchecked Checked Paired Reindexed Restricted
       ].each do |name|
         it "round-trips a class that's #{name}: the table matches it after up, and the table it had after down" do
           items
@@ -497,6 +508,42 @@ describe Skyward::ORM::Migrations::Script do
         migrate(section(diff([changed::Owner, changed::Renamed]), :up))
 
         assert_equal [['two']], connection.execute('SELECT remark FROM items')
+      end
+
+      it 'changes a String column to the bytes of its text, and back' do
+        items
+        connection.execute("UPDATE items SET note = 'a\\b é'")
+        changes = diff([changed::Owner, changed::Encoded])
+        migrate(section(changes, :up))
+        written = adapter.encode_bytes('a\\b é')
+        found = connection.execute("SELECT id FROM items WHERE note = #{adapter.placeholder(1)}", [written])
+        migrate(section(changes, :down))
+
+        assert_equal [1, [['a\\b é']]], [found.size, connection.execute('SELECT note FROM items')]
+      end
+
+      it "changes a String column's default to the bytes of its text with the column, and back" do
+        items
+        migrate(section(diff([changed::Owner, changed::Noted]), :up))
+        had = schema_in_any_column_order
+        changes = diff([changed::Owner, changed::Encoded])
+        migrate(section(changes, :up))
+        matched = diff([changed::Owner, changed::Encoded])
+        migrate(section(changes, :down))
+
+        assert_equal [[], had], [matched, schema_in_any_column_order]
+      end
+
+      it "changes a bytes column's default to its text with the column, and back" do
+        items
+        migrate(section(diff([changed::Owner, changed::Encoded]), :up))
+        had = schema_in_any_column_order
+        changes = diff([changed::Owner, changed::Noted])
+        migrate(section(changes, :up))
+        matched = diff([changed::Owner, changed::Noted])
+        migrate(section(changes, :down))
+
+        assert_equal [[], had], [matched, schema_in_any_column_order]
       end
 
       it 'numbers an int32 or int16 primary key' do

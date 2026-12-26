@@ -2,6 +2,7 @@ module Skyward::ORM
   # Column types Steep reads as their base type, and Skyward ORM as the SQL
   # type a column of them stores.
   type uuid = String
+  type bytes = String
   type int32 = Integer
   type int16 = Integer
 
@@ -46,10 +47,11 @@ module Skyward::ORM
     def catalog_default: (String default) -> String
     def compatible?: (Tables::Column column, String sql_type) -> bool
 
-    # The inverse of sql_type: the column type a column the catalog reads
-    # holds, one compatible? accepts, or nil when no column type does.
     def column_type: (String sql_type) -> Tables::column_type?
     def encode: (untyped value) -> untyped
+    def encode_bytes: (String bytes) -> String
+    def bytes_literal: (String bytes) -> String
+    def conversion: (String column, String from, String to) -> String
     # An Array column's value, each item encoded as the adapter stores its type.
     def encode_array: (Array[untyped] items) -> String
     # Ruby that decodes the non-nil value the Ruby expression value names,

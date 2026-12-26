@@ -149,7 +149,13 @@ module TablesFixtures
   Memo = Class.new
 
   class Refined < Skyward::ORM::Record
-    attr_reader :id, :logins, :rank, :invited_by
+    attr_reader :id, :logins, :rank, :invited_by, :avatar
+  end
+
+  class Upload < Skyward::ORM::Record
+    table :uploads
+
+    attr_reader :id, :content, :thumbnail
   end
 
   class Identified < Skyward::ORM::Record

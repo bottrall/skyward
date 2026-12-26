@@ -71,6 +71,7 @@ module Skyward::ORM::Statements
 
     case column.type
     when :json then JSON.generate(value)
+    when :bytes then adapter.encode_bytes(value)
     when :array then adapter.encode_array(value.map { |item| exact(column.element, item) })
     else adapter.encode(exact(column.type, value))
     end

@@ -145,14 +145,14 @@ describe Skyward::ORM::Adapters::SQLite do
 
   describe '.sql_type' do
     it 'maps each column type to the type a migration writes' do
-      types = %i[integer float decimal string bool date time enum uuid int32 int16 json].to_h do |type|
+      types = %i[integer float decimal string bool date time enum uuid bytes int32 int16 json].to_h do |type|
         [type, sqlite.sql_type(TestDatabase.column(type))]
       end
 
       assert_equal(
         { integer: 'INTEGER', float: 'REAL', decimal: 'TEXT COLLATE decimal', string: 'TEXT',
-          bool: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', uuid: 'TEXT', int32: 'INTEGER',
-          int16: 'INTEGER', json: 'TEXT' },
+          bool: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', uuid: 'TEXT', bytes: 'BLOB',
+          int32: 'INTEGER', int16: 'INTEGER', json: 'TEXT' },
         types
       )
     end
@@ -238,6 +238,7 @@ describe Skyward::ORM::Adapters::SQLite do
         [:time, 'DATETIME'],
         [:time, 'DATETIME(6)'],
         [:uuid, 'varchar(36)'],
+        [:bytes, 'blob'],
         [:int32, 'int'],
         [:int16, 'smallint'],
         [:json, 'varchar']
@@ -248,7 +249,7 @@ describe Skyward::ORM::Adapters::SQLite do
 
     it 'refuses a declared type with another affinity' do
       declared = [[:integer, 'TEXT'], [:string, 'BLOB'], [:string, ''], [:time, 'BLOB'], [:float, 'NUMERIC'],
-                  [:uuid, 'BLOB'], [:int32, 'TEXT'], [:int16, 'REAL'], [:json, 'JSON']]
+                  [:uuid, 'BLOB'], [:bytes, 'TEXT'], [:int32, 'TEXT'], [:int16, 'REAL'], [:json, 'JSON']]
 
       assert(declared.none? { |type, sql_type| sqlite.compatible?(TestDatabase.column(type), sql_type) })
     end
@@ -296,6 +297,10 @@ describe Skyward::ORM::Adapters::SQLite do
   end
 
   describe '.column_type' do
+    it 'has none for a column declared with no type' do
+      assert_nil sqlite.column_type('')
+    end
+
     it 'reads TEXT with the decimal collation as BigDecimal' do
       assert_equal :decimal, sqlite.column_type('TEXT COLLATE decimal')
     end
@@ -313,15 +318,15 @@ describe Skyward::ORM::Adapters::SQLite do
     end
 
     it 'returns only a type compatible? accepts for the same SQL type' do
-      read = ['INTEGER', 'REAL', 'TEXT', 'TEXT COLLATE decimal', 'BOOLEAN', 'DATE', 'DATETIME(6)']
+      read = ['INTEGER', 'REAL', 'TEXT', 'TEXT COLLATE decimal', 'BLOB', 'BOOLEAN', 'DATE', 'DATETIME(6)']
 
       assert(read.all? { |sql_type| sqlite.compatible?(TestDatabase.column(sqlite.column_type(sql_type)), sql_type) })
     end
 
-    it 'has none for any other NUMERIC affinity, or BLOB' do
-      read = ['NUMERIC', 'DECIMAL(10,2)', 'BLOB', '']
+    it 'has none for any other NUMERIC affinity' do
+      read = ['NUMERIC', 'DECIMAL(10,2)']
 
-      assert_equal([nil] * 4, read.map { |sql_type| sqlite.column_type(sql_type) })
+      assert_equal([nil] * 2, read.map { |sql_type| sqlite.column_type(sql_type) })
     end
   end
 
@@ -376,6 +381,38 @@ describe Skyward::ORM::Adapters::SQLite do
     end
   end
 
+  describe '.encode_bytes' do
+    it "is the String's bytes as binary, whatever its encoding" do
+      encoded = ['é', 'é'.encode(Encoding::UTF_16LE), "\xFF\x00".b].map { |bytes| sqlite.encode_bytes(bytes) }
+
+      assert_equal(["\xC3\xA9".b, "\xE9\x00".b, "\xFF\x00".b], encoded)
+    end
+  end
+
+  describe '.bytes_literal' do
+    it 'is a BLOB literal, which the catalog reads back the same' do
+      literals = ['', "it's", "\xFF\x00"].map { |bytes| sqlite.bytes_literal(bytes) }
+      columns = literals.map.with_index { |literal, index| "c#{index} BLOB DEFAULT #{literal}" }
+      connection.execute("CREATE TABLE files (#{columns.join(', ')})")
+
+      assert_equal [%w[x'' x'69742773' x'ff00'], literals],
+                   [literals, sqlite.tables(connection).fetch(0).columns.map(&:default)]
+    end
+  end
+
+  describe '.conversion' do
+    it 'casts text to a BLOB and back' do
+      assert_equal ['CAST(a AS BLOB)', 'CAST(a AS varchar(9))'],
+                   [sqlite.conversion('a', 'TEXT', 'BLOB'), sqlite.conversion('a', 'BLOB', 'varchar(9)')]
+    end
+
+    it 'leaves any other type to the affinity of the column it goes in' do
+      pairs = [%w[TEXT INTEGER], %w[INTEGER BLOB], %w[BLOB blob], ['', 'TEXT'], ['TEXT', '']]
+
+      assert_equal(['a'], pairs.map { |from, to| sqlite.conversion('a', from, to) }.uniq)
+    end
+  end
+
   describe '.encode_array' do
     it 'stores an empty array as []' do
       assert_equal '[]', sqlite.encode_array([])
@@ -399,7 +436,7 @@ describe Skyward::ORM::Adapters::SQLite do
     it 'decodes the value any expression names, as decode does, for every column type' do
       stored = {
         integer: 42, int32: 7, int16: -3, float: 1.5, decimal: '12345678901234567890.123456789', string: 'Milk',
-        uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bool: 1, date: '2026-10-18',
+        uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: "\xFF\x00".b, bool: 1, date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
       }.map { |type, value| [TestDatabase.column(type), value] }
       items = {
@@ -475,6 +512,10 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_predicate sqlite.decode(TestDatabase.column(:string), +'Milk'), :frozen?
     end
 
+    it 'reads text other SQL left in a BLOB column as its bytes' do
+      assert_equal "\xC3\xA9".b, sqlite.decode(TestDatabase.column(:bytes), 'é')
+    end
+
     it 'passes an untyped value through, frozen' do
       assert_predicate sqlite.decode(TestDatabase.column(:untyped), +'Milk'), :frozen?
     end
@@ -501,6 +542,18 @@ describe Skyward::ORM::Adapters::SQLite do
       end
 
       assert_equal [written, true], [read, read.fetch(0).frozen?]
+    end
+  end
+
+  describe '.decode of a bytes column' do
+    it 'reads back every byte written, as a frozen binary String' do
+      connection.execute("CREATE TABLE files (content #{sqlite.sql_type(TestDatabase.column(:bytes))})")
+      written = Array.new(256, &:itself).pack('C*')
+      connection.execute('INSERT INTO files VALUES (?)', [sqlite.encode_bytes(written)])
+      stored, type = connection.execute('SELECT content, typeof(content) FROM files').fetch(0)
+      read = sqlite.decode(TestDatabase.column(:bytes), stored)
+
+      assert_equal ['blob', written, Encoding::BINARY, true], [type, read, read.encoding, read.frozen?]
     end
   end
 

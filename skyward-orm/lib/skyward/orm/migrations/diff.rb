@@ -188,13 +188,15 @@ module Skyward::ORM::Migrations::Diff
     name = column.name
     sql_type = adapter.sql_type(column)
     retyped = sql_type unless adapter.compatible?(column, had.type)
+    cleared, compared = retyped ? [had.default, nil] : [nil, had.default]
     default = Skyward::ORM::Migrations::Definitions.default(klass, column, adapter)
     wanted = adapter.catalog_default(default || NULL)
-    redefaulted = !had.generated && !same_default?(column, had.default || NULL, wanted, adapter)
+    redefaulted = !had.generated && !same_default?(column, compared || NULL, wanted, adapter)
     renulled = sql_type && had.nullable != column.nullable
     [
+      (Skyward::ORM::Migrations::ChangeDefault.new(column: name, from: cleared, to: nil) if cleared),
       (Skyward::ORM::Migrations::ChangeType.new(column: name, from: had.type, to: retyped) if retyped),
-      (Skyward::ORM::Migrations::ChangeDefault.new(column: name, from: had.default, to: default) if redefaulted),
+      (Skyward::ORM::Migrations::ChangeDefault.new(column: name, from: compared, to: default) if redefaulted),
       (Skyward::ORM::Migrations::ChangeNullable.new(column: name, nullable: column.nullable) if renulled)
     ].compact
   end

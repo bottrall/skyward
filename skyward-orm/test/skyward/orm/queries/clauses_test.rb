@@ -9,7 +9,8 @@ end
 
 describe Skyward::ORM::Queries::Clauses do
   reader = Skyward::Core::Types::Reader.new(
-    Skyward::Core::Signatures.load(File.expand_path('../../../fixtures/tables/sig', __dir__))
+    Skyward::Core::Signatures.load(File.expand_path('../../../fixtures/tables/sig', __dir__)),
+    refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
   )
   todo = TablesFixtures::Todo
   list = TablesFixtures::List
@@ -87,6 +88,19 @@ describe Skyward::ORM::Queries::Clauses do
     prices = %w[10.5 9 100 2].map { |price| BigDecimal(price) }
     insert(*prices.map.with_index(1) { |price, id| product.new(id:, price:, discount: nil) })
     Skyward::ORM::Query.new(product, session)
+  end
+  let(:uploads) do
+    integer, bytes = %i[integer bytes].map { |type| adapter.sql_type(TestDatabase.column(type)) }
+    connection.execute(
+      "CREATE TABLE uploads (id #{integer} PRIMARY KEY, content #{bytes} NOT NULL, thumbnail #{bytes})"
+    )
+    ["\xFF", '', "a\x00", 'a', 'é'].each.with_index(1) do |content, id|
+      connection.execute(
+        "INSERT INTO uploads (id, content) VALUES (#{adapter.placeholder(1)}, #{adapter.placeholder(2)})",
+        [id, adapter.encode_bytes(content)]
+      )
+    end
+    Skyward::ORM::Query.new(TablesFixtures::Upload, session)
   end
 
   def insert(*rows)
@@ -411,6 +425,16 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
+    describe 'on a bytes column' do
+      it 'matches a String by its bytes, whatever its encoding' do
+        assert_equal([[5], [5], [1]], ['é', 'é'.b, "\xFF"].map { |content| uploads.where(content:).map(&:id) })
+      end
+
+      it "compares a range's ends byte by byte" do
+        assert_equal [3, 4], uploads.where(content: 'a'..'b').map(&:id).sort
+      end
+    end
+
     describe 'with SQL' do
       it 'adds the SQL in parentheses, binding its values as the adapter encodes them' do
         assert_equal empty.shown(%(#{select} WHERE (title LIKE ? AND done = ?)), ['%milk%', false]),
@@ -666,6 +690,10 @@ describe Skyward::ORM::Queries::Clauses do
     it 'orders a BigDecimal column by value, across 9 and 10' do
       assert_equal [[%(#{select_products} ORDER BY "price" DESC), []], [100, 10.5, 9, 2]],
                    [products.order(price: :desc).to_sql, products.order(price: :desc).map(&:price)]
+    end
+
+    it 'orders a bytes column byte by byte' do
+      assert_equal [2, 4, 3, 5, 1], uploads.order(:content).map(&:id)
     end
   end
 

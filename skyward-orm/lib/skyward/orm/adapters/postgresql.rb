@@ -13,6 +13,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     time: 'timestamptz',
     enum: 'text',
     uuid: 'uuid',
+    bytes: 'bytea',
     int32: 'integer',
     int16: 'smallint',
     json: 'jsonb'
@@ -28,6 +29,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     time: ['timestamp with time zone', 'timestamp without time zone'],
     enum: ['text', 'character varying'],
     uuid: ['uuid'],
+    bytes: ['bytea'],
     int32: ['integer'],
     int16: ['smallint'],
     json: %w[jsonb json]
@@ -44,6 +46,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     'character varying' => :string,
     'citext' => :string,
     'uuid' => :uuid,
+    'bytea' => :bytes,
     'boolean' => :bool,
     'date' => :date,
     'timestamp with time zone' => :time,
@@ -136,7 +139,9 @@ module Skyward::ORM::Adapters::PostgreSQL
     connection = PG.connect("postgresql://#{location}")
     # libpq prints every notice the server sends to stderr:
     # https://www.postgresql.org/docs/current/libpq-notice-processing.html
-    connection.exec("SET TimeZone = 'UTC'; SET DateStyle = 'ISO'; SET client_min_messages = warning")
+    connection.exec(
+      "SET TimeZone = 'UTC'; SET DateStyle = 'ISO'; SET bytea_output = 'hex'; SET client_min_messages = warning"
+    )
     Connection.new(connection, Skyward::ORM::Adapters::StatementCache.new)
   end
 
@@ -225,6 +230,26 @@ module Skyward::ORM::Adapters::PostgreSQL
     when BigDecimal then Skyward::ORM::Adapters.decimal_text(value)
     when Time then "#{value.getutc.strftime(TIME_FORMAT).sub(TRAILING_ZEROS, '')}+00"
     else value
+    end
+  end
+
+  # @rbs bytes: String
+  # @rbs return: String
+  def encode_bytes(bytes) = PG::TextEncoder::Bytea.new.encode(bytes)
+
+  # @rbs bytes: String
+  # @rbs return: String
+  def bytes_literal(bytes) = "'#{encode_bytes(bytes)}'"
+
+  # @rbs column: String
+  # @rbs from: String
+  # @rbs to: String
+  # @rbs return: String
+  def conversion(column, from, to)
+    case [column_type(from), column_type(to)]
+    when %i[string bytes] then "convert_to(#{column}, 'UTF8')"
+    when %i[bytes string] then "convert_from(#{column}, 'UTF8')"
+    else "#{column}::#{to}"
     end
   end
 
@@ -324,6 +349,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     when :date then "::Date.iso8601(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\").getutc"
     when :enum then "::String.try_convert(#{value})&.to_sym"
+    when :bytes then "::PG::TextDecoder::Bytea.new.decode(#{value}).freeze"
     when :json then "::JSON.parse(#{value}, freeze: true)"
     else "#{value}.freeze"
     end

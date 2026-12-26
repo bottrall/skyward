@@ -16,8 +16,8 @@ describe Skyward::ORM::Migrations::Diff do
   migrations = Skyward::ORM::Migrations
   catalog = Skyward::ORM::Catalog
   readers = %w[migrations changes tables].to_h do |name|
-    signatures = File.expand_path("../../../fixtures/#{name}/sig", __dir__)
-    [name, Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures))]
+    builder = Skyward::Core::Signatures.load(File.expand_path("../../../fixtures/#{name}/sig", __dir__))
+    [name, Skyward::Core::Types::Reader.new(builder, refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS)]
   end
 
   let(:column_types) { Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('migrations')) }
@@ -262,6 +262,27 @@ describe Skyward::ORM::Migrations::Diff do
                    edits(changed::Retyped, tables)
     end
 
+    it "drops a column's default before changing its type, and sets the one its class declares after" do
+      tables = items do |had|
+        had.with(columns: had.columns.map { |column| column.name == :note ? column.with(default: "'old'") : column })
+      end
+
+      assert_equal(
+        [
+          [
+            migrations::ChangeDefault.new(column: :note, from: "'old'", to: nil),
+            migrations::ChangeType.new(column: :note, from: 'TEXT', to: 'BLOB'),
+            migrations::ChangeDefault.new(column: :note, from: nil, to: "x'615c6220c3a9'")
+          ],
+          [
+            migrations::ChangeDefault.new(column: :note, from: "'old'", to: nil),
+            migrations::ChangeType.new(column: :note, from: 'TEXT', to: 'BLOB')
+          ]
+        ],
+        [edits(changed::Encoded, tables), edits(changed::EncodedWithoutDefault, tables)]
+      )
+    end
+
     it 'leaves a bool, Date or Time column declared BOOLEAN, DATE or DATETIME as it is' do
       connection = Skyward::ORM::Adapters::SQLite.connect(':memory:')
       created = [fixtures::List, fixtures::Todo].map do |klass|
@@ -380,7 +401,7 @@ describe Skyward::ORM::Migrations::Diff do
           written = Skyward::ORM::Migrations::Definitions.default(MigrationsFixtures::Shelf, column, adapter)
           Skyward::ORM::Catalog::Column.new(
             name: column.name,
-            type: adapter.sql_type(column).to_s,
+            type: adapter.sql_type(column).to_s.sub('timestamptz', 'timestamp with time zone'),
             nullable: column.nullable,
             default: column.name == :floats ? floats_default : written,
             generated: nil

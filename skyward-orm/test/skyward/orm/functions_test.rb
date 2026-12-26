@@ -39,7 +39,7 @@ describe Skyward::ORM::Functions do
     it "reads Skyward ORM's aliases as the column types they name" do
       database = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
 
-      assert_equal %i[uuid int32 int16 uuid], database.column_types.columns(TablesFixtures::Refined).map(&:type)
+      assert_equal %i[uuid int32 int16 uuid bytes], database.column_types.columns(TablesFixtures::Refined).map(&:type)
     end
 
     it 'opens up to pool: connections' do

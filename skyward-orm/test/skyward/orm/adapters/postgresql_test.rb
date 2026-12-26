@@ -59,10 +59,16 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   end
 
   describe '.connect' do
-    it 'sets the session to UTC, with dates written as ISO 8601, and only warnings and worse sent' do
-      settings = %w[TimeZone DateStyle client_min_messages].map { |name| "current_setting('#{name}')" }.join(', ')
+    it 'sets the session to UTC, with dates written as ISO 8601, bytes as hex, and only warnings and worse sent' do
+      settings = %w[TimeZone DateStyle bytea_output client_min_messages].map do |name|
+        "current_setting('#{name}')"
+      end.join(', ')
 
-      assert_equal [['UTC', 'ISO, MDY', 'warning']], empty.connect.execute("SELECT #{settings}")
+      uri = URI(empty.url)
+      uri.query = [uri.query, 'options=-c%20bytea_output%3Descape'].compact.join('&')
+      connection = postgresql.connect(uri.to_s.delete_prefix("#{uri.scheme}://"))
+
+      assert_equal [['UTC', 'ISO, MDY', 'hex', 'warning']], connection.execute("SELECT #{settings}")
     end
 
     it "returns a connection that keeps the statements it's asked to prepare" do
@@ -112,14 +118,14 @@ describe Skyward::ORM::Adapters::PostgreSQL do
 
   describe '.sql_type' do
     it "maps each column type to the README's PostgreSQL type" do
-      types = %i[integer float decimal string bool date time enum uuid int32 int16 json].to_h do |type|
+      types = %i[integer float decimal string bool date time enum uuid bytes int32 int16 json].to_h do |type|
         [type, postgresql.sql_type(TestDatabase.column(type))]
       end
 
       assert_equal(
         { integer: 'bigint', float: 'double precision', decimal: 'numeric', string: 'text', bool: 'boolean',
-          date: 'date', time: 'timestamptz', enum: 'text', uuid: 'uuid', int32: 'integer', int16: 'smallint',
-          json: 'jsonb' },
+          date: 'date', time: 'timestamptz', enum: 'text', uuid: 'uuid', bytes: 'bytea', int32: 'integer',
+          int16: 'smallint', json: 'jsonb' },
         types
       )
     end
@@ -217,6 +223,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         [:time, 'timestamp with time zone'],
         [:enum, 'text'],
         [:uuid, 'uuid'],
+        [:bytes, 'bytea'],
         [:int32, 'integer'],
         [:int16, 'smallint'],
         [:json, 'jsonb']
@@ -253,6 +260,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     it 'refuses any other type' do
       declared = [[:integer, 'text'], [:float, 'numeric(10,2)'], [:string, 'bytea'], [:bool, 'integer'],
                   [:date, 'timestamp with time zone'], [:time, 'date'], [:enum, 'integer'], [:uuid, 'text'],
+                  [:bytes, 'text'],
                   [:int32, 'bigint'], [:int16, 'integer'], [:json, 'text'], [:decimal, 'double precision']]
 
       assert(declared.none? { |type, sql_type| postgresql.compatible?(TestDatabase.column(type), sql_type) })
@@ -283,11 +291,11 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   describe '.column_type' do
     it 'reads each type compatible? accepts as the narrowest column type, without its length or precision' do
       read = ['bigint', 'integer', 'smallint', 'double precision', 'real', 'numeric(10,2)', 'text',
-              'character varying(255)', 'citext', 'uuid', 'boolean', 'date', 'timestamp(3) with time zone',
+              'character varying(255)', 'citext', 'uuid', 'bytea', 'boolean', 'date', 'timestamp(3) with time zone',
               'timestamp without time zone', 'jsonb', 'json']
 
       assert_equal(
-        %i[integer int32 int16 float float decimal string string string uuid bool date time time json json],
+        %i[integer int32 int16 float float decimal string string string uuid bytes bool date time time json json],
         read.map { |sql_type| postgresql.column_type(sql_type) }
       )
     end
@@ -303,7 +311,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it 'has none for any other type' do
-      read = ['bytea', 'text[]']
+      read = ['inet', 'text[]']
 
       assert_equal([nil] * 2, read.map { |sql_type| postgresql.column_type(sql_type) })
     end
@@ -337,6 +345,43 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
   end
 
+  describe '.encode_bytes' do
+    it "is the String's bytes in hex, whatever its encoding" do
+      encoded = ['', 'é', 'é'.encode(Encoding::UTF_16LE), "\xFF\x00".b].map { |bytes| postgresql.encode_bytes(bytes) }
+
+      assert_equal %w[\\x \\xc3a9 \\xe900 \\xff00], encoded
+    end
+  end
+
+  describe '.bytes_literal' do
+    it 'is quoted hex, which the catalog reads back the same' do
+      literals = ['', "it's", "\xFF\x00"].map { |bytes| postgresql.bytes_literal(bytes) }
+      columns = literals.map.with_index { |literal, index| "c#{index} bytea DEFAULT #{literal}" }
+      connection.execute("CREATE TABLE files (#{columns.join(', ')})")
+
+      assert_equal [["'\\x'", "'\\x69742773'", "'\\xff00'"], literals],
+                   [literals, postgresql.tables(connection).fetch(0).columns.map(&:default)]
+    end
+  end
+
+  describe '.conversion' do
+    it 'converts text to its UTF-8 bytes and back' do
+      connection.execute_batch("CREATE TABLE notes (body varchar(9)); INSERT INTO notes VALUES ('a\\b é')")
+      forth = postgresql.conversion('body', 'character varying(9)', 'bytea')
+      connection.execute("ALTER TABLE notes ALTER COLUMN body TYPE bytea USING #{forth}")
+      bytes = connection.execute('SELECT body FROM notes').dig(0, 0)
+      back = postgresql.conversion('body', 'bytea', 'text')
+
+      assert_equal ["a\\b \xC3\xA9".b, [['a\\b é']]],
+                   [postgresql.decode(TestDatabase.column(:bytes), bytes),
+                    connection.execute("SELECT #{back} FROM notes")]
+    end
+
+    it 'casts any other type' do
+      assert_equal 'a::bigint', postgresql.conversion('a', 'text', 'bigint')
+    end
+  end
+
   describe '.encode_array' do
     it 'writes an empty array as {}' do
       assert_equal '{}', postgresql.encode_array([])
@@ -366,7 +411,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     it 'decodes the value any expression names, as decode does, for every column type' do
       texts = {
         integer: '42', int32: '7', int16: '-3', float: '1.5', decimal: '12345678901234567890.123456789',
-        string: 'Milk', uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bool: 't', date: '2026-10-18',
+        string: 'Milk', uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: '\\xff00', bool: 't',
+        date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
       }.map { |type, text| [TestDatabase.column(type), text] }
       items = {
@@ -488,6 +534,17 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       end
 
       assert_equal written, read
+    end
+  end
+
+  describe '.decode of a bytes column' do
+    it 'reads back every byte written, as a frozen binary String' do
+      connection.execute('CREATE TABLE files (content bytea)')
+      written = Array.new(256, &:itself).pack('C*')
+      connection.execute('INSERT INTO files VALUES ($1)', [postgresql.encode_bytes(written)])
+      read = postgresql.decode(TestDatabase.column(:bytes), connection.execute('SELECT content FROM files').dig(0, 0))
+
+      assert_equal [written, Encoding::BINARY, true], [read, read.encoding, read.frozen?]
     end
   end
 

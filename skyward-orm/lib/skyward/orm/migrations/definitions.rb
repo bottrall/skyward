@@ -66,7 +66,11 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs encoded: untyped
   # @rbs return: String
   def value_default(adapter, type, value, encoded)
-    type == :decimal && value&.finite? ? adapter.finite_decimal_default(encoded) : literal(encoded)
+    if value.nil? then literal(value)
+    elsif type == :bytes then adapter.bytes_literal(value)
+    elsif type == :decimal && value.finite? then adapter.finite_decimal_default(encoded)
+    else literal(encoded)
+    end
   end
 
   # @rbs constraint: Skyward::ORM::Catalog::Constraint

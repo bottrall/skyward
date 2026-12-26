@@ -43,6 +43,10 @@ module PG
     class Array
       def encode: (::Array[untyped] value) -> String
     end
+
+    class Bytea
+      def encode: (String value) -> String
+    end
   end
 
   module TextDecoder

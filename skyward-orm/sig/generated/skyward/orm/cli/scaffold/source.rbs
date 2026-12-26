@@ -9,6 +9,8 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   LITERAL: Regexp
 
+  QUOTED_HEX: Regexp
+
   ISO_DATE: Regexp
 
   SQLITE_TIME: Regexp
@@ -96,8 +98,14 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # @rbs sql: String
   # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: Array[untyped]
-  def values: (String sql, Skyward::ORM::Tables::column_type? type) -> Array[untyped]
+  def values: (String sql, Skyward::ORM::Tables::column_type? type, Skyward::ORM::_Adapter adapter) -> Array[untyped]
+
+  # @rbs sql: String
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: String?
+  def bytes: (String sql, Skyward::ORM::_Adapter adapter) -> String?
 
   # @rbs string: String?
   # @rbs return: Date?

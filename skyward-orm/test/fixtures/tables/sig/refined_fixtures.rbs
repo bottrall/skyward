@@ -6,6 +6,13 @@ module TablesFixtures
     attr_reader logins: int32
     attr_reader rank: int16
     attr_reader invited_by: uuid?
+    attr_reader avatar: bytes
+  end
+
+  class Upload < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader content: bytes
+    attr_reader thumbnail: bytes?
   end
 
   class Identified < ::Skyward::ORM::Record

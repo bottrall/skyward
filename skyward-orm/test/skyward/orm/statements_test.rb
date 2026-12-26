@@ -5,7 +5,8 @@ require_relative '../../fixtures/tables/tables_fixtures'
 
 describe Skyward::ORM::Statements do
   reader = Skyward::Core::Types::Reader.new(
-    Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__))
+    Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__)),
+    refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
   )
   todo = TablesFixtures::Todo
   webhook = TablesFixtures::Webhook
@@ -296,6 +297,11 @@ describe Skyward::ORM::Statements do
                      column(webhook, :settings),
                      { 'list' => [1, { 'ü' => nil }] }
                    )
+    end
+
+    it "binds a bytes column's String as the adapter encodes bytes" do
+      assert_equal adapter.encode_bytes("\xFF\x00"),
+                   Skyward::ORM::Statements.encode(adapter, column(TablesFixtures::Upload, :content), "\xFF\x00")
     end
 
     it "binds an Array column's Array as one value, as the adapter encodes an array" do
