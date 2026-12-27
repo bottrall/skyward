@@ -208,6 +208,53 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
   end
 
+  describe '.same_rule?' do
+    written = 'CHECK (length(title) BETWEEN 1 AND 200)'
+
+    def same_rule?(had, wanted)
+      Skyward::ORM::Adapters::PostgreSQL.same_rule?(connection, :todos, had, wanted)
+    end
+
+    def stored(definition)
+      connection.execute("ALTER TABLE todos ADD CONSTRAINT stored_check #{definition}")
+      Skyward::ORM::Adapters::PostgreSQL.tables(connection).flat_map(&:constraints)
+                                        .find { |constraint| constraint.name == 'stored_check' }.definition
+    end
+
+    it 'matches a rule to the way PostgreSQL respelled it, validated or not' do
+      respelled = stored("#{written} NOT VALID")
+
+      assert_equal [false, true], [respelled.include?(written), same_rule?(respelled, written)]
+    end
+
+    it 'matches a rule PostgreSQL respells again each time it reads its own spelling, as restoring a dump does' do
+      connection.execute('ALTER TABLE todos ADD COLUMN kind varchar')
+      wanted = "CHECK (kind IN ('a', 'b'))"
+      once = stored(wanted)
+      connection.execute('ALTER TABLE todos DROP CONSTRAINT stored_check')
+      twice = stored(once)
+
+      assert_equal [3, true, true], [[wanted, once, twice].uniq.size, same_rule?(twice, wanted), same_rule?(once, once)]
+    end
+
+    it 'tells apart rules that differ' do
+      refute same_rule?(stored(written), 'CHECK (length(title) BETWEEN 1 AND 100)')
+    end
+
+    it "tells apart a rule the table can't have" do
+      unusable = ['gone > 1', "list_id > 'abc'", 'list_id > (SELECT 1)'].map { |rule| "CHECK (#{rule})" }
+
+      assert_equal([false] * 3, unusable.map { |wanted| same_rule?(written, wanted) })
+    end
+
+    it 'leaves the table as it was, and no transaction open' do
+      had = tables
+      same_rule?(written, 'CHECK (gone > 1)')
+
+      assert_equal [had, false], [postgresql.tables(connection), connection.transaction_active?]
+    end
+  end
+
   describe '.compatible?' do
     it 'accepts any declared type for an untyped column' do
       assert postgresql.compatible?(TestDatabase.column(:untyped), 'bytea')

@@ -35,9 +35,8 @@ module Skyward::ORM::CLI::Status
       Skyward::ORM::Migrations::Runner.read(File.join(directory, Skyward::ORM::Migrations::Directory::PATH)),
       Skyward::ORM::Migrations::Versions.checksums(database)
     )
-    column_types = database.column_types
-    changes = Skyward::ORM::Migrations::Diff.changes(classes, column_types, tables, adapter, NEVER_RENAMED)
-    kept = status.kept(classes, column_types, tables)
+    changes = Skyward::ORM::Migrations::Diff.changes(classes, database, NEVER_RENAMED)
+    kept = status.kept(classes, database.column_types, tables)
     unowned = status.unowned(tables, classes)
     output.write(status.text(migrations, changes, kept, unowned, adapter))
     kernel.exit(1) unless status.clean?(migrations, changes, unowned)

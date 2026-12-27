@@ -96,6 +96,12 @@ class Skyward::ORM::Database
   # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables: () -> Array[Skyward::ORM::Catalog::Table]
 
+  # @rbs table: Symbol
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs return: bool
+  def same_rule?: (Symbol table, String had, String wanted) -> bool
+
   # @rbs sql: String
   # @rbs binds: Array[untyped]
   # @rbs return: Array[Array[untyped]]

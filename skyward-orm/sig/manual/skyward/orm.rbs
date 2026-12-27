@@ -45,6 +45,7 @@ module Skyward::ORM
     def finite_decimal_default: (String digits) -> String
     # A column's default as the catalog reads it back once written.
     def catalog_default: (String default) -> String
+    def same_rule?: (_Connection connection, Symbol table, String had, String wanted) -> bool
     def compatible?: (Tables::Column column, String sql_type) -> bool
 
     def column_type: (String sql_type) -> Tables::column_type?

@@ -167,4 +167,22 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
       assert_equal({ price: 'decimal', name: 'NOCASE' }, collations(sql))
     end
   end
+
+  describe '.same_tokens?' do
+    def same_tokens?(had, wanted) = Skyward::ORM::Adapters::SQLite::Constraints.same_tokens?(had, wanted)
+
+    it "ignores spaces, comments, a word's case and the quotes around a name" do
+      had = %(check(LENGTH("title")<=5 -- short\n AND [code] /* or none */ IN('a')))
+
+      assert same_tokens?(had, "CHECK (length(title) <= 5 AND code IN ('a'))")
+    end
+
+    it 'tells apart strings, and quoted names SQLite may read as strings, by their case' do
+      found = [["status = 'Open'", "status = 'open'"], ['status = "Open"', 'status = "open"']].map do |had, wanted|
+        same_tokens?(had, wanted)
+      end
+
+      assert_equal [false, false], found
+    end
+  end
 end

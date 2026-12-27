@@ -357,16 +357,9 @@ describe Skyward::ORM::Migrations::Script do
     migrating_on_every_database = proc do
       def section(changes, part) = write(changes, adapter).split("-- down\n").fetch(part == :up ? 0 : 1)
 
-      def diff(classes)
-        Skyward::ORM::Migrations::Diff.changes(
-          classes,
-          changes_types,
-          adapter.tables(connection),
-          adapter,
-          lambda { |*|
-            true
-          }
-        )
+      def diff(classes, types = changes_types)
+        database = TestDatabase.database(adapter, types) { connection }
+        Skyward::ORM::Migrations::Diff.changes(classes, database, ->(*) { true })
       end
 
       def schema_in_any_column_order
@@ -413,47 +406,27 @@ describe Skyward::ORM::Migrations::Script do
       end
 
       it 'creates a JSON column, and then finds nothing to change, its default included' do
-        diff = lambda do
-          Skyward::ORM::Migrations::Diff.changes(
-            [fixtures::Webhook], column_types, adapter.tables(connection), adapter, ->(*) { true }
-          )
-        end
-        migrate(section(diff.call, :up))
+        migrate(section(diff([fixtures::Webhook], column_types), :up))
 
-        assert_empty diff.call
+        assert_empty diff([fixtures::Webhook], column_types)
       end
 
       it 'creates Array columns, and then finds nothing to change, their defaults included' do
-        diff = lambda do
-          Skyward::ORM::Migrations::Diff.changes(
-            [fixtures::Shelf], column_types, adapter.tables(connection), adapter, ->(*) { true }
-          )
-        end
-        migrate(section(diff.call, :up))
+        migrate(section(diff([fixtures::Shelf], column_types), :up))
 
-        assert_empty diff.call
+        assert_empty diff([fixtures::Shelf], column_types)
       end
 
       it 'creates BigDecimal columns, and then finds nothing to change, their defaults included' do
-        diff = lambda do
-          Skyward::ORM::Migrations::Diff.changes(
-            [fixtures::Product], column_types, adapter.tables(connection), adapter, ->(*) { true }
-          )
-        end
-        migrate(section(diff.call, :up))
+        migrate(section(diff([fixtures::Product], column_types), :up))
 
-        assert_empty diff.call
+        assert_empty diff([fixtures::Product], column_types)
       end
 
       it 'creates bytes columns, and then finds nothing to change, their defaults included' do
-        diff = lambda do
-          Skyward::ORM::Migrations::Diff.changes(
-            [fixtures::Upload], column_types, adapter.tables(connection), adapter, ->(*) { true }
-          )
-        end
-        migrate(section(diff.call, :up))
+        migrate(section(diff([fixtures::Upload], column_types), :up))
 
-        assert_empty diff.call
+        assert_empty diff([fixtures::Upload], column_types)
       end
 
       it 'names a check, so its violation names it' do
@@ -466,7 +439,7 @@ describe Skyward::ORM::Migrations::Script do
 
       %i[
         Dropped Renamed Added Serialed Stamped Retyped Noted Encoded EncodedWithoutDefault
-        Required Redefaulted Unchecked Checked Paired Reindexed Restricted
+        Required Redefaulted Unchecked Checked Tightened Compared Extended Paired Reindexed Restricted
       ].each do |name|
         it "round-trips a class that's #{name}: the table matches it after up, and the table it had after down" do
           items
@@ -544,6 +517,16 @@ describe Skyward::ORM::Migrations::Script do
         migrate(section(changes, :down))
 
         assert_equal [[], had], [matched, schema_in_any_column_order]
+      end
+
+      it 'leaves nothing to change in the checks that use a column whose type changed, after up and after down' do
+        migrate(section(diff([changed::Owner, changed::Weighed]), :up))
+        changes = diff([changed::Owner, changed::Reweighed])
+        migrate(section(changes, :up))
+        after_up = diff([changed::Owner, changed::Reweighed])
+        migrate(section(changes, :down))
+
+        assert_equal [[], []], [after_up, diff([changed::Owner, changed::Weighed])]
       end
 
       it 'numbers an int32 or int16 primary key' do

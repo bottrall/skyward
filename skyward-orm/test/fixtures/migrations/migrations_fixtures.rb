@@ -115,6 +115,15 @@ module MigrationsFixtures
     attr_reader :id, :tags, :labels, :kind
   end
 
+  def self.create_todos(adapter)
+    builder = Skyward::Core::Signatures.load(File.expand_path('sig', __dir__))
+    types = Skyward::ORM::Tables::ColumnTypes.new(Skyward::Core::Types::Reader.new(builder))
+    created = [List, Todo].map do |klass|
+      Skyward::ORM::Migrations::CreateTable.new(klass:, columns: types.columns(klass))
+    end
+    Skyward::ORM::Migrations::Script.write(created, adapter).split("-- down\n").fetch(0)
+  end
+
   def self.rework_todos
     [
       Skyward::ORM::Migrations::RenameColumn.new(from: :notes, to: :details),

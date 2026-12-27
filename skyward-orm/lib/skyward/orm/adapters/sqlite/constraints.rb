@@ -62,15 +62,31 @@ module Skyward::ORM::Adapters::SQLite::Constraints
     end.to_h
   end
 
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs return: bool
+  def same_tokens?(had, wanted) = comparable(had) == comparable(wanted)
+
   private
+
+  # @rbs sql: String
+  # @rbs return: Array[[Symbol, String]]
+  def comparable(sql)
+    tokens(sql).map { |kind, text| kind == :word ? [:name, text.downcase(:ascii)] : [kind, text] }
+  end
+
+  # @rbs sql: String
+  # @rbs return: Array[token]
+  def tokens(sql)
+    texts = sql.scan(TOKEN) #: Array[String]
+    starts = texts.each_with_object([0]) { |text, offsets| offsets << (offsets.fetch(-1) + text.length) }
+    texts.each_with_index.filter_map { |text, index| token(text, starts.fetch(index)) }
+  end
 
   # @rbs sql: String
   # @rbs return: Array[Array[[token, Integer]]]
   def definitions(sql)
-    texts = sql.scan(TOKEN) #: Array[String]
-    starts = texts.each_with_object([0]) { |text, offsets| offsets << (offsets.fetch(-1) + text.length) }
-    tokens = texts.each_with_index.filter_map { |text, index| token(text, starts.fetch(index)) }
-    body = tokens.drop_while { |token| token.first != :open }.drop(1)
+    body = tokens(sql).drop_while { |token| token.first != :open }.drop(1)
     depths = body.each_with_object([0]) { |token, levels| levels << (levels.fetch(-1) + DEPTH.fetch(token.first, 0)) }
     paired = body.map.with_index { |token, index| [token, depths.fetch(index)] } #: Array[[token, Integer]]
     paired.take_while { |token, depth| !(depth.zero? && token.first == :close) }

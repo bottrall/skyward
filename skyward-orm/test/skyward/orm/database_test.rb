@@ -645,6 +645,17 @@ describe Skyward::ORM::Database do
     end
   end
 
+  describe '#same_rule?' do
+    it "is whether its adapter finds two of a table's checks the same" do
+      written = 'CHECK (length(name) <= 5)'
+      found = ['CHECK ( length(name)<=5 )', 'CHECK (length(name) <= 6)'].map do |had|
+        database.same_rule?(:lists, had, written)
+      end
+
+      assert_equal [true, false], found
+    end
+  end
+
   describe '#execute' do
     it 'runs SQL on its connection and returns the rows' do
       assert_equal [['Home']], database.execute('SELECT name FROM lists')

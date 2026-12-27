@@ -37,6 +37,8 @@ module Skyward::ORM::Adapters::PostgreSQL
 
   CONSTRAINTS: String
 
+  RULES: String
+
   # @rbs return: String
   def driver: () -> String
 
@@ -95,6 +97,13 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: String
   def catalog_default: (String default) -> String
 
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs table: Symbol
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs return: bool
+  def same_rule?: (Skyward::ORM::_Connection connection, Symbol table, String had, String wanted) -> bool
+
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs sql_type: String
   # @rbs return: bool
@@ -145,6 +154,18 @@ module Skyward::ORM::Adapters::PostgreSQL
   def violation: (StandardError error, Array[Skyward::ORM::Catalog::Table] tables, Symbol? _table) -> Skyward::ORM::Violation?
 
   private
+
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs copy: String
+  # @rbs checks: Array[String]
+  # @rbs return: bool
+  def same_once_stored?: (Skyward::ORM::_Connection connection, String copy, Array[String] checks) -> bool
+
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs copy: String
+  # @rbs checks: Array[String]
+  # @rbs return: Array[String]
+  def stored_rules: (Skyward::ORM::_Connection connection, String copy, Array[String] checks) -> Array[String]
 
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs sql_type: String

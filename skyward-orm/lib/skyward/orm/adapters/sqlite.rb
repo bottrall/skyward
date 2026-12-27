@@ -153,6 +153,9 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def catalog_default(default) = default
 
+  # @rbs (Skyward::ORM::_Connection _connection, Symbol _table, String had, String wanted) -> bool
+  def same_rule?(_connection, _table, had, wanted) = Constraints.same_tokens?(had, wanted)
+
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs sql_type: String
   # @rbs return: bool

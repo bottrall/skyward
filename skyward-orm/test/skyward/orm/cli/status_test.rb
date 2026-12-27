@@ -60,8 +60,9 @@ describe Skyward::ORM::CLI::Status do
 
     it "says everything's up to date, and doesn't exit 1, once every migration has run and every class matches" do
       app(noop) do |directory, connection|
+        connection.execute_batch(MigrationsFixtures.create_todos(empty.adapter))
         runner.run(empty.adapter, connection, runner.read(File.join(directory, 'db/migrate')))
-        run_in(directory)
+        run_in(directory, classes: [MigrationsFixtures::List, MigrationsFixtures::Todo])
 
         assert_equal ["Migrations:\n  20261001000000_noop.sql  ran\n#{Skyward::ORM::Migrations::Status::CLEAN}", nil],
                      [out.string, kernel.exited]
@@ -83,6 +84,22 @@ describe Skyward::ORM::CLI::Status do
         TEXT
 
         assert_equal [expected, 1, [:legacy]], [out.string, kernel.exited, empty.adapter.tables(connection).map(&:name)]
+      end
+    end
+
+    it 'shows a check whose rule changed as one dropped and one added, and exits 1' do
+      app do |directory, connection|
+        shorter = MigrationsFixtures.create_todos(empty.adapter).sub('BETWEEN 1 AND 200', 'BETWEEN 1 AND 100')
+        connection.execute_batch(shorter)
+        run_in(directory, classes: [MigrationsFixtures::List, MigrationsFixtures::Todo])
+        expected = <<~TEXT
+          No migrations yet.
+          MigrationsFixtures::Todo differs from the todos table:
+            - todos_title_check  check (title)
+            + todos_title_check  check (title)
+        TEXT
+
+        assert_equal [expected, 1], [out.string, kernel.exited]
       end
     end
 

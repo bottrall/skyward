@@ -30,7 +30,20 @@ module Skyward::ORM::Adapters::SQLite::Constraints
   # @rbs return: Hash[Symbol, String]
   def collations: (String sql) -> Hash[Symbol, String]
 
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs return: bool
+  def same_tokens?: (String had, String wanted) -> bool
+
   private
+
+  # @rbs sql: String
+  # @rbs return: Array[[Symbol, String]]
+  def comparable: (String sql) -> Array[[ Symbol, String ]]
+
+  # @rbs sql: String
+  # @rbs return: Array[token]
+  def tokens: (String sql) -> Array[token]
 
   # @rbs sql: String
   # @rbs return: Array[Array[[token, Integer]]]

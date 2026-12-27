@@ -230,13 +230,7 @@ describe Skyward::ORM::CLI::Migration do
         connection.execute('CREATE TABLE lists (id INTEGER PRIMARY KEY)')
         run_in(directory, 'create_todos')
         database = Skyward::ORM::Connection::SESSION.database
-        changes = Skyward::ORM::Migrations::Diff.changes(
-          [fixtures::List, fixtures::Todo],
-          database.column_types,
-          database.tables,
-          database.adapter,
-          ->(*) { false }
-        )
+        changes = Skyward::ORM::Migrations::Diff.changes([fixtures::List, fixtures::Todo], database, ->(*) { false })
         file = 'db/migrate/20261018093000_create_todos.sql'
         expected = [
           "#{Skyward::ORM::Migrations::Summary.text(changes, database.adapter)}" \
