@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/bottrall/skyward/compare/v0.7.0...v0.8.0) (2026-12-27)
+
+
+### Features
+
+* **api:** stream responses and server-sent events ([#338](https://github.com/bottrall/skyward/issues/338)) ([f3333ad](https://github.com/bottrall/skyward/commit/f3333adadd0c27bb04b5b30c1f8da07c2dbda610))
+
 ## [0.7.0](https://github.com/bottrall/skyward/compare/v0.6.0...v0.7.0) (2026-12-27)
 
 
