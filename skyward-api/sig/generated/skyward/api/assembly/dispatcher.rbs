@@ -28,10 +28,10 @@ class Skyward::API::Assembly::Dispatcher
 
   # @rbs router: Skyward::API::Routing::Router
   # @rbs static: Skyward::API::Assembly::Static
-  # @rbs middleware: Array[Skyward::API::Assembly::Builder::Use]
+  # @rbs middleware: Array[^(Skyward::API::_RackApp) -> Skyward::API::_RackApp]
   # @rbs documents: Hash[String, Document]
   # @rbs return: void
-  def initialize: (Skyward::API::Routing::Router router, Skyward::API::Assembly::Static static, Array[Skyward::API::Assembly::Builder::Use] middleware, Hash[String, Document] documents) -> void
+  def initialize: (Skyward::API::Routing::Router router, Skyward::API::Assembly::Static static, Array[^(Skyward::API::_RackApp) -> Skyward::API::_RackApp] middleware, Hash[String, Document] documents) -> void
 
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response

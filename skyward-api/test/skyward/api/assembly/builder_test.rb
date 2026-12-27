@@ -48,19 +48,37 @@ describe Skyward::API::Assembly::Builder do
   end
 
   describe '#use' do
-    let(:middleware) { Class.new }
+    let(:middleware) do
+      Class.new do
+        attr_reader :given
 
-    def use(middleware, args, kwargs, block)
-      Skyward::API::Assembly::Builder::Use.new(middleware:, args:, kwargs:, block:)
+        def initialize(*args, **kwargs, &block)
+          @given = [args, kwargs, block]
+        end
+      end
     end
 
-    it 'keeps each middleware with its arguments and block, in order' do
+    def built = builder.middleware.map { |wrap| wrap.call(:next_app).given }
+
+    it 'raises a BootError given neither a class nor a block' do
+      assert_raises_with_message(
+        Skyward::Core::BootError,
+        'use takes a middleware class, or a block that builds one'
+      ) { builder.use }
+    end
+
+    it 'builds each class around the next app with its arguments and block, in order' do
       block = proc { :configured }
       builder.use middleware, '/assets', max_age: 60, &block
       builder.use middleware
-      expected = [use(middleware, ['/assets'], { max_age: 60 }, block), use(middleware, [], {}, nil)]
 
-      assert_equal expected, builder.middleware
+      assert_equal [[[:next_app, '/assets'], { max_age: 60 }, block], [[:next_app], {}, nil]], built
+    end
+
+    it 'builds around the next app with the block when given no class' do
+      builder.use { |next_app| middleware.new(next_app, max_age: 60) }
+
+      assert_equal [[[:next_app], { max_age: 60 }, nil]], built
     end
 
     it 'raises a FrozenError once the builder is frozen' do

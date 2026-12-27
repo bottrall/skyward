@@ -6,13 +6,6 @@ class Skyward::API::Assembly::Builder
     :at #: String
   )
 
-  Use = Data.define(
-    :middleware, #: Skyward::API::_Middleware
-    :args, #: Array[untyped]
-    :kwargs, #: Hash[Symbol, untyped]
-    :block #: (^(?) -> untyped)?
-  )
-
   Static = Data.define(
     :prefix, #: String
     :from, #: String
@@ -24,7 +17,7 @@ class Skyward::API::Assembly::Builder
   attr_reader :mounts #: Array[Mount]
 
   # @dynamic middleware
-  attr_reader :middleware #: Array[Use]
+  attr_reader :middleware #: Array[^(Skyward::API::_RackApp) -> Skyward::API::_RackApp]
 
   # @dynamic statics
   attr_reader :statics #: Array[Static]
@@ -51,13 +44,13 @@ class Skyward::API::Assembly::Builder
     end
   end
 
-  # @rbs middleware: Skyward::API::_Middleware
-  # @rbs *args: untyped
-  # @rbs **kwargs: untyped
-  # @rbs &block: ? (?) -> untyped
-  # @rbs return: void
-  def use(middleware, *args, **kwargs, &block)
-    @middleware = [*@middleware, Use.new(middleware:, args:, kwargs:, block:)]
+  # @rbs (Skyward::API::_Middleware, *untyped, **untyped) ?{ (?) -> untyped } -> void
+  #    | () { (Skyward::API::_RackApp) -> Skyward::API::_RackApp } -> void
+  def use(middleware = nil, *args, **kwargs, &block)
+    wrap = middleware ? ->(app) { middleware.new(app, *args, **kwargs, &block) } : block
+    raise Skyward::Core::BootError, 'use takes a middleware class, or a block that builds one' unless wrap
+
+    @middleware = [*@middleware, wrap]
   end
 
   # @rbs prefix: String

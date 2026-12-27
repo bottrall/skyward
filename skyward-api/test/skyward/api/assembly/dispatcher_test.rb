@@ -94,10 +94,6 @@ describe Skyward::API::Assembly::Dispatcher do
 
   describe '#call' do
     describe 'with middleware' do
-      def use(middleware, *args, **kwargs, &block)
-        Skyward::API::Assembly::Builder::Use.new(middleware:, args:, kwargs:, block:)
-      end
-
       describe 'that passes the request on' do
         let(:trail) { [] }
         let(:middleware) do
@@ -113,7 +109,7 @@ describe Skyward::API::Assembly::Dispatcher do
               @app.call(env).tap { @trail << "#{@name} out" }
             end
           end
-          [use(tracer, 'first', trail:), use(tracer, 'second', trail:)]
+          %w[first second].map { |name| ->(app) { tracer.new(app, name, trail:) } }
         end
 
         it 'runs it around the routes, the first outermost' do
@@ -135,30 +131,13 @@ describe Skyward::API::Assembly::Dispatcher do
               [200, {}, [@count]]
             end
           end
-          [use(counter)]
+          [->(app) { counter.new(app) }]
         end
 
         it 'leaves it unfrozen, as rack-cors needs to pick its logger on its first request' do
           request('GET', '/todos/42')
 
           assert_equal [2], request('GET', '/todos/42').last
-        end
-      end
-
-      describe 'that answers itself' do
-        let(:middleware) do
-          echo = Class.new do
-            def initialize(_app, *args, **kwargs)
-              @answer = [200, {}, [args, kwargs, yield]]
-            end
-
-            def call(_env) = @answer
-          end
-          [use(echo, '/assets', max_age: 60) { :configured }]
-        end
-
-        it 'gives it the arguments and block it was used with' do
-          assert_equal [200, {}, [['/assets'], { max_age: 60 }, :configured]], request('GET', '/todos/42')
         end
       end
     end

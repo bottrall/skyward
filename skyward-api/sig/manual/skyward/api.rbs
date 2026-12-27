@@ -4,7 +4,7 @@ class Skyward::API
   end
 
   interface _Middleware
-    def new: (_RackApp app, *untyped, **untyped) ?{ (?) -> untyped } -> _RackApp
+    def new: (?) -> _RackApp
   end
 
   interface _Logger

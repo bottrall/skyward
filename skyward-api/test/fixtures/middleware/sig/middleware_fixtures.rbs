@@ -1,0 +1,26 @@
+use Skyward::API::*
+
+module MiddlewareFixtures
+  class RateLimit
+    @app: _RackApp
+    @limit: Integer
+
+    def initialize: (_RackApp app, limit: Integer) -> void
+    def call: (Hash[String, untyped] env) -> rack_response
+  end
+
+  class Tag
+    @app: _RackApp
+    @name: String
+    @value: (^() -> String)?
+
+    def initialize: (_RackApp app, String name) ?{ () -> String } -> void
+    def call: (Hash[String, untyped] env) -> rack_response
+  end
+
+  module Uses
+    def typed_keywords: (Assembly::Builder builder) -> void
+    def built_by_a_block: (Assembly::Builder builder) -> void
+    def typed_block: (Assembly::Builder builder) -> void
+  end
+end
