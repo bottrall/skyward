@@ -5,6 +5,7 @@
 # @rbs use Skyward::API::*
 
 class Bench::TodosAPI < Skyward::API
+  get  '/',    to: :list
   get  '/:id', to: :show
   post '/',    to: :create
 
@@ -31,6 +32,9 @@ class Bench::TodosAPI < Skyward::API
     super()
     @todos = todos
   end
+
+  # @rbs return: { total: Integer, todos: Array[Todo] }
+  def list = { total: @todos.size, todos: @todos.values }
 
   # @rbs id: Integer
   # @rbs return: Todo | Responses::NotFound

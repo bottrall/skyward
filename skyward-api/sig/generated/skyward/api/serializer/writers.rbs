@@ -6,10 +6,10 @@ module Skyward::API::Serializer::Writers
 
     attr_reader fits(): ^(untyped) -> bool
 
-    attr_reader write(): ^(untyped, String) -> untyped
+    attr_reader write(): ^(untyped) -> untyped
 
-    def self.new: (String name, ^(untyped) -> bool fits, ^(untyped, String) -> untyped write) -> instance
-                | (name: String, fits: ^(untyped) -> bool, write: ^(untyped, String) -> untyped) -> instance
+    def self.new: (String name, ^(untyped) -> bool fits, ^(untyped) -> untyped write) -> instance
+                | (name: String, fits: ^(untyped) -> bool, write: ^(untyped) -> untyped) -> instance
 
     def self.members: () -> [ :name, :fits, :write ]
 
@@ -31,6 +31,10 @@ module Skyward::API::Serializer::Writers
     def members: () -> [ :at, :expected, :got ]
   end
 
+  MEMBER_STEP: ^(untyped) -> String
+
+  KEY_STEP: ^(untyped) -> String
+
   # @rbs type: Skyward::Core::Types::t
   # @rbs return: Writer
   def writer: (Skyward::Core::Types::t type) -> Writer
@@ -41,18 +45,27 @@ module Skyward::API::Serializer::Writers
 
   # @rbs name: String
   # @rbs fits: ^(untyped) -> bool
-  # @rbs write: ^(untyped, String) -> untyped
+  # @rbs write: ^(untyped) -> untyped
   # @rbs return: Writer
-  def checked: (String name, ^(untyped) -> bool fits, ^(untyped, String) -> untyped write) -> Writer
+  def checked: (String name, ^(untyped) -> bool fits, ^(untyped) -> untyped write) -> Writer
+
+  # @rbs name: String
+  # @rbs fits: ^(untyped) -> bool
+  # @rbs return: Writer
+  def unchanged: (String name, ^(untyped) -> bool fits) -> Writer
+
+  # @rbs step: String
+  # @rbs written: untyped
+  # @rbs return: untyped
+  def within: (String step, untyped written) -> untyped
 
   private
 
   # @rbs fitting: Array[Writer]
   # @rbs value: untyped
-  # @rbs at: String
   # @rbs failed: Misfit?
   # @rbs return: untyped
-  def first_written: (Array[Writer] fitting, untyped value, String at, ?Misfit? failed) -> untyped
+  def first_written: (Array[Writer] fitting, untyped value, ?Misfit? failed) -> untyped
 
   # @rbs name: Skyward::Core::Types::scalar
   # @rbs return: Writer
@@ -82,12 +95,11 @@ module Skyward::API::Serializer::Writers
   # @rbs return: Writer
   def record: (Array[Skyward::Core::Types::Field] fields) -> Writer
 
-  # @rbs field: Skyward::Core::Types::Field
-  # @rbs writer: Writer
   # @rbs hash: Hash[untyped, untyped]
-  # @rbs at: String
-  # @rbs return: [Symbol, untyped]?
-  def entry: (Skyward::Core::Types::Field field, Writer writer, Hash[untyped, untyped] hash, String at) -> [ Symbol, untyped ]?
+  # @rbs name: Symbol
+  # @rbs writer: Writer
+  # @rbs return: untyped
+  def member: (Hash[untyped, untyped] hash, Symbol name, Writer writer) -> untyped
 
   # @rbs type: Skyward::Core::Types::Named
   # @rbs return: Writer
@@ -106,21 +118,22 @@ module Skyward::API::Serializer::Writers
   def decimal: (BigDecimal value) -> String
 
   # @rbs value: untyped
-  # @rbs at: String
   # @rbs return: untyped
-  def untyped: (untyped value, String at) -> untyped
+  def untyped: (untyped value) -> untyped
 
-  # @rbs written: Array[untyped]
+  # @rbs values: Array[untyped]
+  # @rbs &: (untyped) -> untyped
   # @rbs return: untyped
-  def items: (Array[untyped] written) -> untyped
+  def items: (Array[untyped] values) { (untyped) -> untyped } -> untyped
 
-  # @rbs pairs: Array[[untyped, untyped]]
+  # @rbs entries: Enumerable[[untyped, untyped]]
+  # @rbs step: ^(untyped) -> String
+  # @rbs &: (untyped, untyped) -> untyped
   # @rbs return: untyped
-  def object: (Array[[ untyped, untyped ]] pairs) -> untyped
+  def object: (Enumerable[[ untyped, untyped ]] entries, ?^(untyped) -> String step) { (untyped, untyped) -> untyped } -> untyped
 
   # @rbs expected: String
   # @rbs value: untyped
-  # @rbs at: String
   # @rbs return: Misfit
-  def misfit: (String expected, untyped value, String at) -> Misfit
+  def misfit: (String expected, untyped value) -> Misfit
 end

@@ -6,6 +6,12 @@ describe Bench::TodosAPI do
   let(:todo) { Bench::TodosAPI::Todo.new(id: 1, title: 'Ship it', done: false, due_on: nil, tags: []) }
   let(:api) { Bench::TodosAPI.new(todos: { 1 => todo }) }
 
+  describe '#list' do
+    it 'answers every todo, and how many there are' do
+      assert_equal({ total: 1, todos: [todo] }, api.list)
+    end
+  end
+
   describe '#show' do
     it 'answers the todo' do
       assert_equal todo, api.show(id: 1)
