@@ -1,0 +1,18 @@
+# Generated from lib/skyward/api/responses/bytes.rb with RBS::Inline
+
+module Skyward::API::Responses
+  class Bytes < Data
+    attr_reader content_type(): String
+
+    attr_reader headers(): Skyward::API::headers
+
+    attr_reader block(): ^(Skyward::API::ByteStream) -> void
+
+    def self.new: (String content_type, Skyward::API::headers headers, ^(Skyward::API::ByteStream) -> void block) -> instance
+                | (content_type: String, headers: Skyward::API::headers, block: ^(Skyward::API::ByteStream) -> void) -> instance
+
+    def self.members: () -> [ :content_type, :headers, :block ]
+
+    def members: () -> [ :content_type, :headers, :block ]
+  end
+end

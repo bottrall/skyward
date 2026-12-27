@@ -426,6 +426,30 @@ module BootFixtures
     def download(id:) = not_found("Todo #{id} does not exist")
   end
 
+  Streaming = Class.new(Skyward::API) do
+    get '/events', to: :events
+    get '/export', to: :export
+    get '/failing', to: :failing
+
+    def events
+      stream_events do |stream|
+        stream.push(Todo.new(id: 1, title: 'Ship it'), event: 'added', id: '7')
+        stream.ping
+      end
+    end
+
+    def export
+      stream_bytes('text/csv', headers: { 'content-disposition' => 'attachment' }) do |stream|
+        stream.write("id\n")
+        stream.write("1\n")
+      end
+    end
+
+    def failing
+      stream_events { raise 'todo 42 is secret' }
+    end
+  end
+
   UnsignedRacking = Class.new(Skyward::API) do
     get '/', to: :text
 
@@ -464,6 +488,12 @@ module BootFixtures
     post '/', to: :create
 
     def create = created({})
+  end
+
+  EventsBare = Class.new(Skyward::API) do
+    get '/', to: :index
+
+    def index = stream_events { |stream| stream.push({}) }
   end
 
   CreatedBare = Class.new(Skyward::API) do

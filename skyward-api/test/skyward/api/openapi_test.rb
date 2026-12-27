@@ -442,6 +442,22 @@ describe Skyward::API::OpenAPI do
         )
       end
 
+      it 'answers Events[T] with a 200 event stream of T' do
+        events = Skyward::API::Routing::Router::Events.new(type: todo)
+
+        assert_equal(
+          { '200' => { 'description' => 'OK', 'content' => content('text/event-stream', todo_ref) } },
+          responses(endpoint(:index, returns: [events]))
+        )
+      end
+
+      it 'answers Bytes with a 200 of any content type and no schema' do
+        assert_equal(
+          { '200' => { 'description' => 'OK', 'content' => { '*/*' => {} } } },
+          responses(endpoint(:index, returns: [Skyward::API::Routing::Router::Bytes.new]))
+        )
+      end
+
       it 'answers a problem with its status and the Problem schema as problem+json' do
         not_found = Skyward::API::Routing::Router::Response.new(klass: Skyward::API::Responses::NotFound)
 
@@ -487,6 +503,20 @@ describe Skyward::API::OpenAPI do
         assert_equal(
           { '200' => { 'description' => 'OK', 'content' => content('application/json', {}) } },
           responses(endpoint(:index, returns: [types::Scalar.new(name: :untyped)]))
+        )
+      end
+
+      it 'gives members that share a status one response, with the content of each media type' do
+        events = Skyward::API::Routing::Router::Events.new(type: draft)
+        written = responses(endpoint(:index, returns: [todo, events, Skyward::API::Routing::Router::Bytes.new]))
+
+        assert_equal(
+          {
+            **content('application/json', todo_ref),
+            **content('text/event-stream', { '$ref' => '#/components/schemas/OpenAPIFixtures.Draft' }),
+            '*/*' => {}
+          },
+          written.dig('200', 'content')
         )
       end
 

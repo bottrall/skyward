@@ -17,6 +17,8 @@ describe Skyward::API::Assembly::Dispatcher do
   end
   let(:middleware) { [] }
   let(:documents) { {} }
+  let(:reported) { [] }
+  let(:report) { ->(exception, env) { reported << [exception, env] } }
   let(:providers) { [] }
   let(:returns) do
     id = Skyward::Core::Types::Field.new(
@@ -65,7 +67,13 @@ describe Skyward::API::Assembly::Dispatcher do
         )
       ]
     )
-    Skyward::API::Assembly::Dispatcher.new(Skyward::API::Routing::Router.new(endpoints), static, middleware, documents)
+    Skyward::API::Assembly::Dispatcher.new(
+      Skyward::API::Routing::Router.new(endpoints),
+      static,
+      middleware,
+      documents,
+      report:
+    )
   end
 
   before do
@@ -302,6 +310,31 @@ describe Skyward::API::Assembly::Dispatcher do
       expected = [405, { 'content-type' => 'application/problem+json', 'allow' => 'POST, OPTIONS' }, []]
 
       assert_equal expected, request('HEAD', '/todos/42/complete')
+    end
+
+    describe 'when the method streams' do
+      let(:error) { RuntimeError.new('boom') }
+      let(:todos) do
+        raised = error
+        Class.new(Skyward::API) do
+          define_method(:show) do |id:|
+            stream_bytes('text/plain') do |stream|
+              stream.write(id)
+              raise raised
+            end
+          end
+        end.new
+      end
+      let(:returns) { [Skyward::API::Routing::Router::Bytes.new] }
+
+      it 'answers its status and headers with a body that runs the block, and reports what that raises with the env' do
+        env = { 'REQUEST_METHOD' => 'GET', 'PATH_INFO' => '/todos/42' }
+        sent = StringIO.new
+        status, headers, body = dispatcher.call(env)
+        body.call(sent)
+
+        assert_equal [200, 'text/plain', '42', [[error, env]]], [status, headers['content-type'], sent.string, reported]
+      end
     end
 
     describe 'when the method returns a Rack triple' do

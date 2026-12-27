@@ -15,6 +15,14 @@ class Skyward::API
     def call: (Skyward::API::Request request) -> untyped
   end
 
+  interface _Stream
+    def write: (String chunk) -> untyped
+
+    def flush: () -> untyped
+
+    def close: (?StandardError error) -> untyped
+  end
+
   interface _OnError
     def call: (StandardError exception, Hash[String, untyped] env) -> void
   end

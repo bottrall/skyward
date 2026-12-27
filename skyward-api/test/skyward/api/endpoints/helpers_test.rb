@@ -5,12 +5,14 @@ require 'test_helper'
 describe Skyward::API::Endpoints::Helpers do
   let(:api) { Class.new(Skyward::API).new }
   let(:headers) { { 'location' => '/todos/1' } }
+  let(:block) { ->(_stream) {} }
 
   def fields(value, *names) = [value.class, *names.map { |name| value.public_send(name) }, value.frozen?]
 
   it "keeps the helpers private, so a route can't name one" do
     helpers = %i[
-      created no_content bad_request unauthorized forbidden not_found conflict unprocessable redirect cookie
+      created no_content stream_events stream_bytes bad_request unauthorized forbidden not_found conflict
+      unprocessable redirect cookie
     ]
 
     assert_empty Skyward::API.public_instance_methods & helpers
@@ -23,6 +25,16 @@ describe Skyward::API::Endpoints::Helpers do
 
   it '#no_content makes a frozen NoContent' do
     assert_equal [Skyward::API::Responses::NoContent, {}, true], fields(api.send(:no_content), :headers)
+  end
+
+  it '#stream_events makes a frozen Events that keeps its block' do
+    assert_equal [Skyward::API::Responses::Events, block, headers, true],
+                 fields(api.send(:stream_events, headers:, &block), :block, :headers)
+  end
+
+  it '#stream_bytes makes a frozen Bytes of a content type that keeps its block' do
+    assert_equal [Skyward::API::Responses::Bytes, 'text/csv', block, {}, true],
+                 fields(api.send(:stream_bytes, 'text/csv', &block), :content_type, :block, :headers)
   end
 
   it '#bad_request, #unauthorized and #forbidden make a frozen problem' do

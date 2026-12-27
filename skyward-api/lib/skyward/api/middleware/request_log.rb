@@ -32,7 +32,7 @@ class Skyward::API::Middleware::RequestLog
   def call(env)
     time = @now.call.getutc.iso8601(3)
     method = env['REQUEST_METHOD']
-    path = String.new("#{env['SCRIPT_NAME']}#{env['PATH_INFO']}", encoding: Encoding::UTF_8).scrub
+    path = Skyward::API::Middleware::Utf8.scrub("#{env['SCRIPT_NAME']}#{env['PATH_INFO']}")
     started = @clock_ms.call
     response = @app.call(env)
     @logger.info(

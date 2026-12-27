@@ -715,15 +715,19 @@ module Skyward::API::Assembly::Boot
 
   # @rbs type: RBS::Types::t
   # @rbs reader: Skyward::Core::Types::Reader
-  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Response | Skyward::API::Routing::Router::Rack
+  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Events | Skyward::API::Routing::Router::Bytes
+  #   | Skyward::API::Routing::Router::Response | Skyward::API::Routing::Router::Rack
   #   | Skyward::Core::Types::Unreadable | nil
   def response(type, reader)
     return Skyward::API::Routing::Router::Rack.new if RACK.include?(type)
-    if type.is_a?(RBS::Types::ClassInstance) && type.name.to_s == '::Skyward::API::Responses::Created'
-      return created(type, reader)
-    end
+    return unless type.is_a?(RBS::Types::ClassInstance)
 
-    response_value(type)
+    case type.name.to_s
+    when '::Skyward::API::Responses::Created' then valued(type, reader, Skyward::API::Routing::Router::Created)
+    when '::Skyward::API::Responses::Events' then valued(type, reader, Skyward::API::Routing::Router::Events)
+    when '::Skyward::API::Responses::Bytes' then Skyward::API::Routing::Router::Bytes.new
+    else response_value(type)
+    end
   end
 
   # @rbs type: RBS::Types::t
@@ -743,17 +747,18 @@ module Skyward::API::Assembly::Boot
 
   # @rbs type: RBS::Types::ClassInstance
   # @rbs reader: Skyward::Core::Types::Reader
-  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::Core::Types::Unreadable
-  def created(type, reader)
+  # @rbs member: singleton(Skyward::API::Routing::Router::Created) | singleton(Skyward::API::Routing::Router::Events)
+  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Events | Skyward::Core::Types::Unreadable
+  def valued(type, reader, member)
     unless type.args.size == 1
-      instead = 'Skyward::API::Responses::Created[T]'
+      instead = "#{written(type.name.to_s)}[T]"
       return Skyward::Core::Types::Unreadable.new(type: written(type.to_s), at: nil, instead:, suggestion: nil)
     end
 
     read = reader.read(type.args.fetch(0))
     case read
     when Skyward::Core::Types::Unreadable then read
-    else Skyward::API::Routing::Router::Created.new(type: read)
+    else member.new(type: read)
     end
   end
 

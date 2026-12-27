@@ -1,7 +1,7 @@
 # Generated from lib/skyward/api/routing/router.rb with RBS::Inline
 
 class Skyward::API::Routing::Router
-  type returned = Skyward::Core::Types::t | Created | Response | Rack
+  type returned = Skyward::Core::Types::t | Created | Events | Bytes | Response | Rack
 
   class Keyword < Data
     attr_reader name(): Symbol
@@ -29,6 +29,26 @@ class Skyward::API::Routing::Router
     def self.members: () -> [ :type ]
 
     def members: () -> [ :type ]
+  end
+
+  class Events < Data
+    attr_reader type(): Skyward::Core::Types::t
+
+    def self.new: (Skyward::Core::Types::t type) -> instance
+                | (type: Skyward::Core::Types::t) -> instance
+
+    def self.members: () -> [ :type ]
+
+    def members: () -> [ :type ]
+  end
+
+  class Bytes < Data
+    def self.new: () -> instance
+                | () -> instance
+
+    def self.members: () -> [ ]
+
+    def members: () -> [ ]
   end
 
   class Response < Data

@@ -1009,6 +1009,13 @@ describe Skyward::API::Assembly::Boot do
         MESSAGE
       end
 
+      it 'refuses an Events without the type of its events' do
+        assert_match(
+          /doesn't read Skyward::API::Responses::Events\. Use Skyward::API::Responses::Events\[T\] instead\./,
+          refusal([BootFixtures::EventsBare.new, '/'])
+        )
+      end
+
       describe 'a Rack triple' do
         let(:racking) { boot([BootFixtures::Racking.new, '/']) }
 
@@ -1047,6 +1054,20 @@ describe Skyward::API::Assembly::Boot do
 
       it 'records a response value as its class' do
         assert_equal [todo, response(Skyward::API::Responses::NotFound)], endpoint(responding, :show).returns
+      end
+
+      describe 'a stream' do
+        let(:streaming) { boot([BootFixtures::Streaming.new, '/']) }
+
+        it 'records Events[T] with the type of its events' do
+          assert_equal [Skyward::API::Routing::Router::Events.new(type: todo),
+                        response(Skyward::API::Responses::NotFound)],
+                       endpoint(streaming, :events).returns
+        end
+
+        it 'records Bytes' do
+          assert_equal [Skyward::API::Routing::Router::Bytes.new], endpoint(streaming, :export).returns
+        end
       end
 
       it 'records Created[T] with the type of its value' do

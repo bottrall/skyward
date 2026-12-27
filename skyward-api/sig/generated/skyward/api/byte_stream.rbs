@@ -1,0 +1,19 @@
+# Generated from lib/skyward/api/byte_stream.rb with RBS::Inline
+
+class Skyward::API::ByteStream
+  @stream: Skyward::API::_Stream
+
+  # @rbs stream: Skyward::API::_Stream
+  # @rbs return: void
+  def initialize: (Skyward::API::_Stream stream) -> void
+
+  # @rbs chunk: String
+  # @rbs return: void
+  def write: (String chunk) -> void
+
+  private
+
+  # @rbs chunk: String
+  # @rbs return: void
+  def send_now: (String chunk) -> void
+end

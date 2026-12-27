@@ -319,9 +319,10 @@ module Skyward::API::Assembly::Boot
 
   # @rbs type: RBS::Types::t
   # @rbs reader: Skyward::Core::Types::Reader
-  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Response | Skyward::API::Routing::Router::Rack
+  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Events | Skyward::API::Routing::Router::Bytes
+  #   | Skyward::API::Routing::Router::Response | Skyward::API::Routing::Router::Rack
   #   | Skyward::Core::Types::Unreadable | nil
-  def response: (RBS::Types::t type, Skyward::Core::Types::Reader reader) -> (Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Response | Skyward::API::Routing::Router::Rack | Skyward::Core::Types::Unreadable | nil)
+  def response: (RBS::Types::t type, Skyward::Core::Types::Reader reader) -> (Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Events | Skyward::API::Routing::Router::Bytes | Skyward::API::Routing::Router::Response | Skyward::API::Routing::Router::Rack | Skyward::Core::Types::Unreadable | nil)
 
   # @rbs type: RBS::Types::t
   # @rbs return: Skyward::API::Routing::Router::Response?
@@ -333,8 +334,9 @@ module Skyward::API::Assembly::Boot
 
   # @rbs type: RBS::Types::ClassInstance
   # @rbs reader: Skyward::Core::Types::Reader
-  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::Core::Types::Unreadable
-  def created: (RBS::Types::ClassInstance type, Skyward::Core::Types::Reader reader) -> (Skyward::API::Routing::Router::Created | Skyward::Core::Types::Unreadable)
+  # @rbs member: singleton(Skyward::API::Routing::Router::Created) | singleton(Skyward::API::Routing::Router::Events)
+  # @rbs return: Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Events | Skyward::Core::Types::Unreadable
+  def valued: (RBS::Types::ClassInstance type, Skyward::Core::Types::Reader reader, singleton(Skyward::API::Routing::Router::Created) | singleton(Skyward::API::Routing::Router::Events) member) -> (Skyward::API::Routing::Router::Created | Skyward::API::Routing::Router::Events | Skyward::Core::Types::Unreadable)
 
   # @rbs type: Skyward::API::Routing::Router::returned
   # @rbs return: Array[Skyward::API::Routing::Router::returned]

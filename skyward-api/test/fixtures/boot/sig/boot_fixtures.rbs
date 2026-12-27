@@ -222,6 +222,12 @@ module BootFixtures
     def download: (id: Integer) -> (Todo | Skyward::API::Responses::NotFound | Skyward::API::rack)
   end
 
+  class Streaming < Skyward::API
+    def events: () -> (Skyward::API::Responses::Events[Todo] | Skyward::API::Responses::NotFound)
+    def export: () -> Skyward::API::Responses::Bytes
+    def failing: () -> Skyward::API::Responses::Events[Todo]
+  end
+
   class Documented < Skyward::API
     def index: (?done: bool?, ?tags: Array[String], ?since: Time?) -> Array[{ id: Integer, title: String, ?note: String? }]
     def show: (id: Integer) -> (Todo | Skyward::API::Responses::NotFound)
@@ -233,6 +239,10 @@ module BootFixtures
 
   class CreatedHash < Skyward::API
     def create: () -> Skyward::API::Responses::Created[Hash[Symbol, untyped]]
+  end
+
+  class EventsBare < Skyward::API
+    def index: () -> Skyward::API::Responses::Events
   end
 
   class CreatedBare < Skyward::API

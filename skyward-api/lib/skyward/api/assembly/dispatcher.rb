@@ -16,16 +16,19 @@ class Skyward::API::Assembly::Dispatcher
   # @rbs @static: Skyward::API::Assembly::Static
   # @rbs @stack: Skyward::API::_RackApp
   # @rbs @documents: Hash[String, Document]
+  # @rbs @report: Skyward::API::Middleware::ErrorReporter
 
   # @rbs router: Skyward::API::Routing::Router
   # @rbs static: Skyward::API::Assembly::Static
   # @rbs middleware: Array[^(Skyward::API::_RackApp) -> Skyward::API::_RackApp]
   # @rbs documents: Hash[String, Document]
+  # @rbs report: Skyward::API::Middleware::ErrorReporter
   # @rbs return: void
-  def initialize(router, static, middleware, documents)
+  def initialize(router, static, middleware, documents, report:)
     @router = router
     @static = static
     @documents = documents
+    @report = report
     innermost = method(:route) #: Skyward::API::_RackApp
     @stack = middleware.reverse.reduce(innermost) { |app, wrap| wrap.call(app) }
     freeze
@@ -71,13 +74,24 @@ class Skyward::API::Assembly::Dispatcher
   def respond(match, env)
     inputs = match.inputs.call(env, match.params)
     case inputs
-    when Skyward::API::Inputs::Coercer::Ok then match.serializer.call(match.api.public_send(match.to, **inputs.value))
+    when Skyward::API::Inputs::Coercer::Ok
+      streamed(match.serializer.call(match.api.public_send(match.to, **inputs.value)), env)
     when Skyward::API::Inputs::Coercer::Invalid
       problem(422, 'Unprocessable Content', errors: inputs.errors.map(&:to_h))
     when :content_too_large then problem(413, INPUT_TITLES.fetch(413))
     when Array then inputs
     else problem(415, INPUT_TITLES.fetch(415))
     end
+  end
+
+  # @rbs response: Skyward::API::rack
+  # @rbs env: Hash[String, untyped]
+  # @rbs return: Skyward::API::rack
+  def streamed(response, env)
+    status, headers, body = response
+    return response unless body.is_a?(Skyward::API::Serializer::Producer)
+
+    [status, headers, StreamBody.new(body.block, report: ->(error) { @report.call(error, env) })]
   end
 
   # @rbs body: untyped

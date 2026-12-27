@@ -3,18 +3,15 @@
 class Skyward::API::Middleware::Rescue
   @app: Skyward::API::_RackApp
 
-  @logger: Skyward::API::_Logger?
-
-  @on_error: Skyward::API::_OnError?
+  @report: Skyward::API::Middleware::ErrorReporter
 
   @development: bool
 
   # @rbs app: Skyward::API::_RackApp
-  # @rbs logger: Skyward::API::_Logger?
-  # @rbs on_error: Skyward::API::_OnError?
+  # @rbs report: Skyward::API::Middleware::ErrorReporter
   # @rbs development: bool
   # @rbs return: void
-  def initialize: (Skyward::API::_RackApp app, logger: Skyward::API::_Logger?, on_error: Skyward::API::_OnError?, ?development: bool) -> void
+  def initialize: (Skyward::API::_RackApp app, report: Skyward::API::Middleware::ErrorReporter, ?development: bool) -> void
 
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response
@@ -24,21 +21,6 @@ class Skyward::API::Middleware::Rescue
 
   # @rbs exception: StandardError
   # @rbs request_id: String?
-  # @rbs return: void
-  def log: (StandardError exception, String? request_id) -> void
-
-  # @rbs exception: StandardError
-  # @rbs env: Hash[String, untyped]
-  # @rbs request_id: String?
-  # @rbs return: void
-  def report: (StandardError exception, Hash[String, untyped] env, String? request_id) -> void
-
-  # @rbs exception: StandardError
-  # @rbs request_id: String?
   # @rbs return: Hash[Symbol, untyped]
   def problem: (StandardError exception, String? request_id) -> Hash[Symbol, untyped]
-
-  # @rbs exception: StandardError
-  # @rbs return: String
-  def message: (StandardError exception) -> String
 end

@@ -1,0 +1,29 @@
+# Generated from lib/skyward/api/event_stream.rb with RBS::Inline
+
+# @rbs generic in T
+class Skyward::API::EventStream[in T]
+  @bytes: Skyward::API::ByteStream
+
+  @encode: ^(untyped) -> String
+
+  # @rbs bytes: Skyward::API::ByteStream
+  # @rbs encode: ^(untyped) -> String
+  # @rbs return: void
+  def initialize: (Skyward::API::ByteStream bytes, encode: ^(untyped) -> String) -> void
+
+  # @rbs data: T
+  # @rbs event: String?
+  # @rbs id: String?
+  # @rbs return: void
+  def push: (T data, ?event: String?, ?id: String?) -> void
+
+  # @rbs return: void
+  def ping: () -> void
+
+  private
+
+  # @rbs name: Symbol
+  # @rbs value: String
+  # @rbs return: String
+  def field: (Symbol name, String value) -> String
+end

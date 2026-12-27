@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'stringio'
 require 'test_helper'
 
 describe Skyward::API::Serializer do
@@ -52,6 +53,57 @@ describe Skyward::API::Serializer do
 
         assert_equal [201, json, ['["a"]']], serializer(*returns).call(value)
       end
+    end
+
+    describe 'an Events' do
+      let(:sent) { StringIO.new }
+      let(:streaming) { serializer(router::Events.new(type: todo)) }
+
+      def events(headers: {}, &block) = Skyward::API::Responses::Events.new(headers:, block:)
+
+      def stream(value) = streaming.call(value).last.block.call(Skyward::API::ByteStream.new(sent))
+
+      it "raises naming where an event doesn't fit its type" do
+        message = 'TodosAPI#show (GET /todos/:id) returned nil at event.title, which isn\'t String, ' \
+                  'in its return type Skyward::API::Responses::Events[{ title: String }]'
+
+        assert_raises_with_message(Skyward::API::ReturnTypeError, message) do
+          stream(events { |stream| stream.push({ title: nil }) })
+        end
+      end
+
+      it 'answers with a 200 that no cache keeps and no proxy buffers or compresses' do
+        status, headers, = streaming.call(events)
+        expected = {
+          'content-type' => 'text/event-stream',
+          'cache-control' => 'no-store, no-transform',
+          'x-accel-buffering' => 'no'
+        }
+
+        assert_equal [200, expected], [status, headers]
+      end
+
+      it 'answers with its headers, over the defaults' do
+        value = events(headers: { 'cache-control' => 'no-store', 'x-feed' => 'todos' })
+        headers = streaming.call(value).fetch(1)
+
+        assert_equal %w[no-store todos], headers.values_at('cache-control', 'x-feed')
+      end
+
+      it 'streams each event as its type writes it' do
+        stream(events { |stream| stream.push({ title: 'Ship it', secret: 'x' }) })
+
+        assert_equal %(data: {"title":"Ship it"}\n\n), sent.string
+      end
+    end
+
+    it 'answers a Bytes with a 200 of its content type that nothing compresses, its headers and its block' do
+      block = ->(_stream) {}
+      value = responses::Bytes.new(content_type: 'text/csv', headers: { 'x-rows' => '2' }, block:)
+      headers = { 'content-type' => 'text/csv', 'cache-control' => 'no-transform', 'x-rows' => '2' }
+
+      assert_equal [200, headers, Skyward::API::Serializer::Producer.new(block:)],
+                   serializer(router::Bytes.new).call(value)
     end
 
     it 'answers a NoContent with a 204, a copy of its headers, and no body' do
@@ -132,6 +184,8 @@ describe Skyward::API::Serializer do
       it 'answers each response value as itself' do
         statuses = [
           responses::Created.new(value: {}, headers: {}),
+          responses::Events.new(headers: {}, block: ->(_stream) {}),
+          responses::Bytes.new(content_type: 'text/csv', headers: {}, block: ->(_stream) {}),
           responses::NoContent.new(headers: {}),
           responses::BadRequest.new(detail: 'Bad', headers: {}),
           responses::Unauthorized.new(detail: 'Sign in first', headers: {}),
@@ -142,7 +196,7 @@ describe Skyward::API::Serializer do
           responses::Redirect.new(to: '/', status: 302, headers: {})
         ].map { |value| serializer(untyped).call(value).first }
 
-        assert_equal [201, 204, 400, 401, 403, 404, 409, 422, 302], statuses
+        assert_equal [201, 200, 200, 204, 400, 401, 403, 404, 409, 422, 302], statuses
       end
 
       it "answers a Created's value as untyped" do

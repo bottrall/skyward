@@ -91,7 +91,7 @@ class Skyward::API::CLI::Serve::Reloader
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response
   def failure(error, env)
-    message = String.new(error.message, encoding: Encoding::UTF_8).scrub
+    message = Skyward::API::Middleware::Utf8.scrub(error.message)
     problem = {
       type: 'about:blank',
       title: 'Internal Server Error',
