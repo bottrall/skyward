@@ -408,7 +408,4 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs &: () -> String
   # @rbs return: [String, Array[untyped]]
   def changing: (Symbol method, Array[Symbol] columns, Array[untyped] set, Class? returned_row) { () -> String } -> [ String, Array[untyped] ]
-
-  # @rbs [T] (T | Skyward::ORM::Violation written) -> T
-  def unviolated: [T] (T | Skyward::ORM::Violation written) -> T
 end

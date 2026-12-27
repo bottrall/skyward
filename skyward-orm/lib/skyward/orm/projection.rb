@@ -6,36 +6,28 @@ class Skyward::ORM::Projection
 
   # @rbs **values: untyped
   # @rbs return: R | Skyward::ORM::Violation
-  def insert(**values)
-    require_insertable
-    sql, binds = Skyward::ORM::Statements.insert(@session.database, @table, values, @row)
-    written = returning(sql, binds)
-    case written
-    when Skyward::ORM::Violation then written
-    else written.fetch(0)
-    end
-  end
+  def insert(**values) = insertion.insert(**values)
 
   # @rbs **values: untyped
   # @rbs return: R
-  def insert!(**values) = unviolated(insert(**values))
+  def insert!(**values) = insertion.insert!(**values)
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
   # @rbs return: Array[R] | Skyward::ORM::Violation
-  def insert_all(rows)
-    require_insertable
-    return [] if rows.empty?
-
-    database = @session.database
-    sql, binds = Skyward::ORM::Statements.insert_all(
-      database.adapter, database.column_types, database.tables, @table, rows
-    )
-    returning("#{sql} #{Skyward::ORM::Statements.returning(@row)}", binds)
-  end
+  def insert_all(rows) = insertion.insert_all(rows)
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
   # @rbs return: Array[R]
-  def insert_all!(rows) = unviolated(insert_all(rows))
+  def insert_all!(rows) = insertion.insert_all!(rows)
+
+  # @rbs *columns: Symbol
+  # @rbs return: Skyward::ORM::Insertion[R?, Array[R]]
+  def on_conflict_do_nothing(*columns) = insertion(Skyward::ORM::Statements.do_nothing(@table, columns))
+
+  # @rbs *columns: Symbol
+  # @rbs set: Array[Symbol]
+  # @rbs return: Skyward::ORM::Insertion[R, Array[R]]
+  def on_conflict_do_update(*columns, set:) = insertion(Skyward::ORM::Statements.do_update(@table, columns, set))
 
   # @rbs **values: untyped
   # @rbs return: Array[R] | Skyward::ORM::Violation
@@ -46,7 +38,7 @@ class Skyward::ORM::Projection
 
   # @rbs **values: untyped
   # @rbs return: Array[R]
-  def update!(**values) = unviolated(update(**values))
+  def update!(**values) = Skyward::ORM::Statements.unviolated(update(**values))
 
   # @rbs return: Array[R] | Skyward::ORM::Violation
   def delete
@@ -55,9 +47,16 @@ class Skyward::ORM::Projection
   end
 
   # @rbs return: Array[R]
-  def delete! = unviolated(delete)
+  def delete! = Skyward::ORM::Statements.unviolated(delete)
 
   private
+
+  # @rbs conflict: Skyward::ORM::Statements::Conflict?
+  # @rbs return: Skyward::ORM::Insertion[untyped, Array[untyped]]
+  def insertion(conflict = nil)
+    require_insertable
+    Skyward::ORM::Insertion.new(@table, session: @session, returned_row: @row, conflict:)
+  end
 
   # @rbs return: void
   def require_insertable

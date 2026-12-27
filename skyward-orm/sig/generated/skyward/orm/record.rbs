@@ -72,6 +72,15 @@ class Skyward::ORM::Record
   # @rbs return: Integer
   def self.insert_all!: (Array[Hash[Symbol, untyped]] rows) -> Integer
 
+  # @rbs *columns: Symbol
+  # @rbs return: Skyward::ORM::Insertion[Integer, Integer]
+  def self.on_conflict_do_nothing: (*Symbol columns) -> Skyward::ORM::Insertion[Integer, Integer]
+
+  # @rbs *columns: Symbol
+  # @rbs set: Array[Symbol]
+  # @rbs return: Skyward::ORM::Insertion[Integer, Integer]
+  def self.on_conflict_do_update: (*Symbol columns, set: Array[Symbol]) -> Skyward::ORM::Insertion[Integer, Integer]
+
   # @rbs return: Array[Symbol]
   def self.members: () -> Array[Symbol]
 

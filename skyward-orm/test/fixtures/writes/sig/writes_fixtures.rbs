@@ -24,6 +24,11 @@ module WritesFixtures
     def insert_all_into_table: () -> (Array[Todo] | Violation)
     def insert_all_into_row: () -> (Array[Id] | Violation)
     def insert_all_into_row!: () -> Array[Id]
+    def insert_unless_conflicting: () -> (Integer | Violation)
+    def insert_into_row_unless_conflicting: () -> (Id | Violation)?
+    def insert_all_into_row_unless_conflicting!: () -> Array[Id]
+    def upsert!: () -> Integer
+    def upsert_into_row: () -> (Id | Violation)
     def update: (Integer id) -> (Integer | Violation)
     def update!: (Integer id) -> Integer
     def update_into_row: (Integer id) -> (Array[Id] | Violation)

@@ -693,12 +693,4 @@ module Skyward::ORM::Queries::Clauses
     end
     [sql, set + binds]
   end
-
-  # @rbs [T] (T | Skyward::ORM::Violation written) -> T
-  def unviolated(written)
-    case written
-    when Skyward::ORM::Violation then raise Skyward::ORM::ViolationError, written
-    else written
-    end
-  end
 end

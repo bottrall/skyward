@@ -1,20 +1,45 @@
 # Generated from lib/skyward/orm/statements.rb with RBS::Inline
 
 module Skyward::ORM::Statements
+  class Conflict < Data
+    attr_reader columns(): Array[Symbol]
+
+    attr_reader set(): Array[Symbol]
+
+    def self.new: (Array[Symbol] columns, Array[Symbol] set) -> instance
+                | (columns: Array[Symbol], set: Array[Symbol]) -> instance
+
+    def self.members: () -> [ :columns, :set ]
+
+    def members: () -> [ :columns, :set ]
+  end
+
   # @rbs database: Skyward::ORM::Database
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs returned_row: Class?
+  # @rbs conflict: Conflict?
   # @rbs return: [String, Array[untyped]]
-  def insert: (Skyward::ORM::Database database, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values, Class? returned_row) -> [ String, Array[untyped] ]
+  def insert: (Skyward::ORM::Database database, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values, Class? returned_row, ?conflict: Conflict?) -> [ String, Array[untyped] ]
 
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs database: Skyward::ORM::Database
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs returned_row: Class?
+  # @rbs conflict: Conflict?
   # @rbs return: [String, Array[untyped]]
-  def insert_all: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, singleton(Skyward::ORM::Record) table, Array[Hash[Symbol, untyped]] rows) -> [ String, Array[untyped] ]
+  def insert_all: (Skyward::ORM::Database database, singleton(Skyward::ORM::Record) table, Array[Hash[Symbol, untyped]] rows, Class? returned_row, ?conflict: Conflict?) -> [ String, Array[untyped] ]
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Symbol]
+  # @rbs return: Conflict
+  def do_nothing: (singleton(Skyward::ORM::Record) table, Array[Symbol] columns) -> Conflict
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Symbol]
+  # @rbs set: Array[Symbol]
+  # @rbs return: Conflict
+  def do_update: (singleton(Skyward::ORM::Record) table, Array[Symbol] columns, Array[Symbol] set) -> Conflict
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
@@ -60,6 +85,9 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def quote: (Symbol name) -> String
 
+  # @rbs [T] (T | Skyward::ORM::Violation written) -> T
+  def unviolated: [T] (T | Skyward::ORM::Violation written) -> T
+
   private
 
   # @rbs type: Skyward::ORM::Tables::column_type?
@@ -73,6 +101,22 @@ module Skyward::ORM::Statements
   # @rbs rows: Integer
   # @rbs return: String
   def insertion: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Array[Symbol] columns, Integer rows) -> String
+
+  # @rbs inserted: String
+  # @rbs conflict: Conflict?
+  # @rbs returned_row: Class?
+  # @rbs return: String
+  def completed: (String inserted, Conflict? conflict, Class? returned_row) -> String
+
+  # @rbs conflict: Conflict
+  # @rbs return: String
+  def resolution: (Conflict conflict) -> String
+
+  # @rbs columns: Array[Symbol]
+  # @rbs conflict: Conflict
+  # @rbs subject: String
+  # @rbs return: void
+  def require_resolvable: (Array[Symbol] columns, Conflict conflict, String subject) -> void
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs columns: Array[Symbol]

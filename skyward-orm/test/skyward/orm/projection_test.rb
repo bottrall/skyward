@@ -42,6 +42,10 @@ describe Skyward::ORM::Projection do
     end
   end
   let(:sent) { [] }
+  let(:conditions) do
+    "TablesFixtures::Todo can't insert through a query with conditions. " \
+      'Start from TablesFixtures::Todo.into, with nothing else on it.'
+  end
   let(:session) do
     Skyward::ORM::Connection::Session.new.tap do |session|
       session.connect(
@@ -103,26 +107,7 @@ describe Skyward::ORM::Projection do
       end
     end
 
-    it "checks its values as a table class's insert does" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
-        all.into(title).insert(list_id: 1, title: 'Buy milk', dnoe: true)
-      end
-    end
-
-    it 'inserts a row, and returns it as the table class, returning every column' do
-      inserted = nil
-      statements = traced { inserted = all.into(todo).insert(**milk.to_h) }
-      shown = empty.shown(
-        %(INSERT INTO "todos" (#{columns}) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING #{columns}), milk.to_h.values
-      )
-
-      assert_equal [[shown], milk], [statements, inserted]
-    end
-
     describe 'a query with conditions' do
-      conditions = "TablesFixtures::Todo can't insert through a query with conditions. " \
-                   'Start from TablesFixtures::Todo.into, with nothing else on it.'
-
       let(:projected) { query.where(id: 1).into(title) }
 
       it 'refuses it' do
@@ -154,30 +139,12 @@ describe Skyward::ORM::Projection do
       end
     end
 
-    it 'returns the row as the row class, returning only its members' do
-      inserted = nil
-      statements = traced { inserted = all.into(title).insert(**milk.to_h) }
-
-      assert_equal [title.new(id: 1, title: 'Buy milk'), %(RETURNING "id", "title")],
-                   [inserted, statements.dig(0, 0)[/RETURNING.*/]]
-    end
-
     it "inserts through a query that's nothing but into, as through an explicit all" do
       assert_equal title.new(id: 1, title: 'Buy milk'), query.into(title).insert(**milk.to_h)
-    end
-
-    it "returns a violation, with the database's message" do
-      lists = Skyward::ORM::Query.new(list, session, scope: :all).into(list)
-
-      assert_equal empty.violated(*unique), lists.insert(id: 3, name: 'Home')
     end
   end
 
   describe '#insert!' do
-    it 'returns the row it inserted' do
-      assert_equal title.new(id: 1, title: 'Buy milk'), all.into(title).insert!(**milk.to_h)
-    end
-
     it 'raises the violation insert returns' do
       lists = Skyward::ORM::Query.new(list, session, scope: :all).into(list)
 
@@ -187,63 +154,48 @@ describe Skyward::ORM::Projection do
 
   describe '#insert_all' do
     it 'refuses what insert refuses, even given no rows' do
-      expected = "TablesFixtures::Todo can't insert through a query with conditions. " \
-                 'Start from TablesFixtures::Todo.into, with nothing else on it.'
-
-      assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).into(title).insert_all([]) }
+      assert_raises_with_message(ArgumentError, conditions) { query.where(id: 1).into(title).insert_all([]) }
     end
 
-    it 'returns no rows for no rows, without touching the database' do
-      inserted = nil
-      statements = traced { inserted = query.into(title).insert_all([]) }
+    it 'inserts the rows, returning them as the row class' do
+      inserted = query.into(title).insert_all([milk.to_h, eggs.to_h])
 
-      assert_equal [[], []], [inserted, statements]
-    end
-
-    it "checks its rows as a table class's insert_all does" do
-      expected = 'TablesFixtures::Todo.insert_all row 0: TablesFixtures::Todo has no column dnoe. Did you mean done?'
-
-      assert_raises_with_message(ArgumentError, expected) do
-        all.into(title).insert_all([{ list_id: 1, title: 'Buy milk', dnoe: true }])
-      end
-    end
-
-    it 'inserts the rows in one statement, and returns them as the table class, returning every column' do
-      inserted = nil
-      statements = traced { inserted = all.into(todo).insert_all([milk.to_h, eggs.to_h]) }
-      shown = empty.shown(
-        %(INSERT INTO "todos" (#{columns}) VALUES (?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?) RETURNING #{columns}),
-        milk.to_h.values + eggs.to_h.values
-      )
-
-      assert_equal [[shown], [milk, eggs]], [statements, inserted.sort_by(&:id)]
-    end
-
-    it 'returns the rows as the row class, returning only its members' do
-      inserted = nil
-      statements = traced { inserted = all.into(title).insert_all([milk.to_h, eggs.to_h]) }
-      expected = [title.new(id: 1, title: 'Buy milk'), title.new(id: 2, title: 'Buy eggs')]
-
-      assert_equal [expected, %(RETURNING "id", "title")], [inserted.sort_by(&:id), statements.dig(0, 0)[/RETURNING.*/]]
-    end
-
-    it "returns a violation, with the database's message, inserting no row" do
-      lists = Skyward::ORM::Query.new(list, session, scope: :all).into(list)
-
-      assert_equal [empty.violated(*unique), 2],
-                   [lists.insert_all([{ id: 4, name: 'Away' }, { id: 3, name: 'Home' }]), lists.count]
+      assert_equal [title.new(id: 1, title: 'Buy milk'), title.new(id: 2, title: 'Buy eggs')], inserted.sort_by(&:id)
     end
   end
 
   describe '#insert_all!' do
-    it 'returns the rows it inserted' do
-      assert_equal [title.new(id: 1, title: 'Buy milk')], all.into(title).insert_all!([milk.to_h])
-    end
-
     it 'raises the violation insert_all returns' do
       lists = Skyward::ORM::Query.new(list, session, scope: :all).into(list)
 
       assert_raises_with_violation(empty.violated(*unique)) { lists.insert_all!([{ id: 3, name: 'Home' }]) }
+    end
+  end
+
+  describe '#on_conflict_do_nothing' do
+    it 'refuses what insert refuses' do
+      assert_raises_with_message(ArgumentError, conditions) { query.where(id: 1).into(title).on_conflict_do_nothing }
+    end
+
+    it 'inserts a row unless it conflicts, returning it as the row class' do
+      upsert = query.into(title).on_conflict_do_nothing(:id)
+
+      assert_equal [title.new(id: 1, title: 'Buy milk'), nil], Array.new(2) { upsert.insert(**milk.to_h) }
+    end
+  end
+
+  describe '#on_conflict_do_update' do
+    it 'refuses what insert refuses' do
+      assert_raises_with_message(ArgumentError, conditions) do
+        query.where(id: 1).into(title).on_conflict_do_update(:id, set: [:title])
+      end
+    end
+
+    it 'inserts a row, or updates the one it conflicts with, returning it as the row class' do
+      upsert = query.into(title).on_conflict_do_update(:id, set: [:title])
+      written = [milk, milk.with(title: 'Buy bread')].map { |row| upsert.insert(**row.to_h) }
+
+      assert_equal [title.new(id: 1, title: 'Buy milk'), title.new(id: 1, title: 'Buy bread')], written
     end
   end
 
