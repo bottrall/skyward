@@ -145,20 +145,21 @@ describe Skyward::ORM::Adapters::SQLite do
 
   describe '.sql_type' do
     it 'maps each column type to the type a migration writes' do
-      types = %i[integer float decimal string bool date time enum uuid bytes int32 int16 json].to_h do |type|
+      declared = %i[integer float decimal string bool date time enum string_enum uuid bytes int32 int16 json]
+      types = declared.to_h do |type|
         [type, sqlite.sql_type(TestDatabase.column(type))]
       end
 
       assert_equal(
         { integer: 'INTEGER', float: 'REAL', decimal: 'TEXT COLLATE decimal', string: 'TEXT',
-          bool: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', uuid: 'TEXT', bytes: 'BLOB',
-          int32: 'INTEGER', int16: 'INTEGER', json: 'TEXT' },
+          bool: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', string_enum: 'TEXT', uuid: 'TEXT',
+          bytes: 'BLOB', int32: 'INTEGER', int16: 'INTEGER', json: 'TEXT' },
         types
       )
     end
 
     it 'writes an Array column as TEXT, whatever its element' do
-      types = %i[integer float decimal string bool date time enum].map do |element|
+      types = %i[integer float decimal string bool date time enum string_enum].map do |element|
         sqlite.sql_type(TestDatabase.column(:array, element:))
       end
 
@@ -232,6 +233,7 @@ describe Skyward::ORM::Adapters::SQLite do
         [:decimal, 'varchar(40) COLLATE decimal'],
         [:string, 'varchar(255)'],
         [:enum, 'CLOB'],
+        [:string_enum, 'CLOB'],
         [:date, 'text'],
         [:bool, 'BOOLEAN'],
         [:date, 'DATE'],
@@ -587,7 +589,8 @@ describe Skyward::ORM::Adapters::SQLite do
         bool: [true, false],
         date: [Date.new(2028, 2, 29)],
         time: [Time.utc(2026, 10, 18, 9, 30, 123_456/1_000_000r)],
-        enum: %i[mon fri]
+        enum: %i[mon fri],
+        string_enum: %w[mon fri]
       }
       columns = written.keys.map { |element| "#{element} #{sqlite.sql_type(TestDatabase.column(:array, element:))}" }
       connection.execute("CREATE TABLE arrays (#{columns.join(', ')})")

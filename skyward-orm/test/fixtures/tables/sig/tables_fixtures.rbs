@@ -69,6 +69,13 @@ module TablesFixtures
     attr_reader untyped: untyped
   end
 
+  class Sized < ::Skyward::ORM::Record
+    attr_reader size: "small" | "large"
+    attr_reader nullable_size: ("small" | "large")?
+    attr_reader only_size: "small"
+    attr_reader sizes: Array["small" | "large"]
+  end
+
   class Tuple < ::Skyward::ORM::Record
     attr_reader tags: [String, Integer]
   end
@@ -129,8 +136,12 @@ module TablesFixtures
     attr_reader value: String | Integer
   end
 
+  class SymbolsAndStrings < ::Skyward::ORM::Record
+    attr_reader size: :small | "large"
+  end
+
   class Literal < ::Skyward::ORM::Record
-    attr_reader kind: "todo"
+    attr_reader kind: 1
   end
 
   # As rbs-inline writes them from their #: comments.

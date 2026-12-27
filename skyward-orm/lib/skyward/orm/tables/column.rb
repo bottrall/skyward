@@ -5,7 +5,7 @@ module Skyward::ORM::Tables
     :name, #: Symbol
     :type, #: column_type
     :nullable, #: bool
-    :symbols, #: Array[Symbol]
+    :union, #: Array[Symbol | String]
     :element #: column_type?
   )
 end

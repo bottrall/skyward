@@ -15,6 +15,8 @@ class Skyward::ORM::Tables::ColumnTypes
 
   REFINEMENTS: Hash[String, Skyward::ORM::Tables::refinement]
 
+  UNIONS: Array[Skyward::ORM::Tables::column_type]
+
   # @rbs reader: Skyward::Core::Types::Reader
   # @rbs return: void
   def initialize: (Skyward::Core::Types::Reader reader) -> void
@@ -47,4 +49,8 @@ class Skyward::ORM::Tables::ColumnTypes
   # @rbs written: String
   # @rbs return: Skyward::ORM::Tables::Column | [String, String?]
   def array: (Symbol name, Skyward::Core::Types::t item, bool nullable, String written) -> (Skyward::ORM::Tables::Column | [ String, String? ])
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs return: Array[String]?
+  def strings: (Skyward::Core::Types::t type) -> Array[String]?
 end

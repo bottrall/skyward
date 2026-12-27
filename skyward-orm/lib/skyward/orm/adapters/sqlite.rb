@@ -19,6 +19,7 @@ module Skyward::ORM::Adapters::SQLite
     date: 'TEXT',
     time: 'TEXT',
     enum: 'TEXT',
+    string_enum: 'TEXT',
     uuid: 'TEXT',
     bytes: 'BLOB',
     int32: 'INTEGER',

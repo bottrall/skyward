@@ -121,8 +121,8 @@ module TestDatabase
     CREATE SCHEMA public;
   SQL
 
-  def column(type, element: nil, nullable: false, symbols: [])
-    Skyward::ORM::Tables::Column.new(name: :value, type:, nullable:, symbols:, element:)
+  def column(type, element: nil, nullable: false, union: [])
+    Skyward::ORM::Tables::Column.new(name: :value, type:, nullable:, union:, element:)
   end
 
   def empty(kind = ENV.fetch('TEST_DATABASE', 'sqlite'), second: false)

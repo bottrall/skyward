@@ -15,7 +15,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   BOOLS = { 'true' => true, 'false' => false, '1' => true, '0' => false }.freeze #: Hash[String, bool]
 
   ENUM = Skyward::ORM::Tables::Column.new(
-    name: :enum, type: :enum, nullable: false, symbols: [], element: nil
+    name: :enum, type: :enum, nullable: false, union: [], element: nil
   ) #: Skyward::ORM::Tables::Column
 
   PARENTHESIZED = /\A\((.*)\)\z/m #: Regexp

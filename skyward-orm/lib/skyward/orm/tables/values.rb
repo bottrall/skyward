@@ -159,7 +159,7 @@ module Skyward::ORM::Tables::Values
   def accepts?(column, value)
     if column.type == :untyped then !value.is_a?(Array) && !value.is_a?(Hash)
     elsif value.nil? then column.nullable
-    elsif column.type == :enum then column.symbols.include?(value)
+    elsif Skyward::ORM::Tables::ColumnTypes::UNIONS.include?(column.type) then column.union.include?(value)
     else ACCEPTED.fetch(column.type).any? { |klass| value.is_a?(klass) } && holds?(column.type, value)
     end
   end
@@ -183,9 +183,9 @@ module Skyward::ORM::Tables::Values
   def written(column, untyped)
     case column.type
     when :untyped then untyped
-    when :enum
-      symbols = column.symbols.map(&:inspect).join(' | ')
-      column.nullable ? "(#{symbols})?" : symbols
+    when :enum, :string_enum
+      union = column.union.map(&:inspect).join(' | ')
+      column.nullable ? "(#{union})?" : union
     when :array then "Array[#{written(item(column), untyped)}]#{'?' if column.nullable}"
     else "#{WRITTEN.fetch(column.type)}#{'?' if column.nullable}"
     end

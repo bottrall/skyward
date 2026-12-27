@@ -14,7 +14,7 @@ module Skyward::ORM::Queries::Clauses
   DIRECTIONS = %i[asc desc].freeze #: Array[direction]
 
   COUNT = Skyward::ORM::Tables::Column.new(
-    name: :count, type: :integer, nullable: false, symbols: [], element: nil
+    name: :count, type: :integer, nullable: false, union: [], element: nil
   ) #: Skyward::ORM::Tables::Column
 
   Comparison = Data.define(
