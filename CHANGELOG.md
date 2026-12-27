@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.7.0](https://github.com/bottrall/skyward/compare/v0.6.0...v0.7.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** `mount` no longer takes `requires:`. Declare a `before` hook in the API class that asks for the provider instead: `before :require_user`, with a method that takes `current_user:` and returns nil.
+
+### Features
+
+* **api:** let use take a typed middleware class or a block ([#330](https://github.com/bottrall/skyward/issues/330)) ([aa6230a](https://github.com/bottrall/skyward/commit/aa6230ab502b974548faf9df55af2ca1d0b79d56))
+* **api:** replace mount's requires: with before hooks ([#333](https://github.com/bottrall/skyward/issues/333)) ([95a3eee](https://github.com/bottrall/skyward/commit/95a3eeeae5238104bc66bff88004159c3f322583))
+* **orm:** accept a union of strings as a column type ([#332](https://github.com/bottrall/skyward/issues/332)) ([4fd9b75](https://github.com/bottrall/skyward/commit/4fd9b75d3752516768f75e08175b5244feec06f1)), refs [#324](https://github.com/bottrall/skyward/issues/324)
+* **orm:** support upserts with on_conflict ([#336](https://github.com/bottrall/skyward/issues/336)) ([d9c2546](https://github.com/bottrall/skyward/commit/d9c25460f99c448b3f882318d2e89f18b9258ceb)), refs [#326](https://github.com/bottrall/skyward/issues/326)
+
+
+### Bug Fixes
+
+* **orm:** let apps type-check without Minitest in their Gemfile ([#331](https://github.com/bottrall/skyward/issues/331)) ([01b1bef](https://github.com/bottrall/skyward/commit/01b1bef94182f00c22765b96bae107fa708bd6fe))
+* **orm:** notice a check whose rule changed ([#335](https://github.com/bottrall/skyward/issues/335)) ([55db10f](https://github.com/bottrall/skyward/commit/55db10f8abf4dac047d80a33a17d2d3d87a47ad7)), refs [#319](https://github.com/bottrall/skyward/issues/319)
+
+
+### Performance Improvements
+
+* **api:** build a misfit's path only when a value misfits ([#334](https://github.com/bottrall/skyward/issues/334)) ([30ba901](https://github.com/bottrall/skyward/commit/30ba9013568b6bbe387c6ed4d5ce0e83c5569ca3)), refs [#325](https://github.com/bottrall/skyward/issues/325)
+
 ## [0.6.0](https://github.com/bottrall/skyward/compare/v0.5.0...v0.6.0) (2026-12-26)
 
 
