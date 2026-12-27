@@ -6,8 +6,8 @@ require_relative '../../../fixtures/tables/tables_fixtures'
 describe Skyward::ORM::Tables::Values do
   todo = TablesFixtures::Todo
 
-  def column(type, nullable: false, symbols: [], element: nil)
-    Skyward::ORM::Tables::Column.new(name: :value, type:, nullable:, symbols:, element:)
+  def column(type, nullable: false, union: [], element: nil)
+    Skyward::ORM::Tables::Column.new(name: :value, type:, nullable:, union:, element:)
   end
 
   def mismatch(column, value) = Skyward::ORM::Tables::Values.mismatch(TablesFixtures::Todo, column, value)
@@ -127,7 +127,7 @@ describe Skyward::ORM::Tables::Values do
     end
 
     describe 'on a symbol column' do
-      let(:priority) { column(:enum, symbols: %i[low high]) }
+      let(:priority) { column(:enum, union: %i[low high]) }
 
       it 'takes one of its own Symbols' do
         assert_nil mismatch(priority, :low)
@@ -143,7 +143,28 @@ describe Skyward::ORM::Tables::Values do
 
       it "writes a nullable one's type in parentheses" do
         assert_equal "#{todo}.value is (:low | :high)?, not :urgent (Symbol)",
-                     mismatch(column(:enum, nullable: true, symbols: %i[low high]), :urgent)
+                     mismatch(column(:enum, nullable: true, union: %i[low high]), :urgent)
+      end
+    end
+
+    describe 'on a string union column' do
+      let(:size) { column(:string_enum, union: %w[small large]) }
+
+      it 'takes one of its own Strings' do
+        assert_nil mismatch(size, 'small')
+      end
+
+      it "refuses a String that isn't one of them" do
+        assert_equal "#{todo}.value is \"small\" | \"large\", not \"huge\" (String)", mismatch(size, 'huge')
+      end
+
+      it 'refuses one of them written as a Symbol' do
+        assert_equal "#{todo}.value is \"small\" | \"large\", not :small (Symbol)", mismatch(size, :small)
+      end
+
+      it "writes a nullable one's type in parentheses" do
+        assert_equal "#{todo}.value is (\"small\" | \"large\")?, not \"huge\" (String)",
+                     mismatch(column(:string_enum, nullable: true, union: %w[small large]), 'huge')
       end
     end
 
@@ -319,10 +340,17 @@ describe Skyward::ORM::Tables::Values do
       end
 
       it "takes an Array of a union's symbols, and refuses a symbol outside it, writing the union" do
-        weekdays = column(:array, element: :enum, symbols: %i[mon tue])
+        weekdays = column(:array, element: :enum, union: %i[mon tue])
 
         assert_equal [nil, "#{todo}.value is Array[:mon | :tue], not :sat (Symbol) at value[0]"],
                      [write_mismatch(weekdays, %i[tue mon]), write_mismatch(weekdays, %i[sat])]
+      end
+
+      it "takes an Array of a union's strings, and refuses a string outside it, writing the union" do
+        sizes = column(:array, element: :string_enum, union: %w[small large])
+
+        assert_equal [nil, "#{todo}.value is Array[\"small\" | \"large\"], not \"huge\" (String) at value[0]"],
+                     [write_mismatch(sizes, %w[large small]), write_mismatch(sizes, %w[huge])]
       end
 
       it 'takes an empty Array' do

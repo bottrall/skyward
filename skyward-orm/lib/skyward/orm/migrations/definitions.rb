@@ -121,8 +121,9 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs return: Array[Skyward::ORM::Catalog::Constraint]
   def checks(table, column, checks)
     name = column.name
-    symbols = column.symbols.map { |symbol| literal(symbol.name) }.join(', ')
-    type_rules = column.type == :enum ? ["#{name} IN (#{symbols})"] : [] #: Array[String]
+    values = column.union.map { |value| literal(value) }.join(', ')
+    checked = Skyward::ORM::Tables::ColumnTypes::UNIONS.include?(column.type)
+    type_rules = checked ? ["#{name} IN (#{values})"] : [] #: Array[String]
     declared_rules = checks.filter_map { |check| rule(name, check.rule) if check.column == name }
     (type_rules + declared_rules).map.with_index do |rule, index|
       constraint("#{table}_#{name}_check#{index unless index.zero?}", :check, [name], "CHECK (#{rule})")

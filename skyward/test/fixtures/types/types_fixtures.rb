@@ -13,6 +13,7 @@ module TypesFixtures
                 :due_on,
                 :due_at,
                 :priority,
+                :status,
                 :settings,
                 :counts,
                 :ratios,
@@ -22,6 +23,7 @@ module TypesFixtures
                 :due_ons,
                 :due_ats,
                 :priorities,
+                :statuses,
                 :nullable_count,
                 :nullable_ratio,
                 :nullable_amount,
@@ -30,6 +32,7 @@ module TypesFixtures
                 :nullable_due_on,
                 :nullable_due_at,
                 :nullable_priority,
+                :nullable_status,
                 :nullable_settings,
                 :nullable_titles
   end

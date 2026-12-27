@@ -7,7 +7,7 @@ describe Skyward::ORM::Database::SchemaCheck do
   migrate = "Run `skyward migrate`, or `skyward migration` if you haven't generated one."
 
   def declared(name, type, nullable: false)
-    Skyward::ORM::Tables::Column.new(name:, type:, nullable:, symbols: [], element: nil)
+    Skyward::ORM::Tables::Column.new(name:, type:, nullable:, union: [], element: nil)
   end
 
   def stored(name, type, nullable: false)
@@ -116,7 +116,7 @@ describe Skyward::ORM::Database::SchemaCheck do
     end
 
     describe 'on PostgreSQL' do
-      tags = Skyward::ORM::Tables::Column.new(name: :tags, type: :array, nullable: false, symbols: [], element: :string)
+      tags = Skyward::ORM::Tables::Column.new(name: :tags, type: :array, nullable: false, union: [], element: :string)
 
       def mismatch(columns, tables)
         Skyward::ORM::Database::SchemaCheck.mismatch(

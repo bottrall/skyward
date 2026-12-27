@@ -65,6 +65,10 @@ module TablesFixtures
                 :unannotated
   end
 
+  class Sized < Skyward::ORM::Record
+    attr_reader :size, :nullable_size, :only_size, :sizes
+  end
+
   class Tuple < Skyward::ORM::Record
     attr_reader :tags
   end
@@ -115,6 +119,10 @@ module TablesFixtures
 
   class Mixed < Skyward::ORM::Record
     attr_reader :value
+  end
+
+  class SymbolsAndStrings < Skyward::ORM::Record
+    attr_reader :size
   end
 
   class Literal < Skyward::ORM::Record

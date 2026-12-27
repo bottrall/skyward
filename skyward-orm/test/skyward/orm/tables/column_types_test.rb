@@ -10,9 +10,10 @@ describe Skyward::ORM::Tables::ColumnTypes do
     refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
   )
   column_types = 'A column is Integer, Float, BigDecimal, String, bool, Date, Time, uuid, bytes, int32, int16, ' \
-                 'a union of symbols, Hash[String, untyped] or Array[T], any of them nullable, or untyped.'
+                 'a union of symbols or of strings, Hash[String, untyped] or Array[T], any of them nullable, ' \
+                 'or untyped.'
   elements = 'An Array column is Array[T], where T is Integer, Float, BigDecimal, String, bool, Date, Time ' \
-             "or a union of symbols, and isn't nullable."
+             "or a union of symbols or of strings, and isn't nullable."
   fixtures = File.expand_path('../../../fixtures/tables/tables_fixtures.rb', __dir__).delete_prefix("#{Dir.pwd}/")
   source = File.readlines(fixtures, chomp: true)
 
@@ -42,8 +43,8 @@ describe Skyward::ORM::Tables::ColumnTypes do
 
   let(:types) { Skyward::ORM::Tables::ColumnTypes.new(reader) }
 
-  def column(name, type, nullable: false, symbols: [], element: nil)
-    Skyward::ORM::Tables::Column.new(name:, type:, nullable:, symbols:, element:)
+  def column(name, type, nullable: false, union: [], element: nil)
+    Skyward::ORM::Tables::Column.new(name:, type:, nullable:, union:, element:)
   end
 
   def refusal(klass)
@@ -63,7 +64,7 @@ describe Skyward::ORM::Tables::ColumnTypes do
         column(:id, :integer),
         column(:list_id, :integer),
         column(:title, :string),
-        column(:priority, :enum, symbols: %i[low normal high]),
+        column(:priority, :enum, union: %i[low normal high]),
         column(:due_on, :date, nullable: true),
         column(:done, :bool),
         column(:created_at, :time)
@@ -80,11 +81,11 @@ describe Skyward::ORM::Tables::ColumnTypes do
         column(:bool, :bool),
         column(:date, :date),
         column(:time, :time),
-        column(:enum, :enum, symbols: %i[low high]),
+        column(:enum, :enum, union: %i[low high]),
         column(:optional, :integer, nullable: true),
         column(:or_nil, :string, nullable: true),
-        column(:aliased, :enum, symbols: %i[low normal high]),
-        column(:nullable_enum, :enum, nullable: true, symbols: %i[low normal high]),
+        column(:aliased, :enum, union: %i[low normal high]),
+        column(:nullable_enum, :enum, nullable: true, union: %i[low normal high]),
         column(:decimal, :decimal),
         column(:nullable_decimal, :decimal, nullable: true),
         column(:json, :json),
@@ -108,11 +109,22 @@ describe Skyward::ORM::Tables::ColumnTypes do
       assert_equal expected, types.columns(TablesFixtures::Refined)
     end
 
+    it 'maps a union of strings, nullable, of one and in an Array, keeping its strings' do
+      expected = [
+        column(:size, :string_enum, union: %w[small large]),
+        column(:nullable_size, :string_enum, nullable: true, union: %w[small large]),
+        column(:only_size, :string_enum, union: %w[small]),
+        column(:sizes, :array, element: :string_enum, union: %w[small large])
+      ]
+
+      assert_equal expected, types.columns(TablesFixtures::Sized)
+    end
+
     it "maps an Array of each element type, keeping a symbol union's symbols, and a nullable one" do
       expected = [
         column(:id, :integer),
         *%i[integer float decimal string bool date time].map { |element| column(:"#{element}s", :array, element:) },
-        column(:weekdays, :array, element: :enum, symbols: %i[mon tue wed thu fri]),
+        column(:weekdays, :array, element: :enum, union: %i[mon tue wed thu fri]),
         column(:tags, :array, nullable: true, element: :string)
       ]
 
@@ -204,8 +216,14 @@ describe Skyward::ORM::Tables::ColumnTypes do
                    refusal(TablesFixtures::Mixed)
     end
 
-    it 'refuses a literal' do
-      assert_equal "TablesFixtures::Literal#kind is \"todo\", which isn't a column type. #{column_types}" \
+    it 'refuses a union of symbols and strings' do
+      assert_equal 'TablesFixtures::SymbolsAndStrings#size is :small | "large", which isn\'t a column type. ' \
+                   "#{column_types}#{excerpt(TablesFixtures::SymbolsAndStrings, ':size')}",
+                   refusal(TablesFixtures::SymbolsAndStrings)
+    end
+
+    it "refuses a literal that isn't a String" do
+      assert_equal "TablesFixtures::Literal#kind is 1, which isn't a column type. #{column_types}" \
                    "#{excerpt(TablesFixtures::Literal, ':kind')}",
                    refusal(TablesFixtures::Literal)
     end

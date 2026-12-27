@@ -29,7 +29,7 @@ describe Skyward::ORM::Database::Decoders do
   end
 
   define_method(:column) do |name, type|
-    Skyward::ORM::Tables::Column.new(name:, type:, nullable: true, symbols: [], element: nil)
+    Skyward::ORM::Tables::Column.new(name:, type:, nullable: true, union: [], element: nil)
   end
 
   define_method(:decode) do |row, values, positions: [0, 1]|

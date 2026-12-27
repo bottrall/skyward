@@ -47,6 +47,19 @@ describe Skyward::ORM::Migrations::Definitions do
       assert_equal expected, definitions.constraints(fixtures::Member, column_types.columns(fixtures::Member))
     end
 
+    it "checks a string union's column holds one of its strings, quoted" do
+      sized = Class.new(Skyward::ORM::Record) do
+        table :shirts
+        attr_reader :size
+      end
+      size = Skyward::ORM::Tables::Column.new(
+        name: :size, type: :string_enum, nullable: false, union: ['small', "men's"], element: nil
+      )
+
+      assert_equal [constraint('shirts_size_check', :check, [:size], "CHECK (size IN ('small', 'men''s'))")],
+                   definitions.constraints(sized, [size])
+    end
+
     it 'writes a length with both bounds as BETWEEN' do
       found = definitions.constraints(fixtures::Todo, column_types.columns(fixtures::Todo)).find do |had|
         had.kind == :check

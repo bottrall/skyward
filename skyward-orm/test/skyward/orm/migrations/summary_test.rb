@@ -63,6 +63,16 @@ describe Skyward::ORM::Migrations::Summary do
       assert_equal expected, text([create(fixtures::List), create(fixtures::Member), create(single)])
     end
 
+    it "counts a string union's check" do
+      shirt = Class.new(Skyward::ORM::Record) { table :shirts }
+      size = Skyward::ORM::Tables::Column.new(
+        name: :size, type: :string_enum, nullable: false, union: %w[small large], element: nil
+      )
+
+      assert_equal "#{shirt} has no table yet:\n  + shirts  1 column, 1 check\n",
+                   text([migrations::CreateTable.new(klass: shirt, columns: [size])])
+    end
+
     it "lists each column a table needs, as the README's add_notes_to_todos does" do
       notes = column_types.columns(fixtures::NotedTodo).select { |column| column.name == :notes }
       summary = text([alter(fixtures::NotedTodo, notes.map { |column| migrations::AddColumn.new(column:) })], postgres)

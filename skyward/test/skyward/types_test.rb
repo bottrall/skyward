@@ -45,6 +45,7 @@ describe "Skyward's types" do
         due_on: Date.new(2028, 2, 29),
         due_at:,
         priority: :high,
+        status: "it's done",
         settings: {
           'retries' => [{ 'delay' => 0.5, 'limit' => 2**64, 'until' => nil, 'on' => false, 'headers' => {} }],
           'ünïcode' => '✓'
@@ -56,7 +57,8 @@ describe "Skyward's types" do
         flags: [true, false],
         due_ons: [Date.new(2028, 2, 29), Date.new(1970, 1, 1)],
         due_ats: [due_at],
-        priorities: %i[high low]
+        priorities: %i[high low],
+        statuses: ["it's done", 'on hold']
       }
 
       def round_trip(values)
@@ -82,6 +84,7 @@ describe "Skyward's types" do
           nullable_due_on: Date.new(1970, 1, 1),
           nullable_due_at: Time.new(1999, 12, 31, 23, 59, Rational('59.999999'), '-03:00'),
           nullable_priority: :low,
+          nullable_status: 'on hold',
           nullable_settings: {},
           nullable_titles: []
         }
@@ -129,16 +132,22 @@ describe "Skyward's types" do
       let(:component) { client.get('/openapi.json').json.dig(:components, :schemas, :'TypesFixtures.Everything') }
       let(:columns) { database.column_types.columns(TypesFixtures::Everything) }
 
-      it "agrees with the ORM's columns on each name, type, nullability and enum" do
-        enum = ->(column) { { type: 'string', enum: column.symbols.map(&:name) } }
+      it "agrees with the ORM's columns on each name, type, nullability and union" do
+        union = lambda do |column|
+          if [column.type, column.element].include?(:string_enum)
+            { oneOf: column.union.map { |value| { const: value } } }
+          else
+            { type: 'string', enum: column.union.map(&:name) }
+          end
+        end
         expected = columns.to_h do |column|
           type = if column.type == :array
-                   { type: 'array', items: schema_by_column_type.fetch(column.element) { enum.call(column) } }
+                   { type: 'array', items: schema_by_column_type.fetch(column.element) { union.call(column) } }
                  else
-                   schema_by_column_type.fetch(column.type) { enum.call(column) }
+                   schema_by_column_type.fetch(column.type) { union.call(column) }
                  end
           schema = if !column.nullable then type
-                   elsif column.type == :enum then { anyOf: [type, { type: 'null' }] }
+                   elsif column.union.any? && column.type != :array then { anyOf: [type, { type: 'null' }] }
                    else type.merge(type: [type.fetch(:type), 'null'])
                    end
           [column.name, schema]
@@ -158,7 +167,8 @@ describe "Skyward's types" do
       'Integer', 'Float', 'String', 'bool', 'Date', 'Time', ':low | :high',
       'Integer?', 'Float?', 'String?', 'bool?', 'Date?', 'Time?', '(:low | :high)?',
       'BigDecimal', 'Hash[String, untyped]', 'Hash[String, Integer]', 'Array[Integer]',
-      '{ id: Integer }', 'TypesFixtures::Item', 'TypesFixtures::Item | TypesFixtures::Tag', '"draft"'
+      '{ id: Integer }', 'TypesFixtures::Item', 'TypesFixtures::Item | TypesFixtures::Tag',
+      '"low" | "high"', '("low" | "high")?', 'Array["low" | "high"]', '"draft"', ':low | "high"', '1'
     ]
 
     gems_reading_types_only_one_reads = {
@@ -166,7 +176,8 @@ describe "Skyward's types" do
       '{ id: Integer }' => %i[api],
       'TypesFixtures::Item' => %i[api],
       'TypesFixtures::Item | TypesFixtures::Tag' => %i[api],
-      '"draft"' => %i[api]
+      ':low | "high"' => %i[api],
+      '1' => %i[api]
     }
 
     def boots?

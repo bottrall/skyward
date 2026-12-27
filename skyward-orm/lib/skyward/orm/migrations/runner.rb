@@ -15,7 +15,7 @@ module Skyward::ORM::Migrations::Runner
   DOWN = /^[ \t]*-- down[ \t]*$/ #: Regexp
 
   RAN_AT = Skyward::ORM::Tables::Column.new(
-    name: :ran_at, type: :time, nullable: false, symbols: [], element: nil
+    name: :ran_at, type: :time, nullable: false, union: [], element: nil
   ) #: Skyward::ORM::Tables::Column
 
   # @rbs path: String
