@@ -6,30 +6,20 @@ Four gems: `skyward-core/` (the namespace, the `skyward` command and RBS loading
 
 Everything runs through its `bin/` script, never a tool directly (`rake`, `rubocop`, `steep`, `vitest`, `oxlint`, `tsc`, `vite`, `playwright`).
 
-| Script                        | What it does                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------- |
-| `bin/setup`                   | Install dependencies on a fresh checkout                                        |
-| `bin/test [paths]`            | Run the tests; pass files or directories to run only those                      |
-| `bin/lint [--fix] [paths]`    | Check lint and formatting; `--fix` fixes what it can                            |
-| `bin/typecheck`               | Type-check the code                                                             |
-| `bin/generate [--watch]`      | Regenerate the generated files; `--watch` keeps them current                    |
-| `bin/build`                   | Build what the repo ships                                                       |
-| `bin/bench [names]`           | Run the benchmarks; pass names to run only those whose names start with one     |
-| `bin/docs [--serve\|--check]` | Build the docs; `--serve` serves them, `--check` checks them                    |
-| `bin/check`                   | `bin/lint --fix`, `bin/typecheck`, `bin/test`: run before calling a change done |
-| `bin/ci`                      | Run exactly what CI runs, without fixes: run before pushing                     |
+| Script                        | What it does                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `bin/setup`                   | Install dependencies on a fresh checkout                                                        |
+| `bin/test [paths]`            | Run the tests; pass files or directories to run only those                                      |
+| `bin/lint [--fix] [paths]`    | Check lint and formatting; `--fix` fixes what it can                                            |
+| `bin/typecheck`               | Type-check the code                                                                             |
+| `bin/generate [--watch]`      | Regenerate the generated files; `--watch` keeps them current                                    |
+| `bin/build`                   | Build what the repo ships                                                                       |
+| `bin/bench [names]`           | Run the benchmarks; pass names to run only those whose names start with one                     |
+| `bin/docs [--serve\|--check]` | Build the docs; `--serve` serves them, `--check` checks them                                    |
+| `bin/check`                   | `bin/lint --fix`, then `bin/typecheck` and `bin/test` at once: run before calling a change done |
+| `bin/ci`                      | Run exactly what CI runs, without fixes: run before pushing                                     |
 
-## Layout
-
-- Zeitwerk loads every gem, so file paths match constant names, in compact style (`class Skyward::API::Routing::Router`). Each gem's `version.rb` assigns its `VERSION` under the namespace without reopening it, `sig/manual` declares it, and the gemspec reads the version out of the file. release-please bumps `skyward`'s as the package's version file and the other three as extra files, which it finds by their `# x-release-please-version` marker. `Skyward` itself would be `lib/skyward.rb`, which the `skyward` gem owns, so skyward-core defines it in `lib/skyward/namespace.rb`, which its loader ignores.
-- Tests are Minitest spec style (`describe`/`it`) and mirror the code they test. Each gem's tests run in that gem's own bundle (its `Gemfile`), so they can't load a gem it doesn't depend on.
-- Each gem, each example and the benchmarks has its own `sig/`: `sig/generated` from `bin/generate`, `sig/manual` mirroring where its Ruby is (`lib/` in a gem and the benchmarks; an example's root, which holds its `lib/` and `modules/`), and `sig/_private` for other gems' gaps. `rbs:lint_manual`, part of `bin/typecheck`, fails on a `sig/manual` file with no Ruby counterpart.
-- skyward-orm declares the `PG` and `SQLite3` types its shipped signatures (its adapters' connections) name in `sig/manual/pg.rbs` and `sig/manual/sqlite3.rbs`, one file per driver, rather than in the file of the namespace whose code uses them, since several of each adapter's files use them. No Ruby file mirrors them, so `rbs:lint_manual` lists them in `SHIPPED_STUBS` and lets them through.
-- Code every suite shares lives once in `tooling/`. `tooling/test/support/` holds the test support (`assert_raises_with_message`, which also takes a Regexp, and the test-order report) that every suite's `test_helper.rb` requires. `tooling/lib/coverage_gate.rb` is the coverage gate, which `tooling/lib/gem_tasks.rb` requires on a run of a whole suite, and `tooling/lib/` also holds `SigCheck`, for the root Rakefile's `rbs:` tasks.
-- Each gem ships a copy of the root `LICENSE`; `bin/build` fails when one no longer matches it.
-- The docs site is built by bearings from the guides `docs-site/manifest.yml` lists: `docs/` and each gem's and example's `README.md`. `docs-site/` holds the manifest, the layout and its assets; `tooling/lib/rbs_inline_lexer.rb` highlights the RBS in a `ruby` block's rbs-inline comments.
-
-### Where a module goes
+## Where a module goes
 
 - **Public names.** `Skyward` holds no constant but the gems' namespaces (`Skyward::Core`, `Skyward::API`, `Skyward::ORM`, and `Skyward::Generator`, the `skyward` gem's) and the `skyward` gem's `VERSION`. A constant the gem's README tells apps to write is public. It lives directly in its gem's namespace (`Skyward::API::Request`), or in a public namespace there when it belongs to a family (`Skyward::API::Responses::NotFound`).
 - **The `@rbs use` convention.** An app's file that names a gem's types in RBS starts with `# @rbs use Skyward::API::*` (one line per gem) and writes them relative to it (`Responses::NotFound`, `Request`), because RBS doesn't resolve names through the superclass. Docs and examples do the same. Their Ruby code outside RBS annotations writes public names in full, and so does a `#:` after an expression, which Steep reads as Ruby.
@@ -75,16 +65,12 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - `.github/workflows/deps.yml` passes `safe-paths` to the deps fix workflow, widening its defaults to every gem's and example's `Gemfile.lock` and `sig/`, since each has its own bundle and signatures.
 - Work headless: never open a browser window or GUI app. Start a server on a non-default port, and stop it when you're done.
 
-## Releasing
-
-- The gems release in lockstep: one version, and each pins the others exactly.
-- release-please keeps a release PR open that bumps every gem's version, adds the changelog section and updates the lockfiles. Merging it tags the release. `release.yml` then builds the gems once, in an unprivileged job, and publishes exactly those files from the `release` environment with RubyGems trusted publishing; it doesn't re-run CI. It also attaches a `bin/bench` run to the release. Once the gems are published it calls `docs.yml`, which deploys the docs site to the `gh-pages` branch; run that workflow by hand to redeploy between releases. Never edit a version or `CHANGELOG.md` by hand.
-
 ## Ruby
 
 - Skyward supports every Ruby that isn't end-of-life, and CI tests each one. Use only what the oldest supported Ruby has: until Ruby 3.3 reaches end-of-life on 31 March 2027, that means no `it` block parameter, so name block parameters.
 - Expected outcomes are returned as values (the row, or a symbol naming what went wrong) and matched with `case`/`when`. Steep 2.1 can't type-check `case`/`in`.
 - Each gem is its own Steep target, which sees only its own signatures and those of the Skyward gems it depends on.
+- skyward-orm declares the `PG` and `SQLite3` types its shipped signatures name in one `sig/manual/` file per driver, not in the file of the namespace whose code uses them, since several of each adapter's files do.
 - Declare instance variables with `# @rbs @name: Type` at the top of the class, not with a private reader.
 - The `extend self` re-declaration in `sig/manual/` is `module X; extend ::X; end`.
 
@@ -95,12 +81,14 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - Write pure functions where possible; isolate side effects (I/O, DB, network) behind clear boundaries.
 - Use a class only when an instance has identity, lifecycle, or mutable state. Otherwise use a module of pure functions.
 - Don't use thrown exceptions for control flow: return an explicit result type, or follow the pattern this repo already uses. Reserve `throw` / `raise` for truly exceptional circumstances: programmer errors, unrecoverable state, framework-level boundaries.
-- Fit the code to the rule. When a lint rule or type check fails, restructure the code until it passes. A config exemption is only for code the rule is genuinely wrong about: keep it narrow and rare, and put a comment beside it saying why.
+- Fit the code to the rule. When a lint rule or type check fails, restructure the code until it passes. A config exemption is only for code the rule is genuinely wrong about: keep it narrow and rare.
 - Ruby idioms: use `partition` rather than `any?` plus `reject`. Inline a single-use constant unless its name explains something. Extract a `let` once it has two users.
 
 ### Dependency injection
 
-Don't construct or reach for collaborators inside a function or class: accept them as constructor or function parameters, typed as the **smallest interface** that captures what the function actually uses (`Emailer` with a `send` method, not `SendgridEmailService` with its 40-method API). Wire concrete implementations at the **application edge**: `main`, the entry point, a composition root. Take the field you read, not the record that holds it.
+Don't construct or reach for collaborators in a function or class body: accept them as constructor or function parameters, typed as the **smallest interface** that captures what the function actually uses (`Emailer` with a `send` method, not `SendgridEmailService` with its 40-method API). Wire concrete implementations in a parameter's default value, or at the **application edge**: `main`, the entry point, a composition root. Take the field you read, not the record that holds it.
+
+A default builds the real collaborator (`check_invite: CheckInvite.new`) or reads the setting (`origin: ENV.fetch('ORIGIN')`), so only a test with a fake has to pass one. Each call that uses a default builds a new instance, so when callers must share one, build it at the edge and pass it in.
 
 **Smell:** a long parameter list is a sign the unit does too much. Treat it as a question, not a limit: when you add a parameter to a list that's already long, or meet one, work out why it grew. Usually some parameters are only passed through to another call, different parts of the body use different groups of them, or callers always pass some together. Fix the cause: split the unit by responsibility, pass the collaborator that owns the passed-through values, or, if callers already treat a group as one thing, name it as a real concept. Never hide the count in a hash, a `Data` bag or `**options` that exists only to carry the parameters.
 
