@@ -268,11 +268,18 @@ module Skyward::API::OpenAPI
   # @rbs return: Hash[String, schema]
   def responses(endpoint, body, names)
     answers = [
-      *(endpoint.returns + endpoint.providers.flat_map(&:responses)).map { |member| answer(member, names) },
+      *(endpoint.returns + turned_away(endpoint)).map { |member| answer(member, names) },
       *([INVALID] unless described(endpoint).empty?),
       *(REFUSED if body)
     ] #: Array[Answer]
     answers.group_by(&:status).sort_by(&:first).to_h { |status, same| [status, response(status, same)] }
+  end
+
+  # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
+  # @rbs return: Array[Skyward::API::Routing::Router::Response]
+  def turned_away(endpoint)
+    providers = endpoint.hooks.flat_map(&:providers) + endpoint.providers
+    endpoint.hooks.flat_map(&:responses) + providers.flat_map(&:responses)
   end
 
   # @rbs member: Skyward::API::Routing::Router::returned

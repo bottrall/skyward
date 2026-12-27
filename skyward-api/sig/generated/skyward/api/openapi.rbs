@@ -129,6 +129,10 @@ module Skyward::API::OpenAPI
   # @rbs return: Hash[String, schema]
   def responses: (Skyward::API::Routing::Router::Endpoint endpoint, Skyward::API::Routing::Router::Keyword? body, Hash[Class, String] names) -> Hash[String, schema]
 
+  # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
+  # @rbs return: Array[Skyward::API::Routing::Router::Response]
+  def turned_away: (Skyward::API::Routing::Router::Endpoint endpoint) -> Array[Skyward::API::Routing::Router::Response]
+
   # @rbs member: Skyward::API::Routing::Router::returned
   # @rbs names: Hash[Class, String]
   # @rbs return: Answer

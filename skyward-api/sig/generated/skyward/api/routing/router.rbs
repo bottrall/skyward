@@ -70,6 +70,25 @@ class Skyward::API::Routing::Router
     def members: () -> [ :name, :callable, :value, :responses, :serializer ]
   end
 
+  class Hook < Data
+    attr_reader callable(): Method
+
+    attr_reader keywords(): Array[Symbol]
+
+    attr_reader providers(): Array[Provider]
+
+    attr_reader responses(): Array[Response]
+
+    attr_reader serializer(): Skyward::API::Serializer
+
+    def self.new: (Method callable, Array[Symbol] keywords, Array[Provider] providers, Array[Response] responses, Skyward::API::Serializer serializer) -> instance
+                | (callable: Method, keywords: Array[Symbol], providers: Array[Provider], responses: Array[Response], serializer: Skyward::API::Serializer) -> instance
+
+    def self.members: () -> [ :callable, :keywords, :providers, :responses, :serializer ]
+
+    def members: () -> [ :callable, :keywords, :providers, :responses, :serializer ]
+  end
+
   class Endpoint < Data
     attr_reader verb(): String
 
@@ -89,6 +108,8 @@ class Skyward::API::Routing::Router
 
     attr_reader providers(): Array[Provider]
 
+    attr_reader hooks(): Array[Hook]
+
     attr_reader returns(): Array[returned]
 
     attr_reader signature(): String
@@ -97,12 +118,12 @@ class Skyward::API::Routing::Router
 
     attr_reader serializer(): Skyward::API::Serializer
 
-    def self.new: (String verb, Array[String | Symbol] pattern, Skyward::API api, Symbol to, String label, String? summary, String? description, Array[Keyword] keywords, Array[Provider] providers, Array[returned] returns, String signature, Skyward::API::Inputs inputs, Skyward::API::Serializer serializer) -> instance
-                | (verb: String, pattern: Array[String | Symbol], api: Skyward::API, to: Symbol, label: String, summary: String?, description: String?, keywords: Array[Keyword], providers: Array[Provider], returns: Array[returned], signature: String, inputs: Skyward::API::Inputs, serializer: Skyward::API::Serializer) -> instance
+    def self.new: (String verb, Array[String | Symbol] pattern, Skyward::API api, Symbol to, String label, String? summary, String? description, Array[Keyword] keywords, Array[Provider] providers, Array[Hook] hooks, Array[returned] returns, String signature, Skyward::API::Inputs inputs, Skyward::API::Serializer serializer) -> instance
+                | (verb: String, pattern: Array[String | Symbol], api: Skyward::API, to: Symbol, label: String, summary: String?, description: String?, keywords: Array[Keyword], providers: Array[Provider], hooks: Array[Hook], returns: Array[returned], signature: String, inputs: Skyward::API::Inputs, serializer: Skyward::API::Serializer) -> instance
 
-    def self.members: () -> [ :verb, :pattern, :api, :to, :label, :summary, :description, :keywords, :providers, :returns, :signature, :inputs, :serializer ]
+    def self.members: () -> [ :verb, :pattern, :api, :to, :label, :summary, :description, :keywords, :providers, :hooks, :returns, :signature, :inputs, :serializer ]
 
-    def members: () -> [ :verb, :pattern, :api, :to, :label, :summary, :description, :keywords, :providers, :returns, :signature, :inputs, :serializer ]
+    def members: () -> [ :verb, :pattern, :api, :to, :label, :summary, :description, :keywords, :providers, :hooks, :returns, :signature, :inputs, :serializer ]
   end
 
   class Match < Data

@@ -48,9 +48,10 @@ describe Skyward::API::Assembly::Dispatcher do
         description: nil,
         keywords:,
         providers: [],
+        hooks: [],
         returns:,
         signature: '(id: String) -> { id: String }',
-        inputs: Skyward::API::Inputs.new(keywords, providers:, max_body_size: 10),
+        inputs: Skyward::API::Inputs.new(keywords, providers:, hooks: [], max_body_size: 10),
         serializer:
       )
     end

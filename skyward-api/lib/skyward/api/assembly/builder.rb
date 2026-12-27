@@ -3,8 +3,7 @@
 class Skyward::API::Assembly::Builder
   Mount = Data.define(
     :api, #: Skyward::API
-    :at, #: String
-    :requires #: Symbol?
+    :at #: String
   )
 
   Use = Data.define(
@@ -43,12 +42,11 @@ class Skyward::API::Assembly::Builder
 
   # @rbs api: Skyward::API
   # @rbs at: String
-  # @rbs requires: Symbol?
   # @rbs return: void
-  def mount(api, at: '/', requires: nil)
+  def mount(api, at: '/')
     mounted = api #: top
     case mounted
-    when Skyward::API then @mounts = [*@mounts, Mount.new(api: mounted, at:, requires:)]
+    when Skyward::API then @mounts = [*@mounts, Mount.new(api: mounted, at:)]
     else raise Skyward::Core::BootError, "mount takes a Skyward::API instance, got #{api.inspect}"
     end
   end

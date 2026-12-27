@@ -279,4 +279,46 @@ module BootFixtures
   class UntypedProvided < Skyward::API
     def index: (current_user: untyped, visitor: untyped?) -> Array[Todo]
   end
+
+  class Projects < Skyward::API
+    def index: () -> Array[Todo]
+    def destroy: (id: Integer) -> Skyward::API::Responses::NoContent
+
+    private
+
+    def require_member: (current_user: User) -> Skyward::API::Responses::Forbidden?
+    def require_owner: (request: Skyward::API::Request, current_user: User) -> (Skyward::API::Responses::Forbidden | Skyward::API::Responses::Conflict)?
+  end
+
+  class ArchivedProjects < Projects
+    def archived: () -> Array[Todo]
+  end
+
+  module Membership
+    private
+
+    def require_member: (current_user: User) -> Skyward::API::Responses::Forbidden?
+  end
+
+  class Members < Skyward::API
+    include Membership
+
+    def index: () -> Array[Todo]
+  end
+
+  class MistypedUserHook < Skyward::API
+    def require_member: (current_user: Todo) -> nil
+  end
+
+  class MistypedRequestHook < Skyward::API
+    def audit: (request: String) -> nil
+  end
+
+  class BooleanHook < Skyward::API
+    def member?: () -> (bool | Skyward::API::Responses::Forbidden)
+  end
+
+  class MisspeltSignatureHook < Skyward::API
+    def require_member: () -> Skyward::API::Responses::Forbiden?
+  end
 end

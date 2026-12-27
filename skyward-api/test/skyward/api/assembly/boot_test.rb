@@ -30,7 +30,7 @@ describe Skyward::API::Assembly::Boot do
 
   define_method(:boot) do |*mounts, providers: {}, strict: false, env: {}|
     Skyward::API::Assembly::Boot.endpoints(
-      mounts.map { |api, at, requires| Skyward::API::Assembly::Builder::Mount.new(api:, at:, requires:) },
+      mounts.map { |api, at| Skyward::API::Assembly::Builder::Mount.new(api:, at:) },
       providers:,
       reader:,
       max_body_size: 10,
@@ -56,6 +56,8 @@ describe Skyward::API::Assembly::Boot do
   def provided(api, to, **providers) = endpoint(boot([api, '/'], providers:), to).providers
 
   def response(klass) = Skyward::API::Routing::Router::Response.new(klass:)
+
+  def hooked(endpoints) = endpoints.to_h { |found| [found.to, found.hooks.map { |hook| hook.callable.name }] }
 
   def rbs(type) = RBS::Parser.parse_type(type)
 
@@ -210,34 +212,153 @@ describe Skyward::API::Assembly::Boot do
       end
     end
 
-    describe 'a provider a mount requires' do
-      it 'refuses one nothing provides, suggesting the closest provided name' do
-        assert_equal <<~MESSAGE.chomp, refusal([authenticated, '/todos', :curent_user], providers: { current_user: })
-          mount BootFixtures::Authenticated at "/todos": it requires :curent_user, but nothing provides it. Provide it, or change requires:.
-            Did you mean requires: :current_user?
+    describe 'hooks' do
+      let(:projects) { boot([BootFixtures::Projects.new, '/'], providers: { current_user: }) }
+
+      it "refuses a method the class doesn't have, with carets under its name" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::UndefinedHook.new, '/'])
+          BootFixtures::UndefinedHook before :audit
+            BootFixtures::UndefinedHook has no method `audit`. Define it, or change the name.
+
+              #{at.call('UndefinedHook', 'before ')}
+              before :audit
+                     ^^^^^^
         MESSAGE
       end
 
-      it 'suggests nothing when no provided name is close' do
-        assert_equal 'mount BootFixtures::Authenticated at "/": it requires :current_user, but nothing provides it. ' \
-                     'Provide it, or change requires:.',
-                     refusal([authenticated, '/', :current_user], providers: { tenant: })
+      it 'suggests the closest method the class or a module it includes defines' do
+        assert_match(/\n  Did you mean before :require_member\?\z/, refusal([BootFixtures::MisspeltHook.new, '/']))
       end
 
-      it 'boots a mount whose every endpoint asks for it' do
-        endpoints = boot([authenticated, '/', :current_user], providers: { current_user:, tenant: })
+      it "refuses an only: that no route names, with carets under it, even when it's a method" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::UnroutedOnly.new, '/'])
+          BootFixtures::UnroutedOnly before :audit
+            Its only: names `archive`, but no route of BootFixtures::UnroutedOnly does, so the hook would never run. Name a method that a route names, or leave out only:.
 
-        assert_equal %i[me index], endpoints.map(&:to)
+              #{at.call('UnroutedOnly', 'before ')}
+              before :audit, only: :archive
+                                   ^^^^^^^^
+        MESSAGE
       end
 
-      it "doesn't ask it of another mount's endpoints" do
+      it 'suggests the routed method closest to only:' do
+        assert_match(/\n  Did you mean only: :destroy\?\z/, refusal([BootFixtures::MisspeltOnly.new, '/']))
+      end
+
+      it 'labels an RBS error from reading the signature' do
+        assert_match(
+          /\ABootFixtures::MisspeltSignatureHook before :require_member\n  Can't read the RBS signatures: /,
+          refusal([BootFixtures::MisspeltSignatureHook.new, '/'])
+        )
+      end
+
+      it 'refuses a method that takes a positional argument' do
+        assert_match(/takes positional arguments or \*\*rest/, refusal([BootFixtures::PositionalHook.new, '/']))
+      end
+
+      it 'refuses request: typed as anything but Skyward::API::Request' do
+        assert_match(
+          /`request:` is always the Skyward::API::Request, but its signature types it as String\./,
+          refusal([BootFixtures::MistypedRequestHook.new, '/'])
+        )
+      end
+
+      it "refuses a keyword typed other than its provider's value" do
+        assert_match(
+          /`current_user:` is typed as BootFixtures::Todo, but the :current_user provider returns BootFixtures::User/,
+          refusal([BootFixtures::MistypedUserHook.new, '/'], providers: { current_user: })
+        )
+      end
+
+      it "refuses a keyword that's neither provided nor request:, even one with a default, with carets under it" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::QueryHook.new, '/'], providers: { current_user: })
+          BootFixtures::QueryHook before :require_page
+            A hook runs before the inputs are read, so it takes only provided names and `request:`, but `page:` is neither. Provide it, or read it from `request:`.
+
+              #{at.call('QueryHook', 'def ')}
+              def require_page(page: nil) = page
+                               ^^^^^^^^^
+        MESSAGE
+      end
+
+      it 'suggests the closest provided name' do
+        assert_match(
+          /\n  Did you mean `current_user:`\?\z/,
+          refusal([BootFixtures::MisspeltProvidedHook.new, '/'], providers: { current_user: })
+        )
+      end
+
+      it "refuses a return type with anything but response values and nil, with carets under the method's name" do
+        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::BooleanHook.new, '/'])
+          BootFixtures::BooleanHook before :member?
+            A hook returns nil to carry on, or a response value, such as Skyward::API::Responses::Forbidden, to stop the request, but its signature returns bool.
+
+              #{at.call('BooleanHook', 'def ')}
+              def member? = false
+                  ^^^^^^^
+        MESSAGE
+      end
+
+      it 'puts a hook before every endpoint, and one with only: before the endpoint it names, in order' do
+        assert_equal({ index: [:require_member], destroy: %i[require_member require_owner] }, hooked(projects))
+      end
+
+      it "puts a parent's hooks before a subclass's own endpoints" do
+        endpoints = boot([BootFixtures::ArchivedProjects.new, '/'], providers: { current_user: })
+
+        assert_equal [:require_member], hooked(endpoints).fetch(:archived)
+      end
+
+      it "leaves another mount's endpoints alone" do
         endpoints = boot(
-          [authenticated, '/', :current_user],
+          [BootFixtures::Projects.new, '/'],
           [BootFixtures::Hello.new, '/hello'],
           providers: { current_user: }
         )
 
-        assert_equal %i[me index greet], endpoints.map(&:to)
+        assert_empty hooked(endpoints).fetch(:greet)
+      end
+
+      it 'reads the signature of a private method from the module that defines it' do
+        hook = boot([BootFixtures::Members.new, '/'], providers: { current_user: }).first.hooks.first
+
+        assert_equal [[:current_user], [:current_user], [response(Skyward::API::Responses::Forbidden)]],
+                     [hook.keywords, hook.providers.map(&:name), hook.responses]
+      end
+
+      it "takes request: without a provider, in the method's order" do
+        hook = endpoint(projects, :destroy, 'DELETE').hooks.last
+
+        assert_equal [%i[request current_user], [:current_user]], [hook.keywords, hook.providers.map(&:name)]
+      end
+
+      it "compiles a serializer for the hook's responses, whose errors name the hook" do
+        hook = projects.first.hooks.first
+
+        assert_raises_with_message(
+          Skyward::API::ReturnTypeError,
+          "BootFixtures::Projects#require_member returned false, which isn't Skyward::API::Responses::Forbidden | nil"
+        ) do
+          hook.serializer.call(false)
+        end
+      end
+
+      describe 'with no signature' do
+        let(:unsigned) { boot([BootFixtures::UnsignedHook.new, '/'], providers: { current_user: }).first.hooks.first }
+
+        it "raises for a value that's neither nil nor a response value" do
+          assert_raises(Skyward::API::ReturnTypeError) { unsigned.serializer.call({ id: 1 }) }
+        end
+
+        it 'answers any response value by its status, and documents none' do
+          assert_equal [[], 403], [unsigned.responses, unsigned.serializer.call(Skyward.forbidden('Admins only')).first]
+        end
+      end
+
+      it "compiles the hooks into the endpoint's inputs" do
+        inputs = projects.first.inputs
+
+        assert_equal 401, inputs.call({ 'skyward.request_id' => 'abc-123' }, {}).first
       end
     end
 
@@ -604,19 +725,6 @@ describe Skyward::API::Assembly::Boot do
           /`admin:` is typed as BootFixtures::User, but the :admin provider returns only responses\./,
           refusal([BootFixtures::Guarded.new, '/'], providers: { admin: BootFixtures::Guard.new })
         )
-      end
-
-      it "refuses an endpoint that doesn't ask for the provider its mount requires, with carets under its name" do
-        message = refusal([authenticated, '/', :tenant], providers: { current_user:, tenant: })
-
-        assert_equal <<~MESSAGE.chomp, message
-          BootFixtures::Authenticated#me (GET /me)
-            Its mount requires :tenant, but the method has no `tenant:` keyword. Add `tenant:` to the method, or move the endpoint to an API mounted without requires:.
-
-              #{at.call('Authenticated', 'def ')}
-              def me(current_user:) = current_user
-                  ^^
-        MESSAGE
       end
 
       it 'takes a provided keyword from its provider, never the query string' do

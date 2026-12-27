@@ -1,0 +1,20 @@
+# Generated from lib/skyward/api/endpoints/hook.rb with RBS::Inline
+
+module Skyward::API::Endpoints
+  class Hook < Data
+    attr_reader name(): Symbol
+
+    attr_reader only(): Symbol?
+
+    attr_reader file(): String
+
+    attr_reader line(): Integer
+
+    def self.new: (Symbol name, Symbol? only, String file, Integer line) -> instance
+                | (name: Symbol, only: Symbol?, file: String, line: Integer) -> instance
+
+    def self.members: () -> [ :name, :only, :file, :line ]
+
+    def members: () -> [ :name, :only, :file, :line ]
+  end
+end
