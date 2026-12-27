@@ -5,10 +5,14 @@ module Skyward::API::Endpoints::Declarations
   PARAMETER_NAME = /\A[a-z_]\w*\z/ #: Regexp
 
   # @rbs @routes: Array[Skyward::API::Endpoints::Route]?
+  # @rbs @hooks: Array[Skyward::API::Endpoints::Hook]?
   # @rbs @class_description: String?
 
   # @rbs return: Array[Skyward::API::Endpoints::Route]
-  def routes = @routes || inherited_routes
+  def routes = @routes || parent_declarations&.routes || []
+
+  # @rbs return: Array[Skyward::API::Endpoints::Hook]
+  def hooks = (parent_declarations&.hooks.to_a + @hooks.to_a).freeze
 
   # @rbs return: String?
   def class_description = @class_description
@@ -24,7 +28,22 @@ module Skyward::API::Endpoints::Declarations
   # @rbs return: void
   def clear_declarations
     @routes = nil
+    @hooks = nil
     @class_description = nil
+  end
+
+  # @rbs name: Symbol
+  # @rbs only: Symbol?
+  # @rbs return: void
+  def before(name, only: nil)
+    problem = hook_problem(name, only)
+    raise ArgumentError, "#{self} before #{name.inspect}: #{problem}" if problem
+
+    locations = caller_locations(1, 1) #: Array[Thread::Backtrace::Location]
+    declared_at = locations.fetch(0)
+    file = declared_at.path #: String
+    hook = Skyward::API::Endpoints::Hook.new(name:, only:, file:, line: declared_at.lineno)
+    @hooks = [*@hooks.to_a, hook].freeze
   end
 
   # @rbs path: String
@@ -74,13 +93,21 @@ module Skyward::API::Endpoints::Declarations
 
   private
 
-  # @rbs return: Array[Skyward::API::Endpoints::Route]
-  def inherited_routes
+  # @rbs return: Skyward::API::Endpoints::Declarations?
+  def parent_declarations
     parent = superclass #: top
     case parent
-    when Skyward::API::Endpoints::Declarations then parent.routes
-    else []
+    when Skyward::API::Endpoints::Declarations then parent
     end
+  end
+
+  # @rbs name: untyped
+  # @rbs only: untyped
+  # @rbs return: String?
+  def hook_problem(name, only)
+    return "the method's name must be a Symbol" unless name.is_a?(Symbol)
+
+    "only: must be a Symbol, got #{only.inspect}" unless only.nil? || only.is_a?(Symbol)
   end
 
   # @rbs verb: Symbol

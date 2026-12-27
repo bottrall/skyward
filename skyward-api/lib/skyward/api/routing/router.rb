@@ -28,6 +28,14 @@ class Skyward::API::Routing::Router
     :serializer #: Skyward::API::Serializer
   )
 
+  Hook = Data.define(
+    :callable, #: Method
+    :keywords, #: Array[Symbol]
+    :providers, #: Array[Provider]
+    :responses, #: Array[Response]
+    :serializer #: Skyward::API::Serializer
+  )
+
   Endpoint = Data.define(
     :verb, #: String
     :pattern, #: Array[String | Symbol]
@@ -38,6 +46,7 @@ class Skyward::API::Routing::Router
     :description, #: String?
     :keywords, #: Array[Keyword]
     :providers, #: Array[Provider]
+    :hooks, #: Array[Hook]
     :returns, #: Array[returned]
     :signature, #: String
     :inputs, #: Skyward::API::Inputs

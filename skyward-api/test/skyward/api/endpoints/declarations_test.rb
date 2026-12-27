@@ -9,6 +9,10 @@ describe Skyward::API::Endpoints::Declarations do
     Skyward::API::Endpoints::Route.new(verb:, path:, to:, summary:, description:, file: nil, line: nil)
   end
 
+  def hook(name, only: nil) = Skyward::API::Endpoints::Hook.new(name:, only:, file: nil, line: nil)
+
+  def hooks_unlocated(api) = api.hooks.map { |found| found.with(file: nil, line: nil) }
+
   def declared_unlocated(api) = api.routes.map { |found| found.with(file: nil, line: nil) }
 
   def refusal
@@ -21,6 +25,12 @@ describe Skyward::API::Endpoints::Declarations do
   describe '#routes' do
     it 'is empty until a route is declared' do
       assert_empty api.routes
+    end
+  end
+
+  describe '#hooks' do
+    it 'is empty until a hook is declared' do
+      assert_empty api.hooks
     end
   end
 
@@ -52,12 +62,13 @@ describe Skyward::API::Endpoints::Declarations do
   end
 
   describe '#clear_declarations' do
-    it "clears the routes and the description, so skyward serve can run a reopened class's declarations again" do
+    it "clears the routes, hooks and description, so skyward serve can run a reopened class's declarations again" do
       api.description 'Things to do.'
+      api.before :require_member
       api.get '/', to: :index
       api.clear_declarations
 
-      assert_equal [[], nil], [api.routes, api.class_description]
+      assert_equal [[], [], nil], [api.routes, api.hooks, api.class_description]
     end
 
     it 'lets the class be described again' do
@@ -66,6 +77,46 @@ describe Skyward::API::Endpoints::Declarations do
       api.description 'Things to avoid.'
 
       assert_equal 'Things to avoid.', api.class_description
+    end
+  end
+
+  describe '#before' do
+    it "refuses a method name that isn't a Symbol, which a caller Steep doesn't check can pass" do
+      message = refusal { api.before 'require_member' }
+
+      assert_equal %(#{api} before "require_member": the method's name must be a Symbol), message
+    end
+
+    it "refuses an only: that isn't a Symbol, which a caller Steep doesn't check can pass" do
+      message = refusal { api.before :require_owner, only: %i[update destroy] }
+
+      assert_equal "#{api} before :require_owner: only: must be a Symbol, got [:update, :destroy]", message
+    end
+
+    it 'declares nothing when it refuses' do
+      refusal { api.before 'require_member' }
+
+      assert_empty api.hooks
+    end
+
+    it "keeps hooks in the order they're declared, each with its only:" do
+      api.before :require_member
+      api.before :require_owner, only: :destroy
+
+      assert_equal [hook(:require_member), hook(:require_owner, only: :destroy)], hooks_unlocated(api)
+    end
+
+    it "records the file and line of the hook's declaration" do
+      api.before :require_member
+      line = __LINE__ - 1
+
+      assert_equal({ file: __FILE__, line: }, api.hooks.first.to_h.slice(:file, :line))
+    end
+
+    it 'keeps the hooks in a frozen array' do
+      api.before :require_member
+
+      assert_predicate api.hooks, :frozen?
     end
   end
 
@@ -143,6 +194,26 @@ describe Skyward::API::Endpoints::Declarations do
       child.get '/:id', to: :show
 
       assert_equal [route(:get, '/done', :done), route(:get, '/:id', :show)], declared_unlocated(child)
+    end
+
+    it "runs its parent's hooks before a subclass's" do
+      parent.before :require_member
+      child = Class.new(parent) { before :require_owner }
+
+      assert_equal [hook(:require_member), hook(:require_owner)], hooks_unlocated(child)
+    end
+
+    it "leaves the parent's hooks alone" do
+      Class.new(parent).before :require_owner
+
+      assert_empty parent.hooks
+    end
+
+    it 'guards a subclass with a hook its parent declares after it' do
+      child = Class.new(parent) { before :require_owner }
+      parent.before :require_member
+
+      assert_equal [hook(:require_member), hook(:require_owner)], hooks_unlocated(child)
     end
 
     it "doesn't pass on the parent's description" do

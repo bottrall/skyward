@@ -249,15 +249,6 @@ describe Skyward::API::Functions do
         Skyward::API::Test.client(app)
       end
 
-      it 'lets a mount require a provider the block provides after it' do
-        app = Skyward.app(signatures:, logger: nil) do |builder|
-          builder.mount BootFixtures::Authenticated.new, requires: :current_user
-          builder.provide :current_user, BootFixtures::CurrentUser.new
-        end
-
-        assert_equal 401, Skyward::API::Test.client(app).get('/me').status
-      end
-
       it 'answers an endpoint behind an authentication provider with its 401, without running it' do
         response = client.get('/me')
 
@@ -282,6 +273,35 @@ describe Skyward::API::Functions do
         assert_equal [%w[200 401], nil, %w[200 401 422], ['limit']],
                      [me['responses'].keys, me['parameters'], index['responses'].keys,
                       index['parameters'].map { |parameter| parameter['name'] }]
+      end
+    end
+
+    describe 'hooks' do
+      def client(**options)
+        app = Skyward.app(signatures:, logger: nil, **options) do |builder|
+          builder.mount BootFixtures::Projects.new
+          builder.provide :current_user, BootFixtures::CurrentUser.new
+        end
+        Skyward::API::Test.client(app)
+      end
+
+      let(:headers) { { 'Authorization' => 'Bearer ada' } }
+
+      it 'runs a hook before every endpoint, asking a provider the block provides after the mount' do
+        assert_equal [401, 401], [client.get('/').status, client.delete('/1').status]
+      end
+
+      it "runs an only: hook before the endpoint it names, whose method doesn't run" do
+        response = client.delete('/1', headers:)
+
+        assert_equal [403, 'Owners only'], [response.status, response.json[:detail]]
+      end
+
+      it 'documents what each hook before an endpoint can answer' do
+        paths = client(docs: true).get('/openapi.json').json[:paths]
+
+        assert_equal [%i[200 401 403], %i[204 401 403 409 422]],
+                     [paths.dig(:/, :get, :responses).keys, paths.dig(:'/{id}', :delete, :responses).keys]
       end
     end
 

@@ -36,9 +36,9 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | core | `Skyward::Core::Types` | turning RBS types into values |
 | core | `Skyward::Core::Diagnostics` | pointing a boot error at its source: excerpts of Ruby and RBS files, and Did you mean suggestions |
 | api | `Skyward::API::Functions` | the functions skyward-api adds to `Skyward`, which `Skyward` extends: `Skyward.app` and the response helpers |
-| api | `Skyward::API::Endpoints` | what an API class declares and returns: route declarations and response helpers |
+| api | `Skyward::API::Endpoints` | what an API class declares and returns: route and hook declarations, and response helpers |
 | api | `Skyward::API::Routing` | matching a request to an endpoint |
-| api | `Skyward::API::Inputs` | reading and coercing an endpoint's keywords |
+| api | `Skyward::API::Inputs` | running an endpoint's hooks, and reading and coercing its keywords |
 | api | `Skyward::API::Serializer` | writing a returned value as the response |
 | api | `Skyward::API::OpenAPI` | the OpenAPI document and the API reference page |
 | api | `Skyward::API::Middleware` | the Rack middleware `Skyward.app` wraps every app in, and the logger they write to |

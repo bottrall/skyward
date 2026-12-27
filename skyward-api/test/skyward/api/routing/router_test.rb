@@ -4,7 +4,7 @@ require 'test_helper'
 
 describe Skyward::API::Routing::Router do
   let(:todos) { Class.new(Skyward::API).new }
-  let(:inputs) { Skyward::API::Inputs.new([], providers: [], max_body_size: 10) }
+  let(:inputs) { Skyward::API::Inputs.new([], providers: [], hooks: [], max_body_size: 10) }
   let(:serializer) { Skyward::API::Serializer.new([], label: 'Todos') }
 
   def endpoint(verb, pattern, to, api: todos)
@@ -18,6 +18,7 @@ describe Skyward::API::Routing::Router do
       description: nil,
       keywords: [],
       providers: [],
+      hooks: [],
       returns: [],
       signature: '() -> untyped',
       inputs:,

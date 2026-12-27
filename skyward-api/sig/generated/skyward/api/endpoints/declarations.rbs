@@ -4,12 +4,17 @@
 module Skyward::API::Endpoints::Declarations : Class
   PARAMETER_NAME: Regexp
 
-  @routes: Array[Skyward::API::Endpoints::Route]?
-
   @class_description: String?
+
+  @hooks: Array[Skyward::API::Endpoints::Hook]?
+
+  @routes: Array[Skyward::API::Endpoints::Route]?
 
   # @rbs return: Array[Skyward::API::Endpoints::Route]
   def routes: () -> Array[Skyward::API::Endpoints::Route]
+
+  # @rbs return: Array[Skyward::API::Endpoints::Hook]
+  def hooks: () -> Array[Skyward::API::Endpoints::Hook]
 
   # @rbs return: String?
   def class_description: () -> String?
@@ -20,6 +25,11 @@ module Skyward::API::Endpoints::Declarations : Class
 
   # @rbs return: void
   def clear_declarations: () -> void
+
+  # @rbs name: Symbol
+  # @rbs only: Symbol?
+  # @rbs return: void
+  def before: (Symbol name, ?only: Symbol?) -> void
 
   # @rbs path: String
   # @rbs to: Symbol
@@ -58,8 +68,13 @@ module Skyward::API::Endpoints::Declarations : Class
 
   private
 
-  # @rbs return: Array[Skyward::API::Endpoints::Route]
-  def inherited_routes: () -> Array[Skyward::API::Endpoints::Route]
+  # @rbs return: Skyward::API::Endpoints::Declarations?
+  def parent_declarations: () -> Skyward::API::Endpoints::Declarations?
+
+  # @rbs name: untyped
+  # @rbs only: untyped
+  # @rbs return: String?
+  def hook_problem: (untyped name, untyped only) -> String?
 
   # @rbs verb: Symbol
   # @rbs path: String

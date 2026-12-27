@@ -550,4 +550,134 @@ module BootFixtures
 
     def index(current_user:, visitor:) = [Todo.new(id: current_user.id, title: visitor.to_s)]
   end
+
+  Projects = Class.new(Skyward::API) do
+    before :require_member
+    before :require_owner, only: :destroy
+
+    get '/', to: :index
+    delete '/:id', to: :destroy
+
+    def index = []
+
+    def destroy(id:) = raise("Project #{id} was destroyed")
+
+    private
+
+    def require_member(current_user:) = (forbidden('Members only') unless current_user.name == 'Ada')
+
+    def require_owner(request:, current_user:)
+      forbidden('Owners only') unless request.headers['x-owner'] == current_user.name
+    end
+  end
+
+  ArchivedProjects = Class.new(Projects) do
+    get '/archived', to: :archived
+
+    def archived = []
+  end
+
+  Membership = Module.new do
+    private
+
+    def require_member(current_user:) = (forbidden('Members only') unless current_user.name == 'Ada')
+  end
+
+  Members = Class.new(Skyward::API) do
+    include Membership
+
+    before :require_member
+
+    get '/', to: :index
+
+    def index = []
+  end
+
+  UndefinedHook = Class.new(Skyward::API) do
+    before :audit
+
+    get '/', to: :index
+
+    def index = []
+  end
+
+  MisspeltHook = Class.new(Skyward::API) do
+    include Membership
+
+    before :require_membr
+  end
+
+  UnroutedOnly = Class.new(Skyward::API) do
+    before :audit, only: :archive
+
+    get '/', to: :index
+
+    def index = []
+
+    def audit = nil
+
+    def archive = []
+  end
+
+  MisspeltOnly = Class.new(Skyward::API) do
+    before :audit, only: :destory
+
+    delete '/', to: :destroy
+
+    def destroy = no_content
+
+    def audit = nil
+  end
+
+  PositionalHook = Class.new(Skyward::API) do
+    before :require_member
+
+    def require_member(current_user) = current_user
+  end
+
+  QueryHook = Class.new(Skyward::API) do
+    before :require_page
+
+    def require_page(page: nil) = page
+  end
+
+  MisspeltProvidedHook = Class.new(Skyward::API) do
+    before :require_member
+
+    def require_member(curent_user: nil) = curent_user
+  end
+
+  MistypedUserHook = Class.new(Skyward::API) do
+    before :require_member
+
+    def require_member(current_user:) = current_user
+  end
+
+  MistypedRequestHook = Class.new(Skyward::API) do
+    before :audit
+
+    def audit(request:) = request
+  end
+
+  BooleanHook = Class.new(Skyward::API) do
+    before :member?
+
+    def member? = false
+  end
+
+  MisspeltSignatureHook = Class.new(Skyward::API) do
+    before :require_member
+
+    def require_member = nil
+  end
+
+  UnsignedHook = Class.new(Skyward::API) do
+    before :require_member
+
+    get '/', to: :index
+
+    def index = []
+
+    def require_member(current_user:) = current_user
+  end
 end

@@ -28,6 +28,38 @@ module Skyward::API::Assembly::Boot
     def members: () -> [ :problem, :spots, :hint ]
   end
 
+  class Place < Data
+    attr_reader verb(): String
+
+    attr_reader pattern(): Array[String | Symbol]
+
+    attr_reader label(): String
+
+    def self.new: (String verb, Array[String | Symbol] pattern, String label) -> instance
+                | (verb: String, pattern: Array[String | Symbol], label: String) -> instance
+
+    def self.members: () -> [ :verb, :pattern, :label ]
+
+    def members: () -> [ :verb, :pattern, :label ]
+  end
+
+  class Contract < Data
+    attr_reader keywords(): Array[Skyward::API::Routing::Router::Keyword]
+
+    attr_reader providers(): Array[Skyward::API::Routing::Router::Provider]
+
+    attr_reader returns(): Array[Skyward::API::Routing::Router::returned]
+
+    attr_reader signature(): String
+
+    def self.new: (Array[Skyward::API::Routing::Router::Keyword] keywords, Array[Skyward::API::Routing::Router::Provider] providers, Array[Skyward::API::Routing::Router::returned] returns, String signature) -> instance
+                | (keywords: Array[Skyward::API::Routing::Router::Keyword], providers: Array[Skyward::API::Routing::Router::Provider], returns: Array[Skyward::API::Routing::Router::returned], signature: String) -> instance
+
+    def self.members: () -> [ :keywords, :providers, :returns, :signature ]
+
+    def members: () -> [ :keywords, :providers, :returns, :signature ]
+  end
+
   # @rbs mounts: Array[Skyward::API::Assembly::Builder::Mount]
   # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
   # @rbs reader: Skyward::Core::Types::Reader
@@ -48,25 +80,69 @@ module Skyward::API::Assembly::Boot
   # @rbs return: String?
   def single_object: (Symbol name, Skyward::API::_Provider & Object callable) -> String?
 
-  # @rbs mount: Skyward::API::Assembly::Builder::Mount
-  # @rbs provided: Array[Symbol]
-  # @rbs return: String?
-  def unprovided: (Skyward::API::Assembly::Builder::Mount mount, Array[Symbol] provided) -> String?
-
   # @rbs name: Symbol
   # @rbs callable: Skyward::API::_Provider & Object
   # @rbs reader: Skyward::Core::Types::Reader
   # @rbs return: Skyward::API::Routing::Router::Provider
   def provider: (Symbol name, Skyward::API::_Provider & Object callable, Skyward::Core::Types::Reader reader) -> Skyward::API::Routing::Router::Provider
 
+  # @rbs api: Skyward::API
+  # @rbs declared: Skyward::API::Endpoints::Hook
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Skyward::API::Routing::Router::Hook
+  def hook: (Skyward::API api, Skyward::API::Endpoints::Hook declared, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader) -> Skyward::API::Routing::Router::Hook
+
+  # @rbs klass: Class & Skyward::API::Endpoints::Declarations
+  # @rbs declared: Skyward::API::Endpoints::Hook
+  # @rbs return: Refusal?
+  def misdeclared: (Class & Skyward::API::Endpoints::Declarations klass, Skyward::API::Endpoints::Hook declared) -> Refusal?
+
+  # @rbs klass: Class
+  # @rbs return: Array[String]
+  def own_methods: (Class klass) -> Array[String]
+
+  # @rbs api: Skyward::API
+  # @rbs name: Symbol
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Skyward::API::Routing::Router::Hook | Refusal
+  def compiled: (Skyward::API api, Symbol name, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader) -> (Skyward::API::Routing::Router::Hook | Refusal)
+
+  # @rbs name: Symbol
+  # @rbs required: bool
+  # @rbs type: RBS::Types::t
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs return: Skyward::API::Routing::Router::Keyword | Skyward::API::Routing::Router::Provider | Refusal
+  def given: (Symbol name, bool required, RBS::Types::t type, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers) -> (Skyward::API::Routing::Router::Keyword | Skyward::API::Routing::Router::Provider | Refusal)
+
+  # @rbs method: UnboundMethod
+  # @rbs read: Hash[Symbol, Skyward::API::Routing::Router::Keyword | Skyward::API::Routing::Router::Provider | Refusal]
+  # @rbs return: Refusal?
+  def refused_keyword: (UnboundMethod method, Hash[Symbol, Skyward::API::Routing::Router::Keyword | Skyward::API::Routing::Router::Provider | Refusal] read) -> Refusal?
+
   # @rbs mount: Skyward::API::Assembly::Builder::Mount
   # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs return: Place
+  def place: (Skyward::API::Assembly::Builder::Mount mount, Skyward::API::Endpoints::Route route) -> Place
+
+  # @rbs klass: Class
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs place: Place
   # @rbs built: Array[[Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint]]
   # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
   # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Contract
+  def checked: (Class klass, Skyward::API::Endpoints::Route route, Place place, Array[[ Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint ]] built, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader) -> Contract
+
+  # @rbs api: Skyward::API
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs place: Place
+  # @rbs contract: Contract
+  # @rbs hooks: Array[Skyward::API::Routing::Router::Hook]
   # @rbs max_body_size: Integer
   # @rbs return: Skyward::API::Routing::Router::Endpoint
-  def boot: (Skyward::API::Assembly::Builder::Mount mount, Skyward::API::Endpoints::Route route, Array[[ Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint ]] built, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader, Integer max_body_size) -> Skyward::API::Routing::Router::Endpoint
+  def endpoint: (Skyward::API api, Skyward::API::Endpoints::Route route, Place place, Contract contract, Array[Skyward::API::Routing::Router::Hook] hooks, Integer max_body_size) -> Skyward::API::Routing::Router::Endpoint
 
   # @rbs label: String
   # @rbs refusal: Refusal
@@ -107,33 +183,23 @@ module Skyward::API::Assembly::Boot
   def pattern: (String path) -> Array[String | Symbol]
 
   # @rbs route: Skyward::API::Endpoints::Route
-  # @rbs verb: String
-  # @rbs pattern: Array[String | Symbol]
+  # @rbs place: Place
   # @rbs built: Array[[Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint]]
   # @rbs return: Refusal?
-  def shadowing: (Skyward::API::Endpoints::Route route, String verb, Array[String | Symbol] pattern, Array[[ Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint ]] built) -> Refusal?
+  def shadowing: (Skyward::API::Endpoints::Route route, Place place, Array[[ Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint ]] built) -> Refusal?
 
   # @rbs pattern: Array[String | Symbol]
   # @rbs other: Array[String | Symbol]
   # @rbs return: bool
   def covers?: (Array[String | Symbol] pattern, Array[String | Symbol] other) -> bool
 
-  # @rbs mount: Skyward::API::Assembly::Builder::Mount
+  # @rbs klass: Class
   # @rbs route: Skyward::API::Endpoints::Route
-  # @rbs verb: String
   # @rbs pattern: Array[String | Symbol]
-  # @rbs label: String
   # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
   # @rbs reader: Skyward::Core::Types::Reader
-  # @rbs max_body_size: Integer
-  # @rbs return: Skyward::API::Routing::Router::Endpoint | Refusal
-  def endpoint: (Skyward::API::Assembly::Builder::Mount mount, Skyward::API::Endpoints::Route route, String verb, Array[String | Symbol] pattern, String label, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader, Integer max_body_size) -> (Skyward::API::Routing::Router::Endpoint | Refusal)
-
-  # @rbs required: Symbol?
-  # @rbs method: UnboundMethod
-  # @rbs provided: Array[Skyward::API::Routing::Router::Provider]
-  # @rbs return: Refusal?
-  def unasked: (Symbol? required, UnboundMethod method, Array[Skyward::API::Routing::Router::Provider] provided) -> Refusal?
+  # @rbs return: Contract | Refusal
+  def contract: (Class klass, Skyward::API::Endpoints::Route route, Array[String | Symbol] pattern, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Types::Reader reader) -> (Contract | Refusal)
 
   # @rbs klass: Class
   # @rbs route: Skyward::API::Endpoints::Route
@@ -260,6 +326,10 @@ module Skyward::API::Assembly::Boot
   # @rbs type: RBS::Types::t
   # @rbs return: Skyward::API::Routing::Router::Response?
   def response_value: (RBS::Types::t type) -> Skyward::API::Routing::Router::Response?
+
+  # @rbs parts: Array[RBS::Types::t]
+  # @rbs return: [Array[Skyward::API::Routing::Router::Response], Array[RBS::Types::t]]
+  def split_responses: (Array[RBS::Types::t] parts) -> [ Array[Skyward::API::Routing::Router::Response], Array[RBS::Types::t] ]
 
   # @rbs type: RBS::Types::ClassInstance
   # @rbs reader: Skyward::Core::Types::Reader

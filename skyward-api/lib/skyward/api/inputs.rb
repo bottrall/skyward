@@ -19,21 +19,22 @@ class Skyward::API::Inputs
   ) #: Coercer::Invalid
 
   # @rbs @keywords: Array[[Skyward::API::Routing::Router::Keyword, Coercer::t]]
-  # @rbs @providers: Array[Skyward::API::Routing::Router::Provider]
+  # @rbs @steps: Array[Skyward::API::Routing::Router::Provider | Skyward::API::Routing::Router::Hook]
+  # @rbs @given: Array[Symbol]
   # @rbs @body: bool
-  # @rbs @request: bool
   # @rbs @max_body_size: Integer
 
   # @rbs keywords: Array[Skyward::API::Routing::Router::Keyword]
   # @rbs providers: Array[Skyward::API::Routing::Router::Provider]
+  # @rbs hooks: Array[Skyward::API::Routing::Router::Hook]
   # @rbs max_body_size: Integer
   # @rbs return: void
-  def initialize(keywords, providers:, max_body_size:)
+  def initialize(keywords, providers:, hooks:, max_body_size:)
     requested, coerced = keywords.partition { |keyword| keyword.source == :request }
     @keywords = coerced.map { |keyword| [keyword, Coercer.compile(keyword.type, strings: keyword.source != :body)] }
-    @providers = providers
+    @steps = (hooks.flat_map { |hook| [*hook.providers, hook] } + providers).uniq
+    @given = (providers + requested).map(&:name)
     @body = coerced.any? { |keyword| keyword.source == :body }
-    @request = requested.any?
     @max_body_size = max_body_size
     freeze
   end
@@ -42,34 +43,36 @@ class Skyward::API::Inputs
   # @rbs params: Hash[Symbol, String]
   # @rbs return: Coercer::result | refusal | Skyward::API::rack
   def call(env, params)
-    request = Skyward::API::Request.new(env) if @request || @providers.any?
     none = {} #: Hash[Symbol, untyped]
-    provided = request ? provide(@providers, request, none) : none
-    return provided if provided.is_a?(Array)
+    values = @steps.any? || @given.any? ? run(@steps, { request: Skyward::API::Request.new(env) }) : none
+    return values if values.is_a?(Array)
 
-    given = @request ? { **provided, request: } : provided
     body = body(env) if @body
     case body
     when Symbol then body
-    else arguments(params, query(env['QUERY_STRING'].to_s), body, given)
+    else arguments(params, query(env['QUERY_STRING'].to_s), body, values.slice(*@given))
     end
   end
 
   private
 
-  # @rbs providers: Array[Skyward::API::Routing::Router::Provider]
-  # @rbs request: Skyward::API::Request
+  # @rbs steps: Array[Skyward::API::Routing::Router::Provider | Skyward::API::Routing::Router::Hook]
   # @rbs values: Hash[Symbol, untyped]
   # @rbs return: Hash[Symbol, untyped] | Skyward::API::rack
-  def provide(providers, request, values)
-    provider, *rest = providers
-    return values unless provider
-
-    value = provider.callable.call(request)
-    if Skyward::API::Serializer::RESPONSES.any? { |klass| value.is_a?(klass) }
-      provider.serializer.call(value)
+  def run(steps, values)
+    step, *rest = steps
+    case step
+    when nil then values
+    when Skyward::API::Routing::Router::Hook
+      answer = step.callable.call(**values.slice(*step.keywords))
+      answer.nil? ? run(rest, values) : step.serializer.call(answer)
     else
-      provide(rest, request, { **values, provider.name => value })
+      value = step.callable.call(values.fetch(:request))
+      if Skyward::API::Serializer::RESPONSES.any? { |klass| value.is_a?(klass) }
+        step.serializer.call(value)
+      else
+        run(rest, { **values, step.name => value })
+      end
     end
   end
 

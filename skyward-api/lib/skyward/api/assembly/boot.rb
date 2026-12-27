@@ -29,6 +29,19 @@ module Skyward::API::Assembly::Boot
     :hint #: String?
   )
 
+  Place = Data.define(
+    :verb, #: String
+    :pattern, #: Array[String | Symbol]
+    :label #: String
+  )
+
+  Contract = Data.define(
+    :keywords, #: Array[Skyward::API::Routing::Router::Keyword]
+    :providers, #: Array[Skyward::API::Routing::Router::Provider]
+    :returns, #: Array[Skyward::API::Routing::Router::returned]
+    :signature #: String
+  )
+
   # @rbs mounts: Array[Skyward::API::Assembly::Builder::Mount]
   # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
   # @rbs reader: Skyward::Core::Types::Reader
@@ -40,14 +53,17 @@ module Skyward::API::Assembly::Boot
     single = providers.filter_map { |name, callable| single_object(name, callable) }.first
     raise Skyward::Core::BootError, single if single
 
-    unprovided = mounts.filter_map { |mount| unprovided(mount, providers.keys) }.first
-    raise Skyward::Core::BootError, unprovided if unprovided
-
     provided = providers.to_h { |name, callable| [name, provider(name, callable, reader)] }
     none = [] #: Array[[Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint]]
     routed = mounts.reduce(none) do |booted, mount|
+      hooks = mount.api.class.hooks.map do |declared|
+        [declared, hook(mount.api, declared, provided, reader)]
+      end #: Array[[Skyward::API::Endpoints::Hook, Skyward::API::Routing::Router::Hook]]
       mount.api.class.routes.reduce(booted) do |so_far, route|
-        [*so_far, [route, boot(mount, route, so_far, provided, reader, max_body_size)]]
+        before = hooks.filter_map { |declared, hook| hook if [nil, route.to].include?(declared.only) }
+        place = place(mount, route)
+        contract = checked(mount.api.class, route, place, so_far, provided, reader)
+        [*so_far, [route, endpoint(mount.api, route, place, contract, before, max_body_size)]]
       end
     end
     built = routed.map(&:last)
@@ -76,19 +92,6 @@ module Skyward::API::Assembly::Boot
       "and Skyward API can't read the signature of those. Provide an instance of a class."
   end
 
-  # @rbs mount: Skyward::API::Assembly::Builder::Mount
-  # @rbs provided: Array[Symbol]
-  # @rbs return: String?
-  def unprovided(mount, provided)
-    required = mount.requires
-    return if required.nil? || provided.include?(required)
-
-    closest = Skyward::Core::Diagnostics::Suggestion.closest(required.to_s, provided.map(&:to_s))
-    problem = "mount #{mount.api.class} at #{mount.at.inspect}: it requires #{required.inspect}, but nothing " \
-              'provides it. Provide it, or change requires:.'
-    [problem, ("Did you mean requires: :#{closest}?" if closest)].compact.join("\n  ")
-  end
-
   # @rbs name: Symbol
   # @rbs callable: Skyward::API::_Provider & Object
   # @rbs reader: Skyward::Core::Types::Reader
@@ -102,31 +105,179 @@ module Skyward::API::Assembly::Boot
       return Skyward::API::Routing::Router::Provider.new(name:, callable:, value: nil, responses: [], serializer:)
     end
 
-    parts = parts(returned)
-    responses = parts.filter_map { |part| response_value(part) }
-    value = parts.reject { |part| response_value(part) }
+    responses, value = split_responses(parts(returned))
     serializer = Skyward::API::Serializer.new(responses, label:)
     Skyward::API::Routing::Router::Provider.new(name:, callable:, value:, responses:, serializer:)
   end
 
+  # @rbs api: Skyward::API
+  # @rbs declared: Skyward::API::Endpoints::Hook
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Skyward::API::Routing::Router::Hook
+  def hook(api, declared, providers, reader)
+    result = misdeclared(api.class, declared) || compiled(api, declared.name, providers, reader)
+    case result
+    when Refusal then raise Skyward::Core::BootError, explained("#{api.class} before :#{declared.name}", result)
+    else result
+    end
+  end
+
+  # @rbs klass: Class & Skyward::API::Endpoints::Declarations
+  # @rbs declared: Skyward::API::Endpoints::Hook
+  # @rbs return: Refusal?
+  def misdeclared(klass, declared)
+    name = declared.name
+    unless klass.method_defined?(name) || klass.private_method_defined?(name)
+      spot = Skyward::Core::Diagnostics::Spots.symbol(declared.file, declared.line, call: :before, value: name)
+      closest = Skyward::Core::Diagnostics::Suggestion.closest(name.to_s, own_methods(klass))
+      return refused(
+        "#{klass} has no method `#{name}`. Define it, or change the name.",
+        spots: [spot],
+        hint: ("Did you mean before :#{closest}?" if closest)
+      )
+    end
+
+    only = declared.only
+    endpoints = klass.routes.map(&:to)
+    return if only.nil? || endpoints.include?(only)
+
+    closest = Skyward::Core::Diagnostics::Suggestion.closest(only.to_s, endpoints.map(&:to_s))
+    refused(
+      "Its only: names `#{only}`, but no route of #{klass} does, so the hook would never run. " \
+      'Name a method that a route names, or leave out only:.',
+      spots: [Skyward::Core::Diagnostics::Spots.keyword_value(declared.file, declared.line, call: :before, key: :only)],
+      hint: ("Did you mean only: :#{closest}?" if closest)
+    )
+  end
+
+  # @rbs klass: Class
+  # @rbs return: Array[String]
+  def own_methods(klass)
+    methods = klass.instance_methods + klass.private_instance_methods
+    (methods - Skyward::API.instance_methods - Skyward::API.private_instance_methods).map(&:to_s)
+  end
+
+  # @rbs api: Skyward::API
+  # @rbs name: Symbol
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs reader: Skyward::Core::Types::Reader
+  # @rbs return: Skyward::API::Routing::Router::Hook | Refusal
+  def compiled(api, name, providers, reader)
+    klass = api.class
+    method = klass.instance_method(name)
+    function = signature(klass, name, reader)&.type
+    signed = signed(method, function)
+    return signed if signed.is_a?(Refusal)
+
+    read = signed.to_h { |keyword, required, type| [keyword, given(keyword, required, type, providers)] }
+    misfit = refused_keyword(method, read)
+    return misfit if misfit
+
+    provided = read.values.grep(Skyward::API::Routing::Router::Provider) #: Array[Skyward::API::Routing::Router::Provider]
+    responses, others = split_responses(parts(function&.return_type || ANY).grep_v(RBS::Types::Bases::Nil))
+    unless (others - [ANY]).empty?
+      return refused(
+        'A hook returns nil to carry on, or a response value, such as Skyward::API::Responses::Forbidden, to stop ' \
+        "the request, but its signature returns #{written(others.join(' | '))}.",
+        spots: [Skyward::Core::Diagnostics::Spots.method_name(method)]
+      )
+    end
+
+    any = Skyward::API::Serializer::RESPONSES.map { |response| Skyward::API::Routing::Router::Response.new(klass: response) }
+    answers = [*(others.empty? ? responses : any), Skyward::Core::Types::Reader::NIL_LITERAL]
+    Skyward::API::Routing::Router::Hook.new(
+      callable: api.method(name),
+      keywords: read.keys,
+      providers: provided,
+      responses:,
+      serializer: Skyward::API::Serializer.new(answers, label: "#{klass}##{name}")
+    )
+  rescue Skyward::Core::BootError => e
+    refused(e.message)
+  end
+
+  # @rbs name: Symbol
+  # @rbs required: bool
+  # @rbs type: RBS::Types::t
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs return: Skyward::API::Routing::Router::Keyword | Skyward::API::Routing::Router::Provider | Refusal
+  def given(name, required, type, providers)
+    return request(required, type) if name == :request
+
+    provider = providers[name]
+    return provided(name, type, provider) if provider
+
+    closest = Skyward::Core::Diagnostics::Suggestion.closest(name.to_s, [*providers.keys, :request].map(&:to_s))
+    refused(
+      "A hook runs before the inputs are read, so it takes only provided names and `request:`, but `#{name}:` " \
+      'is neither. Provide it, or read it from `request:`.',
+      hint: ("Did you mean `#{closest}:`?" if closest)
+    )
+  end
+
+  # @rbs method: UnboundMethod
+  # @rbs read: Hash[Symbol, Skyward::API::Routing::Router::Keyword | Skyward::API::Routing::Router::Provider | Refusal]
+  # @rbs return: Refusal?
+  def refused_keyword(method, read)
+    name, problem = read.find { |_, keyword| keyword.is_a?(Refusal) }
+    return unless name && problem.is_a?(Refusal)
+
+    spot = Skyward::Core::Diagnostics::Spots.keyword_parameter(method, name)
+    problem.with(spots: spot ? [spot] : [])
+  end
+
   # @rbs mount: Skyward::API::Assembly::Builder::Mount
   # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs return: Place
+  def place(mount, route)
+    path = full_path(mount.at, route.path)
+    verb = route.verb.upcase.name
+    Place.new(verb:, pattern: pattern(path), label: "#{mount.api.class}##{route.to} (#{verb} #{path})")
+  end
+
+  # @rbs klass: Class
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs place: Place
   # @rbs built: Array[[Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint]]
   # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
   # @rbs reader: Skyward::Core::Types::Reader
-  # @rbs max_body_size: Integer
-  # @rbs return: Skyward::API::Routing::Router::Endpoint
-  def boot(mount, route, built, providers, reader, max_body_size)
-    path = full_path(mount.at, route.path)
-    verb = route.verb.upcase.name
-    pattern = pattern(path)
-    label = "#{mount.api.class}##{route.to} (#{verb} #{path})"
-    result = summary(route) || shadowing(route, verb, pattern, built) ||
-             endpoint(mount, route, verb, pattern, label, providers, reader, max_body_size)
+  # @rbs return: Contract
+  def checked(klass, route, place, built, providers, reader)
+    result = summary(route) || shadowing(route, place, built) ||
+             contract(klass, route, place.pattern, providers, reader)
     case result
-    when Refusal then raise Skyward::Core::BootError, explained(label, result)
+    when Refusal then raise Skyward::Core::BootError, explained(place.label, result)
     else result
     end
+  end
+
+  # @rbs api: Skyward::API
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs place: Place
+  # @rbs contract: Contract
+  # @rbs hooks: Array[Skyward::API::Routing::Router::Hook]
+  # @rbs max_body_size: Integer
+  # @rbs return: Skyward::API::Routing::Router::Endpoint
+  def endpoint(api, route, place, contract, hooks, max_body_size)
+    keywords = contract.keywords
+    providers = contract.providers
+    Skyward::API::Routing::Router::Endpoint.new(
+      verb: place.verb,
+      pattern: place.pattern,
+      api:,
+      to: route.to,
+      label: place.label,
+      summary: route.summary,
+      description: route.description,
+      keywords:,
+      providers:,
+      hooks:,
+      returns: contract.returns,
+      signature: contract.signature,
+      inputs: Skyward::API::Inputs.new(keywords, providers:, hooks:, max_body_size:),
+      serializer: Skyward::API::Serializer.new(contract.returns, label: place.label)
+    )
   end
 
   # @rbs label: String
@@ -189,17 +340,16 @@ module Skyward::API::Assembly::Boot
   end
 
   # @rbs route: Skyward::API::Endpoints::Route
-  # @rbs verb: String
-  # @rbs pattern: Array[String | Symbol]
+  # @rbs place: Place
   # @rbs built: Array[[Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint]]
   # @rbs return: Refusal?
-  def shadowing(route, verb, pattern, built)
-    found = built.find { |_, endpoint| endpoint.verb == verb && covers?(endpoint.pattern, pattern) }
+  def shadowing(route, place, built)
+    found = built.find { |_, endpoint| endpoint.verb == place.verb && covers?(endpoint.pattern, place.pattern) }
     return unless found
 
     earlier_route, earlier = found
     problem =
-      if covers?(pattern, earlier.pattern)
+      if covers?(place.pattern, earlier.pattern)
         "#{earlier.label} is tried first and matches exactly the same paths, so this route is never reached. " \
           'Remove one of them, or change a path.'
       else
@@ -217,21 +367,17 @@ module Skyward::API::Assembly::Boot
       pattern.zip(other).all? { |part, other_part| part == other_part || (part.is_a?(Symbol) && other_part != '') }
   end
 
-  # @rbs mount: Skyward::API::Assembly::Builder::Mount
+  # @rbs klass: Class
   # @rbs route: Skyward::API::Endpoints::Route
-  # @rbs verb: String
   # @rbs pattern: Array[String | Symbol]
-  # @rbs label: String
   # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
   # @rbs reader: Skyward::Core::Types::Reader
-  # @rbs max_body_size: Integer
-  # @rbs return: Skyward::API::Routing::Router::Endpoint | Refusal
-  def endpoint(mount, route, verb, pattern, label, providers, reader, max_body_size)
-    api = mount.api
-    method_type = method_type(api.class, route, reader)
+  # @rbs return: Contract | Refusal
+  def contract(klass, route, pattern, providers, reader)
+    method_type = method_type(klass, route, reader)
     return method_type if method_type.is_a?(Refusal)
 
-    method = api.class.instance_method(route.to)
+    method = klass.instance_method(route.to)
     function = method_type&.type
     signed = signed(method, function)
     return signed if signed.is_a?(Refusal)
@@ -254,56 +400,25 @@ module Skyward::API::Assembly::Boot
     end
 
     read = signed.to_h { |name, required, type| [name, keyword(name, required, type, pattern, providers, reader)] }
-    name, problem = read.find { |_, keyword| keyword.is_a?(Refusal) }
-    if name && problem.is_a?(Refusal)
-      spot = Skyward::Core::Diagnostics::Spots.keyword_parameter(method, name)
-      return problem.with(spots: spot ? [spot] : [])
-    end
+    misfit = refused_keyword(method, read)
+    return misfit if misfit
 
     keywords = read.values.grep(Skyward::API::Routing::Router::Keyword) #: Array[Skyward::API::Routing::Router::Keyword]
     provided = read.values.grep(Skyward::API::Routing::Router::Provider) #: Array[Skyward::API::Routing::Router::Provider]
-    unasked = unasked(mount.requires, method, provided)
-    return unasked if unasked
-
     returns = returns(function&.return_type || ANY, reader)
     if returns.is_a?(Refusal)
       spot = Skyward::Core::Diagnostics::Spots.method_name(method)
       return returns.with(spots: spot ? [spot] : [])
     end
 
-    inputs = Skyward::API::Inputs.new(keywords, providers: provided, max_body_size:)
-    serializer = Skyward::API::Serializer.new(returns, label:)
-    Skyward::API::Routing::Router::Endpoint.new(
-      verb:,
-      pattern:,
-      api:,
-      to: route.to,
-      label:,
-      summary: route.summary,
-      description: route.description,
+    Contract.new(
       keywords:,
       providers: provided,
       returns:,
-      signature: written_signature(method_type || unannotated(signed)),
-      inputs:,
-      serializer:
+      signature: written_signature(method_type || unannotated(signed))
     )
   rescue Skyward::Core::BootError => e
     refused(e.message)
-  end
-
-  # @rbs required: Symbol?
-  # @rbs method: UnboundMethod
-  # @rbs provided: Array[Skyward::API::Routing::Router::Provider]
-  # @rbs return: Refusal?
-  def unasked(required, method, provided)
-    return if required.nil? || provided.any? { |provider| provider.name == required }
-
-    refused(
-      "Its mount requires :#{required}, but the method has no `#{required}:` keyword. " \
-      "Add `#{required}:` to the method, or move the endpoint to an API mounted without requires:.",
-      spots: [Skyward::Core::Diagnostics::Spots.method_name(method)]
-    )
   end
 
   # @rbs klass: Class
@@ -618,6 +733,12 @@ module Skyward::API::Assembly::Boot
 
     klass = Skyward::API::Serializer::RESPONSES.find { |response| type.name.to_s == "::#{response.name}" }
     Skyward::API::Routing::Router::Response.new(klass:) if klass
+  end
+
+  # @rbs parts: Array[RBS::Types::t]
+  # @rbs return: [Array[Skyward::API::Routing::Router::Response], Array[RBS::Types::t]]
+  def split_responses(parts)
+    [parts.filter_map { |part| response_value(part) }, parts.reject { |part| response_value(part) }]
   end
 
   # @rbs type: RBS::Types::ClassInstance

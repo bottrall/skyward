@@ -412,10 +412,11 @@ describe Skyward::API::CLI::Serve do
       assert_equal [%w[/app/app.rb], []], [@kept, loader.calls]
     end
 
-    it 'clears the routes and description of every API class defined in the directory' do
+    it 'clears the routes, hooks and description of every API class defined in the directory' do
       source = <<~RUBY
         class ServeUnloadTodos < Skyward::API
           description "Things to do."
+          before :require_member
           get "/", to: :index
         end
 
@@ -426,8 +427,9 @@ describe Skyward::API::CLI::Serve do
       defined_in('app.rb' => source) do |directory|
         unload(directory, apis: [ServeUnloadTodos, ServeUnloadDone])
 
-        assert_equal [[], nil, []],
-                     [ServeUnloadTodos.routes, ServeUnloadTodos.class_description, ServeUnloadDone.routes]
+        todos = ServeUnloadTodos
+
+        assert_equal [[], [], nil, []], [todos.routes, todos.hooks, todos.class_description, ServeUnloadDone.routes]
       end
     end
 

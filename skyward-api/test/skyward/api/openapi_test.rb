@@ -58,6 +58,7 @@ describe Skyward::API::OpenAPI do
     api: OpenAPIFixtures::Todos.new,
     keywords: [],
     providers: [],
+    hooks: [],
     returns: [],
     summary: nil,
     description: nil
@@ -73,9 +74,10 @@ describe Skyward::API::OpenAPI do
       description:,
       keywords:,
       providers:,
+      hooks:,
       returns:,
       signature: '() -> untyped',
-      inputs: Skyward::API::Inputs.new(keywords, providers:, max_body_size: 10),
+      inputs: Skyward::API::Inputs.new(keywords, providers:, hooks:, max_body_size: 10),
       serializer: Skyward::API::Serializer.new(returns, label: '')
     )
   end
@@ -348,27 +350,43 @@ describe Skyward::API::OpenAPI do
     describe 'responses' do
       def content(type, schema) = { type => { 'schema' => schema } }
 
+      def response(klass) = Skyward::API::Routing::Router::Response.new(klass:)
+
+      def provider(name, *klasses)
+        responses = klasses.map { |klass| response(klass) }
+        serializer = Skyward::API::Serializer.new(responses, label: '')
+        Skyward::API::Routing::Router::Provider.new(
+          name:,
+          callable: lambda { |_request|
+          },
+          value: nil,
+          responses:,
+          serializer:
+        )
+      end
+
       it "adds each provider's responses to the endpoint's, sharing a response where they share a status" do
-        provider = lambda do |name, *klasses|
-          responses = klasses.map { |klass| Skyward::API::Routing::Router::Response.new(klass:) }
-          serializer = Skyward::API::Serializer.new(responses, label: '')
-          Skyward::API::Routing::Router::Provider.new(
-            name:,
-            callable: ->(_request) {},
-            value: nil,
-            responses:,
-            serializer:
-          )
-        end
         providers = [
-          provider.call(:current_user, Skyward::API::Responses::Unauthorized),
-          provider.call(:admin, Skyward::API::Responses::Unauthorized, Skyward::API::Responses::Forbidden)
+          provider(:current_user, Skyward::API::Responses::Unauthorized),
+          provider(:admin, Skyward::API::Responses::Unauthorized, Skyward::API::Responses::Forbidden)
         ]
         not_found = Skyward::API::Routing::Router::Response.new(klass: Skyward::API::Responses::NotFound)
         written = responses(endpoint(:index, providers:, returns: [todo, not_found]))
 
         assert_equal [%w[200 401 403 404], content('application/problem+json', problem_ref)],
                      [written.keys, written.dig('401', 'content')]
+      end
+
+      it "adds each hook's responses to the endpoint's, with those of the providers it asks for" do
+        member = Skyward::API::Routing::Router::Hook.new(
+          callable: ->(current_user:) {},
+          keywords: [:current_user],
+          providers: [provider(:current_user, Skyward::API::Responses::Unauthorized)],
+          responses: [response(Skyward::API::Responses::Forbidden)],
+          serializer: Skyward::API::Serializer.new([], label: '')
+        )
+
+        assert_equal %w[200 401 403], responses(endpoint(:index, hooks: [member], returns: [todo])).keys
       end
 
       it 'adds a 422 to an endpoint with inputs, sharing the Problem schema with a returned 422' do
