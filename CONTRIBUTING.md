@@ -24,7 +24,7 @@ Everything runs through `bin/`, never a tool directly.
 | `bin/build`                | builds the gems into `pkg/`, installs and loads them, and runs the `bin/ci` of the app `skyward new` writes with them                                                                                 |
 | `bin/bench [names]`        | times requests through Skyward API and rows through Skyward ORM; `bin/bench api` runs only the benchmarks whose names start with `api`. [`benchmarks/`](benchmarks/README.md) says what each measures |
 | `bin/docs [--serve\|--check]` | builds the docs site into `_site/` with bearings; `--serve` serves it at `http://localhost:8000` and rebuilds it on every change, and `--check` checks every link, anchor and example in it |
-| `bin/check`                | `bin/lint --fix`, then `bin/typecheck`, then `bin/test`: run it before calling a change done                                                                                                          |
+| `bin/check`                | `bin/lint --fix`, then `bin/typecheck` and `bin/test` at once: run it before calling a change done                                                                                                    |
 | `bin/ci`                   | runs exactly what CI runs, without fixing anything: run it before you push                                                                                                                            |
 
 A run of a whole suite, by `bin/test` alone or given the suite's `test/` directory, fails unless its tests reach every branch in its `lib/` (and an example's `modules/`), measured with SimpleCov, which writes the report to the suite's `coverage/`.
@@ -51,4 +51,4 @@ PR titles are [Conventional Commits](https://www.conventionalcommits.org/) with 
 
 ## Releasing
 
-The gems release together, at one version, through [release-please](https://github.com/googleapis/release-please). Every push to `main` updates its release PR, which bumps every gem's version, adds the changelog section and updates the lockfiles. Merging that PR tags the release, and `release.yml` then checks the versions, builds and installs the gems, and publishes them with RubyGems trusted publishing. There's nothing to run by hand.
+The gems release together, at one version, through [release-please](https://github.com/googleapis/release-please). Every push to `main` updates its release PR, which bumps every gem's version, adds the changelog section and updates the lockfiles. Merging that PR tags the release, and `release.yml` then checks the versions, builds and installs the gems, and publishes them with RubyGems trusted publishing. There's nothing to run by hand, and never edit a version or `CHANGELOG.md` by hand.
