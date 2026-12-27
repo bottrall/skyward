@@ -133,6 +133,56 @@ module ChangesFixtures
     attr_reader rank: Integer?
   end
 
+  class Tightened < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed
+    attr_reader note: String?
+    attr_reader rank: Integer?
+  end
+
+  class Compared < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed
+    attr_reader note: String?
+    attr_reader rank: Integer?
+  end
+
+  class Extended < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed | :held
+    attr_reader note: String?
+    attr_reader rank: Integer?
+  end
+
+  class Weighed < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed
+    attr_reader note: String?
+    attr_reader rank: Float?
+  end
+
+  class Reweighed < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader owner_id: Integer
+    attr_reader title: String
+    attr_reader code: String
+    attr_reader status: :open | :closed
+    attr_reader note: String?
+    attr_reader rank: BigDecimal?
+  end
+
   class Unchecked < ::Skyward::ORM::Record
     attr_reader id: Integer
     attr_reader owner_id: Integer

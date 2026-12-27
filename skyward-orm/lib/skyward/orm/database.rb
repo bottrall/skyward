@@ -108,6 +108,14 @@ class Skyward::ORM::Database
   # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables = @tables ||= @pool.with { |connection| @adapter.tables(connection) }
 
+  # @rbs table: Symbol
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs return: bool
+  def same_rule?(table, had, wanted)
+    connection { |checked_out| @adapter.same_rule?(checked_out, table, had, wanted) }
+  end
+
   # @rbs sql: String
   # @rbs binds: Array[untyped]
   # @rbs return: Array[Array[untyped]]

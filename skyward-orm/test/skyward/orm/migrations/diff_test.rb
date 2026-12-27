@@ -24,6 +24,7 @@ describe Skyward::ORM::Migrations::Diff do
   let(:changes_types) { Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('changes')) }
   let(:asked) { [] }
   let(:yes) { [] }
+  let(:title_check) { item_table.constraints.find { |constraint| constraint.name == 'items_title_check' } }
 
   def rename
     lambda do |table, from, to|
@@ -33,7 +34,9 @@ describe Skyward::ORM::Migrations::Diff do
   end
 
   def changes(classes, tables = [], types: column_types)
-    Skyward::ORM::Migrations::Diff.changes(classes, types, tables, Skyward::ORM::Adapters::SQLite, rename)
+    sqlite = Skyward::ORM::Adapters::SQLite
+    database = TestDatabase.database(sqlite, types, tables) { sqlite.connect(':memory:') }
+    Skyward::ORM::Migrations::Diff.changes(classes, database, rename)
   end
 
   def table(name, columns)
@@ -79,6 +82,14 @@ describe Skyward::ORM::Migrations::Diff do
     Skyward::ORM::Catalog::Constraint.new(name:, kind:, columns:, references:, definition:)
   end
 
+  def with_title_check(table, **change)
+    table.with(
+      constraints: table.constraints.map do |constraint|
+        constraint.name == 'items_title_check' ? constraint.with(**change) : constraint
+      end
+    )
+  end
+
   def items_with(indexes: [], constraints: [])
     items { |had| had.with(indexes: had.indexes + indexes, constraints: had.constraints + constraints) }
   end
@@ -99,7 +110,7 @@ describe Skyward::ORM::Migrations::Diff do
       end
     )
     connection.execute_batch(sql)
-    [adapter, adapter.tables(connection)]
+    TestDatabase.database(adapter, changes_types) { connection }
   end
 
   describe '.changes' do
@@ -408,8 +419,10 @@ describe Skyward::ORM::Migrations::Diff do
           )
         end
         tables = [Skyward::ORM::Catalog::Table.new(name: :shelves, columns:, indexes: [], constraints: [])]
-        Skyward::ORM::Migrations::Diff.changes([MigrationsFixtures::Shelf], column_types, tables, adapter, rename)
-                                      .flat_map(&:edits).grep(Skyward::ORM::Migrations::ChangeDefault)
+        changes = Skyward::ORM::Migrations::Diff.changes(
+          [MigrationsFixtures::Shelf], TestDatabase.database(adapter, column_types, tables), rename
+        )
+        changes.flat_map(&:edits).grep(Skyward::ORM::Migrations::ChangeDefault)
       end
 
       postgres = Skyward::ORM::Adapters::PostgreSQL
@@ -434,7 +447,6 @@ describe Skyward::ORM::Migrations::Diff do
     end
 
     it "drops a constraint its class doesn't declare, and adds one it does" do
-      title_check = item_table.constraints.find { |had| had.name == 'items_title_check' }
       note_check = catalog::Constraint.new(
         name: 'items_note_check',
         kind: :check,
@@ -464,20 +476,52 @@ describe Skyward::ORM::Migrations::Diff do
                    found
     end
 
-    it 'matches a check by its name alone, whatever its expression and columns' do
-      tables = items do |had|
-        had.with(
-          constraints: had.constraints.map do |constraint|
-            if constraint.name == 'items_title_check'
-              constraint.with(columns: %i[title code], definition: 'CHECK (x)')
-            else
-              constraint
-            end
-          end
-        )
+    it 'matches a check by its name and rule, whatever its text and columns' do
+      respelled = 'check(LENGTH("title") between 1 and 100)'
+
+      assert_empty edits(
+        changed::Item, items { |had| with_title_check(had, columns: %i[title code], definition: respelled) }
+      )
+    end
+
+    it 'replaces a check whose rule differs, whatever its name and columns' do
+      changes = [{}, { columns: %i[title code] }, { name: nil }].map do |change|
+        { definition: 'CHECK (length(title) <= 5)', **change }
       end
 
-      assert_empty edits(changed::Item, tables)
+      assert_equal(
+        changes.map do |change|
+          [
+            migrations::DropConstraint.new(constraint: title_check.with(**change)),
+            migrations::AddConstraint.new(constraint: title_check)
+          ]
+        end,
+        changes.map { |change| edits(changed::Item, items { |had| with_title_check(had, **change) }) }
+      )
+    end
+
+    it 'replaces each check that uses a column whose type changes in place, around the change' do
+      postgresql = Skyward::ORM::Adapters::PostgreSQL
+      connection = TestDatabase.empty('postgresql').connect
+      changes = lambda do |klass|
+        database = TestDatabase.database(postgresql, changes_types) { connection }
+        migrations::Diff.changes([changed::Owner, klass], database, rename)
+      end
+      created = migrations::Script.write(changes.call(changed::Weighed), postgresql)
+      connection.execute_batch(created.split("-- down\n").fetch(0))
+
+      assert_equal [
+        [migrations::DropConstraint] * 2, migrations::ChangeType, [migrations::AddConstraint] * 2
+      ].flatten,
+                   changes.call(changed::Reweighed).flat_map(&:edits).map(&:class)
+    end
+
+    it 'matches a check on a column whose type changes where that rebuilds the table, writing the check again' do
+      tables = items do |had|
+        had.with(columns: had.columns.map { |column| column.name == :title ? column.with(type: 'BLOB') : column })
+      end
+
+      assert_equal [migrations::ChangeType], edits(changed::Item, tables).map(&:class)
     end
 
     it "renames a foreign key or unique constraint that does what the class's does under another name" do
@@ -513,19 +557,12 @@ describe Skyward::ORM::Migrations::Diff do
                    [edits(changed::Item, renamed), edits(changed::Item, named)]
     end
 
-    it "drops a check under another name and adds the class's, since its expression can't be compared" do
-      check = item_table.constraints.find { |constraint| constraint.name == 'items_title_check' }
-      tables = items do |had|
-        had.with(
-          constraints: had.constraints.map do |constraint|
-            constraint == check ? constraint.with(name: 'title_length') : constraint
-          end
-        )
-      end
+    it "drops a check under another name and adds the class's" do
+      tables = items { |had| with_title_check(had, name: 'title_length') }
 
       assert_equal [
-        migrations::DropConstraint.new(constraint: check.with(name: 'title_length')),
-        migrations::AddConstraint.new(constraint: check)
+        migrations::DropConstraint.new(constraint: title_check.with(name: 'title_length')),
+        migrations::AddConstraint.new(constraint: title_check)
       ],
                    edits(changed::Item, tables)
     end
@@ -656,12 +693,9 @@ describe Skyward::ORM::Migrations::Diff do
           'CREATE UNIQUE INDEX items_title_index ON items (title)',
           *only
         ]
-        adapter, tables = made(kind, constraints, sql.map { |statement| "#{statement};\n" }.join)
-        found = Skyward::ORM::Migrations::Diff.changes(
-          [changed::Owner, changed::Item], changes_types, tables, adapter, rename
-        )
+        database = made(kind, constraints, sql.map { |statement| "#{statement};\n" }.join)
 
-        assert_empty found
+        assert_empty Skyward::ORM::Migrations::Diff.changes([changed::Owner, changed::Item], database, rename)
       end
     end
 
@@ -701,7 +735,7 @@ describe Skyward::ORM::Migrations::Diff do
       connection = TestDatabase.empty('postgresql').connect
       matches = lambda do
         Skyward::ORM::Migrations::Diff.changes(
-          [TablesFixtures::Todo], types, postgresql.tables(connection), postgresql, ->(*) { true }
+          [TablesFixtures::Todo], TestDatabase.database(postgresql, types) { connection }, ->(*) { true }
         )
       end
       connection.execute('CREATE TABLE lists (id bigint PRIMARY KEY)')
@@ -720,7 +754,9 @@ describe Skyward::ORM::Migrations::Diff do
       postgresql = Skyward::ORM::Adapters::PostgreSQL
       connection = TestDatabase.empty('postgresql').connect
       matches = lambda do
-        migrations::Diff.changes([fixtures::Crate], column_types, postgresql.tables(connection), postgresql, rename)
+        migrations::Diff.changes(
+          [fixtures::Crate], TestDatabase.database(postgresql, column_types) { connection }, rename
+        )
       end
       connection.execute(<<~SQL)
         CREATE TABLE crates (
@@ -753,14 +789,8 @@ describe Skyward::ORM::Migrations::Diff do
       assert_equal [[expression], [pair]], kept(items_with(indexes: [expression], constraints: [pair]))
     end
 
-    it "doesn't keep a check the class declares, which PostgreSQL puts on every column it mentions" do
-      tables = items do |had|
-        had.with(
-          constraints: had.constraints.map do |constraint|
-            constraint.name == 'items_title_check' ? constraint.with(columns: %i[title code]) : constraint
-          end
-        )
-      end
+    it "doesn't keep a check whose name the class declares, whatever its rule and columns" do
+      tables = items { |had| with_title_check(had, columns: %i[title code], definition: 'CHECK (title <> code)') }
 
       assert_equal [[], []], kept(tables)
     end

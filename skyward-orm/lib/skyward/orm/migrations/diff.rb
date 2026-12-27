@@ -24,22 +24,21 @@ module Skyward::ORM::Migrations::Diff
   BY_VALUE = %i[json array].freeze #: Array[Skyward::ORM::Tables::column_type]
 
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
-  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs database: Skyward::ORM::Database
   # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
   # @rbs return: Array[Skyward::ORM::Migrations::change]
-  def changes(classes, column_types, tables, adapter, rename)
+  def changes(classes, database, rename)
     classes.each { |klass| Skyward::ORM::Tables::Validation.validate(klass) }
     refuse_shared(classes)
-    existing = tables.to_h { |table| [table.name, table] }
+    column_types = database.column_types
+    existing = database.tables.to_h { |table| [table.name, table] }
     sorted = classes.sort_by { |klass| klass.table_name.name }
     created = sorted.reject { |klass| existing.key?(klass.table_name) }.map do |klass|
       Skyward::ORM::Migrations::CreateTable.new(klass:, columns: column_types.columns(klass))
     end
     altered = sorted.filter_map do |klass|
       table = existing[klass.table_name]
-      altered(klass, column_types.columns(klass), table, tables, adapter, rename) if table
+      altered(klass, column_types.columns(klass), table, database, rename) if table
     end
     parents_first(created) + altered
   end
@@ -54,7 +53,7 @@ module Skyward::ORM::Migrations::Diff
     [
       table.indexes.reject { |index| index.definition.match?(DECLARABLE_INDEX) },
       table.constraints.reject do |constraint|
-        declarable?(constraint, tables) || wanted.any? { |want| same?(constraint, want) }
+        declarable?(constraint, tables) || wanted.any? { |want| counterpart?(constraint, want) }
       end
     ]
   end
@@ -80,27 +79,31 @@ module Skyward::ORM::Migrations::Diff
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs table: Skyward::ORM::Catalog::Table
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
-  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs database: Skyward::ORM::Database
   # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
   # @rbs return: Skyward::ORM::Migrations::AlterTable?
-  def altered(klass, columns, table, tables, adapter, rename)
+  def altered(klass, columns, table, database, rename)
+    adapter = database.adapter
     names = columns.map(&:name)
     had = table.columns.map(&:name)
     added = columns.reject { |column| had.include?(column.name) }
     removed = table.columns.reject { |column| column.generated || names.include?(column.name) }
     renamed = renames(klass.table_name, removed, added, adapter, rename)
     new_columns = added.reject { |column| renamed.value?(column.name) }
-    kept_indexes, kept_constraints = kept(klass, columns, table, tables)
+    kept_indexes, kept_constraints = kept(klass, columns, table, database.tables)
     compared = table.with(indexes: table.indexes - kept_indexes, constraints: table.constraints - kept_constraints)
     dropped_indexes, added_indexes = indexes(klass, compared, renamed)
-    dropped_constraints, renamed_constraints, added_constraints =
-      constraints(klass, columns, compared, renamed, new_columns)
     dropped_columns = removed.reject { |column| renamed.key?(column.name) }
     changed_columns = columns.flat_map do |column|
       found = table.columns.find { |kept| renamed.fetch(kept.name, kept.name) == column.name }
       found ? changed(klass, column, found, adapter) : []
     end #: Array[Skyward::ORM::Migrations::edit]
+    wanted = Skyward::ORM::Migrations::Definitions.constraints(klass, columns)
+    pairs = compared.constraints.map do |constraint|
+      [constraint, constraint.with(columns: moved(constraint.columns, renamed))]
+    end #: Array[[Skyward::ORM::Catalog::Constraint, Skyward::ORM::Catalog::Constraint]]
+    matched = matched(pairs, wanted, table.name, retyped_in_place(changed_columns, adapter), database)
+    dropped_constraints, renamed_constraints, added_constraints = constraints(pairs, wanted, matched, new_columns)
     edits = dropped_indexes +
             dropped_constraints +
             dropped_columns.map { |column| Skyward::ORM::Migrations::DropColumn.new(column:) } +
@@ -133,19 +136,39 @@ module Skyward::ORM::Migrations::Diff
     ]
   end
 
-  # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs columns: Array[Skyward::ORM::Tables::Column]
-  # @rbs table: Skyward::ORM::Catalog::Table
-  # @rbs renamed: Hash[Symbol, Symbol]
+  # @rbs edits: Array[Skyward::ORM::Migrations::edit]
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: Array[Symbol]
+  def retyped_in_place(edits, adapter)
+    return [] unless adapter.alters_in_place?
+
+    edits.filter_map { |edit| edit.column if edit.is_a?(Skyward::ORM::Migrations::ChangeType) }
+  end
+
+  # @rbs pairs: Array[[Skyward::ORM::Catalog::Constraint, Skyward::ORM::Catalog::Constraint]]
+  # @rbs wanted: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs table: Symbol
+  # @rbs retyped: Array[Symbol]
+  # @rbs database: Skyward::ORM::Database
+  # @rbs return: Array[[[Skyward::ORM::Catalog::Constraint, Skyward::ORM::Catalog::Constraint], Skyward::ORM::Catalog::Constraint]]
+  def matched(pairs, wanted, table, retyped, database)
+    pairs.product(wanted).select do |(_, constraint), want|
+      next false unless counterpart?(constraint, want)
+      next true unless want.kind == :check
+
+      !constraint.columns.intersect?(retyped) &&
+        database.same_rule?(table, constraint.definition, want.definition)
+    end
+  end
+
+  # @rbs pairs: Array[[Skyward::ORM::Catalog::Constraint, Skyward::ORM::Catalog::Constraint]]
+  # @rbs wanted: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs matched: Array[[[Skyward::ORM::Catalog::Constraint, Skyward::ORM::Catalog::Constraint], Skyward::ORM::Catalog::Constraint]]
   # @rbs new_columns: Array[Skyward::ORM::Tables::Column]
   # @rbs return: [Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit], Array[Skyward::ORM::Migrations::edit]]
-  def constraints(klass, columns, table, renamed, new_columns)
-    wanted = Skyward::ORM::Migrations::Definitions.constraints(klass, columns)
-    pairs = table.constraints.map do |constraint|
-      [constraint, constraint.with(columns: moved(constraint.columns, renamed))]
-    end #: Array[[Skyward::ORM::Catalog::Constraint, Skyward::ORM::Catalog::Constraint]]
-    unmatched = pairs.reject { |_, constraint| wanted.any? { |want| same?(constraint, want) } }
-    missing = wanted.reject { |want| pairs.any? { |_, constraint| same?(constraint, want) } }
+  def constraints(pairs, wanted, matched, new_columns)
+    unmatched = pairs - matched.map(&:first)
+    missing = wanted - matched.map(&:last)
     renames = missing.filter_map do |want|
       from = unmatched.find { |_, constraint| renamed?(constraint, want) }&.first&.name
       to = want.name
@@ -228,7 +251,7 @@ module Skyward::ORM::Migrations::Diff
   # @rbs had: Skyward::ORM::Catalog::Constraint
   # @rbs wanted: Skyward::ORM::Catalog::Constraint
   # @rbs return: bool
-  def same?(had, wanted)
+  def counterpart?(had, wanted)
     return false unless had.kind == wanted.kind
 
     case had.name

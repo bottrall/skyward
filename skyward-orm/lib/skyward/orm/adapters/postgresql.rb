@@ -128,6 +128,10 @@ module Skyward::ORM::Adapters::PostgreSQL
     ORDER BY t.relname, c.conname, k.position
   SQL
 
+  RULES = <<~SQL #: String
+    SELECT pg_get_expr(conbin, conrelid) FROM pg_catalog.pg_constraint WHERE conrelid = $1::regclass AND contype = 'c'
+  SQL
+
   # @rbs return: String
   def driver = 'pg'
 
@@ -208,6 +212,19 @@ module Skyward::ORM::Adapters::PostgreSQL
 
     literal = cast[:literal].to_s
     NUMERIC_TYPE.match?(cast[:type].to_s) ? literal.delete("'") : literal
+  end
+
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs table: Symbol
+  # @rbs had: String
+  # @rbs wanted: String
+  # @rbs return: bool
+  def same_rule?(connection, table, had, wanted)
+    name = Skyward::ORM::Statements.quote(table)
+    connection.execute_batch("BEGIN; CREATE TEMPORARY TABLE #{name} (LIKE #{name})")
+    same = same_once_stored?(connection, "pg_temp.#{name}", [had, wanted])
+    connection.execute('ROLLBACK')
+    same
   end
 
   # @rbs column: Skyward::ORM::Tables::Column
@@ -330,6 +347,29 @@ module Skyward::ORM::Adapters::PostgreSQL
   end
 
   private
+
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs copy: String
+  # @rbs checks: Array[String]
+  # @rbs return: bool
+  def same_once_stored?(connection, copy, checks)
+    rules = stored_rules(connection, copy, checks)
+    rules.uniq.one? || stored_rules(connection, copy, rules.map { |rule| "CHECK (#{rule})" }).uniq.one?
+  rescue PG::SyntaxErrorOrAccessRuleViolation, PG::DataException, PG::FeatureNotSupported
+    false
+  end
+
+  # @rbs connection: Skyward::ORM::_Connection
+  # @rbs copy: String
+  # @rbs checks: Array[String]
+  # @rbs return: Array[String]
+  def stored_rules(connection, copy, checks)
+    replacements = checks.each_with_index.flat_map do |check, index|
+      ["DROP CONSTRAINT IF EXISTS rule_#{index}", "ADD CONSTRAINT rule_#{index} #{check}"]
+    end
+    connection.execute_batch("ALTER TABLE #{copy} #{replacements.join(', ')}")
+    connection.execute(RULES, [copy]).flatten
+  end
 
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs sql_type: String

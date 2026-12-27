@@ -78,13 +78,7 @@ module Skyward::ORM::CLI::Migration
                  false
                end
              end
-    changes = Skyward::ORM::Migrations::Diff.changes(
-      discover.call,
-      database.column_types,
-      database.tables,
-      adapter,
-      rename
-    )
+    changes = Skyward::ORM::Migrations::Diff.changes(discover.call, database, rename)
     return kernel.abort(unasked(unasked)) unless unasked.empty?
     return output.write(NOTHING) if changes.empty?
 

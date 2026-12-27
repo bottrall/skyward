@@ -212,6 +212,17 @@ describe Skyward::ORM::Adapters::SQLite do
     end
   end
 
+  describe '.same_rule?' do
+    it 'compares the rules as SQLite keeps them, as they were written' do
+      written = 'CHECK (length(title) <= 5)'
+      found = ['check(length(title)<=5)', 'CHECK (length(title) <= 6)'].map do |had|
+        sqlite.same_rule?(connection, :todos, had, written)
+      end
+
+      assert_equal [true, false], found
+    end
+  end
+
   describe '.compatible?' do
     it 'accepts any declared type for an untyped column' do
       assert sqlite.compatible?(TestDatabase.column(:untyped), 'BLOB')

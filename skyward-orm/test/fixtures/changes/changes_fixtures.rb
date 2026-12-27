@@ -21,6 +21,14 @@ module ChangesFixtures
 
   COLUMNS = %i[id owner_id title code status note rank].freeze
 
+  def self.weighed
+    item(title: false) do
+      check :rank, Skyward.sql('rank >= 0')
+      check :title, Skyward.sql('length(title) > rank')
+      attr_reader(*COLUMNS)
+    end
+  end
+
   Item = item { attr_reader(*COLUMNS) }
   Dropped = item { attr_reader(*(COLUMNS - [:note])) }
   Renamed = item { attr_reader(*COLUMNS.map { |column| column == :note ? :remark : column }) }
@@ -46,6 +54,17 @@ module ChangesFixtures
   Required = item { attr_reader(*COLUMNS) }
   Redefaulted = item(status: :closed) { attr_reader(*COLUMNS) }
   Unchecked = item(title: false) { attr_reader(*COLUMNS) }
+  Tightened = item(title: false) do
+    check :title, length: 1..50
+    attr_reader(*COLUMNS)
+  end
+  Compared = item(title: false) do
+    check :title, Skyward.sql('title <> code')
+    attr_reader(*COLUMNS)
+  end
+  Extended = item { attr_reader(*COLUMNS) }
+  Weighed = weighed
+  Reweighed = weighed
   Checked = item do
     check :note, length: ..500
     attr_reader(*COLUMNS)

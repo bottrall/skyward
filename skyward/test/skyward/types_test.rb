@@ -23,9 +23,7 @@ describe "Skyward's types" do
     let(:database) { Skyward.connect(TestDatabase.url, signatures:, check: false) }
 
     before do
-      changes = Skyward::ORM::Migrations::Diff.changes(
-        [TypesFixtures::Everything], database.column_types, database.tables, database.adapter, ->(*) { false }
-      )
+      changes = Skyward::ORM::Migrations::Diff.changes([TypesFixtures::Everything], database, ->(*) { false })
       script = Skyward::ORM::Migrations::Script.write(changes, database.adapter)
       Skyward::ORM::Migrations::Directory.write(directory, Time.now, 'create_everythings', script)
       Skyward.migrate(File.join(directory, Skyward::ORM::Migrations::Directory::PATH))
