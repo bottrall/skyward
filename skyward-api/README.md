@@ -499,7 +499,7 @@ run App
 ```
 
 - `mount` attaches an API object at a prefix.
-- `use` is ordinary Rack middleware, and takes the same arguments as `Rack::Builder#use`. It wraps the whole app, in declaration order: the first `use` is outermost, wherever it sits among the other calls.
+- `use` is ordinary Rack middleware, and takes the same arguments as `Rack::Builder#use`. It wraps the whole app, in declaration order: the first `use` is outermost, wherever it sits among the other calls. Steep checks that the class makes a Rack app, but not the arguments you pass, and it refuses a class whose signature requires a block, so make the block optional there.
 - `static` serves files from a directory. Browsers check back for each file on every load, unless `cache_control:` says how long to keep it. A file whose name changes with its contents, such as a bundler's hashed output, can be kept for good:
 
   ```ruby

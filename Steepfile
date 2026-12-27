@@ -39,15 +39,17 @@ end
   end
 end
 
-target :orm_writes do
-  unreferenced!
+{ orm_writes: %w[skyward-orm writes], api_middleware: %w[skyward-api middleware] }.each do |name, (gem, fixtures)|
+  target name do
+    unreferenced!
 
-  signature 'skyward-orm/test/fixtures/writes/sig'
+    signature "#{gem}/test/fixtures/#{fixtures}/sig"
 
-  check 'skyward-orm/test/fixtures/writes'
+    check "#{gem}/test/fixtures/#{fixtures}"
 
-  library 'skyward-core', 'skyward-orm'
-  collection_config 'rbs_collection.yaml'
+    library 'skyward-core', gem
+    collection_config 'rbs_collection.yaml'
 
-  configure_code_diagnostics(D::Ruby.all_error)
+    configure_code_diagnostics(D::Ruby.all_error)
+  end
 end
