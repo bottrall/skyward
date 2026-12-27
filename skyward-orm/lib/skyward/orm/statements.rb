@@ -3,41 +3,50 @@
 module Skyward::ORM::Statements
   extend self
 
+  Conflict = Data.define(
+    :columns, #: Array[Symbol]
+    :set #: Array[Symbol]
+  )
+
   # @rbs database: Skyward::ORM::Database
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs returned_row: Class?
+  # @rbs conflict: Conflict?
   # @rbs return: [String, Array[untyped]]
-  def insert(database, table, values, returned_row)
+  def insert(database, table, values, returned_row, conflict: nil)
     adapter = database.adapter
     column_types = database.column_types
     tables = database.tables
     columns = values.keys
     require_values(column_types, tables, table, values)
     require_present(table, column_types.columns(table), columns, generated(tables, table), "#{table}.insert")
-    sql = database.cached_sql([:insert, table, columns, returned_row]) do
+    require_resolvable(columns, conflict, "#{table}.insert") if conflict
+    sql = database.cached_sql([:insert, table, columns, returned_row, conflict]) do
       inserted = if columns.empty? then "INSERT INTO #{quote(table.table_name)} DEFAULT VALUES"
                  else insertion(adapter, table, columns, 1)
                  end
-      [inserted, (returning(returned_row) if returned_row)].compact.join(' ')
+      completed(inserted, conflict, returned_row)
     end
     [sql, binds(adapter, column_types, table, values)]
   end
 
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
+  # @rbs database: Skyward::ORM::Database
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs returned_row: Class?
+  # @rbs conflict: Conflict?
   # @rbs return: [String, Array[untyped]]
-  def insert_all(adapter, column_types, tables, table, rows)
+  def insert_all(database, table, rows, returned_row, conflict: nil)
+    adapter = database.adapter
+    column_types = database.column_types
     columns = rows.fetch(0).keys
     if columns.empty?
       raise ArgumentError, "#{table}.insert_all row 0 has no columns. Use #{table}.insert for a row of defaults."
     end
 
     require_bindable(adapter, table, rows.size, columns.size)
-    generated = generated(tables, table)
+    generated = generated(database.tables, table)
     rows.each_with_index do |row, index|
       subject = "#{table}.insert_all row #{index}"
       require_alike(subject, columns, row.keys)
@@ -45,11 +54,35 @@ module Skyward::ORM::Statements
       raise ArgumentError, "#{subject}: #{refused}" if refused
     end
     require_present(table, column_types.columns(table), columns, generated, "#{table}.insert_all row 0")
+    require_resolvable(columns, conflict, "#{table}.insert_all row 0") if conflict
     named = by_name(column_types, table)
     [
-      insertion(adapter, table, columns, rows.size),
+      completed(insertion(adapter, table, columns, rows.size), conflict, returned_row),
       rows.flat_map { |row| columns.map { |column| encode(adapter, named.fetch(column), row.fetch(column)) } }
     ]
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Symbol]
+  # @rbs return: Conflict
+  def do_nothing(table, columns)
+    require_columns(table, columns)
+    Conflict.new(columns:, set: [])
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Symbol]
+  # @rbs set: Array[Symbol]
+  # @rbs return: Conflict
+  def do_update(table, columns, set)
+    if columns.empty? || set.empty?
+      raise ArgumentError,
+            "#{table}.on_conflict_do_update needs the columns that conflict and the ones to set, " \
+            'such as on_conflict_do_update(:email, set: [:name])'
+    end
+
+    require_columns(table, columns + set)
+    Conflict.new(columns:, set: set.dup.freeze)
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
@@ -119,6 +152,14 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def quote(name) = %("#{name.name.gsub('"', '""')}")
 
+  # @rbs [T] (T | Skyward::ORM::Violation written) -> T
+  def unviolated(written)
+    case written
+    when Skyward::ORM::Violation then raise Skyward::ORM::ViolationError, written
+    else written
+    end
+  end
+
   private
 
   # @rbs type: Skyward::ORM::Tables::column_type?
@@ -136,6 +177,34 @@ module Skyward::ORM::Statements
                   .each_slice(columns.size).map { |placeholders| "(#{placeholders.join(', ')})" }
     "INSERT INTO #{quote(table.table_name)} (#{columns.map { |column| quote(column) }.join(', ')}) " \
       "VALUES #{tuples.join(', ')}"
+  end
+
+  # @rbs inserted: String
+  # @rbs conflict: Conflict?
+  # @rbs returned_row: Class?
+  # @rbs return: String
+  def completed(inserted, conflict, returned_row)
+    [inserted, (resolution(conflict) if conflict), (returning(returned_row) if returned_row)].compact.join(' ')
+  end
+
+  # @rbs conflict: Conflict
+  # @rbs return: String
+  def resolution(conflict)
+    target = " (#{conflict.columns.map { |column| quote(column) }.join(', ')})" unless conflict.columns.empty?
+    assignments = conflict.set.map { |column| "#{quote(column)} = excluded.#{quote(column)}" }
+    "ON CONFLICT#{target} DO #{assignments.empty? ? 'NOTHING' : "UPDATE SET #{assignments.join(', ')}"}"
+  end
+
+  # @rbs columns: Array[Symbol]
+  # @rbs conflict: Conflict
+  # @rbs subject: String
+  # @rbs return: void
+  def require_resolvable(columns, conflict, subject)
+    unset = conflict.set - columns
+    raise ArgumentError, "#{subject} needs #{unset.join(', ')}, which on_conflict_do_update sets" unless unset.empty?
+    return unless columns.empty?
+
+    raise ArgumentError, "#{subject} has no columns, and SQLite doesn't support ON CONFLICT for a row of defaults"
   end
 
   # @rbs table: singleton(Skyward::ORM::Record)

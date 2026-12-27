@@ -13,7 +13,7 @@ class Skyward::ORM::Query
 
   # @rbs **values: untyped
   # @rbs return: Integer
-  def update!(**values) = unviolated(update(**values))
+  def update!(**values) = Skyward::ORM::Statements.unviolated(update(**values))
 
   # @rbs return: Integer | Skyward::ORM::Violation
   def delete
@@ -22,5 +22,5 @@ class Skyward::ORM::Query
   end
 
   # @rbs return: Integer
-  def delete! = unviolated(delete)
+  def delete! = Skyward::ORM::Statements.unviolated(delete)
 end

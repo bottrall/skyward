@@ -23,13 +23,13 @@ describe Skyward::ORM::Statements do
     [catalog::Table.new(name: :todos, columns: [title, done], indexes: [], constraints: [])]
   end
 
-  describe '.insert' do
-    def database(tables = [])
-      Skyward::ORM::Database.new(
-        adapter, Skyward::ORM::Connection::Pool.new(1, -> { empty.connect }), column_types, tables, check: false
-      )
-    end
+  def database(tables = [])
+    Skyward::ORM::Database.new(
+      adapter, Skyward::ORM::Connection::Pool.new(1, -> { empty.connect }), column_types, tables, check: false
+    )
+  end
 
+  describe '.insert' do
     it 'refuses a value for a column the database generates' do
       assert_raises_with_message(
         ArgumentError,
@@ -114,11 +114,62 @@ describe Skyward::ORM::Statements do
       assert_equal %(INSERT INTO "notes" DEFAULT VALUES RETURNING "id", "body"), sql
     end
 
+    describe 'with a conflict' do
+      milk = { list_id: 1, title: 'Buy milk' }
+
+      def on_conflict(columns, set, values, returned_row = nil)
+        conflict = Skyward::ORM::Statements::Conflict.new(columns:, set:)
+        Skyward::ORM::Statements.insert(database, TablesFixtures::Todo, values, returned_row, conflict:)
+      end
+
+      it "refuses to set columns it isn't given, naming each" do
+        expected = 'TablesFixtures::Todo.insert needs done, due_on, which on_conflict_do_update sets'
+
+        assert_raises_with_message(ArgumentError, expected) { on_conflict([:id], %i[title done due_on], milk) }
+      end
+
+      it "refuses no values, since SQLite doesn't support ON CONFLICT after DEFAULT VALUES" do
+        conflict = Skyward::ORM::Statements::Conflict.new(columns: [], set: [])
+
+        assert_raises_with_message(ArgumentError, /has no columns, and SQLite doesn't support ON CONFLICT/) do
+          Skyward::ORM::Statements.insert(database, note, {}, nil, conflict:)
+        end
+      end
+
+      it 'does nothing on any conflict given no columns' do
+        expected = empty.shown(
+          %(INSERT INTO "todos" ("list_id", "title") VALUES (?, ?) ON CONFLICT DO NOTHING), [1, 'Buy milk']
+        )
+
+        assert_equal expected, on_conflict([], [], milk)
+      end
+
+      it 'does nothing on a conflict of the columns given' do
+        sql, = on_conflict(%i[list_id title], [], milk)
+
+        assert_match(/ ON CONFLICT \("list_id", "title"\) DO NOTHING\z/, sql)
+      end
+
+      it 'sets each column to the value it was given to insert' do
+        sql, = on_conflict([:id], %i[list_id title], milk)
+
+        assert_match(
+          / ON CONFLICT \("id"\) DO UPDATE SET "list_id" = excluded\."list_id", "title" = excluded\."title"\z/, sql
+        )
+      end
+
+      it "returns the members of the row class it's given" do
+        sql, = on_conflict([], [], milk, TablesFixtures::TodoTitle)
+
+        assert_match(/ ON CONFLICT DO NOTHING RETURNING "id", "title"\z/, sql)
+      end
+    end
+
     describe 'caching its SQL' do
       let(:cached) { database }
 
-      def sql(values, returned = nil)
-        Skyward::ORM::Statements.insert(cached, TablesFixtures::Todo, values, returned).first
+      def sql(values, returned = nil, conflict: nil)
+        Skyward::ORM::Statements.insert(cached, TablesFixtures::Todo, values, returned, conflict:).first
       end
 
       it 'renders it once for a table class and its columns' do
@@ -144,6 +195,13 @@ describe Skyward::ORM::Statements do
 
         assert_match(/RETURNING "id", "title"\z/, sql({ list_id: 1, title: 'Buy milk' }, TablesFixtures::TodoTitle))
       end
+
+      it 'renders it again for a conflict' do
+        sql({ list_id: 1, title: 'Buy milk' })
+        conflict = Skyward::ORM::Statements::Conflict.new(columns: [], set: [])
+
+        assert_match(/ON CONFLICT DO NOTHING\z/, sql({ list_id: 1, title: 'Buy milk' }, conflict:))
+      end
     end
   end
 
@@ -153,7 +211,7 @@ describe Skyward::ORM::Statements do
 
     def refused(rows) = assert_raises(ArgumentError) { insert_all(rows) }.message
 
-    def insert_all(rows) = Skyward::ORM::Statements.insert_all(adapter, column_types, [], TablesFixtures::Todo, rows)
+    def insert_all(rows) = Skyward::ORM::Statements.insert_all(database, TablesFixtures::Todo, rows, nil)
 
     it 'refuses a row with no columns, since neither database takes DEFAULT VALUES for more than one row' do
       assert_equal 'TablesFixtures::Todo.insert_all row 0 has no columns. ' \
@@ -217,7 +275,7 @@ describe Skyward::ORM::Statements do
                  "so it can't be written"
 
       assert_raises_with_message(ArgumentError, expected) do
-        Skyward::ORM::Statements.insert_all(adapter, column_types, generated_title, todo, [eggs, milk])
+        Skyward::ORM::Statements.insert_all(database(generated_title), todo, [eggs, milk], nil)
       end
     end
 
@@ -245,6 +303,34 @@ describe Skyward::ORM::Statements do
                    refused([{ title: 'Eggs' }, { title: 'Milk' }])
     end
 
+    describe 'with a conflict' do
+      def insert_all(set, rows)
+        Skyward::ORM::Statements.insert_all(
+          database,
+          TablesFixtures::Todo,
+          rows,
+          nil,
+          conflict: Skyward::ORM::Statements::Conflict.new(columns: [:title], set:)
+        )
+      end
+
+      it "refuses to set a column the rows don't give, naming it" do
+        expected = 'TablesFixtures::Todo.insert_all row 0 needs done, which on_conflict_do_update sets'
+
+        assert_raises_with_message(ArgumentError, expected) { insert_all([:done], [eggs, milk]) }
+      end
+
+      it 'says what to do on a conflict after every row' do
+        expected = empty.shown(
+          'INSERT INTO "todos" ("list_id", "title") VALUES (?, ?), (?, ?) ' \
+          'ON CONFLICT ("title") DO UPDATE SET "list_id" = excluded."list_id"',
+          [1, 'Eggs', 1, 'Milk']
+        )
+
+        assert_equal expected, insert_all([:list_id], [eggs, milk])
+      end
+    end
+
     it "inserts every row in one statement, reading each row's values in the first row's order" do
       expected = empty.shown(
         %(INSERT INTO "todos" ("list_id", "title") VALUES (?, ?), (?, ?)), [1, 'Eggs', 1, 'Milk']
@@ -253,10 +339,16 @@ describe Skyward::ORM::Statements do
       assert_equal expected, insert_all([eggs, { title: 'Milk', list_id: 1 }])
     end
 
+    it "returns the members of the row class it's given" do
+      sql, = Skyward::ORM::Statements.insert_all(database, todo, [eggs, milk], TablesFixtures::TodoTitle)
+
+      assert_match(/ RETURNING "id", "title"\z/, sql)
+    end
+
     it 'leaves out a column the database generates' do
       assert_equal empty.shown(%(INSERT INTO "todos" ("list_id") VALUES (?), (?)), [1, 2]),
                    Skyward::ORM::Statements.insert_all(
-                     adapter, column_types, generated_title, todo, [{ list_id: 1 }, { list_id: 2 }]
+                     database(generated_title), todo, [{ list_id: 1 }, { list_id: 2 }], nil
                    )
     end
 
@@ -265,7 +357,58 @@ describe Skyward::ORM::Statements do
 
       expected = empty.shown(%(INSERT INTO "webhooks" ("settings") VALUES (?), (?)), [%({"on":true}), %({"on":false})])
 
-      assert_equal expected, Skyward::ORM::Statements.insert_all(adapter, column_types, [], webhook, rows)
+      assert_equal expected, Skyward::ORM::Statements.insert_all(database, webhook, rows, nil)
+    end
+  end
+
+  describe '.do_nothing' do
+    it "refuses a column the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column titel. Did you mean title?') do
+        Skyward::ORM::Statements.do_nothing(todo, [:titel])
+      end
+    end
+
+    it 'sets nothing on a conflict of the columns given' do
+      assert_equal Skyward::ORM::Statements::Conflict.new(columns: [:title], set: []),
+                   Skyward::ORM::Statements.do_nothing(todo, [:title])
+    end
+  end
+
+  describe '.do_update' do
+    incomplete = 'TablesFixtures::Todo.on_conflict_do_update needs the columns that conflict and the ones to set, ' \
+                 'such as on_conflict_do_update(:email, set: [:name])'
+
+    it 'refuses no columns to conflict on, which PostgreSQL needs' do
+      assert_raises_with_message(ArgumentError, incomplete) { Skyward::ORM::Statements.do_update(todo, [], [:done]) }
+    end
+
+    it 'refuses no columns to set' do
+      assert_raises_with_message(ArgumentError, incomplete) { Skyward::ORM::Statements.do_update(todo, [:title], []) }
+    end
+
+    it "refuses a column to conflict on that the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column titel. Did you mean title?') do
+        Skyward::ORM::Statements.do_update(todo, [:titel], [:done])
+      end
+    end
+
+    it "refuses a column to set that the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
+        Skyward::ORM::Statements.do_update(todo, [:title], [:dnoe])
+      end
+    end
+
+    it 'sets the columns given on a conflict' do
+      assert_equal Skyward::ORM::Statements::Conflict.new(columns: [:title], set: [:done]),
+                   Skyward::ORM::Statements.do_update(todo, [:title], [:done])
+    end
+
+    it "keeps its columns when the Array it's given changes" do
+      set = [:done]
+      conflict = Skyward::ORM::Statements.do_update(todo, [:title], set)
+      set << :due_on
+
+      assert_equal [:done], conflict.set
     end
   end
 
@@ -420,6 +563,18 @@ describe Skyward::ORM::Statements do
 
     it 'escapes a double quote in a name by doubling it' do
       assert_equal '"to""dos"', Skyward::ORM::Statements.quote(:'to"dos')
+    end
+  end
+
+  describe '.unviolated' do
+    it 'raises a violation' do
+      violation = Skyward::ORM::Violation.new(kind: :check, constraint: nil, columns: [], message: 'refused')
+
+      assert_raises_with_violation(violation) { Skyward::ORM::Statements.unviolated(violation) }
+    end
+
+    it 'returns anything else' do
+      assert_equal 1, Skyward::ORM::Statements.unviolated(1)
     end
   end
 end

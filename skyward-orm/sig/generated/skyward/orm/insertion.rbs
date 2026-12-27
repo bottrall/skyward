@@ -1,0 +1,44 @@
+# Generated from lib/skyward/orm/insertion.rb with RBS::Inline
+
+# @rbs generic One
+# @rbs generic Many
+class Skyward::ORM::Insertion[One, Many]
+  @table: singleton(Skyward::ORM::Record)
+
+  @session: Skyward::ORM::Connection::Session
+
+  @returned_row: Class?
+
+  @conflict: Skyward::ORM::Statements::Conflict?
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs returned_row: Class?
+  # @rbs conflict: Skyward::ORM::Statements::Conflict?
+  # @rbs return: void
+  def initialize: (singleton(Skyward::ORM::Record) table, ?session: Skyward::ORM::Connection::Session, ?returned_row: Class?, ?conflict: Skyward::ORM::Statements::Conflict?) -> void
+
+  # @rbs **values: untyped
+  # @rbs return: One | Skyward::ORM::Violation
+  def insert: (**untyped values) -> (One | Skyward::ORM::Violation)
+
+  # @rbs **values: untyped
+  # @rbs return: One
+  def insert!: (**untyped values) -> One
+
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: Many | Skyward::ORM::Violation
+  def insert_all: (Array[Hash[Symbol, untyped]] rows) -> (Many | Skyward::ORM::Violation)
+
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: Many
+  def insert_all!: (Array[Hash[Symbol, untyped]] rows) -> Many
+
+  private
+
+  # @rbs database: Skyward::ORM::Database
+  # @rbs sql: String
+  # @rbs binds: Array[untyped]
+  # @rbs return: untyped
+  def write: (Skyward::ORM::Database database, String sql, Array[untyped] binds) -> untyped
+end

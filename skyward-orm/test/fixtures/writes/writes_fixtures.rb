@@ -31,6 +31,18 @@ module WritesFixtures
 
     def insert_all_into_row! = Todo.into(Id).insert_all!([{ title: 'Eggs' }, { title: 'Milk' }])
 
+    def insert_unless_conflicting = Todo.on_conflict_do_nothing(:title).insert(title: 'Buy milk')
+
+    def insert_into_row_unless_conflicting = Todo.into(Id).on_conflict_do_nothing(:title).insert(title: 'Buy milk')
+
+    def insert_all_into_row_unless_conflicting!
+      Todo.into(Id).on_conflict_do_nothing(:title).insert_all!([{ title: 'Eggs' }, { title: 'Milk' }])
+    end
+
+    def upsert! = Todo.on_conflict_do_update(:title, set: [:done]).insert!(title: 'Buy milk', done: true)
+
+    def upsert_into_row = Todo.into(Id).on_conflict_do_update(:title, set: [:title]).insert(title: 'Buy milk')
+
     def update(id) = Todo.where(id:).update(done: true)
 
     def update!(id) = Todo.where(id:).update!(done: true)

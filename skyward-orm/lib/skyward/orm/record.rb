@@ -57,42 +57,31 @@ class Skyward::ORM::Record
 
   # @rbs **values: untyped
   # @rbs return: Integer | Skyward::ORM::Violation
-  def self.insert(**values)
-    database = Skyward::ORM::Connection::SESSION.database
-    sql, binds = Skyward::ORM::Statements.insert(database, self, values, nil)
-    database.write(self, sql, binds)
-  end
+  def self.insert(**values) = Skyward::ORM::Insertion.new(self).insert(**values)
 
   # @rbs **values: untyped
   # @rbs return: Integer
-  def self.insert!(**values)
-    written = insert(**values)
-    case written
-    when Skyward::ORM::Violation then raise Skyward::ORM::ViolationError, written
-    else written
-    end
-  end
+  def self.insert!(**values) = Skyward::ORM::Insertion.new(self).insert!(**values)
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
   # @rbs return: Integer | Skyward::ORM::Violation
-  def self.insert_all(rows)
-    return 0 if rows.empty?
-
-    database = Skyward::ORM::Connection::SESSION.database
-    sql, binds = Skyward::ORM::Statements.insert_all(
-      database.adapter, database.column_types, database.tables, self, rows
-    )
-    database.write(self, sql, binds)
-  end
+  def self.insert_all(rows) = Skyward::ORM::Insertion.new(self).insert_all(rows)
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
   # @rbs return: Integer
-  def self.insert_all!(rows)
-    written = insert_all(rows)
-    case written
-    when Skyward::ORM::Violation then raise Skyward::ORM::ViolationError, written
-    else written
-    end
+  def self.insert_all!(rows) = Skyward::ORM::Insertion.new(self).insert_all!(rows)
+
+  # @rbs *columns: Symbol
+  # @rbs return: Skyward::ORM::Insertion[Integer, Integer]
+  def self.on_conflict_do_nothing(*columns)
+    Skyward::ORM::Insertion.new(self, conflict: Skyward::ORM::Statements.do_nothing(self, columns))
+  end
+
+  # @rbs *columns: Symbol
+  # @rbs set: Array[Symbol]
+  # @rbs return: Skyward::ORM::Insertion[Integer, Integer]
+  def self.on_conflict_do_update(*columns, set:)
+    Skyward::ORM::Insertion.new(self, conflict: Skyward::ORM::Statements.do_update(self, columns, set))
   end
 
   # @rbs return: Array[Symbol]
