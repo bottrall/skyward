@@ -35,7 +35,7 @@ describe Skyward::API::Serializer::Writers do
   )
 
   define_method(:writer) { |type| Skyward::API::Serializer::Writers.writer(type) }
-  define_method(:write) { |type, value| writer(type).write.call(value, '') }
+  define_method(:write) { |type, value| writer(type).write.call(value) }
 
   def misfit(at, expected, got) = Skyward::API::Serializer::Writers::Misfit.new(at:, expected:, got:)
 
@@ -164,7 +164,7 @@ describe Skyward::API::Serializer::Writers do
       it 'writes nil, named nil' do
         nil_writer = writer(types::Literal.new(value: nil))
 
-        assert_equal [nil, 'nil'], [nil_writer.write.call(nil, ''), nil_writer.name]
+        assert_equal [nil, 'nil'], [nil_writer.write.call(nil), nil_writer.name]
       end
     end
 
@@ -306,7 +306,7 @@ describe Skyward::API::Serializer::Writers do
       it 'writes and is named as the type it refines' do
         refined = writer(types::Refined.new(type: string, as: :uuid))
 
-        assert_equal %w[a String], [refined.write.call('a', ''), refined.name]
+        assert_equal %w[a String], [refined.write.call('a'), refined.name]
       end
     end
   end
@@ -320,26 +320,49 @@ describe Skyward::API::Serializer::Writers do
     end
 
     it 'answers a value no member fits with a misfit naming the union' do
-      assert_equal misfit('.at', 'Integer | :low | :high', 'String'), union.write.call('1', '.at')
+      assert_equal misfit('', 'Integer | :low | :high', 'String'), union.write.call('1')
     end
 
     it 'answers a value only fitting members misfit with the first of their misfits' do
       members = [integer, string].map { |type| writer(types::ArrayOf.new(type:)) }
       arrays = Skyward::API::Serializer::Writers.union(members)
 
-      assert_equal misfit('.at[0]', 'Integer', ':a'), arrays.write.call([:a], '.at')
+      assert_equal misfit('[0]', 'Integer', ':a'), arrays.write.call([:a])
     end
   end
 
   describe '.checked' do
-    let(:checked) { Skyward::API::Serializer::Writers.checked('Even', lambda(&:even?), ->(value, at) { [value, at] }) }
-
-    it 'writes a value that fits, with where it was found' do
-      assert_equal [2, '.count'], checked.write.call(2, '.count')
-    end
+    let(:checked) { Skyward::API::Serializer::Writers.checked('Even', lambda(&:even?), ->(value) { value / 2 }) }
 
     it "answers a value that doesn't fit with a misfit" do
-      assert_equal misfit('.count', 'Even', '3'), checked.write.call(3, '.count')
+      assert_equal misfit('', 'Even', '3'), checked.write.call(3)
+    end
+
+    it 'writes a value that fits' do
+      assert_equal 1, checked.write.call(2)
+    end
+  end
+
+  describe '.unchanged' do
+    let(:unchanged) { Skyward::API::Serializer::Writers.unchanged('Even', lambda(&:even?)) }
+
+    it "answers a value that doesn't fit with a misfit" do
+      assert_equal misfit('', 'Even', '3'), unchanged.write.call(3)
+    end
+
+    it 'writes a value that fits as itself' do
+      assert_equal 2, unchanged.write.call(2)
+    end
+  end
+
+  describe '.within' do
+    it "puts the step before a misfit's path" do
+      assert_equal misfit('.todos[1].id', 'Integer', 'nil'),
+                   Skyward::API::Serializer::Writers.within('.todos', misfit('[1].id', 'Integer', 'nil'))
+    end
+
+    it 'answers anything else as given' do
+      assert_equal 'Ship it', Skyward::API::Serializer::Writers.within('.title', 'Ship it')
     end
   end
 end

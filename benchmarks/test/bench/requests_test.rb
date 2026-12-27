@@ -9,7 +9,7 @@ describe Bench::Requests do
     let(:scenarios) { requests.scenarios }
 
     it "names the API's scenarios" do
-      assert_equal %w[api.get api.post api.not_found api.routes.first api.routes.last api.routes.not_found],
+      assert_equal %w[api.get api.list api.post api.not_found api.routes.first api.routes.last api.routes.not_found],
                    scenarios.map(&:name)
     end
 

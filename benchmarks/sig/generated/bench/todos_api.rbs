@@ -45,6 +45,9 @@ class Bench::TodosAPI < Skyward::API
   # @rbs return: void
   def initialize: (todos: Hash[Integer, Todo]) -> void
 
+  # @rbs return: { total: Integer, todos: Array[Todo] }
+  def list: () -> { total: Integer, todos: Array[Todo] }
+
   # @rbs id: Integer
   # @rbs return: Todo | Responses::NotFound
   def show: (id: Integer) -> (Todo | Responses::NotFound)

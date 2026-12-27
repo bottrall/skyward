@@ -42,7 +42,7 @@ class Skyward::API::Serializer
   # @rbs value: untyped
   # @rbs return: Skyward::API::rack
   def call(value)
-    response = @writer.write.call(value, '')
+    response = @writer.write.call(value)
     case response
     when Writers::Misfit then raise Skyward::API::ReturnTypeError, message(response)
     else response
@@ -73,7 +73,7 @@ class Skyward::API::Serializer
   # @rbs writer: Writers::Writer
   # @rbs return: Writers::Writer
   def ok(writer)
-    writer.with(write: ->(value, at) { json(writer.write.call(value, at), 200, JSON_TYPE.dup) })
+    writer.with(write: ->(value) { json(writer.write.call(value), 200, JSON_TYPE.dup) })
   end
 
   # @rbs writer: Writers::Writer
@@ -82,8 +82,8 @@ class Skyward::API::Serializer
     Writers.checked(
       "Skyward::API::Responses::Created[#{writer.name}]",
       ->(given) { given.is_a?(Skyward::API::Responses::Created) },
-      lambda do |given, at|
-        json(writer.write.call(given.value, "#{at}.value"), 201, { **JSON_TYPE, **given.headers })
+      lambda do |given|
+        json(Writers.within('.value', writer.write.call(given.value)), 201, { **JSON_TYPE, **given.headers })
       end
     )
   end
@@ -93,10 +93,10 @@ class Skyward::API::Serializer
   def response(klass)
     problem = PROBLEMS.fetch(klass, nil)
     answer =
-      if problem then ->(given, _) { problem_response(problem, given) }
-      elsif klass == Skyward::API::Responses::Redirect then ->(given, _) { [given.status, { 'location' => given.to, **given.headers }, []] }
-      else ->(given, _) { [204, given.headers.dup, []] }
-      end #: ^(untyped, String) -> Skyward::API::Assembly::Dispatcher::response
+      if problem then ->(given) { problem_response(problem, given) }
+      elsif klass == Skyward::API::Responses::Redirect then ->(given) { [given.status, { 'location' => given.to, **given.headers }, []] }
+      else ->(given) { [204, given.headers.dup, []] }
+      end #: ^(untyped) -> Skyward::API::Assembly::Dispatcher::response
     Writers.checked(klass.name.to_s, ->(given) { given.is_a?(klass) }, answer)
   end
 
@@ -113,7 +113,7 @@ class Skyward::API::Serializer
   # @rbs fits: ^(untyped) -> bool
   # @rbs return: Writers::Writer
   def rack_writer(fits)
-    Writers.checked('Skyward::API::rack', fits, ->(given, _) { given })
+    Writers.unchanged('Skyward::API::rack', fits)
   end
 
   # @rbs given: untyped

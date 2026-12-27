@@ -30,6 +30,7 @@ module Bench::Requests
     end
     [
       scenario('api.get', todos, 'GET', '/todos/42', { status: 200, id: 42 }),
+      scenario('api.list', todos, 'GET', '/todos', { status: 200, total: 100 }),
       scenario('api.post', todos, 'POST', '/todos', { status: 201, title: 'Ship it' }, body: NEW_TODO),
       scenario('api.not_found', todos, 'GET', '/nope', { status: 404, title: 'Not Found' }),
       scenario('api.routes.first', routes, 'GET', "#{PREFIXES.first}/orders/42/lines/7", { status: 200, line_id: 7 }),
