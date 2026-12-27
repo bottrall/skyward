@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Skyward::API::Routing::Router
-  # @rbs! type returned = Skyward::Core::Types::t | Created | Response | Rack
+  # @rbs! type returned = Skyward::Core::Types::t | Created | Events | Bytes | Response | Rack
 
   Keyword = Data.define(
     :name, #: Symbol
@@ -13,6 +13,12 @@ class Skyward::API::Routing::Router
   Created = Data.define(
     :type #: Skyward::Core::Types::t
   )
+
+  Events = Data.define(
+    :type #: Skyward::Core::Types::t
+  )
+
+  Bytes = Data.define
 
   Response = Data.define(
     :klass #: Class

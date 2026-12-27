@@ -145,9 +145,17 @@ class Skyward::API::Test::Client
   # @rbs body: untyped
   # @rbs return: String
   def read(body)
-    body.enum_for(:each).to_a.join
+    body.respond_to?(:each) ? body.enum_for(:each).to_a.join : streamed(body)
   ensure
     body.close if body.respond_to?(:close)
+  end
+
+  # @rbs body: untyped
+  # @rbs return: String
+  def streamed(body)
+    stream = StringIO.new
+    body.call(stream)
+    stream.string
   end
 
   # @rbs content_type: untyped

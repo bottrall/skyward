@@ -42,6 +42,8 @@ module Skyward::API::OpenAPI
 
   REDIRECT: Answer
 
+  BYTES: Answer
+
   RACK: Answer
 
   INVALID: Answer
@@ -146,6 +148,10 @@ module Skyward::API::OpenAPI
   # @rbs answers: Array[Answer]
   # @rbs return: schema
   def response: (String status, Array[Answer] answers) -> schema
+
+  # @rbs schemas: Array[schema]
+  # @rbs return: schema
+  def media: (Array[schema] schemas) -> schema
 
   # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
   # @rbs types: Array[Skyward::Core::Types::Named]

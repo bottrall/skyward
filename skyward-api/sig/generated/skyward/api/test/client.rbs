@@ -109,6 +109,10 @@ class Skyward::API::Test::Client
   # @rbs return: String
   def read: (untyped body) -> String
 
+  # @rbs body: untyped
+  # @rbs return: String
+  def streamed: (untyped body) -> String
+
   # @rbs content_type: untyped
   # @rbs body: String
   # @rbs return: untyped

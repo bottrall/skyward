@@ -5,9 +5,19 @@ require 'json'
 class Skyward::API::Serializer
   JSON_TYPE = { 'content-type' => 'application/json' }.freeze #: Hash[String, String]
 
+  EVENT_STREAM = {
+    'content-type' => 'text/event-stream',
+    'cache-control' => 'no-store, no-transform',
+    'x-accel-buffering' => 'no'
+  }.freeze #: Hash[String, String]
+
   Problem = Data.define(
     :status, #: Integer
     :title #: String
+  )
+
+  Producer = Data.define(
+    :block #: ^(Skyward::API::ByteStream) -> void
   )
 
   PROBLEMS = {
@@ -41,21 +51,25 @@ class Skyward::API::Serializer
 
   # @rbs value: untyped
   # @rbs return: Skyward::API::rack
-  def call(value)
-    response = @writer.write.call(value)
-    case response
-    when Writers::Misfit then raise Skyward::API::ReturnTypeError, message(response)
-    else response
-    end
-  end
+  def call(value) = fitted(@writer.write.call(value))
 
   private
+
+  # @rbs written: untyped
+  # @rbs return: untyped
+  def fitted(written)
+    raise Skyward::API::ReturnTypeError, message(written) if written.is_a?(Writers::Misfit)
+
+    written
+  end
 
   # @rbs member: Skyward::API::Routing::Router::returned
   # @rbs return: Writers::Writer
   def compile(member)
     case member
     when Skyward::API::Routing::Router::Created then created(Writers.writer(member.type))
+    when Skyward::API::Routing::Router::Events then events(Writers.writer(member.type))
+    when Skyward::API::Routing::Router::Bytes then bytes
     when Skyward::API::Routing::Router::Response then response(member.klass)
     when Skyward::API::Routing::Router::Rack then rack
     when UNTYPED then untyped
@@ -66,7 +80,14 @@ class Skyward::API::Serializer
   # @rbs return: Writers::Writer
   def untyped
     writer = Writers.writer(UNTYPED)
-    responses = [created(writer), *RESPONSES.map { |klass| response(klass) }, untyped_rack, ok(writer)]
+    responses = [
+      created(writer),
+      events(writer),
+      bytes,
+      *RESPONSES.map { |klass| response(klass) },
+      untyped_rack,
+      ok(writer)
+    ]
     Writers.union(responses).with(name: 'untyped')
   end
 
@@ -84,6 +105,32 @@ class Skyward::API::Serializer
       ->(given) { given.is_a?(Skyward::API::Responses::Created) },
       lambda do |given|
         json(Writers.within('.value', writer.write.call(given.value)), 201, { **JSON_TYPE, **given.headers })
+      end
+    )
+  end
+
+  # @rbs writer: Writers::Writer
+  # @rbs return: Writers::Writer
+  def events(writer)
+    encode = ->(data) { JSON.generate(fitted(Writers.within('.event', writer.write.call(data)))) }
+    Writers.checked(
+      "Skyward::API::Responses::Events[#{writer.name}]",
+      ->(given) { given.is_a?(Skyward::API::Responses::Events) },
+      lambda do |given|
+        block = ->(stream) { given.block.call(Skyward::API::EventStream.new(stream, encode:)) }
+        [200, { **EVENT_STREAM, **given.headers }, Producer.new(block:)]
+      end
+    )
+  end
+
+  # @rbs return: Writers::Writer
+  def bytes
+    Writers.checked(
+      'Skyward::API::Responses::Bytes',
+      ->(given) { given.is_a?(Skyward::API::Responses::Bytes) },
+      lambda do |given|
+        headers = { 'content-type' => given.content_type, 'cache-control' => 'no-transform', **given.headers }
+        [200, headers, Producer.new(block: given.block)]
       end
     )
   end

@@ -1,0 +1,7 @@
+# Generated from lib/skyward/api/middleware/utf8.rb with RBS::Inline
+
+module Skyward::API::Middleware::Utf8
+  # @rbs text: String
+  # @rbs return: String
+  def scrub: (String text) -> String
+end

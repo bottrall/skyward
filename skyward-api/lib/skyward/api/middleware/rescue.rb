@@ -4,24 +4,20 @@ require 'json'
 
 class Skyward::API::Middleware::Rescue
   # @rbs @app: Skyward::API::_RackApp
-  # @rbs @logger: Skyward::API::_Logger?
-  # @rbs @on_error: Skyward::API::_OnError?
+  # @rbs @report: Skyward::API::Middleware::ErrorReporter
   # @rbs @development: bool
 
   # @rbs app: Skyward::API::_RackApp
-  # @rbs logger: Skyward::API::_Logger?
-  # @rbs on_error: Skyward::API::_OnError?
+  # @rbs report: Skyward::API::Middleware::ErrorReporter
   # @rbs development: bool
   # @rbs return: void
   def initialize(
     app,
-    logger:,
-    on_error:,
+    report:,
     development: ENV.fetch('RACK_ENV') { ENV.fetch('APP_ENV', nil) } == 'development'
   )
     @app = app
-    @logger = logger
-    @on_error = on_error
+    @report = report
     @development = development
     freeze
   end
@@ -32,41 +28,12 @@ class Skyward::API::Middleware::Rescue
     verb = env['REQUEST_METHOD']
     @app.call(env)
   rescue StandardError => e
-    request_id = env['skyward.request_id']
-    log(e, request_id)
-    report(e, env, request_id)
-    body = verb == 'HEAD' ? [] : [JSON.generate(problem(e, request_id))] #: Array[String]
+    @report.call(e, env)
+    body = verb == 'HEAD' ? [] : [JSON.generate(problem(e, env['skyward.request_id']))] #: Array[String]
     [500, { 'content-type' => 'application/problem+json' }, body]
   end
 
   private
-
-  # @rbs exception: StandardError
-  # @rbs request_id: String?
-  # @rbs return: void
-  def log(exception, request_id)
-    @logger&.info(
-      JSON.generate(
-        {
-          level: 'error',
-          request_id:,
-          class: exception.class.name,
-          message: message(exception),
-          backtrace: exception.backtrace
-        }
-      )
-    )
-  end
-
-  # @rbs exception: StandardError
-  # @rbs env: Hash[String, untyped]
-  # @rbs request_id: String?
-  # @rbs return: void
-  def report(exception, env, request_id)
-    @on_error&.call(exception, env)
-  rescue StandardError => e
-    log(e, request_id)
-  end
 
   # @rbs exception: StandardError
   # @rbs request_id: String?
@@ -75,12 +42,7 @@ class Skyward::API::Middleware::Rescue
     problem = { type: 'about:blank', title: 'Internal Server Error', status: 500, request_id: }
     return problem unless @development
 
-    { **problem, detail: "#{exception.class}: #{message(exception)}", backtrace: exception.backtrace }
-  end
-
-  # @rbs exception: StandardError
-  # @rbs return: String
-  def message(exception)
-    String.new(exception.message, encoding: Encoding::UTF_8).scrub
+    message = Skyward::API::Middleware::Utf8.scrub(exception.message)
+    { **problem, detail: "#{exception.class}: #{message}", backtrace: exception.backtrace }
   end
 end

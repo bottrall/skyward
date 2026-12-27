@@ -41,7 +41,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | api | `Skyward::API::Inputs` | running an endpoint's hooks, and reading and coercing its keywords |
 | api | `Skyward::API::Serializer` | writing a returned value as the response |
 | api | `Skyward::API::OpenAPI` | the OpenAPI document and the API reference page |
-| api | `Skyward::API::Middleware` | the Rack middleware `Skyward.app` wraps every app in, and the logger they write to |
+| api | `Skyward::API::Middleware` | the Rack middleware `Skyward.app` wraps every app in, the logger they write to and the reporter of exceptions |
 | api | `Skyward::API::Assembly` | the parts `Skyward.app` builds the Rack app from, and the app it returns |
 | api | `Skyward::API::CLI` | what the `skyward` commands run; `commands.rb` only registers them |
 | orm | `Skyward::ORM::Functions` | the functions skyward-orm adds to `Skyward`, which `Skyward` extends: `Skyward.connect`, `using`, `transaction`, `query`, `migrate` and `sql` |

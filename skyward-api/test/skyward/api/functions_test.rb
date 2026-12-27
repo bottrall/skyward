@@ -330,6 +330,38 @@ describe Skyward::API::Functions do
         assert_equal [500, false], [response.status, response.body.include?('Ada')]
       end
 
+      describe 'with a stream' do
+        let(:logger) { recording_logger.new }
+        let(:client) do
+          Skyward::API::Test.client(
+            Skyward.app(signatures:, logger:) do |builder|
+              builder.mount BootFixtures::Streaming.new
+            end
+          )
+        end
+
+        it 'streams events as their type writes them' do
+          response = client.get('/events')
+
+          assert_equal ['text/event-stream', %(id: 7\nevent: added\ndata: {"id":1,"title":"Ship it"}\n\n:\n\n)],
+                       [response.headers['content-type'], response.body]
+        end
+
+        it 'streams bytes with their content type and headers' do
+          response = client.get('/export')
+
+          assert_equal ['text/csv', 'attachment', "id\n1\n"],
+                       [*response.headers.values_at('content-type', 'content-disposition'), response.body]
+        end
+
+        it 'logs what a stream raises, with the request ID, after the request it already answered' do
+          status = client.get('/failing', headers: { 'X-Request-Id' => 'abc-123' }).status
+          logged = logger.lines.map { |line| JSON.parse(line).values_at('status', 'message', 'request_id') }
+
+          assert_equal [200, [[200, nil, 'abc-123'], [nil, 'todo 42 is secret', 'abc-123']]], [status, logged]
+        end
+      end
+
       describe 'with a Rack triple' do
         let(:client) do
           Skyward::API::Test.client(

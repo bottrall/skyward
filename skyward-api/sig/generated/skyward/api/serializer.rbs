@@ -3,6 +3,8 @@
 class Skyward::API::Serializer
   JSON_TYPE: Hash[String, String]
 
+  EVENT_STREAM: Hash[String, String]
+
   class Problem < Data
     attr_reader status(): Integer
 
@@ -14,6 +16,17 @@ class Skyward::API::Serializer
     def self.members: () -> [ :status, :title ]
 
     def members: () -> [ :status, :title ]
+  end
+
+  class Producer < Data
+    attr_reader block(): ^(Skyward::API::ByteStream) -> void
+
+    def self.new: (^(Skyward::API::ByteStream) -> void block) -> instance
+                | (block: ^(Skyward::API::ByteStream) -> void) -> instance
+
+    def self.members: () -> [ :block ]
+
+    def members: () -> [ :block ]
   end
 
   PROBLEMS: Hash[Class, Problem]
@@ -37,6 +50,10 @@ class Skyward::API::Serializer
 
   private
 
+  # @rbs written: untyped
+  # @rbs return: untyped
+  def fitted: (untyped written) -> untyped
+
   # @rbs member: Skyward::API::Routing::Router::returned
   # @rbs return: Writers::Writer
   def compile: (Skyward::API::Routing::Router::returned member) -> Writers::Writer
@@ -51,6 +68,13 @@ class Skyward::API::Serializer
   # @rbs writer: Writers::Writer
   # @rbs return: Writers::Writer
   def created: (Writers::Writer writer) -> Writers::Writer
+
+  # @rbs writer: Writers::Writer
+  # @rbs return: Writers::Writer
+  def events: (Writers::Writer writer) -> Writers::Writer
+
+  # @rbs return: Writers::Writer
+  def bytes: () -> Writers::Writer
 
   # @rbs klass: Class
   # @rbs return: Writers::Writer

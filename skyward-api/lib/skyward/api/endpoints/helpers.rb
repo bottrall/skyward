@@ -13,6 +13,17 @@ module Skyward::API::Endpoints::Helpers
   # @rbs return: Skyward::API::Responses::NoContent
   def no_content(headers: {}) = Skyward::API::Responses::NoContent.new(headers:)
 
+  # @rbs [T] (?headers: Skyward::API::headers) { (Skyward::API::EventStream[T]) -> void } -> Skyward::API::Responses::Events[T]
+  def stream_events(headers: {}, &block) = Skyward::API::Responses::Events.new(headers:, block:)
+
+  # @rbs content_type: String
+  # @rbs headers: Skyward::API::headers
+  # @rbs &block: (Skyward::API::ByteStream) -> void
+  # @rbs return: Skyward::API::Responses::Bytes
+  def stream_bytes(content_type, headers: {}, &block)
+    Skyward::API::Responses::Bytes.new(content_type:, headers:, block:)
+  end
+
   # @rbs detail: String
   # @rbs headers: Skyward::API::headers
   # @rbs return: Skyward::API::Responses::BadRequest

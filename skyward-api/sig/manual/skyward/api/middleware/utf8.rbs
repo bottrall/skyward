@@ -1,0 +1,3 @@
+module Skyward::API::Middleware::Utf8
+  extend ::Skyward::API::Middleware::Utf8
+end

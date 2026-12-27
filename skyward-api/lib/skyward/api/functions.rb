@@ -54,15 +54,16 @@ module Skyward::API::Functions
       else
         {} #: Hash[String, Skyward::API::Assembly::Dispatcher::Document]
       end
+    report = Skyward::API::Middleware::ErrorReporter.new(logger:, on_error:)
     app = Skyward::API::Middleware::Rescue.new(
       Skyward::API::Assembly::Dispatcher.new(
         Skyward::API::Routing::Router.new(endpoints),
         static,
         builder.middleware,
-        documents
+        documents,
+        report:
       ),
-      logger:,
-      on_error:
+      report:
     )
     logged = logger ? Skyward::API::Middleware::RequestLog.new(app, logger:) : app
     Skyward::API::Assembly::Application.new(

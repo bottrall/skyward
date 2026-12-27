@@ -1,0 +1,27 @@
+# Generated from lib/skyward/api/assembly/dispatcher/stream_body.rb with RBS::Inline
+
+class Skyward::API::Assembly::Dispatcher::StreamBody
+  @block: ^(Skyward::API::ByteStream) -> void
+
+  @report: ^(StandardError) -> void
+
+  # @rbs block: ^(Skyward::API::ByteStream) -> void
+  # @rbs report: ^(StandardError) -> void
+  # @rbs return: void
+  def initialize: (^(Skyward::API::ByteStream) -> void block, report: ^(StandardError) -> void) -> void
+
+  # @rbs stream: Skyward::API::_Stream
+  # @rbs return: void
+  def call: (Skyward::API::_Stream stream) -> void
+
+  private
+
+  # @rbs stream: Skyward::API::_Stream
+  # @rbs return: StandardError?
+  def produce: (Skyward::API::_Stream stream) -> StandardError?
+
+  # @rbs stream: Skyward::API::_Stream
+  # @rbs error: StandardError
+  # @rbs return: void
+  def cut_short: (Skyward::API::_Stream stream, StandardError error) -> void
+end

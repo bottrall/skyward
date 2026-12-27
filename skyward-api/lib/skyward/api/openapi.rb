@@ -66,6 +66,8 @@ module Skyward::API::OpenAPI
 
   REDIRECT = Answer.new(status: '3XX', media_type: nil, schema: nil) #: Answer
 
+  BYTES = Answer.new(status: '200', media_type: '*/*', schema: nil) #: Answer
+
   RACK = Answer.new(status: 'default', media_type: nil, schema: nil) #: Answer
 
   INVALID = Answer.new(status: '422', media_type: PROBLEM_TYPE, schema: PROBLEM) #: Answer
@@ -124,8 +126,9 @@ module Skyward::API::OpenAPI
   def types(endpoint)
     returned = endpoint.returns.filter_map do |member|
       case member
-      when Skyward::API::Routing::Router::Created then member.type
-      when Skyward::API::Routing::Router::Response, Skyward::API::Routing::Router::Rack then nil
+      when Skyward::API::Routing::Router::Created, Skyward::API::Routing::Router::Events then member.type
+      when Skyward::API::Routing::Router::Response, Skyward::API::Routing::Router::Rack,
+           Skyward::API::Routing::Router::Bytes then nil
       else member
       end
     end
@@ -289,6 +292,9 @@ module Skyward::API::OpenAPI
     case member
     when Skyward::API::Routing::Router::Created
       Answer.new(status: '201', media_type: JSON_TYPE, schema: schema(member.type, :response, names))
+    when Skyward::API::Routing::Router::Events
+      Answer.new(status: '200', media_type: 'text/event-stream', schema: schema(member.type, :response, names))
+    when Skyward::API::Routing::Router::Bytes then BYTES
     when Skyward::API::Routing::Router::Response then response_value(member.klass)
     when Skyward::API::Routing::Router::Rack then RACK
     else Answer.new(status: '200', media_type: JSON_TYPE, schema: schema(member, :response, names))
@@ -310,13 +316,22 @@ module Skyward::API::OpenAPI
   # @rbs return: schema
   def response(status, answers)
     base = { description: DESCRIPTIONS.fetch(status) }
-    media_type = answers.fetch(0).media_type
-    schemas = answers.filter_map(&:schema).uniq
-    if media_type
-      { **base, content: { media_type => { schema: schemas.one? ? schemas.fetch(0) : { oneOf: schemas } } } }
+    content = answers.select(&:media_type).group_by(&:media_type).transform_values do |same|
+      media(same.filter_map(&:schema).uniq)
+    end
+    if content.any? then { **base, content: }
     elsif status == REDIRECT.status then { **base, headers: LOCATION }
-    else
-      base
+    else base
+    end
+  end
+
+  # @rbs schemas: Array[schema]
+  # @rbs return: schema
+  def media(schemas)
+    case schemas.size
+    when 0 then {}
+    when 1 then { schema: schemas.fetch(0) }
+    else { schema: { oneOf: schemas } }
     end
   end
 

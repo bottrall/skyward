@@ -126,6 +126,16 @@ describe Skyward::API::Test::Client do
       assert_equal 'Hello, ruby', response(body: ['Hello', ', ', 'ruby']).body
     end
 
+    it 'reads a body that streams through call as text' do
+      body = lambda do |stream|
+        stream.write('Café, ')
+        stream.write('ruby')
+        stream.close
+      end
+
+      assert_equal 'Café, ruby', response(body:).body
+    end
+
     it 'closes a body that responds to close' do
       body = closable.new('Hello')
       response(body:)
