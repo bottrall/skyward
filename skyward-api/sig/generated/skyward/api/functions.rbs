@@ -16,6 +16,13 @@ module Skyward::API::Functions
   # @rbs return: Skyward::API::Assembly::Application
   def app: (?signatures: String, ?strict: bool, ?docs: bool, ?title: String, ?version: String, ?description: String?, ?schema_names: Hash[Class, String], ?scalar_url: String, ?logger: Skyward::API::_Logger?, ?on_error: Skyward::API::_OnError?, ?max_body_size: Integer) { (Skyward::API::Assembly::Builder) -> void } -> Skyward::API::Assembly::Application
 
+  # @rbs [T] (T value, ?headers: Skyward::API::headers) -> Skyward::API::Responses::Created[T]
+  def created: [T] (T value, ?headers: Skyward::API::headers) -> Skyward::API::Responses::Created[T]
+
+  # @rbs headers: Skyward::API::headers
+  # @rbs return: Skyward::API::Responses::NoContent
+  def no_content: (?headers: Skyward::API::headers) -> Skyward::API::Responses::NoContent
+
   # @rbs detail: String
   # @rbs headers: Skyward::API::headers
   # @rbs return: Skyward::API::Responses::BadRequest
@@ -31,9 +38,37 @@ module Skyward::API::Functions
   # @rbs return: Skyward::API::Responses::Forbidden
   def forbidden: (String detail, ?headers: Skyward::API::headers) -> Skyward::API::Responses::Forbidden
 
+  # @rbs detail: String?
+  # @rbs headers: Skyward::API::headers
+  # @rbs return: Skyward::API::Responses::NotFound
+  def not_found: (?String? detail, ?headers: Skyward::API::headers) -> Skyward::API::Responses::NotFound
+
+  # @rbs detail: String
+  # @rbs headers: Skyward::API::headers
+  # @rbs return: Skyward::API::Responses::Conflict
+  def conflict: (String detail, ?headers: Skyward::API::headers) -> Skyward::API::Responses::Conflict
+
+  # @rbs detail: String
+  # @rbs headers: Skyward::API::headers
+  # @rbs return: Skyward::API::Responses::Unprocessable
+  def unprocessable: (String detail, ?headers: Skyward::API::headers) -> Skyward::API::Responses::Unprocessable
+
   # @rbs to: String
   # @rbs status: Integer
   # @rbs headers: Skyward::API::headers
   # @rbs return: Skyward::API::Responses::Redirect
   def redirect: (String to, ?status: Integer, ?headers: Skyward::API::headers) -> Skyward::API::Responses::Redirect
+
+  # @rbs name: String
+  # @rbs value: String
+  # @rbs max_age: Integer?
+  # @rbs expires: Time?
+  # @rbs domain: String?
+  # @rbs path: String
+  # @rbs secure: bool
+  # @rbs http_only: bool
+  # @rbs same_site: :strict | :lax | :none
+  # @rbs partitioned: bool
+  # @rbs return: String
+  def cookie: (String name, String value, ?max_age: Integer?, ?expires: Time?, ?domain: String?, ?path: String, ?secure: bool, ?http_only: bool, ?same_site: :strict | :lax | :none, ?partitioned: bool) -> String
 end

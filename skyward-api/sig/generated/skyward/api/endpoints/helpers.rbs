@@ -46,16 +46,17 @@ module Skyward::API::Endpoints::Helpers
   # @rbs return: Skyward::API::Responses::Redirect
   def redirect: (String to, ?status: Integer, ?headers: Skyward::API::headers) -> Skyward::API::Responses::Redirect
 
-  # @rbs name: String
-  # @rbs value: String
-  # @rbs max_age: Integer?
-  # @rbs expires: Time?
-  # @rbs domain: String?
-  # @rbs path: String
-  # @rbs secure: bool
-  # @rbs http_only: bool
-  # @rbs same_site: :strict | :lax | :none
-  # @rbs partitioned: bool
-  # @rbs return: String
+  # @rbs (
+  #     String name,
+  #     String value,
+  #     ?max_age: Integer?,
+  #     ?expires: Time?,
+  #     ?domain: String?,
+  #     ?path: String,
+  #     ?secure: bool,
+  #     ?http_only: bool,
+  #     ?same_site: :strict | :lax | :none,
+  #     ?partitioned: bool
+  #   ) -> String
   def cookie: (String name, String value, ?max_age: Integer?, ?expires: Time?, ?domain: String?, ?path: String, ?secure: bool, ?http_only: bool, ?same_site: :strict | :lax | :none, ?partitioned: bool) -> String
 end
