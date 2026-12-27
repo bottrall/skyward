@@ -14,23 +14,6 @@ class Skyward::API::Assembly::Builder
     def members: () -> [ :api, :at ]
   end
 
-  class Use < Data
-    attr_reader middleware(): Skyward::API::_Middleware
-
-    attr_reader args(): Array[untyped]
-
-    attr_reader kwargs(): Hash[Symbol, untyped]
-
-    attr_reader block(): (^(?) -> untyped)?
-
-    def self.new: (Skyward::API::_Middleware middleware, Array[untyped] args, Hash[Symbol, untyped] kwargs, (^(?) -> untyped)? block) -> instance
-                | (middleware: Skyward::API::_Middleware, args: Array[untyped], kwargs: Hash[Symbol, untyped], block: (^(?) -> untyped)?) -> instance
-
-    def self.members: () -> [ :middleware, :args, :kwargs, :block ]
-
-    def members: () -> [ :middleware, :args, :kwargs, :block ]
-  end
-
   class Static < Data
     attr_reader prefix(): String
 
@@ -52,7 +35,7 @@ class Skyward::API::Assembly::Builder
   attr_reader mounts: Array[Mount]
 
   # @dynamic middleware
-  attr_reader middleware: Array[Use]
+  attr_reader middleware: Array[^(Skyward::API::_RackApp) -> Skyward::API::_RackApp]
 
   # @dynamic statics
   attr_reader statics: Array[Static]
@@ -68,12 +51,10 @@ class Skyward::API::Assembly::Builder
   # @rbs return: void
   def mount: (Skyward::API api, ?at: String) -> void
 
-  # @rbs middleware: Skyward::API::_Middleware
-  # @rbs *args: untyped
-  # @rbs **kwargs: untyped
-  # @rbs &block: ? (?) -> untyped
-  # @rbs return: void
-  def use: (Skyward::API::_Middleware middleware, *untyped args, **untyped kwargs) ?{ (?) -> untyped } -> void
+  # @rbs (Skyward::API::_Middleware, *untyped, **untyped) ?{ (?) -> untyped } -> void
+  #    | () { (Skyward::API::_RackApp) -> Skyward::API::_RackApp } -> void
+  def use: (Skyward::API::_Middleware, *untyped, **untyped) ?{ (?) -> untyped } -> void
+         | () { (Skyward::API::_RackApp) -> Skyward::API::_RackApp } -> void
 
   # @rbs prefix: String
   # @rbs from: String

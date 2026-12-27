@@ -23,6 +23,8 @@ module MiddlewareFixtures
   module Uses
     def typed_keywords(builder) = builder.use(RateLimit, limit: 10)
 
+    def built_by_a_block(builder) = builder.use { |next_app| RateLimit.new(next_app, limit: 10) }
+
     def typed_block(builder) = builder.use(Tag, 'region') { 'eu' }
   end
 end

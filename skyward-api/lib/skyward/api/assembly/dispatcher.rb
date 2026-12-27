@@ -19,7 +19,7 @@ class Skyward::API::Assembly::Dispatcher
 
   # @rbs router: Skyward::API::Routing::Router
   # @rbs static: Skyward::API::Assembly::Static
-  # @rbs middleware: Array[Skyward::API::Assembly::Builder::Use]
+  # @rbs middleware: Array[^(Skyward::API::_RackApp) -> Skyward::API::_RackApp]
   # @rbs documents: Hash[String, Document]
   # @rbs return: void
   def initialize(router, static, middleware, documents)
@@ -27,9 +27,7 @@ class Skyward::API::Assembly::Dispatcher
     @static = static
     @documents = documents
     innermost = method(:route) #: Skyward::API::_RackApp
-    @stack = middleware.reverse.reduce(innermost) do |app, use|
-      use.middleware.new(app, *use.args, **use.kwargs, &use.block)
-    end
+    @stack = middleware.reverse.reduce(innermost) { |app, wrap| wrap.call(app) }
     freeze
   end
 

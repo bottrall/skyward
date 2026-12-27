@@ -20,6 +20,7 @@ module MiddlewareFixtures
 
   module Uses
     def typed_keywords: (Assembly::Builder builder) -> void
+    def built_by_a_block: (Assembly::Builder builder) -> void
     def typed_block: (Assembly::Builder builder) -> void
   end
 end
