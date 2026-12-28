@@ -30,7 +30,8 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   REFERENCED_COLUMNS = /\bREFERENCES\s+(?:"(?:[^"]|"")*"|[^\s(]+)\s*(?:\(([^)]*)\))?/i #: Regexp
 
-  DROPPED = "  # `skyward migration` will drop these, since a table class can't declare them:\n" #: String
+  DROPPED = "  # `skyward migration` will drop these defaults, since no value of the column's type reads as them:\n" #: String
+  KEPT = "  # `skyward migration` will keep these as they are, since a table class can't declare them:\n" #: String
   REWRITTEN = '`skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each ' \
               'as it was written: ' #: String
 
@@ -94,12 +95,9 @@ module Skyward::ORM::CLI::Scaffold::Source
     declared, unread = defaults.partition(&:ruby)
     rewritten = declared.reject(&:round_trips).map { |default| default.column.name }
     assignments = declared.map { |default| "#{default.column.name}: #{default.ruby}" }
-    undeclared = (unread.map(&:column) + unreferenced + unchecked + unindexed).map do |undeclarable|
-      comment(definition(undeclarable), '  #   ')
-    end
     [
-      (DROPPED unless undeclared.empty?),
-      *undeclared,
+      *listed(DROPPED, unread.map(&:column)),
+      *listed(KEPT, unreferenced + unchecked + unindexed),
       ("  primary_key #{literal(key)}\n" unless key == :id),
       *references.flat_map { |reference| reference(table.name, reference, classes) },
       (comment("#{REWRITTEN}#{rewritten.join(', ')}") unless rewritten.empty?),
@@ -108,8 +106,8 @@ module Skyward::ORM::CLI::Scaffold::Source
       *unique_indexes.flat_map do |index|
         [
           comment(
-            "`skyward migration` will replace the unique index #{index.name} with a constraint on the same " \
-            'columns.'
+            "`skyward migration` will add a unique constraint on the same columns as the index #{index.name}, " \
+            'and keep the index.'
           ),
           columns('unique', index)
         ]
@@ -119,6 +117,15 @@ module Skyward::ORM::CLI::Scaffold::Source
       end,
       *indexes.map { |index| columns('index', index) }
     ].compact
+  end
+
+  # @rbs heading: String
+  # @rbs undeclared: Array[Skyward::ORM::Catalog::Column | Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
+  # @rbs return: Array[String]
+  def listed(heading, undeclared)
+    return [] if undeclared.empty?
+
+    [heading, *undeclared.map { |undeclarable| comment(definition(undeclarable), '  #   ') }]
   end
 
   # @rbs columns: Array[Skyward::ORM::Catalog::Column]

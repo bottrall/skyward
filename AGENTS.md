@@ -1,6 +1,6 @@
 # Skyward
 
-Four gems: `skyward-core/` (the namespace, the `skyward` command and RBS loading), `skyward-api/` (a web framework), `skyward-orm/` (an ORM) and `skyward/` (installs both, and adds `skyward new`). Each gem's `README.md` is its spec; read it before changing that gem.
+Four gems: `skyward-core/` (the namespace, the `skyward` command and RBS loading), `skyward-api/` (a web framework), `skyward-orm/` (an ORM) and `skyward/` (installs both, and adds `skyward new`). Read a gem's `README.md` before changing that gem.
 
 ## Commands
 
@@ -61,7 +61,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - `bin/test <directory>` runs that suite whole, coverage gate included, in its own bundle, as each of CI's test jobs does for one gem's, example's or the tooling's suite.
 - `bin/typecheck` fails when any gem's, example's or the benchmarks' `sig/generated` is out of date with its Ruby. It also runs each example's `skyward check` in the example's own bundle, as an app's CI does.
 - PR titles are Conventional Commits with a scope naming the gem (`feat(api): ...`, `fix(orm): ...`, `core`, `skyward`), and become the squash commit on `main`. release-please builds the changelog from them, and a `feat`, `fix`, `perf`, `revert` or `docs` commit, or any breaking one, opens a release PR; other types wait for the next release.
-- Build each gem only as far as its README specifies. The gems never require a Skyward gem they don't depend on: `skyward-api` and `skyward-orm` depend on `skyward-core` only, and never on each other.
+- The gems never require a Skyward gem they don't depend on: `skyward-api` and `skyward-orm` depend on `skyward-core` only, and never on each other.
 - `.github/workflows/deps.yml` passes `safe-paths` to the deps fix workflow, widening its defaults to every gem's and example's `Gemfile.lock` and `sig/`, since each has its own bundle and signatures.
 - Work headless: never open a browser window or GUI app. Start a server on a non-default port, and stop it when you're done.
 

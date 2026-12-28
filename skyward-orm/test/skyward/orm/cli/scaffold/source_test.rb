@@ -113,7 +113,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal [["# rbs_inline: enabled\n", "# @rbs use Skyward::ORM::*\n"]] * 4, header
     end
 
-    it "comments on what the class can't declare below table, as what skyward migration will drop" do
+    it "comments on what the class can't declare below table, as what skyward migration will keep" do
       columns = [column(:list_id, 'bigint'), column(:list_name, 'text'), column(:a, 'bigint'), column(:b, 'bigint')]
       constraints = [
         constraint(
@@ -140,7 +140,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         index('todos_b_desc_idx', [:b], 'CREATE INDEX todos_b_desc_idx ON public.todos USING btree (b DESC)')
       ]
       expected = <<~RUBY.chomp
-        # `skyward migration` will drop these, since a table class can't declare them:
+        # `skyward migration` will keep these as they are, since a table class can't declare them:
         #   CONSTRAINT todos_list_fkey FOREIGN KEY (list_id, list_name) REFERENCES lists(id, name)
         #   CONSTRAINT todos_list_name_fkey FOREIGN KEY (list_name) REFERENCES lists(name)
         #   CONSTRAINT todos_check CHECK ((a > b))
@@ -175,13 +175,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         ]
       )
       expected = [<<~RUBY.chomp, <<~RUBY.chomp].map { |lines| lines.gsub(/^/, '  ') }
-        # `skyward migration` will drop these, since a table class can't declare them:
+        # `skyward migration` will keep these as they are, since a table class can't declare them:
         #   CHECK (a IS NOT NULL
         #       OR b IS NOT NULL)
         #   CREATE INDEX todos_open ON todos (a)
         #     WHERE b IS NULL
       RUBY
-        # `skyward migration` will drop these, since a table class can't declare them:
+        # `skyward migration` will keep these as they are, since a table class can't declare them:
         #   CONSTRAINT todos_check CHECK (((a <> 'x
         #   y'::text) OR (b IS NULL)))
         #   CREATE INDEX todos_expr_idx ON public.todos USING btree ((((a || '
@@ -200,7 +200,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         references: :users
       )
       expected = <<~RUBY.chomp
-        # `skyward migration` will drop these, since a table class can't declare them:
+        # `skyward migration` will keep these as they are, since a table class can't declare them:
         #   CONSTRAINT todos_a_fkey FOREIGN KEY (a) REFERENCES users(id)
       RUBY
 
@@ -269,13 +269,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal '  references :a, Todo', declarations([column(:a, 'bigint')], constraints: [reference])
     end
 
-    it 'declares a unique constraint, and a unique index as one, saying skyward migration will replace it' do
+    it 'declares a unique constraint, and a unique index as one, saying skyward migration will keep it too' do
       columns = [column(:a, 'text'), column(:b, 'text')]
       constraints = [constraint('todos_a_b_key', :unique, %i[a b], 'UNIQUE (a, b)')]
       indexes = [index('todos_b', [:b], 'CREATE UNIQUE INDEX todos_b ON todos ("b")', unique: true)]
       expected = <<~RUBY.chomp
         unique :a, :b
-        # `skyward migration` will replace the unique index todos_b with a constraint on the same columns.
+        # `skyward migration` will add a unique constraint on the same columns as the index todos_b, and keep the index.
         unique :b
       RUBY
 
@@ -290,8 +290,8 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         unique: true
       )]
       expected = <<~RUBY.chomp
-        # `skyward migration` will replace the unique index todos
-        # b with a constraint on the same columns.
+        # `skyward migration` will add a unique constraint on the same columns as the index todos
+        # b, and keep the index.
         unique :b
       RUBY
 
@@ -483,7 +483,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         column(:f, 'BLOB', default: "'\\x61'")
       ]
       expected = <<~RUBY.chomp
-        # `skyward migration` will drop these, since a table class can't declare them:
+        # `skyward migration` will drop these defaults, since no value of the column's type reads as them:
         #   a DEFAULT '2026-02-30 03:04:05.000000'
         #   b DEFAULT 'x'
         #   c DEFAULT 'NaN'
