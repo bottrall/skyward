@@ -28,43 +28,24 @@ $ bin/setup
 - `app.rb` builds the app and wires each API to what it needs.
 - `modules/` is where your code goes, one directory per resource.
 - `boot.rb` loads `lib/` and `modules/`, and connects to the database: `DATABASE_URL` if it's set, and otherwise SQLite at `db/todos.sqlite3`.
-- `sig/generated/` holds the type signatures, generated from the `#:` and `# @rbs` comments in the Ruby. `skyward serve`, `skyward migration` and the other commands that read types regenerate it first, so you never edit or regenerate it by hand.
+- `sig/generated/` holds the type signatures, so Steep can check your code. `bundle exec skyward signatures` generates it, and `skyward serve` keeps it current, so you never edit it by hand.
 
 ## 4. Add a table class
 
-A todo is a title and whether it's done. Its code goes in `modules/todos/`, and file paths match constant names, so the table class is `Todos::Record`. First declare the `Todos` module, in a file of its own, so it has a signature too:
-
-```ruby
-# modules/todos.rb
-# frozen_string_literal: true
-
-# rbs_inline: enabled
-
-module Todos
-end
-```
-
-Then the table class. Each typed `attr_reader` is a column, and each row comes back as a frozen instance of the class:
+A todo is a title and whether it's done. Its code goes in `modules/todos/`, and file paths match constant names, so the table class is `Todos::Record`. Each `field` is a column, and each row comes back as a frozen instance of the class:
 
 ```ruby
 # modules/todos/record.rb
 # frozen_string_literal: true
 
-# rbs_inline: enabled
-
 class Todos::Record < Skyward::ORM::Record
   table :todos
-  default done: false
-  check :title, length: 1..200
 
-  # @dynamic id, title, done
-  attr_reader :id     #: Integer
-  attr_reader :title  #: String
-  attr_reader :done   #: bool
+  field :id, :integer, description: "The todo's id."
+  field :title, :string, description: 'What needs doing.', length: 1..200, example: 'Buy milk'
+  field :done, :boolean, description: "Whether it's been ticked off.", default: false
 end
 ```
-
-The `# @dynamic` line lists the columns for Steep, which doesn't count an `attr_reader` as defining a method.
 
 ## 5. Migrate the database
 
@@ -98,9 +79,9 @@ $ bundle exec skyward migrate
 Migrated 20261110050204
 ```
 
-## 6. Add a typed API
+## 6. Add an API
 
-The endpoints go in `Todos::API`:
+The endpoints go in `Todos::API`, each route directly above its method:
 
 ```ruby
 # modules/todos/api.rb
@@ -108,19 +89,16 @@ The endpoints go in `Todos::API`:
 
 # rbs_inline: enabled
 
-# @rbs use Skyward::API::*
-
 class Todos::API < Skyward::API
   description 'Things to do, and the satisfaction of ticking them off.'
 
-  get  '/',             to: :index,    summary: 'List todos, newest first.'
-  get  '/:id',          to: :show,     summary: 'Fetch a single todo.'
-  post '/',             to: :create,   summary: 'Create a todo.'
-  post '/:id/complete', to: :complete, summary: 'Mark a todo as done.'
+  NewTodo = Skyward.data do
+    pick Todos::Record, :title
+  end
 
-  NewTodo = Data.define(
-    :title #: String
-  )
+  Page = Skyward.data do
+    field :limit, :integer, description: 'How many to return.', default: 50, range: 1..200
+  end
 
   # @rbs @todos: singleton(Todos::Record)
 
@@ -131,39 +109,25 @@ class Todos::API < Skyward::API
     @todos = todos
   end
 
-  # @rbs limit: Integer
-  # @rbs return: Array[Todos::Record]
-  def index(limit: 50)
-    @todos.order(id: :desc).limit(limit).to_a
-  end
+  get '/', query: Page, returns: [Todos::Record], summary: 'List todos, newest first.'
+  def index(limit:) = @todos.order(id: :desc).limit(limit).to_a
 
-  # @rbs id: Integer
-  # @rbs return: Todos::Record | Responses::NotFound
-  def show(id:)
-    @todos.find_by(id:) || not_found
-  end
+  get '/:id', returns: Todos::Record, or: :not_found, summary: 'Fetch a single todo.'
+  def show(id:) = @todos.find_by(id: id.to_i) || not_found
 
-  # @rbs body: NewTodo
-  # @rbs return: Responses::Created[Todos::Record] | Responses::Unprocessable
-  def create(body:)
-    todo = @todos.into(Todos::Record).insert(title: body.title)
-    case todo
-    when Todos::Record then created todo
-    else unprocessable 'A title needs 1 to 200 characters'
-    end
-  end
+  post '/', body: NewTodo, returns: created(Todos::Record), summary: 'Create a todo.'
+  def create(body:) = created @todos.into(Todos::Record).insert!(**body.to_h)
 
-  # @rbs id: Integer
-  # @rbs return: Todos::Record | Responses::NotFound
-  def complete(id:)
-    @todos.where(id:).into(Todos::Record).update!(done: true).first || not_found
-  end
+  post '/:id/complete', returns: Todos::Record, or: :not_found, summary: 'Mark a todo as done.'
+  def complete(id:) = @todos.where(id: id.to_i).into(Todos::Record).update!(done: true).first || not_found
 end
 ```
 
-`id: Integer` makes Skyward turn the `"1"` in `/todos/1` into `1`, and answer 422 for `/todos/abc` before the method runs. `limit: 50` has a default, so it's an optional query parameter, and `body: NewTodo` is the JSON request body, checked against `NewTodo` before `create` runs.
+`NewTodo` picks the table's `title`, with its description and its limit of 200 characters, so you define each field once. Skyward checks a request against its route before your method runs. A path parameter such as `id:` is always a String, which the method converts.
 
-A write returns how many rows it changed, unless `into` names the rows to return. So `into(Todos::Record)` makes `insert` return the new todo, or a `Skyward::ORM::Violation` when the database refuses it, as it does an empty title.
+The `# @rbs` comments give Steep the types of what `initialize` takes, and `# rbs_inline: enabled` turns them on for the file.
+
+A write returns how many rows it changed, unless `into` names the rows to return. So `into(Todos::Record)` makes `insert!` return the new todo.
 
 ## 7. Mount it
 
@@ -187,11 +151,11 @@ List the routes:
 
 ```sh
 $ bundle exec skyward routes
-GET   /up                  HealthAPI#show       () -> { status: "ok" }
-GET   /todos               Todos::API#index     (?limit: Integer) -> Array[Todos::Record]
-GET   /todos/:id           Todos::API#show      (id: Integer) -> (Todos::Record | Responses::NotFound)
-POST  /todos               Todos::API#create    (body: NewTodo) -> (Responses::Created[Todos::Record] | Responses::Unprocessable)
-POST  /todos/:id/complete  Todos::API#complete  (id: Integer) -> (Todos::Record | Responses::NotFound)
+GET   /up                  HealthAPI#show       () -> HealthAPI::Health
+GET   /todos               Todos::API#index     (limit: Integer) -> Array[Todos::Record]
+GET   /todos/:id           Todos::API#show      (id: String) -> (Todos::Record | Responses::NotFound)
+POST  /todos               Todos::API#create    (body: Todos::API::NewTodo) -> Responses::Created[Todos::Record]
+POST  /todos/:id/complete  Todos::API#complete  (id: String) -> (Todos::Record | Responses::NotFound)
 ```
 
 ## 8. Test it
@@ -213,7 +177,7 @@ describe Todos::API do
     it 'lists the newest todo first' do
       %w[First Second].each { |title| create(title) }
 
-      assert_equal %w[Second First], api.index.map(&:title)
+      assert_equal %w[Second First], api.index(limit: 50).map(&:title)
     end
 
     it 'lists at most limit todos' do
@@ -227,11 +191,11 @@ describe Todos::API do
     it 'answers the todo' do
       todo = create
 
-      assert_equal todo, api.show(id: todo.id)
+      assert_equal todo, api.show(id: todo.id.to_s)
     end
 
     it "answers 404 for a todo that doesn't exist" do
-      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: 0)
+      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: '0')
     end
   end
 
@@ -241,23 +205,17 @@ describe Todos::API do
 
       assert_equal Todos::Record.find_by(id: todo.id), todo
     end
-
-    it "answers 422 for a title that's empty" do
-      response = api.create(body: Todos::API::NewTodo.new(title: ''))
-
-      assert_instance_of Skyward::API::Responses::Unprocessable, response
-    end
   end
 
   describe '#complete' do
     it 'answers the todo, done' do
       todo = create
 
-      assert_equal todo.with(done: true), api.complete(id: todo.id)
+      assert_equal todo.with(done: true), api.complete(id: todo.id.to_s)
     end
 
     it "answers 404 for a todo that doesn't exist" do
-      assert_instance_of Skyward::API::Responses::NotFound, api.complete(id: 0)
+      assert_instance_of Skyward::API::Responses::NotFound, api.complete(id: '0')
     end
   end
 end
@@ -289,9 +247,10 @@ $ bin/test
 
 ## 9. Run CI
 
-`bin/ci` checks that the signatures are current, runs the tests, boots the app in strict mode, so an endpoint without types fails it, and type-checks the code with Steep:
+`bin/ci` runs the tests, checks that the signatures are current and type-checks the code with Steep. You added some code, so generate its signatures first, and commit them:
 
 ```sh
+$ bundle exec skyward signatures
 $ bin/ci
 ```
 
@@ -330,10 +289,10 @@ Send some requests that don't fit:
 ```sh
 $ curl -X POST localhost:9292/todos/42/complete
 {"type":"about:blank","title":"Not Found","status":404}
-$ curl -X POST localhost:9292/todos/abc/complete
-{"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"at":"path.id","message":"expected Integer, got \"abc\""}]}
+$ curl 'localhost:9292/todos?limit=abc'
+{"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"at":"query.limit","message":"expected Integer, got \"abc\""}]}
 $ curl -X POST localhost:9292/todos -H "content-type: application/json" -d '{"title":""}'
-{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"A title needs 1 to 200 characters"}
+{"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"at":"body.title","message":"expected a length of 1 to 200, got 0"}]}
 ```
 
 Now open <http://localhost:9292/docs> in your browser.

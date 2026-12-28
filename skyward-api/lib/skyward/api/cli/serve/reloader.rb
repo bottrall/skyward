@@ -7,29 +7,22 @@ class Skyward::API::CLI::Serve::Reloader
 
   # @rbs @watch: ^() -> Hash[String, Time]
   # @rbs @load: ^() -> Skyward::API::_RackApp
-  # @rbs @generate: ^() -> String?
   # @rbs @clock: ^() -> Float
   # @rbs @mutex: Thread::Mutex
   # @rbs @checked_at: Float
   # @rbs @files: Hash[String, Time]
-  # @rbs @sources: Hash[String, Time]
-  # @rbs @failure: String?
   # @rbs @app: Skyward::API::_RackApp
 
   # @rbs watch: ^() -> Hash[String, Time]
   # @rbs load: ^() -> Skyward::API::_RackApp
-  # @rbs generate: ^() -> String?
   # @rbs clock: ^() -> Float
   # @rbs return: void
-  def initialize(watch:, load:, generate:, clock:)
+  def initialize(watch:, load:, clock:)
     @watch = watch
     @load = load
-    @generate = generate
     @clock = clock
     @mutex = Thread::Mutex.new
     @checked_at = clock.call
-    @sources = {}
-    @failure = nil
     @files = watch.call
     @app = attempt
   end
@@ -39,11 +32,7 @@ class Skyward::API::CLI::Serve::Reloader
   def call(env) = @mutex.synchronize { current }.call(env)
 
   # @rbs return: void
-  def regenerate
-    @mutex.synchronize { generate(@watch.call) }
-  rescue StandardError
-    nil
-  end
+  def refresh = @mutex.synchronize { current }
 
   private
 
@@ -62,23 +51,9 @@ class Skyward::API::CLI::Serve::Reloader
 
   # @rbs return: Skyward::API::_RackApp
   def attempt
-    failure = generate(@files)
-    return failed(Skyward::Core::BootError.new(failure)) if failure
-
     @load.call
   rescue StandardError, ScriptError => e
     failed(e)
-  end
-
-  # @rbs files: Hash[String, Time]
-  # @rbs return: String?
-  def generate(files)
-    sources = files.select { |file, _time| file.end_with?('.rb') }
-    return @failure if sources == @sources
-
-    @failure = @generate.call
-    @sources = sources
-    @failure
   end
 
   # @rbs error: Exception

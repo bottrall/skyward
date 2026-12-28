@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.authors = ['Jake Bottrall']
   spec.email = ['jakebottrall@gmail.com']
 
-  spec.summary = 'The plumbing Skyward API and Skyward ORM share: the namespace, the skyward command and RBS loading.'
+  spec.summary = 'What Skyward API and Skyward ORM share: Skyward.data, the skyward command and generated signatures.'
   spec.homepage = 'https://github.com/bottrall/skyward'
   spec.license = 'MIT'
   spec.required_ruby_version = '>= 3.3'
@@ -17,11 +17,12 @@ Gem::Specification.new do |spec|
   spec.metadata['bug_tracker_uri'] = "#{spec.homepage}/issues"
   spec.metadata['rubygems_mfa_required'] = 'true'
 
-  spec.files = Dir['lib/**/*.rb', 'sig/**/*.rbs', 'exe/*', 'README.md', 'LICENSE']
+  spec.files = Dir['lib/**/*.rb', 'sig/**/*.rbs', 'sig/manifest.yaml', 'exe/*', 'README.md', 'LICENSE']
   spec.bindir = 'exe'
   spec.executables = ['skyward']
   spec.require_paths = ['lib']
 
+  spec.add_dependency 'bigdecimal', '>= 3.1'
   spec.add_dependency 'prism', '>= 1.6'
   spec.add_dependency 'rbs', '~> 4.2'
   spec.add_dependency 'zeitwerk', '~> 2.8'

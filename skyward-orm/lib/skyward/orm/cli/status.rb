@@ -10,10 +10,9 @@ module Skyward::ORM::CLI::Status
   # @rbs kernel: singleton(Kernel)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
-  # @rbs generate: ^() -> String?
   # @rbs return: void
-  def run(directory:, output:, kernel:, session:, discover:, generate:)
-    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel, generate) do |database|
+  def run(directory:, output:, kernel:, session:, discover:)
+    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel) do |database|
       report(database, directory:, output:, kernel:, discover:)
     end
   end
@@ -36,7 +35,7 @@ module Skyward::ORM::CLI::Status
       Skyward::ORM::Migrations::Versions.checksums(database)
     )
     changes = Skyward::ORM::Migrations::Diff.changes(classes, database, NEVER_RENAMED)
-    kept = status.kept(classes, database.column_types, tables)
+    kept = status.kept(classes, tables)
     unowned = status.unowned(tables, classes)
     output.write(status.text(migrations, changes, kept, unowned, adapter))
     kernel.exit(1) unless status.clean?(migrations, changes, unowned)

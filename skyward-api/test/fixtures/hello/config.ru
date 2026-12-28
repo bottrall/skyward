@@ -3,11 +3,14 @@
 require 'skyward/api'
 
 class Hello < Skyward::API
-  get '/hello/:name', to: :greet
+  Shout = Skyward.data do
+    field :shout, :boolean, description: 'Whether to shout.', default: false
+  end
 
-  def greet(name:, shout: 'false')
+  get '/hello/:name', query: Shout, returns: :string, summary: 'Greet someone.'
+  def greet(name:, shout:)
     message = "Hello, #{name}"
-    { message: shout == 'true' ? message.upcase : message }
+    shout ? message.upcase : message
   end
 end
 

@@ -81,9 +81,6 @@ class Skyward::ORM::Record
   # @rbs return: Skyward::ORM::Insertion[Integer, Integer]
   def self.on_conflict_do_update: (*Symbol columns, set: Array[Symbol]) -> Skyward::ORM::Insertion[Integer, Integer]
 
-  # @rbs return: Array[Symbol]
-  def self.members: () -> Array[Symbol]
-
   # @rbs **columns: untyped
   # @rbs return: void
   def initialize: (**untyped columns) -> void

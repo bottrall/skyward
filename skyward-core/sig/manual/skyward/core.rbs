@@ -1,0 +1,3 @@
+module Skyward
+  extend Skyward::Core::Functions
+end

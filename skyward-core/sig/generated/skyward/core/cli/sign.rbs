@@ -1,0 +1,16 @@
+# Generated from lib/skyward/core/cli/sign.rb with RBS::Inline
+
+module Skyward::Core::CLI::Sign
+  FILES: Array[String]
+
+  INSTALL: String
+
+  # @rbs directory: String
+  # @rbs output: _Writer
+  # @rbs kernel: singleton(Kernel)
+  # @rbs boot: Skyward::Core::CLI::Boot
+  # @rbs rbs_inline: String?
+  # @rbs capture: Skyward::Core::CLI::Executable::capture
+  # @rbs return: void
+  def run: (String directory, output: _Writer, kernel: singleton(Kernel), boot: Skyward::Core::CLI::Boot, rbs_inline: String?, capture: Skyward::Core::CLI::Executable::capture) -> void
+end

@@ -12,16 +12,9 @@ module Skyward::API::CLI::Check
 
   PASSED = Outcome.new(passed: true, detail: '') #: Outcome
 
-  GENERATED = Skyward::Core::Signatures::Inline::OUTPUT #: String
+  GENERATED = Skyward::Core::Signatures::GENERATED #: String
 
   STEEPFILE = 'Steepfile' #: String
-
-  BOOT = 'require "skyward/api"; ' \
-         'Skyward::API::CLI::AppFile.run(Dir.pwd, output: $stdout, kernel: Kernel, ' \
-         'boot: Skyward::Core::CLI::BOOT, generate: -> {}) { "" }' #: String
-
-  INSTALL_RBS_INLINE = "rbs-inline isn't installed. Add `gem \"rbs-inline\", require: false` to the Gemfile " \
-                       "and run `bundle install`.\n" #: String
 
   INSTALL_STEEP = "Steep isn't installed. Add `gem \"steep\", require: false` to the Gemfile " \
                   "and run `bundle install`.\n" #: String
@@ -29,13 +22,13 @@ module Skyward::API::CLI::Check
   # @rbs directory: String
   # @rbs output: _Writer
   # @rbs capture: capture
+  # @rbs boot: Skyward::Core::CLI::Boot
   # @rbs rbs_inline: String?
   # @rbs steep: String?
   # @rbs return: Integer
-  def run(directory, output:, capture:, rbs_inline:, steep:)
+  def run(directory, output:, capture:, boot:, rbs_inline:, steep:)
     checks = {
-      'Signatures' => -> { signatures(directory, capture:, rbs_inline:) },
-      'Strict boot' => -> { strict_boot(directory, capture:) },
+      'Signatures' => -> { signatures(directory, capture:, boot:, rbs_inline:) },
       'Steep' => -> { type_check(directory, capture:, steep:) }
     }
     passed = checks.map do |name, check|
@@ -48,44 +41,24 @@ module Skyward::API::CLI::Check
 
   # @rbs directory: String
   # @rbs capture: capture
+  # @rbs boot: Skyward::Core::CLI::Boot
   # @rbs rbs_inline: String?
   # @rbs return: Outcome
-  def signatures(directory, capture:, rbs_inline:)
-    return failed(INSTALL_RBS_INLINE) unless rbs_inline
+  def signatures(directory, capture:, boot:, rbs_inline:)
+    return failed(Skyward::Core::CLI::Sign::INSTALL) unless rbs_inline
 
-    inline = Skyward::Core::Signatures::Inline
-    paths = inline.sources(directory)
-    generate = "bundle exec rbs-inline --output=#{GENERATED} #{paths.join(' ')}"
-    generated = File.join(directory, GENERATED)
-    unless File.directory?(generated)
-      return failed("There's no #{GENERATED}. Run `#{generate}` and commit the result.\n")
-    end
+    inline = Skyward::Core::Signatures::Inline.run(directory, rbs_inline:, capture:)
+    app = boot.without_database { Skyward::API::CLI::AppFile.load(directory) }
+    return failed("#{app}\n") if app.is_a?(String)
 
-    expected = inline.run(directory, rbs_inline:, capture:)
-    case expected
-    when String then failed(expected)
-    else
-      stale = differences(inline.rbs_files(generated), expected)
-      return PASSED if stale.empty?
-
-      failed(
-        [
-          "#{GENERATED} doesn't match what rbs-inline generates from the app's Ruby:\n",
-          *stale.map { |line| "  #{line}\n" },
-          "Run `rm -rf #{GENERATED} && #{generate}` and commit the result.\n"
-        ].join
-      )
-    end
-  end
-
-  # @rbs directory: String
-  # @rbs capture: capture
-  # @rbs return: Outcome
-  def strict_boot(directory, capture:)
-    # BOOT requires skyward/api because a -r here would run before RUBYOPT's -rbundler/setup, without the bundle:
-    # https://bugs.ruby-lang.org/issues/17883
-    output, ok = capture.call({ 'SKYWARD_STRICT' => '1' }, [Gem.ruby, '-e', BOOT], directory)
-    Outcome.new(passed: ok, detail: output)
+    expected = Skyward::Core::Signatures.complete(directory, inline)
+    problems = [
+      stale(differences(Skyward::Core::Signatures::Files.read(File.join(directory, GENERATED)), expected)),
+      *untyped(app.endpoints)
+    ].compact
+    problems.empty? ? PASSED : failed(problems.join)
+  rescue Skyward::Core::BootError => e
+    failed("#{e.message}\n")
   end
 
   # @rbs directory: String
@@ -113,6 +86,29 @@ module Skyward::API::CLI::Check
   # @rbs return: Outcome
   def failed(detail) = Outcome.new(passed: false, detail:)
 
+  # @rbs differences: Array[String]
+  # @rbs return: String?
+  def stale(differences)
+    return if differences.empty?
+
+    [
+      "#{GENERATED} doesn't match the app's Ruby:\n",
+      *differences.map { |line| "  #{line}\n" },
+      "Run `bundle exec skyward signatures` and commit the result.\n"
+    ].join
+  end
+
+  # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs return: Array[String]
+  def untyped(endpoints)
+    endpoints.flat_map(&:providers).uniq.filter_map do |provider|
+      next if provider.value
+
+      "The :#{provider.name} provider's `call` has no return type, so `#{provider.name}:` is untyped. " \
+        "Annotate it with `# @rbs return:`.\n"
+    end
+  end
+
   # @rbs current: Hash[String, String]
   # @rbs expected: Hash[String, String]
   # @rbs return: Array[String]
@@ -122,7 +118,7 @@ module Skyward::API::CLI::Check
       if !current.key?(file)
         "#{path} is missing"
       elsif !expected.key?(file)
-        "#{path} isn't generated from any file"
+        "#{path} is no longer generated"
       elsif current[file] != expected[file]
         "#{path} is out of date"
       end

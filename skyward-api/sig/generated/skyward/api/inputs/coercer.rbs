@@ -62,22 +62,19 @@ module Skyward::API::Inputs::Coercer
 
   TIME: Regexp
 
-  NAMES: Hash[Skyward::Core::Types::scalar, String]
-
   FORMATS: Hash[Skyward::Core::Types::scalar, String]
-
-  AS_PARSED: Array[Skyward::Core::Types::t]
 
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
+  # @rbs field: Skyward::Core::Types::Field?
   # @rbs return: t
-  def compile: (Skyward::Core::Types::t type, strings: bool) -> t
+  def compile: (Skyward::Core::Types::t type, strings: bool, ?field: Skyward::Core::Types::Field?) -> t
 
   # @rbs type: Skyward::Core::Types::t
-  # @rbs required: bool
+  # @rbs default: untyped
   # @rbs at: String
-  # @rbs return: result?
-  def absent: (Skyward::Core::Types::t type, bool required, String at) -> result?
+  # @rbs return: result
+  def absent: (Skyward::Core::Types::t type, untyped default, String at) -> result
 
   # @rbs results: Hash[Symbol, result]
   # @rbs return: result
@@ -100,13 +97,18 @@ module Skyward::API::Inputs::Coercer
   # @rbs return: [coercer, unions]
   def wrap: (Skyward::Core::Types::t type, bool strings, bool member, unions unions) { (coercer) -> coercer } -> [ coercer, unions ]
 
-  # @rbs type: Skyward::Core::Types::Record | Skyward::Core::Types::Named
+  # @rbs fields: Array[Skyward::Core::Types::Field]
   # @rbs strings: bool
   # @rbs member: bool
   # @rbs unions: unions
   # @rbs &: (Array[[Skyward::Core::Types::Field, coercer]]) -> coercer
   # @rbs return: [coercer, unions]
-  def fields: (Skyward::Core::Types::Record | Skyward::Core::Types::Named type, bool strings, bool member, unions unions) { (Array[[ Skyward::Core::Types::Field, coercer ]]) -> coercer } -> [ coercer, unions ]
+  def fields: (Array[Skyward::Core::Types::Field] fields, bool strings, bool member, unions unions) { (Array[[ Skyward::Core::Types::Field, coercer ]]) -> coercer } -> [ coercer, unions ]
+
+  # @rbs coercer: coercer
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: coercer
+  def limited: (coercer coercer, Skyward::Core::Types::Field field) -> coercer
 
   # @rbs type: Skyward::Core::Types::Union
   # @rbs strings: bool
@@ -132,17 +134,6 @@ module Skyward::API::Inputs::Coercer
   # @rbs strings: bool
   # @rbs return: ^(untyped) -> Ok?
   def parser: (Skyward::Core::Types::scalar name, bool strings) -> ^(untyped) -> Ok?
-
-  # @rbs raw: String | Array[String]
-  # @rbs return: String?
-  def last: (String | Array[String] raw) -> String?
-
-  # @rbs return: coercer
-  def as_parsed: () -> coercer
-
-  # @rbs raw: untyped
-  # @rbs return: untyped
-  def symbolized: (untyped raw) -> untyped
 
   # @rbs raw: untyped
   # @rbs strings: bool
@@ -171,16 +162,14 @@ module Skyward::API::Inputs::Coercer
   # @rbs return: Ok?
   def decimal: (untyped raw) -> Ok?
 
-  # @rbs value: Skyward::Core::Types::literal
-  # @rbs strings: bool
-  # @rbs expected: String?
-  # @rbs return: coercer
-  def literal: (Skyward::Core::Types::literal value, bool strings, String? expected) -> coercer
+  # @rbs raw: untyped
+  # @rbs return: Ok?
+  def bytes: (untyped raw) -> Ok?
 
-  # @rbs symbols: Array[Symbol]
+  # @rbs values: Array[Symbol | String]
   # @rbs expected: String?
   # @rbs return: coercer
-  def enum: (Array[Symbol] symbols, String? expected) -> coercer
+  def enum: (Array[Symbol | String] values, String? expected) -> coercer
 
   # @rbs coercer: coercer
   # @rbs return: coercer
@@ -192,12 +181,6 @@ module Skyward::API::Inputs::Coercer
   # @rbs expected: String?
   # @rbs return: coercer
   def array: (coercer item, bool strings, Integer limit, String? expected) -> coercer
-
-  # @rbs value: coercer
-  # @rbs limit: Integer
-  # @rbs expected: String?
-  # @rbs return: coercer
-  def hash_of: (coercer value, Integer limit, String? expected) -> coercer
 
   # @rbs values: Array[untyped]
   # @rbs item: coercer
@@ -215,9 +198,10 @@ module Skyward::API::Inputs::Coercer
   # @rbs fields: Array[[Skyward::Core::Types::Field, coercer]]
   # @rbs limit: Integer
   # @rbs expected: String?
+  # @rbs partial: bool
   # @rbs &: (Hash[Symbol, untyped]) -> untyped
   # @rbs return: coercer
-  def object: (Array[[ Skyward::Core::Types::Field, coercer ]] fields, Integer limit, String? expected) { (Hash[Symbol, untyped]) -> untyped } -> coercer
+  def object: (Array[[ Skyward::Core::Types::Field, coercer ]] fields, Integer limit, String? expected, partial: bool) { (Hash[Symbol, untyped]) -> untyped } -> coercer
 
   # @rbs coercers: Array[coercer]
   # @rbs member: bool
@@ -242,12 +226,4 @@ module Skyward::API::Inputs::Coercer
   # @rbs at: String
   # @rbs return: Invalid
   def mismatch: (String? expected, untyped raw, String at) -> Invalid
-
-  # @rbs type: Skyward::Core::Types::t
-  # @rbs return: String
-  def written: (Skyward::Core::Types::t type) -> String
-
-  # @rbs type: Skyward::Core::Types::t
-  # @rbs return: String
-  def nullable_written: (Skyward::Core::Types::t type) -> String
 end

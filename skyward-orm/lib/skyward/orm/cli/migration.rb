@@ -23,9 +23,8 @@ module Skyward::ORM::CLI::Migration
   # @rbs kernel: singleton(Kernel)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
-  # @rbs generate: ^() -> String?
   # @rbs return: void
-  def run(args, directory:, time:, input:, output:, kernel:, session:, discover:, generate:)
+  def run(args, directory:, time:, input:, output:, kernel:, session:, discover:)
     flags, names = args.partition { |arg| arg.start_with?('-') }
     name = names.fetch(0) if names.one?
     empty = flags == [EMPTY]
@@ -35,7 +34,7 @@ module Skyward::ORM::CLI::Migration
     return kernel.abort("skyward: #{taken} is already named #{name}. Choose another name.") if taken
     return write_empty(name, directory:, time:, output:) if empty
 
-    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel, generate) do |database|
+    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel) do |database|
       write(name, database, directory:, time:, input:, output:, kernel:, discover:)
     end
   end

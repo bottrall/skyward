@@ -10,10 +10,9 @@ module Skyward::ORM::CLI::Migrate
   # @rbs kernel: singleton(Kernel)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
-  # @rbs generate: ^() -> String?
   # @rbs return: void
-  def run(directory:, output:, kernel:, session:, discover:, generate:)
-    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel, generate) do |database|
+  def run(directory:, output:, kernel:, session:, discover:)
+    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel) do |database|
       migrate(database, directory:, output:, kernel:, discover:)
     end
   end

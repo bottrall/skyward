@@ -1,22 +1,20 @@
 # frozen_string_literal: true
 
-# rbs_inline: enabled
-
 class Todos::Record < Skyward::ORM::Record
-  # @rbs!
-  #   type priority = :low | :normal | :high
-
   table :todos
-  references :list_id, Lists::Record, on_delete: :cascade
-  default priority: :normal, done: false
-  check :title, length: 1..200
-  index :list_id, :done
 
-  # @dynamic id, list_id, title, priority, due_on, done
-  attr_reader :id        #: Integer
-  attr_reader :list_id   #: Integer?
-  attr_reader :title     #: String
-  attr_reader :priority  #: priority
-  attr_reader :due_on    #: Date?
-  attr_reader :done      #: bool
+  field :id, :integer, description: "The todo's id."
+  field(
+    :list_id,
+    nullable(:integer),
+    description: 'The list it belongs to.',
+    references: Lists::Record,
+    on_delete: :cascade
+  )
+  field :title, :string, description: 'What needs doing.', length: 1..200, example: 'Buy milk'
+  field :priority, enum(:low, :normal, :high), description: 'How soon it matters.', default: :normal
+  field :due_on, nullable(:date), description: 'The day it should be done by.'
+  field :done, :boolean, description: "Whether it's been ticked off.", default: false
+
+  index :list_id, :done
 end

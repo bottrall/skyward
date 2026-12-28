@@ -62,7 +62,8 @@ describe Skyward::ORM::Database::Decoders do
 
     it "loads a table class's row, without new" do
       table = Class.new(Skyward::ORM::Record) do
-        attr_reader :id, :title
+        field :id, :untyped, description: 'The id.'
+        field :title, :untyped, description: 'The title.'
 
         def self.new(**) = raise(NotImplementedError, "a decoder loads a table class's row")
       end
@@ -72,7 +73,8 @@ describe Skyward::ORM::Database::Decoders do
 
     it 'builds a table class that defines its own initialize with new, so its initialize runs' do
       table = Class.new(Skyward::ORM::Record) do
-        attr_reader :id, :title
+        field :id, :untyped, description: 'The id.'
+        field :title, :untyped, description: 'The title.'
 
         def initialize(**columns)
           super(**columns, title: 'Initialized')

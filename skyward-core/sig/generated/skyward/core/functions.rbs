@@ -1,0 +1,7 @@
+# Generated from lib/skyward/core/functions.rb with RBS::Inline
+
+module Skyward::Core::Functions
+  # @rbs &: (Skyward::Core::Types::DataBuilder) [self: Skyward::Core::Types::DataBuilder] -> void
+  # @rbs return: untyped
+  def data: () { (Skyward::Core::Types::DataBuilder) [self: Skyward::Core::Types::DataBuilder] -> void } -> untyped
+end

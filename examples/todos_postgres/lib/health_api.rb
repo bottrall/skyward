@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-# rbs_inline: enabled
-
 class HealthAPI < Skyward::API
   description 'Whether the app is up, for load balancers and uptime checks.'
 
-  get '/up', to: :show, summary: 'Report that the app is up.'
+  Health = Skyward.data do
+    field :status, enum(:ok), description: 'Always ok: an app that is down answers nothing.'
+  end
 
-  # @rbs return: { status: "ok" }
-  def show = { status: 'ok' }
+  get '/up', returns: Health, summary: 'Report that the app is up.'
+  def show = Health.new(status: :ok)
 end

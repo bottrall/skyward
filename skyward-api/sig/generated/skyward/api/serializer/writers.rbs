@@ -31,9 +31,9 @@ module Skyward::API::Serializer::Writers
     def members: () -> [ :at, :expected, :got ]
   end
 
-  MEMBER_STEP: ^(untyped) -> String
+  ANYTHING: Object
 
-  KEY_STEP: ^(untyped) -> String
+  RESPONSES: Array[Class]
 
   # @rbs type: Skyward::Core::Types::t
   # @rbs return: Writer
@@ -67,43 +67,38 @@ module Skyward::API::Serializer::Writers
   # @rbs return: untyped
   def first_written: (Array[Writer] fitting, untyped value, ?Misfit? failed) -> untyped
 
-  # @rbs name: Skyward::Core::Types::scalar
+  # @rbs type: Skyward::Core::Types::Scalar
   # @rbs return: Writer
-  def scalar: (Skyward::Core::Types::scalar name) -> Writer
+  def scalar: (Skyward::Core::Types::Scalar type) -> Writer
 
-  # @rbs value: Skyward::Core::Types::literal
-  # @rbs return: Writer
-  def literal: (Skyward::Core::Types::literal value) -> Writer
+  # @rbs value: untyped
+  # @rbs return: bool
+  def response?: (untyped value) -> bool
 
-  # @rbs symbols: Array[Symbol]
+  # @rbs type: Skyward::Core::Types::Enum
   # @rbs return: Writer
-  def enum: (Array[Symbol] symbols) -> Writer
+  def enum: (Skyward::Core::Types::Enum type) -> Writer
 
-  # @rbs type: Skyward::Core::Types::t
+  # @rbs type: Skyward::Core::Types::Nullable
   # @rbs return: Writer
-  def nullable: (Skyward::Core::Types::t type) -> Writer
+  def nullable: (Skyward::Core::Types::Nullable type) -> Writer
 
   # @rbs item: Writer
+  # @rbs name: String
   # @rbs return: Writer
-  def array: (Writer item) -> Writer
-
-  # @rbs value: Writer
-  # @rbs return: Writer
-  def hash_of: (Writer value) -> Writer
-
-  # @rbs fields: Array[Skyward::Core::Types::Field]
-  # @rbs return: Writer
-  def record: (Array[Skyward::Core::Types::Field] fields) -> Writer
-
-  # @rbs hash: Hash[untyped, untyped]
-  # @rbs name: Symbol
-  # @rbs writer: Writer
-  # @rbs return: untyped
-  def member: (Hash[untyped, untyped] hash, Symbol name, Writer writer) -> untyped
+  def array: (Writer item, String name) -> Writer
 
   # @rbs type: Skyward::Core::Types::Named
   # @rbs return: Writer
   def named: (Skyward::Core::Types::Named type) -> Writer
+
+  # @rbs type: Skyward::Core::Types::Partial
+  # @rbs return: Writer
+  def partial: (Skyward::Core::Types::Partial type) -> Writer
+
+  # @rbs shape: Skyward::Core::Types::Shape
+  # @rbs return: Hash[Symbol, Writer]
+  def fields: (Skyward::Core::Types::Shape shape) -> Hash[Symbol, Writer]
 
   # @rbs value: Date
   # @rbs return: String
@@ -127,10 +122,9 @@ module Skyward::API::Serializer::Writers
   def items: (Array[untyped] values) { (untyped) -> untyped } -> untyped
 
   # @rbs entries: Enumerable[[untyped, untyped]]
-  # @rbs step: ^(untyped) -> String
   # @rbs &: (untyped, untyped) -> untyped
   # @rbs return: untyped
-  def object: (Enumerable[[ untyped, untyped ]] entries, ?^(untyped) -> String step) { (untyped, untyped) -> untyped } -> untyped
+  def object: (Enumerable[[ untyped, untyped ]] entries) { (untyped, untyped) -> untyped } -> untyped
 
   # @rbs expected: String
   # @rbs value: untyped

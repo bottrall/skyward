@@ -15,7 +15,7 @@ module Skyward::ORM::Adapters::SQLite
     float: 'REAL',
     decimal: "TEXT#{COLLATE_DECIMAL}",
     string: 'TEXT',
-    bool: 'INTEGER',
+    boolean: 'INTEGER',
     date: 'TEXT',
     time: 'TEXT',
     enum: 'TEXT',
@@ -47,10 +47,10 @@ module Skyward::ORM::Adapters::SQLite
 
   RESTRICTED_FOREIGN_KEY = 'FOREIGN KEY constraint failed' #: String
 
-  NUMERIC_AFFINITY_SAFE = %i[bool date time].freeze #: Array[Skyward::ORM::Tables::column_type]
+  NUMERIC_AFFINITY_SAFE = %i[boolean date time].freeze #: Array[Skyward::ORM::Tables::column_type]
 
   RAILS_NUMERIC_NAMES = {
-    'BOOLEAN' => :bool,
+    'BOOLEAN' => :boolean,
     'DATE' => :date,
     'DATETIME' => :time
   }.freeze #: Hash[String, Skyward::ORM::Tables::column_type]
@@ -342,7 +342,7 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def scalar(type, value)
     case type
-    when :bool then "#{value} != 0"
+    when :boolean then "#{value} != 0"
     when :decimal then "BigDecimal(#{value})"
     when :date then "::Date.iso8601(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\")"
@@ -358,7 +358,7 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def item(type, value)
     case type
-    when :bool then value
+    when :boolean then value
     when :float then "Float(#{value})"
     when :enum then "::String.try_convert(#{value})&.to_sym"
     else scalar(type, value)

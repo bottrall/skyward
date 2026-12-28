@@ -1,0 +1,3 @@
+module Skyward::API::Endpoints::Declared
+  extend ::Skyward::API::Endpoints::Declared
+end

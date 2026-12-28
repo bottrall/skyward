@@ -1,0 +1,9 @@
+# Generated from lib/skyward/api/endpoints/keywords.rb with RBS::Inline
+
+module Skyward::API::Endpoints::Keywords
+  KINDS: Array[Symbol]
+
+  # @rbs method: Method | UnboundMethod
+  # @rbs return: Array[Symbol]
+  def of: (Method | UnboundMethod method) -> Array[Symbol]
+end

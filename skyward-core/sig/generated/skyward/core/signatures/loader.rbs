@@ -20,9 +20,9 @@ class Skyward::Core::Signatures::Loader
 
   private
 
-  # @rbs root: String
-  # @rbs return: String
-  def digest: (String root) -> String
+  # @rbs directory: String
+  # @rbs return: Array[String]
+  def own_files: (String directory) -> Array[String]
 
   # @rbs decl: RBS::DuplicatedDeclarationError::declaration
   # @rbs return: RBS::Location[untyped, untyped]?

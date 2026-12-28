@@ -1,0 +1,4 @@
+# Generated from lib/skyward/core/types/invalid.rb with RBS::Inline
+
+class Skyward::Core::Types::Invalid < ArgumentError
+end

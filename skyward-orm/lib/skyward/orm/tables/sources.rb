@@ -9,26 +9,7 @@ module Skyward::ORM::Tables::Sources
   # @rbs return: Skyward::Core::Diagnostics::Spot?
   def declaration(klass, declaration, name)
     path, line = klass.declared_at(declaration, name)
-    return unless path && line
-
-    case declaration
-    when :default then Skyward::Core::Diagnostics::Spots.keyword_key(path, line, call: :default, key: name)
-    else Skyward::Core::Diagnostics::Spots.symbol(path, line, call: declaration, value: name)
-    end
-  end
-
-  # @rbs klass: Class
-  # @rbs column: Symbol
-  # @rbs return: Skyward::Core::Diagnostics::Spot?
-  def reader(klass, column)
-    return unless klass <= Skyward::ORM::Record
-
-    table = klass #: singleton(Skyward::ORM::Record)
-    path, line = table.declared_at(:attr_reader, column)
-    return unless path && line
-
-    Skyward::Core::Diagnostics::Spots.reader_type(path, line) ||
-      Skyward::Core::Diagnostics::Spots.symbol(path, line, call: :attr_reader, value: column)
+    Skyward::Core::Diagnostics::Spots.symbol(path, line, call: declaration, value: name) if path && line
   end
 
   # @rbs klass: Module

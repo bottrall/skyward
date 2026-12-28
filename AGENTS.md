@@ -1,6 +1,6 @@
 # Skyward
 
-Four gems: `skyward-core/` (the namespace, the `skyward` command and RBS loading), `skyward-api/` (a web framework), `skyward-orm/` (an ORM) and `skyward/` (installs both, and adds `skyward new`). Read a gem's `README.md` before changing that gem.
+Four gems: `skyward-core/` (the namespace, `Skyward.data`, the `skyward` command and RBS signatures), `skyward-api/` (a web framework), `skyward-orm/` (an ORM) and `skyward/` (installs both, and adds `skyward new`). Read a gem's `README.md` before changing that gem.
 
 ## Commands
 
@@ -22,7 +22,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 ## Where a module goes
 
 - **Public names.** `Skyward` holds no constant but the gems' namespaces (`Skyward::Core`, `Skyward::API`, `Skyward::ORM`, and `Skyward::Generator`, the `skyward` gem's) and the `skyward` gem's `VERSION`. A constant the gem's README tells apps to write is public. It lives directly in its gem's namespace (`Skyward::API::Request`), or in a public namespace there when it belongs to a family (`Skyward::API::Responses::NotFound`).
-- **The `@rbs use` convention.** An app's file that names a gem's types in RBS starts with `# @rbs use Skyward::API::*` (one line per gem) and writes them relative to it (`Responses::NotFound`, `Request`), because RBS doesn't resolve names through the superclass. Docs and examples do the same. Their Ruby code outside RBS annotations writes public names in full, and so does a `#:` after an expression, which Steep reads as Ruby.
+- **The `@rbs use` convention.** An app's file whose `# @rbs` comments name a gem's types starts with `# @rbs use Skyward::API::*` (one line per gem) and writes them relative to it (`Responses::NotFound`, `Request`), because RBS doesn't resolve names through the superclass. Docs and examples do the same. Their Ruby code outside RBS annotations writes public names in full, and so does a `#:` after an expression, which Steep reads as Ruby.
 - **Gem roots.** Each gem's root namespace (`Skyward::API`, `Skyward::Core`), its `VERSION`, its `commands.rb` and an error its README names (`Skyward::Core::BootError`, `Skyward::API::ReturnTypeError`) stay at the gem's root.
 - **Groups.** Everything else lives in one of its gem's groups, in the table below. A new module goes in the first group whose description fits it. A shared helper that no description fits goes in the first group, in table order, that uses it. When neither places it, add a group and its row in the same PR.
 - **Helpers nest.** A module that only one other module uses nests under it (`Skyward::Core::Signatures::Loader`, `Skyward::API::CLI::Serve::Reloader`), unless that user is a gem root or a class apps subclass (`Skyward::ORM::Record`): what only `Skyward.app` or `Record` uses goes in a group.
@@ -31,12 +31,13 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 
 | Gem | Group | Holds |
 | --- | --- | --- |
-| core | `Skyward::Core::CLI` | the `skyward` executable's registry and dispatch, how its commands boot an app, and finding and running the executables they use |
+| core | `Skyward::Core::CLI` | the `skyward` executable's registry and dispatch, how its commands boot an app, what `skyward signatures` runs, and finding and running the executables they use |
+| core | `Skyward::Core::Functions` | the functions skyward-core adds to `Skyward`, which `Skyward` extends: `Skyward.data` |
 | core | `Skyward::Core::Signatures` | generating, finding and loading RBS files |
-| core | `Skyward::Core::Types` | turning RBS types into values |
+| core | `Skyward::Core::Types` | the fields and types apps define, as values |
 | core | `Skyward::Core::Diagnostics` | pointing a boot error at its source: excerpts of Ruby and RBS files, and Did you mean suggestions |
 | api | `Skyward::API::Functions` | the functions skyward-api adds to `Skyward`, which `Skyward` extends: `Skyward.app` and the response helpers |
-| api | `Skyward::API::Endpoints` | what an API class declares and returns: route and hook declarations, and response helpers |
+| api | `Skyward::API::Endpoints` | what an API class declares and returns: route and hook declarations, their signatures, and response helpers |
 | api | `Skyward::API::Routing` | matching a request to an endpoint |
 | api | `Skyward::API::Inputs` | running an endpoint's hooks, and reading and coercing its keywords |
 | api | `Skyward::API::Serializer` | writing a returned value as the response |
@@ -45,7 +46,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | api | `Skyward::API::Assembly` | the parts `Skyward.app` builds the Rack app from, and the app it returns |
 | api | `Skyward::API::CLI` | what the `skyward` commands run; `commands.rb` only registers them |
 | orm | `Skyward::ORM::Functions` | the functions skyward-orm adds to `Skyward`, which `Skyward` extends: `Skyward.connect`, `using`, `transaction`, `query`, `migrate` and `sql` |
-| orm | `Skyward::ORM::Tables` | what a table class declares and the rows it builds: its schema, its column types and its rows' methods |
+| orm | `Skyward::ORM::Tables` | what a table class declares and the rows it builds: its schema, its column types, its signatures and its rows' methods |
 | orm | `Skyward::ORM::Catalog` | the database's schema as an adapter reads it: its tables, columns, indexes and constraints |
 | orm | `Skyward::ORM::Adapters` | what differs between databases: each adapter's connection, SQL types, codec, schema reads and violations |
 | orm | `Skyward::ORM::Connection` | the session that holds the current database, the pool, and the connection that reports each statement to `instrument:` |
@@ -71,6 +72,8 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - Expected outcomes are returned as values (the row, or a symbol naming what went wrong) and matched with `case`/`when`. Steep 2.1 can't type-check `case`/`in`.
 - Each gem is its own Steep target, which sees only its own signatures and those of the Skyward gems it depends on.
 - skyward-orm declares the `PG` and `SQLite3` types its shipped signatures name in one `sig/manual/` file per driver, not in the file of the namespace whose code uses them, since several of each adapter's files do.
+- Define a table's, request's or response's fields with `field`, once, and type everything else with rbs-inline comments.
+- A file with `# @rbs` comments starts with `# rbs_inline: enabled` in an app, an example or the benchmarks. A file with only `field`s and routes doesn't need it.
 - Declare instance variables with `# @rbs @name: Type` at the top of the class, not with a private reader.
 - The `extend self` re-declaration in `sig/manual/` is `module X; extend ::X; end`.
 

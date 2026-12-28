@@ -10,7 +10,7 @@ module Skyward::ORM::CLI::Scaffold
   TEXT
 
   METHOD_NAME = /\A[a-z_][a-z0-9_]*\z/ #: Regexp
-  ROW_METHODS = [*Skyward::ORM::Tables::Rows::METHODS, :with, :members].freeze #: Array[Symbol]
+  ROW_METHODS = [*Skyward::ORM::Tables::Rows::METHODS, :with].freeze #: Array[Symbol]
 
   # @rbs args: Array[String]
   # @rbs directory: String
@@ -18,13 +18,12 @@ module Skyward::ORM::CLI::Scaffold
   # @rbs kernel: singleton(Kernel)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
-  # @rbs generate: ^() -> String?
   # @rbs return: void
-  def run(args, directory:, output:, kernel:, session:, discover:, generate:)
+  def run(args, directory:, output:, kernel:, session:, discover:)
     name = args.fetch(0) if args.one?
     return kernel.abort(USAGE) if name.nil? || name.start_with?('-')
 
-    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel, generate) do |database|
+    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel) do |database|
       classes = discover.call
       tables = database.tables
       found = find(name, tables, classes)

@@ -46,23 +46,22 @@ module Skyward::API::CLI::Serve
   # @rbs directory: String
   # @rbs build: ^(String config) -> Skyward::API::_RackApp
   # @rbs clock: ^() -> Float
-  # @rbs classes: ^() -> Array[_Declaring]
+  # @rbs classes: ^() -> Array[Class]
   # @rbs drop_features: ^() { (String feature) -> bool } -> void
   # @rbs loaders: ^() -> Array[Zeitwerk::Loader]
-  # @rbs generate: (^() -> String?)?
+  # @rbs refresh: ^() { () -> Skyward::API::_RackApp } -> Skyward::API::_RackApp
   # @rbs every: ^(Float interval) { () -> void } -> void
   # @rbs return: Reloader
-  def reloader(directory, build:, clock:, classes:, drop_features:, loaders:, generate:, every:)
+  def reloader(directory, build:, clock:, classes:, drop_features:, loaders:, refresh:, every:)
     reloader = Reloader.new(
       watch: -> { watch(directory) },
       load: lambda do
         unload(directory, classes: classes.call, drop_features:, loaders: loaders.call)
-        build.call(File.join(directory, CONFIG))
+        refresh.call { build.call(File.join(directory, CONFIG)) }
       end,
-      generate: generate || -> {},
       clock:
     )
-    every.call(Reloader::INTERVAL) { reloader.regenerate } if generate
+    every.call(Reloader::INTERVAL) { reloader.refresh }
     reloader
   end
 
@@ -71,11 +70,12 @@ module Skyward::API::CLI::Serve
   def watch(directory)
     roots = Dir.glob('*/', base: directory).map { |root| root.delete_suffix('/') }.reject { |root| ignored?(root) }
     files = Dir.glob([WATCHED, *roots.map { |root| "#{root}/**/#{WATCHED}" }], base: directory)
-    files.to_h { |file| [file, File.mtime(File.join(directory, file))] }
+    own = files.reject { |file| file.start_with?("#{Skyward::Core::Signatures::GENERATED}/") }
+    own.to_h { |file| [file, modified(File.join(directory, file))] }.compact
   end
 
   # @rbs directory: String
-  # @rbs classes: Array[_Declaring]
+  # @rbs classes: Array[Class]
   # @rbs drop_features: ^() { (String feature) -> bool } -> void
   # @rbs loaders: Array[Zeitwerk::Loader]
   # @rbs return: void
@@ -91,7 +91,11 @@ module Skyward::API::CLI::Serve
             '`loader.enable_reloading` before `loader.setup` in development, then restart skyward serve.'
     end
 
-    classes.select { |klass| reloaded_class?(directory, klass) }.each(&:clear_declarations)
+    classes.grep(Skyward::API::Endpoints::Declarations).each do |klass|
+      api = klass #: singleton(Skyward::API)
+      api.clear_declarations if reloaded_class?(directory, api)
+    end
+    classes.grep(Skyward::Core::Types::Shape).each { |shape| remove(shape) if reloaded_class?(directory, shape) }
     drop_features.call { |feature| reloaded?(directory, feature) }
     app_loaders.each do |loader|
       loader.setup
@@ -104,15 +108,37 @@ module Skyward::API::CLI::Serve
   private
 
   # @rbs directory: String
-  # @rbs klass: _Declaring
+  # @rbs klass: Class
   # @rbs return: bool
   def reloaded_class?(directory, klass)
     name = klass.name
     return false if name.nil? || name.start_with?('#')
-    return false unless Object.const_defined?(name)
 
-    location = Object.const_source_location(name) #: [String, Integer]
+    path, _, constant = name.rpartition('::')
+    namespace = loaded_namespace(path)
+    return false unless namespace&.const_defined?(constant, false)
+
+    location = namespace.const_source_location(constant, false) #: [String, Integer]
     reloaded?(directory, location.first)
+  end
+
+  # @rbs path: String
+  # @rbs within: Module
+  # @rbs return: Module?
+  def loaded_namespace(path, within = Object)
+    name, _, rest = path.partition('::')
+    return within if name.empty?
+    return if within.autoload?(name, false) || !within.const_defined?(name, false)
+
+    loaded_namespace(rest, within.const_get(name, false))
+  end
+
+  # @rbs klass: Class
+  # @rbs return: void
+  def remove(klass)
+    namespace, _, name = klass.name.to_s.rpartition('::')
+    parent = namespace.empty? ? Object : Object.const_get(namespace) #: Module
+    parent.__send__(:remove_const, name)
   end
 
   # @rbs directory: String
@@ -122,6 +148,14 @@ module Skyward::API::CLI::Serve
     return false unless path == directory || path.start_with?("#{directory}/")
 
     !ignored?(path.delete_prefix(directory).delete_prefix('/').partition('/').first)
+  end
+
+  # @rbs path: String
+  # @rbs return: Time?
+  def modified(path)
+    File.mtime(path)
+  rescue Errno::ENOENT
+    nil
   end
 
   # @rbs root: String

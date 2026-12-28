@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 class Skyward::API::Routing::Router
-  # @rbs! type returned = Skyward::Core::Types::t | Created | Events | Bytes | Response | Rack
+  # @rbs!
+  #   type answer = Created | Events | Bytes | Response | Rack
+  #   type returned = Skyward::Core::Types::t | answer
 
   Keyword = Data.define(
     :name, #: Symbol
-    :source, #: :path | :query | :body | :request
-    :required, #: bool
-    :type #: Skyward::Core::Types::t
+    :source, #: :path | :query | :body
+    :type, #: Skyward::Core::Types::t
+    :field #: Skyward::Core::Types::Field?
   )
 
   Created = Data.define(
@@ -25,6 +27,8 @@ class Skyward::API::Routing::Router
   )
 
   Rack = Data.define
+
+  Nothing = Data.define
 
   Provider = Data.define(
     :name, #: Symbol
@@ -54,7 +58,6 @@ class Skyward::API::Routing::Router
     :providers, #: Array[Provider]
     :hooks, #: Array[Hook]
     :returns, #: Array[returned]
-    :signature, #: String
     :inputs, #: Skyward::API::Inputs
     :serializer #: Skyward::API::Serializer
   )

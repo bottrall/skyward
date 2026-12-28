@@ -4,10 +4,6 @@ require 'test_helper'
 require_relative '../../fixtures/tables/tables_fixtures'
 
 describe Skyward::ORM::Insertion do
-  reader = Skyward::Core::Types::Reader.new(
-    Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__)),
-    refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
-  )
   todo = TablesFixtures::Todo
   title = TablesFixtures::TodoTitle
   violations = {
@@ -32,7 +28,8 @@ describe Skyward::ORM::Insertion do
   }
   untyped_draft = Class.new(Skyward::ORM::Record) do
     table :drafts
-    attr_reader :id, :body
+    field :id, :untyped, description: 'The id.'
+    field :body, :untyped, description: 'The body.'
   end
   breaking = {
     unique: [todo, { list_id: 1, title: 'Buy milk' }],
@@ -72,7 +69,7 @@ describe Skyward::ORM::Insertion do
         'title TEXT NOT NULL CONSTRAINT todos_title_key UNIQUE ' \
         'CONSTRAINT todos_title_check CHECK (length(title) BETWEEN 1 AND 200), ' \
         "priority TEXT NOT NULL DEFAULT 'normal', due_on #{types.sql_type(TestDatabase.column(:date))}, " \
-        "done #{types.sql_type(TestDatabase.column(:bool))} NOT NULL DEFAULT #{done}, " \
+        "done #{types.sql_type(TestDatabase.column(:boolean))} NOT NULL DEFAULT #{done}, " \
         "created_at #{types.sql_type(TestDatabase.column(:time))} NOT NULL DEFAULT #{created_at})"
       )
       connection.execute("INSERT INTO lists VALUES (1, 'Home')")
@@ -86,7 +83,7 @@ describe Skyward::ORM::Insertion do
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
-      attr_reader :id
+      field :id, :untyped, description: 'The id.'
     end
   end
   let(:do_nothing) { Skyward::ORM::Statements.do_nothing(todo, [:title]) }
@@ -102,7 +99,6 @@ describe Skyward::ORM::Insertion do
       Skyward::ORM::Database.new(
         empty.adapter,
         Skyward::ORM::Connection::Pool.new(1, -> { recording.new(connection:, sent:) }),
-        Skyward::ORM::Tables::ColumnTypes.new(reader),
         empty.adapter.tables(connection),
         check:
       )
@@ -164,7 +160,7 @@ describe Skyward::ORM::Insertion do
     it 'inserts the defaults given no values' do
       counter = Class.new(Skyward::ORM::Record) do
         table :counters
-        attr_reader :id
+        field :id, :untyped, description: 'The id.'
       end
       connection.execute("CREATE TABLE counters (id #{empty.primary_key})")
 
@@ -219,7 +215,7 @@ describe Skyward::ORM::Insertion do
 
     describe 'into an Array column' do
       arrayed = TablesFixtures::Arrayed
-      elements = %i[integer float decimal string bool date time]
+      elements = %i[integer float decimal string boolean date time]
       values = {
         integers: [1, -2**62],
         floats: [1.5, 2],
@@ -233,7 +229,9 @@ describe Skyward::ORM::Insertion do
 
       before do
         adapter = empty.adapter
-        columns = elements.map { |element| "#{element}s #{adapter.sql_type(TestDatabase.column(:array, element:))}" }
+        columns = elements.map do |element|
+          "#{element.to_s.sub('boolean', 'bool')}s #{adapter.sql_type(TestDatabase.column(:array, element:))}"
+        end
         strings = adapter.sql_type(TestDatabase.column(:array, element: :string))
         required = columns.map { |column| "#{column} NOT NULL" }.join(', ')
         connection.execute(
@@ -254,7 +252,7 @@ describe Skyward::ORM::Insertion do
       it "binds each Array as one value, and reads back frozen Arrays of each element's type" do
         inserted = insertion(arrayed).insert(**values, tags: nil)
         row = rows(arrayed).first
-        read = arrayed.members.drop(1).filter_map { |name| row.public_send(name) }
+        read = arrayed.fields.map(&:name).drop(1).filter_map { |name| row.public_send(name) }
 
         assert_equal [1, arrayed.new(id: 1, **values, tags: nil), [true], [true]],
                      [inserted, row, read.map(&:frozen?).uniq, read.flatten.map(&:frozen?).uniq]

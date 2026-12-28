@@ -1,9 +1,3 @@
 module Skyward::API::CLI::Serve
   extend ::Skyward::API::CLI::Serve
-
-  interface _Declaring
-    def name: () -> String?
-
-    def clear_declarations: () -> void
-  end
 end

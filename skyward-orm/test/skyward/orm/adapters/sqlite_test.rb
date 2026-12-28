@@ -178,21 +178,21 @@ describe Skyward::ORM::Adapters::SQLite do
 
   describe '.sql_type' do
     it 'maps each column type to the type a migration writes' do
-      declared = %i[integer float decimal string bool date time enum string_enum uuid bytes int32 int16 json]
+      declared = %i[integer float decimal string boolean date time enum string_enum uuid bytes int32 int16 json]
       types = declared.to_h do |type|
         [type, sqlite.sql_type(TestDatabase.column(type))]
       end
 
       assert_equal(
         { integer: 'INTEGER', float: 'REAL', decimal: 'TEXT COLLATE decimal', string: 'TEXT',
-          bool: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', string_enum: 'TEXT', uuid: 'TEXT',
+          boolean: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', string_enum: 'TEXT', uuid: 'TEXT',
           bytes: 'BLOB', int32: 'INTEGER', int16: 'INTEGER', json: 'TEXT' },
         types
       )
     end
 
     it 'writes an Array column as TEXT, whatever its element' do
-      types = %i[integer float decimal string bool date time enum string_enum].map do |element|
+      types = %i[integer float decimal string boolean date time enum string_enum].map do |element|
         sqlite.sql_type(TestDatabase.column(:array, element:))
       end
 
@@ -271,7 +271,7 @@ describe Skyward::ORM::Adapters::SQLite do
       declared = [
         [:integer, 'INTEGER'],
         [:integer, 'bigint'],
-        [:bool, 'int'],
+        [:boolean, 'int'],
         [:float, 'DOUBLE PRECISION'],
         [:float, 'float'],
         [:decimal, 'varchar(40) COLLATE decimal'],
@@ -279,7 +279,7 @@ describe Skyward::ORM::Adapters::SQLite do
         [:enum, 'CLOB'],
         [:string_enum, 'CLOB'],
         [:date, 'text'],
-        [:bool, 'BOOLEAN'],
+        [:boolean, 'BOOLEAN'],
         [:date, 'DATE'],
         [:time, 'DATETIME'],
         [:time, 'DATETIME(6)'],
@@ -335,7 +335,7 @@ describe Skyward::ORM::Adapters::SQLite do
 
       assert_equal(
         written,
-        %i[bool date time].zip(row).map do |type, value|
+        %i[boolean date time].zip(row).map do |type, value|
           sqlite.decode(TestDatabase.column(type), value)
         end
       )
@@ -360,7 +360,7 @@ describe Skyward::ORM::Adapters::SQLite do
     it 'reads BOOLEAN, DATE and DATETIME, the names Rails writes, with any precision, as bool, Date and Time' do
       read = %w[BOOLEAN date DATETIME DATETIME(6)]
 
-      assert_equal(%i[bool date time time], read.map { |sql_type| sqlite.column_type(sql_type) })
+      assert_equal(%i[boolean date time time], read.map { |sql_type| sqlite.column_type(sql_type) })
     end
 
     it 'returns only a type compatible? accepts for the same SQL type' do
@@ -482,11 +482,11 @@ describe Skyward::ORM::Adapters::SQLite do
     it 'decodes the value any expression names, as decode does, for every column type' do
       stored = {
         integer: 42, int32: 7, int16: -3, float: 1.5, decimal: '12345678901234567890.123456789', string: 'Milk',
-        uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: "\xFF\x00".b, bool: 1, date: '2026-10-18',
+        uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: "\xFF\x00".b, boolean: 1, date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
       }.map { |type, value| [TestDatabase.column(type), value] }
       items = {
-        integer: '[1,2]', float: '[2,1.5]', decimal: '["1.5"]', string: '["a",""]', bool: '[true,false]',
+        integer: '[1,2]', float: '[2,1.5]', decimal: '["1.5"]', string: '["a",""]', boolean: '[true,false]',
         date: '["2026-10-18"]', time: '["2026-10-18 09:30:00.000000"]', enum: '["mon",null]'
       }.map { |element, value| [TestDatabase.column(:array, element:), value] }
       values = stored + items
@@ -505,11 +505,11 @@ describe Skyward::ORM::Adapters::SQLite do
 
   describe '.decode' do
     it 'reads 1 as true' do
-      assert sqlite.decode(TestDatabase.column(:bool), 1)
+      assert sqlite.decode(TestDatabase.column(:boolean), 1)
     end
 
     it 'reads 0 as false' do
-      refute sqlite.decode(TestDatabase.column(:bool), 0)
+      refute sqlite.decode(TestDatabase.column(:boolean), 0)
     end
 
     it 'reads a date' do
@@ -630,7 +630,7 @@ describe Skyward::ORM::Adapters::SQLite do
         float: [1.5, -2.5e-8, 1e20],
         decimal: [BigDecimal('12345678901234567890.123456789'), BigDecimal('-0.5')],
         string: ['a,b', 'say "hi"', '{x}', 'back\\slash', 'NULL', '', 'ü'],
-        bool: [true, false],
+        boolean: [true, false],
         date: [Date.new(2028, 2, 29)],
         time: [Time.utc(2026, 10, 18, 9, 30, 123_456/1_000_000r)],
         enum: %i[mon fri],

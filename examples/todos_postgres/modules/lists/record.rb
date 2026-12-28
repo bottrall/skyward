@@ -1,11 +1,8 @@
 # frozen_string_literal: true
 
-# rbs_inline: enabled
-
 class Lists::Record < Skyward::ORM::Record
   table :lists
 
-  # @dynamic id, name
-  attr_reader :id    #: Integer
-  attr_reader :name  #: String
+  field :id, :integer, description: "The list's id."
+  field :name, :string, description: 'What the list is called.'
 end

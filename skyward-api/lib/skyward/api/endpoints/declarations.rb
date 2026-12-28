@@ -2,14 +2,21 @@
 
 # @rbs module-self Class
 module Skyward::API::Endpoints::Declarations
-  PARAMETER_NAME = /\A[a-z_]\w*\z/ #: Regexp
+  include Skyward::Core::Types::Words
 
   # @rbs @routes: Array[Skyward::API::Endpoints::Route]?
+  # @rbs @pending: Array[Skyward::API::Endpoints::Route]?
   # @rbs @hooks: Array[Skyward::API::Endpoints::Hook]?
   # @rbs @class_description: String?
 
   # @rbs return: Array[Skyward::API::Endpoints::Route]
   def routes = @routes || parent_declarations&.routes || []
+
+  # @rbs return: Array[Skyward::API::Endpoints::Route]
+  def pending_routes = @pending || []
+
+  # @rbs return: Array[Skyward::API::Endpoints::Route]
+  def methodless_routes = parent_declarations&.methodless_routes.to_a + pending_routes
 
   # @rbs return: Array[Skyward::API::Endpoints::Hook]
   def hooks = (parent_declarations&.hooks.to_a + @hooks.to_a).freeze
@@ -28,6 +35,7 @@ module Skyward::API::Endpoints::Declarations
   # @rbs return: void
   def clear_declarations
     @routes = nil
+    @pending = nil
     @hooks = nil
     @class_description = nil
   end
@@ -46,52 +54,41 @@ module Skyward::API::Endpoints::Declarations
     @hooks = [*@hooks.to_a, hook].freeze
   end
 
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def get(path, to:, summary: nil, description: nil)
-    declare(:get, path, to, summary, description)
-  end
+  # @rbs skip
+  def get(...) = declare(:get, ...)
 
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def post(path, to:, summary: nil, description: nil)
-    declare(:post, path, to, summary, description)
-  end
+  # @rbs skip
+  def post(...) = declare(:post, ...)
 
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def put(path, to:, summary: nil, description: nil)
-    declare(:put, path, to, summary, description)
-  end
+  # @rbs skip
+  def put(...) = declare(:put, ...)
 
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def patch(path, to:, summary: nil, description: nil)
-    declare(:patch, path, to, summary, description)
-  end
+  # @rbs skip
+  def patch(...) = declare(:patch, ...)
 
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def delete(path, to:, summary: nil, description: nil)
-    declare(:delete, path, to, summary, description)
-  end
+  # @rbs skip
+  def delete(...) = declare(:delete, ...)
+
+  # @rbs type: Skyward::Core::Types::spec
+  # @rbs return: Skyward::API::Routing::Router::Created
+  def created(type) = Skyward::API::Routing::Router::Created.new(type: Skyward::Core::Types.read(type))
+
+  # @rbs type: Skyward::Core::Types::spec
+  # @rbs return: Skyward::API::Routing::Router::Events
+  def stream_events(type) = Skyward::API::Routing::Router::Events.new(type: Skyward::Core::Types.read(type))
 
   private
+
+  # @rbs name: Symbol
+  # @rbs return: void
+  def method_added(name)
+    super
+    routes = pending_routes
+    return if routes.empty?
+
+    @pending = nil
+    @routes = (self.routes + routes.map { |route| route.with(to: name) }).freeze
+  end
 
   # @rbs return: Skyward::API::Endpoints::Declarations?
   def parent_declarations
@@ -112,13 +109,17 @@ module Skyward::API::Endpoints::Declarations
 
   # @rbs verb: Symbol
   # @rbs path: String
-  # @rbs to: Symbol
+  # @rbs returns: Skyward::API::Endpoints::returns
+  # @rbs query: Class?
+  # @rbs body: Skyward::Core::Types::spec?
+  # @rbs or: Skyward::API::Endpoints::others?
   # @rbs summary: String?
   # @rbs description: String?
   # @rbs return: void
-  def declare(verb, path, to, summary, description)
-    problem = problem_with(path, to)
-    raise ArgumentError, "#{self} #{verb.upcase} #{path.inspect}: #{problem}" if problem
+  def declare(verb, path, returns:, query: nil, body: nil, or: nil, summary: nil, description: nil)
+    fields = fields(query)
+    problem = unroutable(path) || uncarried(fields) || unsummarised(summary)
+    refuse(verb, path, problem) if problem
 
     locations = caller_locations(2, 1) #: Array[Thread::Backtrace::Location]
     declared_at = locations.fetch(0)
@@ -126,28 +127,75 @@ module Skyward::API::Endpoints::Declarations
     route = Skyward::API::Endpoints::Route.new(
       verb:,
       path: path.dup.freeze,
-      to:,
+      to: nil,
+      query: fields,
+      body: (Skyward::Core::Types.read(body) unless body.nil?),
+      returns: Skyward::API::Endpoints::Answers.read(returns, binding.local_variable_get(:or)),
       summary: summary.dup.freeze,
       description: description.dup.freeze,
       file:,
       line: declared_at.lineno
     )
-    @routes = [*routes, route].freeze
+    @pending = [*pending_routes, route].freeze
+  rescue Skyward::Core::Types::Invalid => e
+    refuse(verb, path, e.message)
+  end
+
+  # @rbs verb: Symbol
+  # @rbs path: untyped
+  # @rbs problem: String
+  # @rbs return: bot
+  def refuse(verb, path, problem) = raise(ArgumentError, "#{self} #{verb.upcase} #{path.inspect}: #{problem}")
+
+  # @rbs query: untyped
+  # @rbs return: Array[Skyward::Core::Types::Field]
+  def fields(query)
+    none = [] #: Array[Skyward::Core::Types::Field]
+    return none.freeze if query.nil?
+    return query.fields if query.is_a?(Skyward::Core::Types::Shape)
+
+    raise Skyward::Core::Types::Invalid,
+          "query: takes a Skyward.data class, whose fields are the query's, not #{query.inspect}"
   end
 
   # @rbs path: untyped
-  # @rbs to: untyped
   # @rbs return: String?
-  def problem_with(path, to)
+  def unroutable(path)
     return 'the path must be a String that starts with /' unless path.is_a?(String) && path.start_with?('/')
 
     names = path.split('/').filter_map { |segment| segment.delete_prefix(':') if segment.start_with?(':') }
-    invalid = names.find { |name| !PARAMETER_NAME.match?(name) }
-    return "path parameter #{invalid.inspect} isn't a valid keyword name" if invalid
+    invalid = names.find { |name| !Skyward::Core::Types::Fields::NAME.match?(name) }
+    "path parameter #{invalid.inspect} isn't a valid keyword name" if invalid
+  end
 
-    repeated = names.find { |name| names.count(name) > 1 }
-    return "path parameter #{repeated.inspect} is used more than once" if repeated
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: String?
+  def uncarried(fields)
+    field = fields.find { |candidate| !carried?(item(Skyward::Core::Types.present(candidate.type))) }
+    return unless field
 
-    "to: must be a Symbol, got #{to.inspect}" unless to.is_a?(Symbol)
+    "a query string can't carry #{field.name}, which is #{Skyward::Core::Types.written(field.type)}. " \
+      'Use a type such as :string, an enum or a list of one of them, or take it in body:'
+  end
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs return: Skyward::Core::Types::t
+  def item(type) = type.is_a?(Skyward::Core::Types::ArrayOf) ? type.type : type
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs return: bool
+  def carried?(type)
+    case type
+    when Skyward::Core::Types::Scalar then type.name != :json
+    when Skyward::Core::Types::Enum then true
+    when Skyward::Core::Types::Union then type.types.all? { |member| carried?(member) }
+    else false
+    end
+  end
+
+  # @rbs summary: String?
+  # @rbs return: String?
+  def unsummarised(summary)
+    'summary: has a line break, but a summary is one line. Put the rest in description:' if summary&.match?(/\R/)
   end
 end

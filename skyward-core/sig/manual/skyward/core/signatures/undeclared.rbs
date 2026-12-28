@@ -1,0 +1,3 @@
+module Skyward::Core::Signatures::Undeclared
+  extend ::Skyward::Core::Signatures::Undeclared
+end

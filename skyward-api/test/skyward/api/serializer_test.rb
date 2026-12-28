@@ -3,14 +3,18 @@
 require 'stringio'
 require 'test_helper'
 
+module SerializerFixtures
+  Todo = Skyward.data do
+    field :title, :string, description: 'What needs doing.'
+  end
+end
+
 describe Skyward::API::Serializer do
   types = Skyward::Core::Types
   router = Skyward::API::Routing::Router
   responses = Skyward::API::Responses
-  untyped = types::Scalar.new(name: :untyped)
-  todo = types::Record.new(
-    fields: [types::Field.new(name: :title, type: types::Scalar.new(name: :string), required: true)]
-  )
+  todo = types.read(SerializerFixtures::Todo)
+  strings = types.read([:string])
   not_found = router::Response.new(klass: responses::NotFound)
 
   json = { 'content-type' => 'application/json' }
@@ -29,7 +33,10 @@ describe Skyward::API::Serializer do
   describe '#call' do
     describe 'a Created' do
       let(:created) do
-        responses::Created.new(value: { title: 'Ship it', secret: 'x' }, headers: { 'location' => '/todos/1' })
+        responses::Created.new(
+          value: SerializerFixtures::Todo.new(title: 'Ship it'),
+          headers: { 'location' => '/todos/1' }
+        )
       end
 
       it 'answers with a 201, its headers, and its value as its type writes it' do
@@ -39,17 +46,19 @@ describe Skyward::API::Serializer do
       end
 
       it "raises naming where its value doesn't fit" do
-        message = failure([router::Created.new(type: todo)], responses::Created.new(value: { title: nil }, headers: {}))
+        message = failure(
+          [router::Created.new(type: todo)],
+          responses::Created.new(value: SerializerFixtures::Todo.new(title: nil), headers: {})
+        )
 
         assert_equal "TodosAPI#show (GET /todos/:id) returned nil at value.title, which isn't String, " \
-                     'in its return type Skyward::API::Responses::Created[{ title: String }]',
+                     'in its return type Skyward::API::Responses::Created[SerializerFixtures::Todo]',
                      message
       end
 
       it "writes a value with a later Created whose value's type fits it" do
         value = responses::Created.new(value: ['a'], headers: {})
-        returns = [router::Created.new(type: types::ArrayOf.new(type: types::Scalar.new(name: :integer))),
-                   router::Created.new(type: types::ArrayOf.new(type: types::Scalar.new(name: :string)))]
+        returns = [router::Created.new(type: types.read([:integer])), router::Created.new(type: strings)]
 
         assert_equal [201, json, ['["a"]']], serializer(*returns).call(value)
       end
@@ -65,10 +74,10 @@ describe Skyward::API::Serializer do
 
       it "raises naming where an event doesn't fit its type" do
         message = 'TodosAPI#show (GET /todos/:id) returned nil at event.title, which isn\'t String, ' \
-                  'in its return type Skyward::API::Responses::Events[{ title: String }]'
+                  'in its return type Skyward::API::Responses::Events[SerializerFixtures::Todo]'
 
         assert_raises_with_message(Skyward::API::ReturnTypeError, message) do
-          stream(events { |stream| stream.push({ title: nil }) })
+          stream(events { |stream| stream.push(SerializerFixtures::Todo.new(title: nil)) })
         end
       end
 
@@ -91,7 +100,7 @@ describe Skyward::API::Serializer do
       end
 
       it 'streams each event as its type writes it' do
-        stream(events { |stream| stream.push({ title: 'Ship it', secret: 'x' }) })
+        stream(events { |stream| stream.push(SerializerFixtures::Todo.new(title: 'Ship it')) })
 
         assert_equal %(data: {"title":"Ship it"}\n\n), sent.string
       end
@@ -152,7 +161,6 @@ describe Skyward::API::Serializer do
 
     describe 'a Rack triple' do
       rack = router::Rack.new
-      strings = types::ArrayOf.new(type: types::Scalar.new(name: :string))
 
       it 'answers it as given, so a streaming body passes through untouched' do
         triple = [200, { 'content-type' => 'text/plain' }, ->(stream) { stream.write('Hello') }]
@@ -180,75 +188,40 @@ describe Skyward::API::Serializer do
       end
     end
 
-    describe 'an untyped return' do
-      it 'answers each response value as itself' do
-        statuses = [
-          responses::Created.new(value: {}, headers: {}),
-          responses::Events.new(headers: {}, block: ->(_stream) {}),
-          responses::Bytes.new(content_type: 'text/csv', headers: {}, block: ->(_stream) {}),
-          responses::NoContent.new(headers: {}),
-          responses::BadRequest.new(detail: 'Bad', headers: {}),
-          responses::Unauthorized.new(detail: 'Sign in first', headers: {}),
-          responses::Forbidden.new(detail: 'Not yours', headers: {}),
-          responses::NotFound.new(detail: nil, headers: {}),
-          responses::Conflict.new(detail: 'Taken', headers: {}),
-          responses::Unprocessable.new(detail: 'Bad', headers: {}),
-          responses::Redirect.new(to: '/', status: 302, headers: {})
-        ].map { |value| serializer(untyped).call(value).first }
-
-        assert_equal [201, 200, 200, 204, 400, 401, 403, 404, 409, 422, 302], statuses
-      end
-
-      it "answers a Created's value as untyped" do
-        created = responses::Created.new(value: { tags: [:low] }, headers: {})
-
-        assert_equal [201, json, ['{"tags":["low"]}']], serializer(untyped).call(created)
-      end
-
-      describe 'a Rack triple' do
-        it 'answers it as given, with a body that responds to each or call and any status from 100 to 599' do
-          triples = [
-            [200, { 'content-type' => 'text/plain' }, ['hi']],
-            [100, {}, ->(stream) { stream.write('Hello') }],
-            [599, {}, []]
-          ]
-
-          assert_equal(triples.map(&:object_id), triples.map { |triple| serializer(untyped).call(triple).object_id })
-        end
-
-        it 'answers one from an untyped member of a union as given' do
-          triple = [200, { 'content-type' => 'text/plain' }, ['hi']]
-
-          assert_same triple, serializer(todo, untyped).call(triple)
-        end
-
-        it 'answers anything but an Array of a status, a Hash and a body Rack can send as JSON' do
-          values = [[99, {}, []], [600, {}, []], [200.0, {}, []], [200, [], []], [200, {}, 'hi'], [200, {}],
-                    [200, {}, [], []]]
-
-          assert_equal(
-            values.map { |value| [200, json, [JSON.generate(value)]] },
-            values.map { |value| serializer(untyped).call(value) }
-          )
-        end
-      end
-
-      it 'answers anything else with a 200, as untyped' do
-        assert_equal [200, json, ['{"done":true}']], serializer(untyped).call({ done: true })
-      end
-
-      it "raises for a value untyped can't write, naming it" do
-        assert_equal "TodosAPI#show (GET /todos/:id) returned Object, which isn't something with to_h",
-                     failure([untyped], Object.new)
-      end
-    end
-
     it 'answers a value of a type with a 200 and the value as that type writes it' do
-      assert_equal [200, json, ['{"title":"Ship it"}']], serializer(todo).call({ title: 'Ship it', secret: 'x' })
+      assert_equal [200, json, ['{"title":"Ship it"}']],
+                   serializer(todo).call(SerializerFixtures::Todo.new(title: 'Ship it'))
     end
 
-    it 'answers nil with a 200 and null where the return type is nullable' do
-      assert_equal [200, json, ['null']], serializer(todo, types::Reader::NIL_LITERAL).call(nil)
+    it 'answers nil with a 200 and null where the type may be null' do
+      assert_equal [200, json, ['null']], serializer(types::Nullable.new(type: todo)).call(nil)
+    end
+
+    describe 'untyped' do
+      anything = types.read(:untyped)
+      triple = [204, {}, []]
+      gone = responses::NotFound.new(detail: nil, headers: {})
+
+      it 'answers a declared response by its status, whatever wraps the untyped' do
+        wrapped = [anything, types::Nullable.new(type: anything), types::Union.new(types: [anything, strings])]
+        statuses = wrapped.map { |type| serializer(type, not_found).call(gone).first }
+
+        assert_equal [404, 404, 404], statuses
+      end
+
+      it 'answers a declared Rack triple as given' do
+        assert_same triple, serializer(anything, router::Rack.new).call(triple)
+      end
+
+      it "raises for a response it doesn't declare" do
+        assert_equal "TodosAPI#show (GET /todos/:id) returned Skyward::API::Responses::NotFound, which isn't untyped",
+                     failure([anything], gone)
+      end
+    end
+
+    it 'names nil for a hook that returns something else' do
+      assert_equal "TodosAPI#show (GET /todos/:id) returned false, which isn't Skyward::API::Responses::NotFound | nil",
+                   failure([not_found, router::Nothing.new], false)
     end
 
     it 'writes a value with the first member it fits' do
@@ -263,14 +236,14 @@ describe Skyward::API::Serializer do
 
     it "raises for a value no member fits, naming the endpoint, the return type and the value's class" do
       assert_equal 'TodosAPI#show (GET /todos/:id) returned Skyward::API::Responses::Conflict, ' \
-                   "which isn't { title: String } | Skyward::API::Responses::NotFound",
+                   "which isn't SerializerFixtures::Todo | Skyward::API::Responses::NotFound",
                    failure([todo, not_found], responses::Conflict.new(detail: 'Taken', headers: {}))
     end
 
     it "raises for a field that doesn't fit, naming where it is" do
       assert_equal "TodosAPI#show (GET /todos/:id) returned 42 at title, which isn't String, " \
-                   'in its return type { title: String } | Skyward::API::Responses::NotFound',
-                   failure([todo, not_found], { title: 42 })
+                   'in its return type SerializerFixtures::Todo | Skyward::API::Responses::NotFound',
+                   failure([todo, not_found], SerializerFixtures::Todo.new(title: 42))
     end
   end
 end

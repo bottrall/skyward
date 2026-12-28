@@ -3,5 +3,6 @@
 class List < Skyward::ORM::Record
   table :lists
 
-  attr_reader :id, :name
+  field :id, :integer, description: 'The id.'
+  field :name, :string, description: 'The name.'
 end

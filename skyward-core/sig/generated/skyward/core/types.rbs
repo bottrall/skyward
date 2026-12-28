@@ -1,13 +1,11 @@
 # Generated from lib/skyward/core/types.rb with RBS::Inline
 
 module Skyward::Core::Types
-  type scalar = :integer | :float | :string | :bool | :date | :time | :decimal | :untyped
+  type scalar = :string | :integer | :float | :decimal | :boolean | :date | :time | :uuid | :bytes | :int32 | :int16 | :json | :untyped
 
-  type literal = String | Integer | bool | nil
+  type t = Scalar | Enum | Nullable | ArrayOf | Named | Partial | Union
 
-  type t = Scalar | Literal | Enum | Nullable | ArrayOf | HashOf | Record | Named | Union | Refined
-
-  type result = t | Unreadable
+  type spec = scalar | t | Class | Array[spec]
 
   class Scalar < Data
     attr_reader name(): scalar
@@ -20,26 +18,15 @@ module Skyward::Core::Types
     def members: () -> [ :name ]
   end
 
-  class Literal < Data
-    attr_reader value(): literal
-
-    def self.new: (literal value) -> instance
-                | (value: literal) -> instance
-
-    def self.members: () -> [ :value ]
-
-    def members: () -> [ :value ]
-  end
-
   class Enum < Data
-    attr_reader symbols(): Array[Symbol]
+    attr_reader values(): Array[Symbol | String]
 
-    def self.new: (Array[Symbol] symbols) -> instance
-                | (symbols: Array[Symbol]) -> instance
+    def self.new: (Array[Symbol | String] values) -> instance
+                | (values: Array[Symbol | String]) -> instance
 
-    def self.members: () -> [ :symbols ]
+    def self.members: () -> [ :values ]
 
-    def members: () -> [ :symbols ]
+    def members: () -> [ :values ]
   end
 
   class Nullable < Data
@@ -64,56 +51,26 @@ module Skyward::Core::Types
     def members: () -> [ :type ]
   end
 
-  class HashOf < Data
-    attr_reader type(): t
-
-    def self.new: (t type) -> instance
-                | (type: t) -> instance
-
-    def self.members: () -> [ :type ]
-
-    def members: () -> [ :type ]
-  end
-
-  class Field < Data
-    attr_reader name(): Symbol
-
-    attr_reader type(): t
-
-    attr_reader required(): bool
-
-    def self.new: (Symbol name, t type, bool required) -> instance
-                | (name: Symbol, type: t, required: bool) -> instance
-
-    def self.members: () -> [ :name, :type, :required ]
-
-    def members: () -> [ :name, :type, :required ]
-  end
-
-  class Record < Data
-    attr_reader fields(): Array[Field]
-
-    def self.new: (Array[Field] fields) -> instance
-                | (fields: Array[Field]) -> instance
-
-    def self.members: () -> [ :fields ]
-
-    def members: () -> [ :fields ]
-  end
-
   class Named < Data
-    attr_reader name(): String
+    attr_reader klass(): Class & Shape
 
-    attr_reader klass(): Class
+    def self.new: (Class & Shape klass) -> instance
+                | (klass: Class & Shape) -> instance
 
-    attr_reader fields(): Array[Field]
+    def self.members: () -> [ :klass ]
 
-    def self.new: (String name, Class klass, Array[Field] fields) -> instance
-                | (name: String, klass: Class, fields: Array[Field]) -> instance
+    def members: () -> [ :klass ]
+  end
 
-    def self.members: () -> [ :name, :klass, :fields ]
+  class Partial < Data
+    attr_reader klass(): Class & Shape
 
-    def members: () -> [ :name, :klass, :fields ]
+    def self.new: (Class & Shape klass) -> instance
+                | (klass: Class & Shape) -> instance
+
+    def self.members: () -> [ :klass ]
+
+    def members: () -> [ :klass ]
   end
 
   class Union < Data
@@ -127,33 +84,88 @@ module Skyward::Core::Types
     def members: () -> [ :types ]
   end
 
-  class Refined < Data
+  class Field < Data
+    attr_reader name(): Symbol
+
     attr_reader type(): t
 
-    attr_reader as(): Symbol
+    attr_reader description(): String
 
-    def self.new: (t type, Symbol as) -> instance
-                | (type: t, as: Symbol) -> instance
+    attr_reader default(): untyped
 
-    def self.members: () -> [ :type, :as ]
+    attr_reader length(): Range[Integer?]?
 
-    def members: () -> [ :type, :as ]
+    attr_reader range(): Range[Integer?]?
+
+    attr_reader example(): untyped
+
+    def self.new: (Symbol name, t type, String description, untyped default, Range[Integer?]? length, Range[Integer?]? range, untyped example) -> instance
+                | (name: Symbol, type: t, description: String, default: untyped, length: Range[Integer?]?, range: Range[Integer?]?, example: untyped) -> instance
+
+    def self.members: () -> [ :name, :type, :description, :default, :length, :range, :example ]
+
+    def members: () -> [ :name, :type, :description, :default, :length, :range, :example ]
   end
 
-  class Unreadable < Data
-    attr_reader type(): String
+  CLASSES: Hash[scalar, String]
 
-    attr_reader at(): String?
+  UUID: Regexp
 
-    attr_reader instead(): String
+  RANGES: Hash[Symbol, Range[Integer]]
 
-    attr_reader suggestion(): String?
+  NARROWED: Hash[Symbol, String]
 
-    def self.new: (String type, String? at, String instead, String? suggestion) -> instance
-                | (type: String, at: String?, instead: String, suggestion: String?) -> instance
+  # @rbs spec: untyped
+  # @rbs return: t
+  def read: (untyped spec) -> t
 
-    def self.members: () -> [ :type, :at, :instead, :suggestion ]
+  # @rbs types: Array[t]
+  # @rbs return: t
+  def union: (Array[t] types) -> t
 
-    def members: () -> [ :type, :at, :instead, :suggestion ]
-  end
+  # @rbs type: t
+  # @rbs return: t
+  def present: (t type) -> t
+
+  # @rbs type: t
+  # @rbs default: untyped
+  # @rbs return: bool
+  def required?: (t type, untyped default) -> bool
+
+  # @rbs type: t
+  # @rbs root: String
+  # @rbs return: String
+  def written: (t type, ?root: String) -> String
+
+  # @rbs type: t
+  # @rbs value: untyped
+  # @rbs return: bool
+  def fits?: (t type, untyped value) -> bool
+
+  # @rbs name: scalar
+  # @rbs value: untyped
+  # @rbs return: bool
+  def narrowed?: (scalar name, untyped value) -> bool
+
+  private
+
+  # @rbs name: Symbol
+  # @rbs return: Scalar
+  def scalar: (Symbol name) -> Scalar
+
+  # @rbs spec: Array[untyped]
+  # @rbs return: ArrayOf
+  def list: (Array[untyped] spec) -> ArrayOf
+
+  # @rbs klass: untyped
+  # @rbs return: Named
+  def named: (untyped klass) -> Named
+
+  # @rbs [T < Named | Partial] (T) -> T
+  def usable: [T < Named | Partial] (T) -> T
+
+  # @rbs name: scalar
+  # @rbs value: untyped
+  # @rbs return: bool
+  def holds?: (scalar name, untyped value) -> bool
 end

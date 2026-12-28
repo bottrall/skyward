@@ -5,10 +5,6 @@ module Skyward::ORM::Tables::Values
 
   WRITTEN: Hash[Symbol, String]
 
-  UUID: Regexp
-
-  RANGES: Hash[Symbol, Range[Integer]]
-
   WHOLE: Hash[Symbol, String]
 
   UNTYPED: String

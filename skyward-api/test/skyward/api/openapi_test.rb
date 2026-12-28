@@ -4,11 +4,26 @@ require 'json'
 require 'json_schemer'
 require 'test_helper'
 require 'tmpdir'
+require_relative '../../fixtures/endpoints/endpoint_records'
 
 module OpenAPIFixtures
-  Todo = Data.define(:id, :title)
-  Draft = Data.define(:title, :note)
-  List = Data.define(:todos)
+  Todo = Skyward.data do
+    field :id, :integer, description: 'The ID.'
+    field :title, :string, description: 'What needs doing.'
+  end
+
+  Draft = Skyward.data do
+    pick Todo, :title
+    field :note, nullable(:string), description: 'Anything else.'
+  end
+
+  List = Skyward.data do
+    field :todos, [Draft], description: 'The todos.'
+  end
+
+  Holder = Skyward.data do
+    field :list, nullable(List), description: 'The list.'
+  end
 
   class Todos < Skyward::API
     description 'Things to do.'
@@ -24,63 +39,19 @@ module OpenAPIFixtures
 end
 
 describe Skyward::API::OpenAPI do
+  include EndpointRecords
+
+  words = Object.new.extend(Skyward::Core::Types::Words)
   types = Skyward::Core::Types
-  integer = types::Scalar.new(name: :integer)
-  string = types::Scalar.new(name: :string)
-  field = ->(name, type, required = true) { types::Field.new(name:, type:, required:) }
-  todo = types::Named.new(
-    name: 'OpenAPIFixtures::Todo',
-    klass: OpenAPIFixtures::Todo,
-    fields: [field.call(:id, integer), field.call(:title, string)]
-  )
-  draft = types::Named.new(
-    name: 'OpenAPIFixtures::Draft',
-    klass: OpenAPIFixtures::Draft,
-    fields: [field.call(:title, string), field.call(:note, types::Nullable.new(type: string))]
-  )
-  list = types::Named.new(
-    name: 'OpenAPIFixtures::List',
-    klass: OpenAPIFixtures::List,
-    fields: [field.call(:todos, types::ArrayOf.new(type: draft))]
-  )
-  request = types::Named.new(name: 'Skyward::API::Request', klass: Skyward::API::Request, fields: [])
+  integer = types.read(:integer)
+  string = types.read(:string)
+  todo = types.read(OpenAPIFixtures::Todo)
+  draft = types.read(OpenAPIFixtures::Draft)
+  list = types.read(OpenAPIFixtures::List)
   todo_ref = { '$ref' => '#/components/schemas/OpenAPIFixtures.Todo' }
   problem_ref = { '$ref' => '#/components/schemas/Problem' }
 
-  def keyword(name, source, type, required: true)
-    Skyward::API::Routing::Router::Keyword.new(name:, source:, required:, type:)
-  end
-
-  def endpoint(
-    to,
-    verb: 'GET',
-    path: ['', 'todos'],
-    api: OpenAPIFixtures::Todos.new,
-    keywords: [],
-    providers: [],
-    hooks: [],
-    returns: [],
-    summary: nil,
-    description: nil
-  )
-    written = path.map { |part| part.is_a?(Symbol) ? ":#{part}" : part }.join('/')
-    Skyward::API::Routing::Router::Endpoint.new(
-      verb:,
-      pattern: path,
-      api:,
-      to:,
-      label: "#{api.class}##{to} (#{verb} #{written})",
-      summary:,
-      description:,
-      keywords:,
-      providers:,
-      hooks:,
-      returns:,
-      signature: '() -> untyped',
-      inputs: Skyward::API::Inputs.new(keywords, providers:, hooks:, max_body_size: 10),
-      serializer: Skyward::API::Serializer.new(returns, label: '')
-    )
-  end
+  def endpoint(to, api: OpenAPIFixtures::Todos.new, path: ['', 'todos'], **) = super
 
   def json(
     *endpoints,
@@ -107,8 +78,8 @@ describe Skyward::API::OpenAPI do
 
   def returned(type) = responses(endpoint(:index, returns: [type])).dig('200', 'content', 'application/json', 'schema')
 
-  def sent(type, required: true)
-    body = endpoint(:create, verb: 'POST', keywords: [keyword(:body, :body, type, required:)])
+  def sent(type)
+    body = endpoint(:create, verb: 'POST', keywords: [keyword(:body, :body, type)])
     operation(body, verb: 'post').fetch('requestBody')
   end
 
@@ -242,7 +213,7 @@ describe Skyward::API::OpenAPI do
 
     describe 'paths' do
       it 'writes a path parameter in braces' do
-        show = endpoint(:show, path: ['', 'todos', :id], keywords: [keyword(:id, :path, integer)])
+        show = endpoint(:show, path: ['', 'todos', :id], keywords: [keyword(:id, :path, string)])
 
         assert_equal ['/todos/{id}'], document(show)['paths'].keys
       end
@@ -278,52 +249,42 @@ describe Skyward::API::OpenAPI do
     end
 
     describe 'parameters' do
+      let(:id) { keyword(:id, :path, Skyward::Core::Types.read(:string)) }
+
       def parameters(*keywords)
         operation(endpoint(:show, path: ['', 'todos', :id], keywords:), path: '/todos/{id}').fetch('parameters')
       end
 
-      it 'takes a path parameter as required' do
-        assert_equal [{ 'name' => 'id', 'in' => 'path', 'required' => true, 'schema' => { 'type' => 'integer' } }],
-                     parameters(keyword(:id, :path, integer))
+      it 'takes a path parameter as a required string' do
+        assert_equal [{ 'name' => 'id', 'in' => 'path', 'required' => true, 'schema' => { 'type' => 'string' } }],
+                     parameters(id)
       end
 
-      it "leaves null out of a path parameter's schema, and still requires it" do
-        assert_equal [{ 'name' => 'id', 'in' => 'path', 'required' => true, 'schema' => { 'type' => 'integer' } }],
-                     parameters(keyword(:id, :path, types::Nullable.new(type: integer)))
-      end
-
-      it 'takes a query keyword from the query, required when the method requires it' do
-        written = parameters(keyword(:id, :path, integer), keyword(:limit, :query, integer))
-
+      it "takes a field from the query with its description, required when it's neither nullable nor has a default" do
         assert_equal(
-          { 'name' => 'limit', 'in' => 'query', 'required' => true, 'schema' => { 'type' => 'integer' } },
-          written.last
+          {
+            'name' => 'limit',
+            'in' => 'query',
+            'description' => 'A field.',
+            'required' => true,
+            'schema' => { 'type' => 'integer' }
+          },
+          parameters(id, query(:limit, :integer)).last
         )
       end
 
-      it "doesn't require a query keyword the method makes optional" do
-        written = parameters(keyword(:id, :path, integer), keyword(:limit, :query, integer, required: false))
+      it "writes a field's default, limits and example in its schema, and doesn't require it" do
+        written = parameters(id, query(:limit, :integer, default: 50, range: 1..200, example: 10)).last
 
-        assert_equal [false, { 'type' => 'integer' }], written.last.values_at('required', 'schema')
+        assert_equal(
+          [false, { 'type' => 'integer', 'default' => 50, 'minimum' => 1, 'maximum' => 200, 'examples' => [10] }],
+          written.values_at('required', 'schema')
+        )
       end
 
-      it "doesn't require a nullable query keyword, and leaves null out of its schema" do
-        written = parameters(keyword(:id, :path, integer), keyword(:done, :query, types::Nullable.new(type: string)))
-
-        assert_equal [false, { 'type' => 'string' }], written.last.values_at('required', 'schema')
-      end
-
-      it 'writes an untyped path or query keyword as a string, which is all either carries' do
-        untyped = types::Scalar.new(name: :untyped)
-        written = parameters(keyword(:id, :path, untyped), keyword(:shout, :query, types::Nullable.new(type: untyped)))
-
-        assert_equal([{ 'type' => 'string' }] * 2, written.map { |parameter| parameter['schema'] })
-      end
-
-      it 'leaves out request:, which is no part of the HTTP contract' do
-        written = parameters(keyword(:id, :path, integer), keyword(:request, :request, request))
-
-        assert_equal(['id'], written.map { |parameter| parameter['name'] })
+      it "doesn't require a nullable field, and leaves null out of its schema" do
+        assert_equal [false, { 'type' => 'string' }],
+                     parameters(id, query(:done, words.nullable(:string))).last.values_at('required', 'schema')
       end
     end
 
@@ -333,10 +294,6 @@ describe Skyward::API::OpenAPI do
           { 'required' => true, 'content' => { 'application/json' => { 'schema' => todo_ref } } },
           sent(todo)
         )
-      end
-
-      it "doesn't require a body the method makes optional" do
-        refute sent(todo, required: false).fetch('required')
       end
 
       it "doesn't require a nullable body, which may be null" do
@@ -391,7 +348,7 @@ describe Skyward::API::OpenAPI do
 
       it 'adds a 422 to an endpoint with inputs, sharing the Problem schema with a returned 422' do
         unprocessable = Skyward::API::Routing::Router::Response.new(klass: Skyward::API::Responses::Unprocessable)
-        written = responses(endpoint(:index, keywords: [keyword(:limit, :query, integer)], returns: [unprocessable]))
+        written = responses(endpoint(:index, keywords: [query(:limit, :integer)], returns: [unprocessable]))
 
         assert_equal(
           { 'description' => 'Unprocessable Content', 'content' => content('application/problem+json', problem_ref) },
@@ -399,18 +356,10 @@ describe Skyward::API::OpenAPI do
         )
       end
 
-      it 'adds no 422 to an endpoint that takes only request:' do
-        written = responses(endpoint(:index, keywords: [keyword(:request, :request, request)]))
+      it 'adds no 422 to an endpoint with only path parameters, which are never refused' do
+        show = endpoint(:show, path: ['', 'todos', :id], keywords: [keyword(:id, :path, string)])
 
-        refute_includes written.keys, '422'
-      end
-
-      it 'adds a 422 to an endpoint that takes request: and a query keyword' do
-        written = responses(
-          endpoint(:index, keywords: [keyword(:request, :request, request), keyword(:limit, :query, integer)])
-        )
-
-        assert_includes written.keys, '422'
+        refute_includes responses(show, path: '/todos/{id}').keys, '422'
       end
 
       it 'adds a 413 and a 415 to an endpoint that takes body:' do
@@ -499,10 +448,10 @@ describe Skyward::API::OpenAPI do
         )
       end
 
-      it 'answers untyped with a 200 of any value and no default, though it can send a Rack triple' do
+      it 'answers untyped with a 200 of any value' do
         assert_equal(
           { '200' => { 'description' => 'OK', 'content' => content('application/json', {}) } },
-          responses(endpoint(:index, returns: [types::Scalar.new(name: :untyped)]))
+          responses(endpoint(:index, returns: [types.read(:untyped)]))
         )
       end
 
@@ -521,7 +470,7 @@ describe Skyward::API::OpenAPI do
       end
 
       it 'accepts a response that matches more than one schema for the same status and media type' do
-        written = responses(endpoint(:index, returns: [integer, types::Scalar.new(name: :float)]))
+        written = responses(endpoint(:index, returns: [integer, types.read(:float)]))
 
         assert_equal(
           { 'anyOf' => [{ 'type' => 'integer' }, { 'type' => 'number' }] },
@@ -531,12 +480,6 @@ describe Skyward::API::OpenAPI do
     end
 
     describe 'components' do
-      it 'has no component for Skyward::API::Request, which request: takes' do
-        written = components(endpoint(:index, keywords: [keyword(:request, :request, request)]))
-
-        assert_equal ['Problem'], written.keys
-      end
-
       it "always has the Problem schema, of RFC 9457 problem+json and a 422's errors" do
         problem = components(endpoint(:index)).fetch('Problem')
 
@@ -548,7 +491,10 @@ describe Skyward::API::OpenAPI do
         assert_equal(
           {
             'type' => 'object',
-            'properties' => { 'id' => { 'type' => 'integer' }, 'title' => { 'type' => 'string' } },
+            'properties' => {
+              'id' => { 'type' => 'integer', 'description' => 'The ID.' },
+              'title' => { 'type' => 'string', 'description' => 'What needs doing.' }
+            },
             'required' => %w[id title]
           },
           components(endpoint(:index, returns: [todo])).fetch('OpenAPIFixtures.Todo')
@@ -572,18 +518,12 @@ describe Skyward::API::OpenAPI do
                       )]
       end
 
-      it 'has each class reached through arrays, records, unions, nullables and other classes, by name' do
-        record = types::Record.new(fields: [field.call(:list, types::Nullable.new(type: list))])
-        returned = types::Union.new(types: [types::ArrayOf.new(type: record), integer])
+      it 'has each class reached through arrays, unions, nullables, partials and other classes, by name' do
+        returned = words.any_of([OpenAPIFixtures::Holder.partial], :integer)
         created = Skyward::API::Routing::Router::Created.new(type: todo)
         written = components(endpoint(:index, returns: [returned, created]))
 
         assert_equal %w[OpenAPIFixtures.Draft OpenAPIFixtures.List OpenAPIFixtures.Todo Problem], written.keys
-      end
-
-      it "has a class used only as a hash's value" do
-        assert_equal %w[OpenAPIFixtures.Todo Problem],
-                     components(endpoint(:index, returns: [types::HashOf.new(type: todo)])).keys
       end
 
       it 'requires a nullable field of a class used only in responses' do
@@ -600,123 +540,133 @@ describe Skyward::API::OpenAPI do
 
     describe 'schemas' do
       it 'maps each scalar' do
-        written = %i[integer float string bool date time decimal untyped].map do |name|
-          returned(types::Scalar.new(name:))
-        end
-
-        assert_equal [{ 'type' => 'integer' }, { 'type' => 'number' }, { 'type' => 'string' }, { 'type' => 'boolean' },
-                      { 'type' => 'string', 'format' => 'date' }, { 'type' => 'string', 'format' => 'date-time' },
-                      { 'type' => 'string', 'format' => 'decimal' }, {}],
-                     written
-      end
-
-      it 'maps a literal to its value as a const' do
-        assert_equal({ 'const' => 42 }, returned(types::Literal.new(value: 42)))
-      end
-
-      it 'maps nil to null' do
-        assert_equal({ 'type' => 'null' }, returned(types::Reader::NIL_LITERAL))
+        assert_equal(
+          {
+            string: { 'type' => 'string' },
+            integer: { 'type' => 'integer' },
+            float: { 'type' => 'number' },
+            decimal: { 'type' => 'string', 'format' => 'decimal' },
+            boolean: { 'type' => 'boolean' },
+            date: { 'type' => 'string', 'format' => 'date' },
+            time: { 'type' => 'string', 'format' => 'date-time' },
+            uuid: { 'type' => 'string', 'format' => 'uuid' },
+            bytes: { 'type' => 'string', 'contentEncoding' => 'base64' },
+            int32: { 'type' => 'integer', 'format' => 'int32' },
+            int16: { 'type' => 'integer', 'format' => 'int16' },
+            json: { 'type' => 'object' },
+            untyped: {}
+          },
+          types::CLASSES.keys.to_h { |name| [name, returned(types.read(name))] }
+        )
       end
 
       it 'maps an enum to its names' do
-        assert_equal({ 'type' => 'string', 'enum' => %w[low high] }, returned(types::Enum.new(symbols: %i[low high])))
+        assert_equal({ 'type' => 'string', 'enum' => %w[low high] }, returned(words.enum(:low, :high)))
       end
 
-      it 'makes a nullable type null too, by its type when it has one' do
-        nullable = types::Nullable.new(type: types::Scalar.new(name: :date))
-
-        assert_equal({ 'type' => %w[string null], 'format' => 'date' }, returned(nullable))
-      end
-
-      it 'makes a nullable BigDecimal a string or null, keeping its format' do
-        nullable = types::Nullable.new(type: types::Scalar.new(name: :decimal))
-
-        assert_equal({ 'type' => %w[string null], 'format' => 'decimal' }, returned(nullable))
+      it 'makes a nullable type null too, keeping its format' do
+        assert_equal({ 'type' => %w[string null], 'format' => 'date' }, returned(words.nullable(:date)))
       end
 
       it 'makes a nullable enum null too, with anyOf' do
-        nullable = types::Nullable.new(type: types::Enum.new(symbols: %i[low high]))
-
         assert_equal(
           { 'anyOf' => [{ 'type' => 'string', 'enum' => %w[low high] }, { 'type' => 'null' }] },
-          returned(nullable)
+          returned(words.nullable(words.enum(:low, :high)))
         )
       end
 
       it 'maps an array to its items' do
-        assert_equal(
-          { 'type' => 'array', 'items' => { 'type' => 'integer' } },
-          returned(types::ArrayOf.new(type: integer))
-        )
+        assert_equal({ 'type' => 'array', 'items' => { 'type' => 'integer' } }, returned(types.read([:integer])))
       end
 
-      it 'maps a Hash to an object whose additionalProperties are its values' do
-        written = [types::ArrayOf.new(type: todo), types::Scalar.new(name: :untyped)].map do |type|
-          returned(types::HashOf.new(type:))
-        end
-
-        assert_equal [{ 'type' => 'object', 'additionalProperties' => { 'type' => 'array', 'items' => todo_ref } },
-                      { 'type' => 'object', 'additionalProperties' => {} }],
-                     written
-      end
-
-      it 'maps a record to an inline object, requiring the keys it requires' do
-        record = types::Record.new(fields: [field.call(:id, integer), field.call(:note, string, false)])
-
-        assert_equal(
-          {
-            'type' => 'object',
-            'properties' => { 'id' => { 'type' => 'integer' }, 'note' => { 'type' => 'string' } },
-            'required' => ['id']
-          },
-          returned(record)
-        )
-      end
-
-      it 'requires a nullable field in a response, which always writes it' do
-        record = types::Record.new(fields: [field.call(:note, types::Nullable.new(type: string))])
-
-        assert_equal ['note'], returned(record).fetch('required')
-      end
-
-      it "doesn't require a nullable field in a request, which may leave it out" do
-        record = types::Record.new(fields: [field.call(:note, types::Nullable.new(type: string))])
-
-        assert_empty sent(record).dig('content', 'application/json', 'schema', 'required')
-      end
-
-      it 'refers to a class with typed readers by its component' do
+      it 'refers to a data class by its component' do
         assert_equal todo_ref, returned(todo)
       end
 
-      it 'maps a refined type as the type it refines' do
-        assert_equal({ 'type' => 'string' }, returned(types::Refined.new(type: string, as: :uuid)))
-      end
-
       it 'accepts a request body that matches both members of a union' do
-        union = types::Union.new(types: [integer, types::Scalar.new(name: :float)])
-
         assert_equal(
           { 'anyOf' => [{ 'type' => 'integer' }, { 'type' => 'number' }] },
-          sent(union).dig('content', 'application/json', 'schema')
+          sent(words.any_of(:integer, :float)).dig('content', 'application/json', 'schema')
         )
       end
 
       it 'maps a union to anyOf its members' do
         assert_equal(
           { 'anyOf' => [{ 'type' => 'integer' }, todo_ref] },
-          returned(types::Union.new(types: [integer, todo]))
+          returned(words.any_of(:integer, OpenAPIFixtures::Todo))
+        )
+      end
+
+      it 'maps a partial data class to an inline object that requires nothing and has no defaults' do
+        flags = Skyward.data { field :done, :boolean, description: "Whether it's done.", default: false }
+
+        assert_equal(
+          {
+            'type' => 'object',
+            'properties' => { 'done' => { 'type' => 'boolean', 'description' => "Whether it's done." } }
+          },
+          sent(flags.partial).dig('content', 'application/json', 'schema')
         )
       end
     end
 
+    describe 'a field' do
+      def property(spec, form: :request, **)
+        klass = Skyward.data { field :value, spec, description: 'A field.', ** }
+        OpenAPIFixtures.const_set(:Held, klass)
+        type = Skyward::Core::Types.read(klass)
+        options = form == :request ? { keywords: [keyword(:body, :body, type)] } : { returns: [type] }
+        components(endpoint(:index, **options)).dig('OpenAPIFixtures.Held', 'properties', 'value')
+      ensure
+        OpenAPIFixtures.send(:remove_const, :Held)
+      end
+
+      it 'has its description beside a reference to its class' do
+        assert_equal({ **todo_ref, 'description' => 'A field.' }, property(OpenAPIFixtures::Todo))
+      end
+
+      it 'has the length of a string, and how many items a list has' do
+        assert_equal(
+          [{ 'minLength' => 1, 'maxLength' => 200 }, { 'maxItems' => 3 }, {}],
+          [property(:string, length: 1..200), property([:string], length: ..3), property([:string])].map do |schema|
+            schema.slice('minLength', 'maxLength', 'minItems', 'maxItems')
+          end
+        )
+      end
+
+      it 'has the length of the base64 that bytes are written as' do
+        assert_equal(
+          [{ 'minLength' => 4, 'maxLength' => 8 }, {}],
+          [property(:bytes, length: 1..4), property(:bytes)].map { |schema| schema.slice('minLength', 'maxLength') }
+        )
+      end
+
+      it "has the range of a number, except a decimal's, which JSON carries as a string" do
+        assert_equal(
+          [{ 'minimum' => 1 }, {}],
+          [property(:integer, range: 1..), property(:decimal, range: 1..)].map do |schema|
+            schema.slice('minimum')
+          end
+        )
+      end
+
+      it 'has its default and example as a request sends them' do
+        written = property(:date, default: Date.new(2026, 1, 1), example: Date.new(2026, 2, 28))
+
+        assert_equal ['2026-01-01', ['2026-02-28']], written.values_at('default', 'examples')
+      end
+
+      it 'has no default in a response, which always sends it' do
+        refute_includes property(:integer, form: :response, default: 1).keys, 'default'
+      end
+    end
+
     it 'is valid against the OpenAPI 3.1 schema' do
-      record = types::Record.new(fields: [field.call(:note, types::Nullable.new(type: string), false)])
       endpoints = [
         endpoint(
           :index,
-          keywords: [keyword(:tags, :query, types::ArrayOf.new(type: string), required: false)],
-          returns: [types::ArrayOf.new(type: todo), record, types::HashOf.new(type: types::Nullable.new(type: todo))],
+          keywords: [query(:tags, [:string], default: [], length: ..5, example: %w[home])],
+          returns: [types.read([todo]), types.read(:json), words.nullable(todo)],
           summary: 'List todos.'
         ),
         endpoint(
@@ -726,11 +676,12 @@ describe Skyward::API::OpenAPI do
           returns: [Skyward::API::Routing::Router::Created.new(type: draft),
                     Skyward::API::Routing::Router::Response.new(klass: Skyward::API::Responses::Conflict)]
         ),
+        endpoint(:update, verb: 'PATCH', keywords: [keyword(:body, :body, OpenAPIFixtures::Draft.partial)]),
         endpoint(
           :show,
           path: ['', 'todos', :id],
-          keywords: [keyword(:id, :path, integer)],
-          returns: [types::Union.new(types: [todo, types::Enum.new(symbols: %i[gone])]),
+          keywords: [keyword(:id, :path, string)],
+          returns: [words.any_of(todo, words.enum(:gone)),
                     Skyward::API::Routing::Router::Response.new(klass: Skyward::API::Responses::Redirect),
                     Skyward::API::Routing::Router::Rack.new]
         )

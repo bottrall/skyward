@@ -97,23 +97,17 @@ describe Skyward::API::CLI::Serve do
 
     def registered_loaders = Zeitwerk::Registry.loaders.enum_for(:each).to_a
 
-    def hello(path, name = 'ServeReloadHello', keyword: nil) = <<~RUBY
+    def hello(path, name = 'ServeReloadHello') = <<~RUBY
       class #{name} < Skyward::API
         description "Says hello."
 
-        get #{path.inspect}, to: :greet
-
-        def greet#{"(#{keyword})" if keyword} = { message: "Hello" }
+        get #{path.inspect}, returns: :string
+        def greet = "Hello"
       end
     RUBY
 
-    def signature(name = 'ServeReloadHello', keyword: nil)
-      namespace = "module #{name.split('::').first}\nend\n\n" if name.include?('::')
-      "#{namespace}class #{name} < Skyward::API\n  def greet: (#{keyword}) -> { message: String }\nend\n"
-    end
-
     def unlogged_skyward_app(mount)
-      %(Skyward.app(signatures: "\#{__dir__}/sig", logger: nil) { |app| app.mount #{mount} })
+      %(Skyward.app(logger: nil) { |app| app.mount #{mount} })
     end
 
     def config(at)
@@ -131,21 +125,18 @@ describe Skyward::API::CLI::Serve do
       run #{unlogged_skyward_app("#{api}.new")}
     RUBY
 
-    let(:generations) { [] }
+    let(:refreshes) { [] }
 
-    def regenerate
-      generations << :generated
-      nil
+    def refresh
+      refreshes << :refreshed
+      yield
     end
 
     let(:scheduled_ticks) { [] }
 
     def every(interval, &tick) = scheduled_ticks << [interval, tick]
 
-    def app(
-      files = { 'hello.rb' => hello('/hello'), 'sig/hello.rbs' => signature, 'config.ru' => config('/') },
-      generate: method(:regenerate)
-    )
+    def app(files = { 'hello.rb' => hello('/hello'), 'config.ru' => config('/') })
       Dir.mktmpdir do |tmp|
         @directory = File.realpath(tmp)
         files.each { |file, source| write(file, source) }
@@ -154,10 +145,10 @@ describe Skyward::API::CLI::Serve do
           @directory,
           build:,
           clock: -> { @now },
-          classes: -> { ObjectSpace.each_object(Skyward::API.singleton_class).to_a },
+          classes: -> { ObjectSpace.each_object(Class).to_a },
           drop_features: ->(&loaded) { $LOADED_FEATURES.reject!(&loaded) },
           loaders: -> { registered_loaders },
-          generate:,
+          refresh: method(:refresh),
           every: method(:every)
         )
       end
@@ -202,16 +193,6 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
-    it 'boots a new app with a changed signature' do
-      app do |served|
-        edit('hello.rb', hello('/hello', keyword: 'name: "you"'))
-        stale = status(served, '/hello')
-        edit('sig/hello.rbs', signature(keyword: '?name: String'))
-
-        assert_equal [500, 200], [stale, status(served, '/hello')]
-      end
-    end
-
     it 'builds a new app from a changed config.ru' do
       app do |served|
         edit('config.ru', config('/v2'))
@@ -220,40 +201,18 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
-    it 'regenerates sig/generated before a reload, and loads its types' do
-      rbs_inline_stand_in = lambda do
-        write('sig/hello.rbs', signature(keyword: '?name: String'))
-        nil
-      end
-      app(generate: rbs_inline_stand_in) do |served|
-        edit('hello.rb', hello('/hello', keyword: 'name: "you"'))
-
-        assert_equal 200, status(served, '/hello')
-      end
-    end
-
-    it 'regenerates sig/generated every half second in the background, without a request' do
+    it 'loads the app inside refresh each time, and in the background every half second without a request' do
       app do
         edit('hello.rb', hello('/hi'))
         interval, tick = scheduled_ticks.first
         tick.call
 
-        assert_equal [0.5, %i[generated generated]], [interval, generations]
-      end
-    end
-
-    it 'runs nothing in the background without rbs-inline, and still reloads' do
-      app(generate: nil) do |served|
-        edit('hello.rb', hello('/hi'))
-
-        assert_equal [200, []], [status(served, '/hi'), scheduled_ticks]
+        assert_equal [0.5, %i[refreshed refreshed]], [interval, refreshes]
       end
     end
 
     describe 'an app that sets up its own Zeitwerk loader' do
-      let(:files) do
-        { 'config.ru' => zeitwerk_config, 'lib/serve_reload_hello.rb' => hello('/hello'), 'sig/hello.rbs' => signature }
-      end
+      let(:files) { { 'config.ru' => zeitwerk_config, 'lib/serve_reload_hello.rb' => hello('/hello') } }
 
       it 'reloads it change after change' do
         app(files) do |served|
@@ -275,6 +234,26 @@ describe Skyward::API::CLI::Serve do
         end
       end
 
+      it 'recovers once an error below a data class in a class body is fixed' do
+        source = <<~RUBY
+          class ServeReloadHello < Skyward::API
+            description "Says hello."
+
+            Hello = Skyward.data { field :name, :string, description: "Who to greet." }
+
+            get "/hello", returns: %s
+            def greet = Hello.new(name: "Ada")
+          end
+        RUBY
+        app({ **files, 'lib/serve_reload_hello.rb' => format(source, 'Hello') }) do |served|
+          edit('lib/serve_reload_hello.rb', format(source, 'Helo'))
+          broken = status(served, '/hello')
+          edit('lib/serve_reload_hello.rb', format(source, 'Hello'))
+
+          assert_equal [500, 200], [broken, status(served, '/hello')]
+        end
+      end
+
       it "recovers once a file that failed the loader's setup is fixed" do
         app(files) do |served|
           edit('lib/my-thing.rb', '')
@@ -290,13 +269,11 @@ describe Skyward::API::CLI::Serve do
       it 'keeps reloading after a namespace is renamed' do
         admin = {
           'config.ru' => zeitwerk_config('ServeReloadAdmin::Users'),
-          'lib/serve_reload_admin/users.rb' => hello('/hello', 'ServeReloadAdmin::Users'),
-          'sig/hello.rbs' => signature('ServeReloadAdmin::Users')
+          'lib/serve_reload_admin/users.rb' => hello('/hello', 'ServeReloadAdmin::Users')
         }
         app(admin) do |served|
           File.rename(File.join(@directory, 'lib/serve_reload_admin'), File.join(@directory, 'lib/serve_reload_staff'))
           edit('lib/serve_reload_staff/users.rb', hello('/hello', 'ServeReloadStaff::Users'))
-          edit('sig/hello.rbs', signature('ServeReloadStaff::Users'))
           edit('config.ru', zeitwerk_config('ServeReloadStaff::Users'))
           renamed = status(served, '/hello')
           edit('lib/serve_reload_staff/users.rb', hello('/hi', 'ServeReloadStaff::Users'))
@@ -327,10 +304,22 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
+    it 'leaves out sig/generated, which each reload writes' do
+      watch('app.rb', 'sig/generated/skyward.rbs') { |_directory, watched| assert_equal %w[app.rb], watched.keys }
+    end
+
     it "leaves out tmp/, log/, vendor/, node_modules/ and hidden directories, where the app's gems can be installed" do
       files = %w[app.rb tmp/a.rb log/a.rb vendor/bundle/a.rb node_modules/a/a.rb .git/a.rb .bundle/a.rb]
 
       watch(*files) { |_directory, watched| assert_equal %w[app.rb], watched.keys }
+    end
+
+    it "leaves out a file that's gone, such as one removed while it's listed" do
+      Dir.mktmpdir do |directory|
+        File.symlink(File.join(directory, 'gone.rb'), File.join(directory, 'app.rb'))
+
+        assert_empty Skyward::API::CLI::Serve.watch(directory)
+      end
     end
 
     it "gives each file's modification time" do
@@ -389,6 +378,13 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
+    def api_class
+      Class.new(Skyward::API) do
+        get '/', returns: :string
+        def index = 'Todos'
+      end
+    end
+
     def refusal
       yield
       nil
@@ -417,11 +413,13 @@ describe Skyward::API::CLI::Serve do
         class ServeUnloadTodos < Skyward::API
           description "Things to do."
           before :require_member
-          get "/", to: :index
+          get "/", returns: :string
+          def index = "Todos"
         end
 
         class ServeUnloadDone < ServeUnloadTodos
-          get "/done", to: :done
+          get "/done", returns: :string
+          def done = "Done"
         end
       RUBY
       defined_in('app.rb' => source) do |directory|
@@ -434,9 +432,9 @@ describe Skyward::API::CLI::Serve do
     end
 
     it 'leaves alone an API class defined under an ignored directory, or outside the directory' do
-      source = %(class ServeUnloadVendored < Skyward::API\n  get "/", to: :index\nend\n)
+      source = %(class ServeUnloadVendored < Skyward::API\n  get "/", returns: :string\n  def index = "Todos"\nend\n)
       defined_in('vendor/bundle/vendored.rb' => source) do |directory|
-        outside = Class.new(Skyward::API) { get '/', to: :index }
+        outside = api_class
         Object.const_set(:ServeUnloadTodos, outside)
         unload(directory, classes: [ServeUnloadVendored, ServeUnloadTodos])
 
@@ -445,22 +443,63 @@ describe Skyward::API::CLI::Serve do
     end
 
     it 'leaves alone an API class with no name, or under an anonymous module, which const_source_location refuses' do
-      anonymous = Class.new(Skyward::API) { get '/', to: :index }
-      nested = Module.new.const_set(:Todos, Class.new(Skyward::API) { get '/', to: :index })
+      anonymous = api_class
+      nested = Module.new.const_set(:Todos, api_class)
       unload(classes: [anonymous, nested])
 
       assert_equal [1, 1], [anonymous.routes.size, nested.routes.size]
     end
 
     it 'leaves alone an API class whose constant, or its namespace, is gone, which const_source_location raises for' do
-      gone = Object.const_set(:ServeUnloadGone, Class.new(Skyward::API) { get '/', to: :index })
+      gone = Object.const_set(:ServeUnloadGone, api_class)
       Object.send(:remove_const, :ServeUnloadGone)
       namespace = Object.const_set(:ServeUnloadGone, Module.new)
-      nested = namespace.const_set(:Todos, Class.new(Skyward::API) { get '/', to: :index })
+      nested = namespace.const_set(:Todos, api_class)
       Object.send(:remove_const, :ServeUnloadGone)
       unload(classes: [gone, nested])
 
       assert_equal [1, 1], [gone.routes.size, nested.routes.size]
+    end
+
+    it "removes the app's data classes, so a renamed one isn't left defined" do
+      source = <<~RUBY
+        class ServeUnloadTodos < Skyward::API
+          Todo = Skyward.data { field :title, :string, description: "What needs doing." }
+        end
+
+        ServeUnloadDone = Skyward.data { field :done, :boolean, description: "Whether it's done." }
+      RUBY
+      defined_in('app.rb' => source) do |directory|
+        unload(directory, classes: [ServeUnloadTodos::Todo, ServeUnloadDone])
+
+        assert_equal [false, false],
+                     [ServeUnloadTodos.const_defined?(:Todo, false), Object.const_defined?(:ServeUnloadDone)]
+      end
+    end
+
+    it 'leaves alone a data class whose namespace is waiting to be autoloaded, without loading it' do
+      source = <<~RUBY
+        module ServeUnloadGone
+          Done = Skyward.data { field :done, :boolean, description: "Whether it's done." }
+        end
+      RUBY
+      defined_in('gone.rb' => source) do |directory|
+        done = ServeUnloadGone::Done
+        Object.send(:remove_const, :ServeUnloadGone)
+        Object.autoload(:ServeUnloadGone, File.join(directory, 'gone.rb'))
+        unload(directory, classes: [done])
+
+        assert Object.autoload?(:ServeUnloadGone)
+      end
+    end
+
+    it 'leaves alone a data class defined under an ignored directory' do
+      source = "ServeUnloadVendored = Skyward.data { field :id, :integer, description: 'The ID.' }\n"
+      defined_in('vendor/bundle/vendored.rb' => source) do |directory|
+        unload(directory, classes: [ServeUnloadVendored])
+
+        assert Object.const_defined?(:ServeUnloadVendored)
+      end
     end
 
     it "drops the app's files from the loaded features" do

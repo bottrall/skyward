@@ -5,12 +5,8 @@
 require 'skyward/api'
 
 class Hello < Skyward::API
-  get '/', to: :greet
-
-  def greet = { message: 'Hello' }
-
-  # @rbs return: Integer
-  def count = 'many'
+  get '/', returns: :string
+  def greet = 42
 end
 
-App = Skyward.app(strict: false, logger: nil) { |app| app.mount Hello.new }
+App = Skyward.app(logger: nil) { |app| app.mount Hello.new }

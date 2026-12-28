@@ -6,12 +6,8 @@ require_relative '../../../fixtures/migrations/migrations_fixtures'
 describe Skyward::ORM::Migrations::Definitions do
   fixtures = MigrationsFixtures
   definitions = Skyward::ORM::Migrations::Definitions
-  signatures = File.expand_path('../../../fixtures/migrations/sig', __dir__)
-  reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures))
 
-  let(:column_types) { Skyward::ORM::Tables::ColumnTypes.new(reader) }
-
-  def column(klass, name) = column_types.columns(klass).find { |column| column.name == name }
+  def column(klass, name) = klass.schema.columns.fetch(name)
 
   def constraint(name, kind, columns, definition, references = nil)
     Skyward::ORM::Catalog::Constraint.new(name:, kind:, columns:, references:, definition:)
@@ -44,13 +40,13 @@ describe Skyward::ORM::Migrations::Definitions do
         constraint('members_list_id_handle_key', :unique, %i[list_id handle], 'UNIQUE ("list_id", "handle")')
       ]
 
-      assert_equal expected, definitions.constraints(fixtures::Member, column_types.columns(fixtures::Member))
+      assert_equal expected, definitions.constraints(fixtures::Member, fixtures::Member.schema.columns.values)
     end
 
     it "checks a string union's column holds one of its strings, quoted" do
       sized = Class.new(Skyward::ORM::Record) do
         table :shirts
-        attr_reader :size
+        field :size, :untyped, description: 'The size.'
       end
       size = Skyward::ORM::Tables::Column.new(
         name: :size, type: :string_enum, nullable: false, union: ['small', "men's"], element: nil
@@ -61,7 +57,7 @@ describe Skyward::ORM::Migrations::Definitions do
     end
 
     it 'writes a length with both bounds as BETWEEN' do
-      found = definitions.constraints(fixtures::Todo, column_types.columns(fixtures::Todo)).find do |had|
+      found = definitions.constraints(fixtures::Todo, fixtures::Todo.schema.columns.values).find do |had|
         had.kind == :check
       end
 
@@ -126,10 +122,6 @@ describe Skyward::ORM::Migrations::Definitions do
     postgresql = Skyward::ORM::Adapters::PostgreSQL
     sqlite = Skyward::ORM::Adapters::SQLite
 
-    it 'writes a nil decimal as NULL' do
-      assert_equal 'NULL', definitions.value_default(sqlite, :decimal, nil, nil)
-    end
-
     it "writes bytes as each adapter's bytes literal" do
       assert_equal(
         ["'\\xff00'", "x'ff00'"],
@@ -164,7 +156,7 @@ describe Skyward::ORM::Migrations::Definitions do
 
   describe '.inline' do
     it "writes a constraint as a column's own" do
-      found = definitions.constraints(fixtures::Member, column_types.columns(fixtures::Member)).first(4)
+      found = definitions.constraints(fixtures::Member, fixtures::Member.schema.columns.values).first(4)
 
       assert_equal(
         [
@@ -179,10 +171,10 @@ describe Skyward::ORM::Migrations::Definitions do
   end
 
   describe '.literal' do
-    it 'writes NULL, a quoted string, a number or boolean as it is, and anything else as its text' do
+    it 'writes a quoted string, a number or boolean as it is, and anything else as its text' do
       assert_equal(
-        ['NULL', "'it''s'", '1.5', 'true', "'2026-10-18'"],
-        [nil, "it's", 1.5, true, Date.new(2026, 10, 18)].map { |value| definitions.literal(value) }
+        ["'it''s'", '1.5', 'true', "'2026-10-18'"],
+        ["it's", 1.5, true, Date.new(2026, 10, 18)].map { |value| definitions.literal(value) }
       )
     end
   end

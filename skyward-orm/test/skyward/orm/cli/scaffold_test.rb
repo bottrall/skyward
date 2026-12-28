@@ -7,7 +7,6 @@ require_relative '../../../fixtures/migrations/migrations_fixtures'
 
 describe Skyward::ORM::CLI::Scaffold do
   scaffold = Skyward::ORM::CLI::Scaffold
-  signatures = File.expand_path('../../../fixtures/migrations/sig', __dir__)
 
   let(:kernel) do
     Class.new do
@@ -22,25 +21,21 @@ describe Skyward::ORM::CLI::Scaffold do
   define_method(:app) do |&block|
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)
-      File.write(
-        File.join(directory, 'boot.rb'),
-        "Skyward.connect(#{empty.url.inspect}, signatures: #{signatures.inspect})\n"
-      )
+      File.write(File.join(directory, 'boot.rb'), "Skyward.connect(#{empty.url.inspect})\n")
       block.call(directory, empty.connect)
     ensure
       $LOADED_FEATURES.delete(File.join(directory, 'boot.rb'))
     end
   end
 
-  def run_in(directory, *args, classes: [], generate: -> {})
+  def run_in(directory, *args, classes: [])
     Skyward::ORM::CLI::Scaffold.run(
       args,
       directory:,
       output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
-      discover: -> { classes },
-      generate:
+      discover: -> { classes }
     )
   end
 
@@ -51,22 +46,14 @@ describe Skyward::ORM::CLI::Scaffold do
   def give_key = 'Give the table one in a `skyward migration --empty` migration, then scaffold it.'
 
   describe '.run' do
-    it 'shows how to use it, without booting, given no table, more than one, or a flag' do
+    it 'shows how to use it given no table, more than one, or a flag' do
       app do |directory|
         aborted = [[], %w[todos lists], ['--help']].map do |args|
-          run_in(directory, *args, generate: -> { raise 'booted' })
+          run_in(directory, *args)
           kernel.aborted
         end
 
         assert_equal [[scaffold::USAGE] * 3, ''], [aborted, out.string]
-      end
-    end
-
-    it "fails with why sig/generated couldn't be regenerated" do
-      app do |directory|
-        run_in(directory, 'todos', generate: -> { "rbs-inline couldn't regenerate sig/generated:\n" })
-
-        assert_equal ["rbs-inline couldn't regenerate sig/generated:\n", ''], [kernel.aborted, out.string]
       end
     end
 
@@ -115,12 +102,10 @@ describe Skyward::ORM::CLI::Scaffold do
 
     it "refuses a table with a column that isn't a lowercase method name, or that a row already defines" do
       app do |directory, connection|
-        connection.execute(
-          %(CREATE TABLE notes (id #{empty.primary_key}, "Title" #{text}, hash #{text}, members #{text}))
-        )
+        connection.execute(%(CREATE TABLE notes (id #{empty.primary_key}, "Title" #{text}, hash #{text})))
         run_in(directory, 'notes')
         message = "skyward: a table class reads each column as a lowercase Ruby method a row doesn't already have, " \
-                  "so it can't read notes.Title or notes.hash or notes.members. Rename each in a " \
+                  "so it can't read notes.Title or notes.hash. Rename each in a " \
                   '`skyward migration --empty` migration, then scaffold it.'
 
         assert_equal [message, ''], [kernel.aborted, out.string]

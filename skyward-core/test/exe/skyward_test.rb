@@ -12,7 +12,13 @@ describe 'exe/skyward' do
   end
 
   it "lists the commands each gem's commands.rb registers" do
-    assert_equal ["Usage: skyward COMMAND [ARGS]\n  greet  Greet whoever's named\n", 0], skyward
+    usage = <<~TEXT
+      Usage: skyward COMMAND [ARGS]
+        greet       Greet whoever's named
+        signatures  Write the RBS signatures of your tables, APIs and data classes
+    TEXT
+
+    assert_equal [usage, 0], skyward
   end
 
   it 'runs a command with the arguments after its name' do

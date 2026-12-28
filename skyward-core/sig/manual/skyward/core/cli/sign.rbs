@@ -1,0 +1,3 @@
+module Skyward::Core::CLI::Sign
+  extend ::Skyward::Core::CLI::Sign
+end

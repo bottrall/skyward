@@ -1,0 +1,54 @@
+# Generated from lib/skyward/orm/tables/columns.rb with RBS::Inline
+
+module Skyward::ORM::Tables::Columns
+  COLUMN_TYPES: String
+
+  ELEMENTS: Array[Skyward::Core::Types::scalar]
+
+  UNIONS: Array[Skyward::ORM::Tables::column_type]
+
+  # @rbs row: Class
+  # @rbs return: Array[Symbol]
+  def names: (Class row) -> Array[Symbol]
+
+  # @rbs row: Class
+  # @rbs return: Array[Skyward::ORM::Tables::Column]
+  def of: (Class row) -> Array[Skyward::ORM::Tables::Column]
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: Skyward::ORM::Tables::Column
+  def read: (Skyward::Core::Types::Field field) -> Skyward::ORM::Tables::Column
+
+  # @rbs schema: Skyward::ORM::Tables::Schema
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs return: bool
+  def optional?: (Skyward::ORM::Tables::Schema schema, Skyward::ORM::Tables::Column column) -> bool
+
+  private
+
+  # @rbs row: Class
+  # @rbs return: Array[Skyward::Core::Types::Field]
+  def fields: (Class row) -> Array[Skyward::Core::Types::Field]
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs item: Skyward::Core::Types::t
+  # @rbs nullable: bool
+  # @rbs return: Skyward::ORM::Tables::Column
+  def list: (Skyward::Core::Types::Field field, Skyward::Core::Types::t item, bool nullable) -> Skyward::ORM::Tables::Column
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs type: Skyward::ORM::Tables::column_type
+  # @rbs nullable: bool
+  # @rbs union: Array[Symbol | String]
+  # @rbs element: Skyward::ORM::Tables::column_type?
+  # @rbs return: Skyward::ORM::Tables::Column
+  def column: (Skyward::Core::Types::Field field, Skyward::ORM::Tables::column_type type, bool nullable, ?union: Array[Symbol | String], ?element: Skyward::ORM::Tables::column_type?) -> Skyward::ORM::Tables::Column
+
+  # @rbs enum: Skyward::Core::Types::Enum
+  # @rbs return: :enum | :string_enum
+  def union: (Skyward::Core::Types::Enum enum) -> (:enum | :string_enum)
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: bot
+  def refuse: (Skyward::Core::Types::Field field) -> bot
+end

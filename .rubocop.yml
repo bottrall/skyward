@@ -46,3 +46,22 @@ Local/NoRawSql:
 
 Local/TypedConstantAlias:
   Enabled: true
+
+# `skyward signatures` types the methods of an API class from their routes.
+Bottrall/RbsInlineForm:
+  Exclude:
+    - 'benchmarks/lib/bench/*_api.rb'
+    - 'examples/*/lib/*_api.rb'
+
+# The fields a class has are only known once its block has run.
+Bottrall/DataDefine:
+  Exclude:
+    - 'skyward-core/lib/skyward/core/types/data_class.rb'
+
+# `or:` reads as the words of a route's contract.
+Naming/MethodParameterName:
+  inherit_mode:
+    merge:
+      - AllowedNames
+  AllowedNames:
+    - or

@@ -1,0 +1,46 @@
+# Generated from lib/skyward/api/endpoints/declared.rb with RBS::Inline
+
+module Skyward::API::Endpoints::Declared
+  # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs return: Array[Skyward::Core::Signatures::Declaration]
+  def declarations: (Array[Skyward::API::Routing::Router::Endpoint] endpoints) -> Array[Skyward::Core::Signatures::Declaration]
+
+  # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
+  # @rbs root: String
+  # @rbs return: String
+  def signature: (Skyward::API::Routing::Router::Endpoint endpoint, ?root: String) -> String
+
+  # @rbs types: Array[RBS::Types::t?]
+  # @rbs root: String
+  # @rbs return: String
+  def rooted: (Array[RBS::Types::t?] types, String root) -> String
+
+  private
+
+  # @rbs klass: Class
+  # @rbs return: Array[Class]
+  def parents: (Class klass) -> Array[Class]
+
+  # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs return: Array[String]
+  def body: (Array[Skyward::API::Routing::Router::Endpoint] endpoints) -> Array[String]
+
+  # @rbs members: Array[Skyward::API::Routing::Router::returned]
+  # @rbs root: String
+  # @rbs return: String
+  def answers: (Array[Skyward::API::Routing::Router::returned] members, String root) -> String
+
+  # @rbs member: Skyward::API::Routing::Router::returned
+  # @rbs return: bool
+  def plural?: (Skyward::API::Routing::Router::returned member) -> bool
+
+  # @rbs provider: Skyward::API::Routing::Router::Provider
+  # @rbs root: String
+  # @rbs return: String
+  def provided: (Skyward::API::Routing::Router::Provider provider, String root) -> String
+
+  # @rbs member: Skyward::API::Routing::Router::returned
+  # @rbs root: String
+  # @rbs return: String
+  def answer: (Skyward::API::Routing::Router::returned member, String root) -> String
+end

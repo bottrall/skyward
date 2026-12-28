@@ -29,99 +29,58 @@ describe Skyward::Core::Signatures::Inline do
     end
   end
 
-  def generated(directory) = Skyward::Core::Signatures::Inline.rbs_files(File.join(directory, 'sig/generated'))
-
-  describe '.generate' do
-    def generate(directory, rbs_inline: '/gems/rbs-inline', **answers)
-      Skyward::Core::Signatures::Inline.generate(directory, rbs_inline:, capture: fake_rbs_inline(**answers))
+  describe '.run' do
+    def run_inline(directory, **answers)
+      Skyward::Core::Signatures::Inline.run(
+        directory,
+        rbs_inline: '/gems/rbs-inline',
+        capture: fake_rbs_inline(**answers)
+      )
     end
 
-    it "does nothing, and says nothing, when the bundle doesn't have rbs-inline" do
-      app('app.rb' => '', 'sig/generated/app.rbs' => 'old') do |directory|
-        assert_equal [nil, [], { 'app.rbs' => 'old' }],
-                     [generate(directory, rbs_inline: nil), calls, generated(directory)]
+    it "raises BootError with rbs-inline's output when it fails" do
+      app('app.rb' => '') do |directory|
+        message = "rbs-inline couldn't regenerate sig/generated:\napp.rb: can't read\n"
+
+        assert_raises_with_message(Skyward::Core::BootError, message) do
+          run_inline(directory, answer: ["app.rb: can't read\n", false])
+        end
       end
     end
 
     it "runs rbs-inline, opt-in, in the directory, on the app's Ruby, into a scratch directory" do
-      app('app.rb' => '', 'lib/a.rb' => '', 'test/a_test.rb' => '') do |directory|
-        generate(directory)
-        env, (ruby, rbs_inline, output, *paths), chdir = calls.fetch(0)
-        scratch = output.delete_prefix('--output=')
-
-        assert_equal [{}, Gem.ruby, '/gems/rbs-inline', %w[app.rb lib], directory, false],
-                     [env, ruby, rbs_inline, paths, chdir, File.exist?(scratch)]
-      end
-    end
-
-    it "returns rbs-inline's output, and leaves sig/generated alone, when it fails" do
-      app('app.rb' => '', 'sig/generated/app.rbs' => 'old') do |directory|
-        result = generate(directory, generates: { 'app.rbs' => 'new' }, answer: ["app.rb: can't read\n", false])
-
-        assert_equal ["rbs-inline couldn't regenerate sig/generated:\napp.rb: can't read\n", { 'app.rbs' => 'old' }],
-                     [result, generated(directory)]
-      end
-    end
-
-    it 'writes what rbs-inline generates to sig/generated, however deep' do
-      app('app.rb' => '') do |directory|
-        result = generate(directory, generates: { 'app.rbs' => 'app', 'todos/todo.rbs' => 'todo' })
-
-        assert_equal [nil, { 'app.rbs' => 'app', 'todos/todo.rbs' => 'todo' }], [result, generated(directory)]
-      end
-    end
-
-    it 'writes only the files whose content changed, since skyward serve reloads on every .rbs file written' do
-      app('app.rb' => '', 'sig/generated/app.rbs' => 'app', 'sig/generated/todo.rbs' => 'old') do |directory|
-        path = File.join(directory, 'sig/generated/app.rbs')
-        File.utime(Time.at(0), Time.at(0), path)
-        generate(directory, generates: { 'app.rbs' => 'app', 'todo.rbs' => 'new' })
-
-        assert_equal [Time.at(0), { 'app.rbs' => 'app', 'todo.rbs' => 'new' }], [File.mtime(path), generated(directory)]
-      end
-    end
-
-    it 'removes the files rbs-inline no longer generates, and the directories that leaves empty' do
-      files = { 'app.rb' => '', 'sig/generated/app.rbs' => 'app', 'sig/generated/gone/deep/gone.rbs' => 'gone' }
-      app(files) do |directory|
-        generate(directory, generates: { 'app.rbs' => 'app' })
-
-        assert_equal [{ 'app.rbs' => 'app' }, false],
-                     [generated(directory), File.exist?(File.join(directory, 'sig/generated/gone'))]
-      end
-    end
-
-    it 'makes no sig/generated when rbs-inline generates nothing' do
-      app('app.rb' => '') do |directory|
-        generate(directory)
-
-        refute_path_exists File.join(directory, 'sig/generated')
-      end
-    end
-  end
-
-  describe '.sources' do
-    it 'lists each .rb file and each directory holding one, outside test/, spec/, vendor/, tmp/ and hidden ones' do
       files = %w[
         boot.rb app.rb Gemfile modules/notes.rb lib/deep/a.rb db/schema.sql test/a_test.rb spec/a_spec.rb
         vendor/bundle/a.rb tmp/a.rb .bundle/a.rb
       ].to_h { |file| [file, ''] }
 
       app(files) do |directory|
-        assert_equal %w[app.rb boot.rb lib modules], Skyward::Core::Signatures::Inline.sources(directory)
+        run_inline(directory)
+        env, (ruby, rbs_inline, output, *paths), chdir = calls.fetch(0)
+        scratch = output.delete_prefix('--output=')
+
+        assert_equal [{}, Gem.ruby, '/gems/rbs-inline', %w[app.rb boot.rb lib modules], directory, false],
+                     [env, ruby, rbs_inline, paths, chdir, File.exist?(scratch)]
+      end
+    end
+
+    it 'returns what rbs-inline generates, by its path' do
+      app('app.rb' => '') do |directory|
+        generates = { 'app.rbs' => 'app', 'todos/todo.rbs' => 'todo' }
+
+        assert_equal generates, run_inline(directory, generates:)
       end
     end
   end
 
-  describe '.rbs_files' do
-    it 'reads every .rbs file under the directory, however deep, by its path there' do
-      app('a.rbs' => 'a', 'b/c.rbs' => 'c', 'b/d.rb' => 'd') do |directory|
-        assert_equal({ 'a.rbs' => 'a', 'b/c.rbs' => 'c' }, Skyward::Core::Signatures::Inline.rbs_files(directory))
-      end
-    end
+  describe '.source?' do
+    it "is whether the path is in the directory, outside what isn't checked" do
+      paths = %w[/app/app.rb /app/lib/test/a.rb /app/test/a_test.rb /app/vendor/a.rb /application/a.rb]
 
-    it "reads nothing from a directory that doesn't exist" do
-      app { |directory| assert_empty Skyward::Core::Signatures::Inline.rbs_files(File.join(directory, 'missing')) }
+      assert_equal(
+        [true, true, false, false, false],
+        paths.map { |path| Skyward::Core::Signatures::Inline.source?('/app', path) }
+      )
     end
   end
 end

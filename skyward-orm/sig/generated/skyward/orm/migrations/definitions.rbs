@@ -54,16 +54,6 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs return: Array[Skyward::ORM::Catalog::Constraint]
   def checks: (Symbol table, Skyward::ORM::Tables::Column column, Array[Skyward::ORM::Tables::Check] checks) -> Array[Skyward::ORM::Catalog::Constraint]
 
-  # @rbs column: Symbol
-  # @rbs rule: Skyward::ORM::Tables::SQL | Skyward::ORM::Tables::Length
-  # @rbs return: String
-  def rule: (Symbol column, Skyward::ORM::Tables::SQL | Skyward::ORM::Tables::Length rule) -> String
-
-  # @rbs column: Symbol
-  # @rbs length: Skyward::ORM::Tables::Length
-  # @rbs return: String
-  def length: (Symbol column, Skyward::ORM::Tables::Length length) -> String
-
   # @rbs table: Symbol
   # @rbs reference: Skyward::ORM::Tables::Reference
   # @rbs return: Skyward::ORM::Catalog::Constraint

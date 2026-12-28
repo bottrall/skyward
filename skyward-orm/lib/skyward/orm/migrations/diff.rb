@@ -30,15 +30,14 @@ module Skyward::ORM::Migrations::Diff
   def changes(classes, database, rename)
     classes.each { |klass| Skyward::ORM::Tables::Validation.validate(klass) }
     refuse_shared(classes)
-    column_types = database.column_types
     existing = database.tables.to_h { |table| [table.name, table] }
     sorted = classes.sort_by { |klass| klass.table_name.name }
     created = sorted.reject { |klass| existing.key?(klass.table_name) }.map do |klass|
-      Skyward::ORM::Migrations::CreateTable.new(klass:, columns: column_types.columns(klass))
+      Skyward::ORM::Migrations::CreateTable.new(klass:, columns: klass.schema.columns.values)
     end
     altered = sorted.filter_map do |klass|
       table = existing[klass.table_name]
-      altered(klass, column_types.columns(klass), table, database, rename) if table
+      altered(klass, klass.schema.columns.values, table, database, rename) if table
     end
     parents_first(created) + altered
   end

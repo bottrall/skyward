@@ -9,14 +9,14 @@ module Skyward::ORM::Tables::Loaded
     descendants(root).select { |klass| klass.schema.table && current?(klass) }.sort_by(&:to_s)
   end
 
-  private
-
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: Array[singleton(Skyward::ORM::Record)]
   def descendants(klass)
     subclasses = klass.subclasses #: Array[singleton(Skyward::ORM::Record)]
     subclasses.flat_map { |subclass| [subclass, *descendants(subclass)] }
   end
+
+  private
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: bool

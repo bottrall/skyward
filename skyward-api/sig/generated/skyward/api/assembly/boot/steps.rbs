@@ -1,0 +1,89 @@
+# Generated from lib/skyward/api/assembly/boot/steps.rb with RBS::Inline
+
+module Skyward::API::Assembly::Boot::Steps
+  REQUEST: RBS::Types::t?
+
+  ANY: RBS::Types::Bases::Any
+
+  # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
+  # @rbs lookup: Skyward::Core::Signatures::Lookup
+  # @rbs return: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  def providers: (Hash[Symbol, Skyward::API::_Provider & Object] providers, Skyward::Core::Signatures::Lookup lookup) -> Hash[Symbol, Skyward::API::Routing::Router::Provider]
+
+  # @rbs api: Skyward::API
+  # @rbs declared: Skyward::API::Endpoints::Hook
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs lookup: Skyward::Core::Signatures::Lookup
+  # @rbs return: Skyward::API::Routing::Router::Hook
+  def hook: (Skyward::API api, Skyward::API::Endpoints::Hook declared, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Signatures::Lookup lookup) -> Skyward::API::Routing::Router::Hook
+
+  private
+
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: Method
+  def call_method: (Skyward::API::_Provider & Object callable) -> Method
+
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs return: String?
+  def single_object: (Symbol name, Skyward::API::_Provider & Object callable) -> String?
+
+  # @rbs name: Symbol
+  # @rbs callable: Skyward::API::_Provider & Object
+  # @rbs lookup: Skyward::Core::Signatures::Lookup
+  # @rbs return: Skyward::API::Routing::Router::Provider
+  def provider: (Symbol name, Skyward::API::_Provider & Object callable, Skyward::Core::Signatures::Lookup lookup) -> Skyward::API::Routing::Router::Provider
+
+  # @rbs klass: Class & Skyward::API::Endpoints::Declarations
+  # @rbs declared: Skyward::API::Endpoints::Hook
+  # @rbs return: Skyward::API::Assembly::Boot::Refusals::Refusal?
+  def misdeclared: (Class & Skyward::API::Endpoints::Declarations klass, Skyward::API::Endpoints::Hook declared) -> Skyward::API::Assembly::Boot::Refusals::Refusal?
+
+  # @rbs klass: Class
+  # @rbs return: Array[String]
+  def own_methods: (Class klass) -> Array[String]
+
+  # @rbs api: Skyward::API
+  # @rbs name: Symbol
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs lookup: Skyward::Core::Signatures::Lookup
+  # @rbs return: Skyward::API::Routing::Router::Hook | Skyward::API::Assembly::Boot::Refusals::Refusal
+  def compiled: (Skyward::API api, Symbol name, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Signatures::Lookup lookup) -> (Skyward::API::Routing::Router::Hook | Skyward::API::Assembly::Boot::Refusals::Refusal)
+
+  # @rbs method: UnboundMethod
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs return: Skyward::API::Assembly::Boot::Refusals::Refusal?
+  def unprovided: (UnboundMethod method, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers) -> Skyward::API::Assembly::Boot::Refusals::Refusal?
+
+  # @rbs method: UnboundMethod
+  # @rbs function: RBS::Types::function?
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs return: Skyward::API::Assembly::Boot::Refusals::Refusal?
+  def mistyped: (UnboundMethod method, RBS::Types::function? function, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers) -> Skyward::API::Assembly::Boot::Refusals::Refusal?
+
+  # @rbs method: UnboundMethod
+  # @rbs others: Array[RBS::Types::t]
+  # @rbs return: Skyward::API::Assembly::Boot::Refusals::Refusal?
+  def unanswered: (UnboundMethod method, Array[RBS::Types::t] others) -> Skyward::API::Assembly::Boot::Refusals::Refusal?
+
+  # @rbs function: RBS::Types::function?
+  # @rbs return: [Array[Skyward::API::Routing::Router::Response], Array[RBS::Types::t]]
+  def returned: (RBS::Types::function? function) -> [ Array[Skyward::API::Routing::Router::Response], Array[RBS::Types::t] ]
+
+  # @rbs responses: Array[Skyward::API::Routing::Router::Response]
+  # @rbs others: Array[RBS::Types::t]
+  # @rbs return: Array[Skyward::API::Routing::Router::Response]
+  def any_response: (Array[Skyward::API::Routing::Router::Response] responses, Array[RBS::Types::t] others) -> Array[Skyward::API::Routing::Router::Response]
+
+  # @rbs type: RBS::Types::t
+  # @rbs return: Array[RBS::Types::t]
+  def parts: (RBS::Types::t type) -> Array[RBS::Types::t]
+
+  # @rbs type: RBS::Types::t
+  # @rbs return: Skyward::API::Routing::Router::Response?
+  def response_value: (RBS::Types::t type) -> Skyward::API::Routing::Router::Response?
+
+  # @rbs types: Array[RBS::Types::t?]
+  # @rbs return: String
+  def written: (Array[RBS::Types::t?] types) -> String
+end

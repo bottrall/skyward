@@ -1,13 +1,58 @@
 # Generated from lib/skyward/core/signatures.rb with RBS::Inline
 
 module Skyward::Core::Signatures
+  class Declaration < Data
+    attr_reader klass(): Class
+
+    attr_reader body(): Array[String]
+
+    def self.new: (Class klass, Array[String] body) -> instance
+                | (klass: Class, body: Array[String]) -> instance
+
+    def self.members: () -> [ :klass, :body ]
+
+    def members: () -> [ :klass, :body ]
+  end
+
+  GENERATED: String
+
+  FILE: String
+
   LOADER: Loader
+
+  DECLARERS: Declarers
 
   # @rbs path: String
   # @rbs return: void
   def register: (String path) -> void
 
+  # @rbs &declarer: () -> Array[Declaration]
+  # @rbs return: void
+  def declare: () { () -> Array[Declaration] } -> void
+
+  # @rbs [T] (String, ?rbs_inline: String?, ?capture: Skyward::Core::CLI::Executable::capture) { () -> T } -> T
+  def refresh: [T] (String, ?rbs_inline: String?, ?capture: Skyward::Core::CLI::Executable::capture) { () -> T } -> T
+
   # @rbs directory: String
-  # @rbs return: RBS::DefinitionBuilder
-  def load: (String directory) -> RBS::DefinitionBuilder
+  # @rbs inline: Hash[String, String]
+  # @rbs loader: singleton(Zeitwerk::Loader)
+  # @rbs declarers: Declarers
+  # @rbs return: Hash[String, String]
+  def complete: (String directory, Hash[String, String] inline, ?loader: singleton(Zeitwerk::Loader), ?declarers: Declarers) -> Hash[String, String]
+
+  # @rbs text: String
+  # @rbs return: String?
+  def parseable: (String text) -> String?
+
+  private
+
+  # @rbs directory: String
+  # @rbs inline: Hash[String, String]
+  # @rbs declared: Hash[String, String]
+  # @rbs return: Hash[String, String]
+  def joined: (String directory, Hash[String, String] inline, Hash[String, String] declared) -> Hash[String, String]
+
+  # @rbs directory: String
+  # @rbs return: Array[String]
+  def handwritten: (String directory) -> Array[String]
 end

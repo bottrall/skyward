@@ -7,7 +7,7 @@ module Skyward::API::OpenAPI
 
   # @rbs!
   #   type schema = Hash[Symbol, untyped]
-  #   type form = :request | :response
+  #   type form = :request | :partial | :response
 
   Answer = Data.define(
     :status, #: String
@@ -29,15 +29,24 @@ module Skyward::API::OpenAPI
   PROBLEM_TYPE = 'application/problem+json' #: String
 
   SCALARS = {
+    string: { type: 'string' },
     integer: { type: 'integer' },
     float: { type: 'number' },
-    string: { type: 'string' },
-    bool: { type: 'boolean' },
+    decimal: { type: 'string', format: 'decimal' },
+    boolean: { type: 'boolean' },
     date: { type: 'string', format: 'date' },
     time: { type: 'string', format: 'date-time' },
-    decimal: { type: 'string', format: 'decimal' },
+    uuid: { type: 'string', format: 'uuid' },
+    bytes: { type: 'string', contentEncoding: 'base64' },
+    int32: { type: 'integer', format: 'int32' },
+    int16: { type: 'integer', format: 'int16' },
+    json: { type: 'object' },
     untyped: {} #: schema
   }.freeze #: Hash[Skyward::Core::Types::scalar, schema]
+
+  BYTES_TYPE = Skyward::Core::Types::Scalar.new(name: :bytes) #: Skyward::Core::Types::Scalar
+
+  DECIMAL_TYPE = Skyward::Core::Types::Scalar.new(name: :decimal) #: Skyward::Core::Types::Scalar
 
   NULL = { type: 'null' }.freeze #: schema
 
@@ -118,10 +127,6 @@ module Skyward::API::OpenAPI
   private
 
   # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
-  # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
-  def described(endpoint) = endpoint.keywords.reject { |keyword| keyword.source == :request }
-
-  # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
   # @rbs return: Array[Skyward::Core::Types::t]
   def types(endpoint)
     returned = endpoint.returns.filter_map do |member|
@@ -132,17 +137,16 @@ module Skyward::API::OpenAPI
       else member
       end
     end
-    described(endpoint).map(&:type) + returned
+    endpoint.keywords.map(&:type) + returned
   end
 
   # @rbs type: Skyward::Core::Types::t
   # @rbs return: Array[Skyward::Core::Types::Named]
   def named(type)
     case type
-    when Skyward::Core::Types::Nullable, Skyward::Core::Types::ArrayOf, Skyward::Core::Types::HashOf
-      named(type.type)
-    when Skyward::Core::Types::Record then type.fields.flat_map { |field| named(field.type) }
-    when Skyward::Core::Types::Named then [type, *type.fields.flat_map { |field| named(field.type) }]
+    when Skyward::Core::Types::Nullable, Skyward::Core::Types::ArrayOf then named(type.type)
+    when Skyward::Core::Types::Named then [type, *type.klass.fields.flat_map { |field| named(field.type) }]
+    when Skyward::Core::Types::Partial then type.klass.fields.flat_map { |field| named(field.type) }
     when Skyward::Core::Types::Union then type.types.flat_map { |member| named(member) }
     else []
     end
@@ -188,7 +192,7 @@ module Skyward::API::OpenAPI
   # @rbs schema_names: Hash[Class, String]
   # @rbs return: Hash[Class, String] | String
   def names(types, schema_names)
-    chosen = types.to_h { |type| [type.klass, schema_names.fetch(type.klass) { dotted(type.name) }] }
+    chosen = types.to_h { |type| [type.klass, schema_names.fetch(type.klass) { dotted(type.klass.name.to_s) }] }
     invalid, name = chosen.find { |_, named| !COMPONENT_NAME.match?(named) }
     if invalid
       return "#{invalid}'s schema name, #{name.inspect}, isn't one OpenAPI allows: use only letters, digits, " \
@@ -227,7 +231,7 @@ module Skyward::API::OpenAPI
   # @rbs names: Hash[Class, String]
   # @rbs return: schema
   def operation(endpoint, names)
-    bodies, others = described(endpoint).partition { |keyword| keyword.source == :body }
+    bodies, others = endpoint.keywords.partition { |keyword| keyword.source == :body }
     body = bodies.first
     parameters = others.map { |keyword| parameter(keyword, names) }
     {
@@ -245,13 +249,19 @@ module Skyward::API::OpenAPI
   # @rbs names: Hash[Class, String]
   # @rbs return: schema
   def parameter(keyword, names)
-    type = keyword.type
-    carried = type.is_a?(Skyward::Core::Types::Nullable) ? type.type : type
+    field = keyword.field
+    parameter = { name: keyword.name, in: keyword.source }
+    return { **parameter, required: true, schema: schema(keyword.type, :request, names) } unless field
+
     {
-      name: keyword.name,
-      in: keyword.source,
-      required: keyword.source == :path || required?(keyword.required, type, :request),
-      schema: carried == Skyward::API::Serializer::UNTYPED ? SCALARS.fetch(:string) : schema(carried, :request, names)
+      **parameter,
+      description: field.description,
+      required: Skyward::Core::Types.required?(field.type, field.default),
+      schema: {
+        **schema(Skyward::Core::Types.present(field.type), :request, names),
+        **limits(field),
+        **values(field, :request)
+      }
     }
   end
 
@@ -260,7 +270,7 @@ module Skyward::API::OpenAPI
   # @rbs return: schema
   def request_body(keyword, names)
     {
-      required: required?(keyword.required, keyword.type, :request),
+      required: Skyward::Core::Types.required?(keyword.type, nil),
       content: { JSON_TYPE => { schema: schema(keyword.type, :request, names) } }
     }
   end
@@ -272,7 +282,7 @@ module Skyward::API::OpenAPI
   def responses(endpoint, body, names)
     answers = [
       *(endpoint.returns + turned_away(endpoint)).map { |member| answer(member, names) },
-      *([INVALID] unless described(endpoint).empty?),
+      *([INVALID] if endpoint.keywords.any? { |keyword| keyword.source != :path }),
       *(REFUSED if body)
     ] #: Array[Answer]
     answers.group_by(&:status).sort_by(&:first).to_h { |status, same| [status, response(status, same)] }
@@ -340,9 +350,9 @@ module Skyward::API::OpenAPI
   # @rbs names: Hash[Class, String]
   # @rbs return: Hash[String, schema]
   def components(endpoints, types, names)
-    requested = endpoints.flat_map { |endpoint| described(endpoint).flat_map { |keyword| named(keyword.type) } }
+    requested = endpoints.flat_map { |endpoint| endpoint.keywords.flat_map { |keyword| named(keyword.type) } }
     types.to_h do |type|
-      [names.fetch(type.klass), object(type.fields, requested.include?(type) ? :request : :response, names)]
+      [names.fetch(type.klass), object(type.klass.fields, requested.include?(type) ? :request : :response, names)]
     end.merge('Problem' => PROBLEM_SCHEMA).sort_by(&:first).to_h
   end
 
@@ -353,14 +363,11 @@ module Skyward::API::OpenAPI
   def schema(type, form, names)
     case type
     when Skyward::Core::Types::Scalar then SCALARS.fetch(type.name)
-    when Skyward::Core::Types::Literal then type.value.nil? ? NULL : { const: type.value }
-    when Skyward::Core::Types::Enum then { type: 'string', enum: type.symbols.map(&:name) }
+    when Skyward::Core::Types::Enum then { type: 'string', enum: type.values.map(&:to_s) }
     when Skyward::Core::Types::Nullable then nullable(schema(type.type, form, names))
     when Skyward::Core::Types::ArrayOf then { type: 'array', items: schema(type.type, form, names) }
-    when Skyward::Core::Types::HashOf then { type: 'object', additionalProperties: schema(type.type, form, names) }
-    when Skyward::Core::Types::Record then object(type.fields, form, names)
     when Skyward::Core::Types::Named then { '$ref': "#/components/schemas/#{names.fetch(type.klass)}" }
-    when Skyward::Core::Types::Refined then schema(type.type, form, names)
+    when Skyward::Core::Types::Partial then object(type.klass.fields, :partial, names)
     else { anyOf: type.types.map { |member| schema(member, form, names) } }
     end
   end
@@ -379,16 +386,60 @@ module Skyward::API::OpenAPI
   def object(fields, form, names)
     {
       type: 'object',
-      properties: fields.to_h { |field| [field.name, schema(field.type, form, names)] },
-      required: fields.filter_map { |field| field.name if required?(field.required, field.type, form) }
-    }
+      properties: fields.to_h { |field| [field.name, property(field, form, names)] },
+      required: (fields.filter_map { |field| field.name if required?(field, form) } unless form == :partial)
+    }.compact
   end
 
-  # @rbs required: bool
-  # @rbs type: Skyward::Core::Types::t
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs form: form
+  # @rbs names: Hash[Class, String]
+  # @rbs return: schema
+  def property(field, form, names)
+    { **schema(field.type, form, names), description: field.description, **limits(field), **values(field, form) }
+  end
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: schema
+  def limits(field)
+    none = {} #: schema
+    type = Skyward::Core::Types.present(field.type)
+    case type
+    when Skyward::Core::Types::ArrayOf then { minItems: field.length&.begin, maxItems: field.length&.end }.compact
+    when BYTES_TYPE
+      { minLength: field.length&.begin, maxLength: field.length&.end }.compact.transform_values { |size| base64(size) }
+    when DECIMAL_TYPE then none
+    else
+      {
+        minLength: field.length&.begin,
+        maxLength: field.length&.end,
+        minimum: field.range&.begin,
+        maximum: field.range&.end
+      }.compact
+    end
+  end
+
+  # @rbs size: Integer
+  # @rbs return: Integer
+  def base64(size) = 4 * size.ceildiv(3)
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs form: form
+  # @rbs return: schema
+  def values(field, form)
+    writer = Skyward::API::Serializer::Writers.writer(field.type)
+    default = field.default
+    example = field.example
+    {
+      default: (writer.write.call(default) unless default.nil? || form != :request),
+      examples: ([writer.write.call(example)] unless example.nil?)
+    }.compact
+  end
+
+  # @rbs field: Skyward::Core::Types::Field
   # @rbs form: form
   # @rbs return: bool
-  def required?(required, type, form) = required && (form == :response || !type.is_a?(Skyward::Core::Types::Nullable))
+  def required?(field, form) = form == :response || Skyward::Core::Types.required?(field.type, field.default)
 
   # @rbs pattern: Array[String | Symbol]
   # @rbs return: String

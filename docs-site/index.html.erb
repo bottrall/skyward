@@ -1,21 +1,14 @@
 <%- hero = <<~RUBY
-  # @rbs use Skyward::API::*
+  NewTodo = Skyward.data do
+    pick Todo, :title, :priority
+  end
 
   class TodosAPI < Skyward::API
-    get  '/todos/:id', to: :show
-    post '/todos',     to: :create
+    get '/todos/:id', returns: Todo, or: :not_found, summary: 'Fetch a todo.'
+    def show(id:) = Todo.find_by(id: id.to_i) || not_found
 
-    # @rbs id: Integer
-    # @rbs return: Todo | Responses::NotFound
-    def show(id:)
-      Todo.find_by(id:) || not_found
-    end
-
-    # @rbs body: NewTodo
-    # @rbs return: Responses::Created[Todo]
-    def create(body:)
-      created Todo.into(Todo).insert!(**body.to_h)
-    end
+    post '/todos', body: NewTodo, returns: created(Todo), summary: 'Create a todo.'
+    def create(body:) = created Todo.into(Todo).insert!(**body.to_h)
   end
 RUBY
 -%>
@@ -32,7 +25,7 @@ RUBY
       <section class="hero">
         <div class="pitch">
           <h1>Typed JSON APIs in Ruby.</h1>
-          <p class="summary">You write the RBS types, and Skyward validates requests against them, publishes them as OpenAPI and writes your database migrations from them.</p>
+          <p class="summary">You define each field once, and Skyward validates requests against it, publishes it as OpenAPI, writes your database migrations from it and type-checks your code.</p>
           <p class="actions">
             <a class="start" href="<%= featured.url %>">Get started</a>
           </p>
@@ -42,7 +35,7 @@ RUBY
 <span class="prompt">$</span> bundle exec skyward serve   <span class="c1"># http://localhost:9292/docs</span></pre>
         </div>
         <figure class="contract">
-          <figcaption><span>modules/todos/api.rb</span><span>the signature is the contract</span></figcaption>
+          <figcaption><span>modules/todos/api.rb</span><span>the route is the contract</span></figcaption>
           <pre class="highlight"><code><%= Rouge::Formatters::HTML.new.format(RbsInlineLexer.new.lex(hero)) %></code></pre>
           <pre class="response"><span class="prompt">$</span> curl --json '{"title": "Ship it", "priority": "urgent"}' localhost:9292/todos
 <b>422</b>  body.priority: expected :low | :normal | :high, got "urgent"</pre>

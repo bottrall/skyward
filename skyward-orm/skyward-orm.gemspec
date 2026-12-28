@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.authors = ['Jake Bottrall']
   spec.email = ['jakebottrall@gmail.com']
 
-  spec.summary = 'A small, fast ORM where a class is a table and its rows are values, typed with RBS.'
+  spec.summary = 'A small, fast ORM where a class is a table, a row is a value and migrations are written for you.'
   spec.homepage = 'https://github.com/bottrall/skyward'
   spec.license = 'MIT'
   spec.required_ruby_version = '>= 3.3'

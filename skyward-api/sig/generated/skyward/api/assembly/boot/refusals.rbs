@@ -1,0 +1,40 @@
+# Generated from lib/skyward/api/assembly/boot/refusals.rb with RBS::Inline
+
+module Skyward::API::Assembly::Boot::Refusals
+  class Refusal < Data
+    attr_reader problem(): String
+
+    attr_reader spots(): Array[Skyward::Core::Diagnostics::Spot]
+
+    attr_reader hint(): String?
+
+    def self.new: (String problem, Array[Skyward::Core::Diagnostics::Spot] spots, String? hint) -> instance
+                | (problem: String, spots: Array[Skyward::Core::Diagnostics::Spot], hint: String?) -> instance
+
+    def self.members: () -> [ :problem, :spots, :hint ]
+
+    def members: () -> [ :problem, :spots, :hint ]
+  end
+
+  # @rbs problem: String
+  # @rbs spots: Array[Skyward::Core::Diagnostics::Spot?]
+  # @rbs hint: String?
+  # @rbs return: Refusal
+  def refused: (String problem, spots: Array[Skyward::Core::Diagnostics::Spot?], ?hint: String?) -> Refusal
+
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs part: String
+  # @rbs return: Skyward::Core::Diagnostics::Spot?
+  def in_path: (Skyward::API::Endpoints::Route route, ?String part) -> Skyward::Core::Diagnostics::Spot?
+
+  # @rbs label: String
+  # @rbs refusal: Refusal
+  # @rbs return: String
+  def explained: (String label, Refusal refusal) -> String
+
+  private
+
+  # @rbs line: String
+  # @rbs return: bool
+  def blank_or_excerpt?: (String line) -> bool
+end

@@ -1,0 +1,21 @@
+class HealthAPI < ::Skyward::API
+  def show: () -> ::HealthAPI::Health
+end
+
+class HealthAPI::Health < ::Data
+  type status = :ok
+  attr_reader status: :ok
+end
+
+class HealthAPI::Health < ::Data
+  type partial = { ?status: :ok }
+  def self.new: (status: :ok) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?status: :ok) -> self
+  def to_h: () -> { status: :ok }
+end
+
+class Skyward::Core::Types::DataBuilder
+  def pick: (singleton(::HealthAPI::Health) source, *(:status) names) -> void
+          | ...
+end

@@ -50,28 +50,24 @@ describe 'skyward/api/commands.rb' do
 
     def check(app)
       output, status = skyward('check', chdir: File.join(fixtures, app))
-      [output, status, output.lines.grep(/\A(Signatures|Strict boot|Steep): /)]
+      [output, status, output.lines.grep(/\A(Signatures|Steep): /)]
     end
 
     it 'boots app.rb without a database' do
       assert_equal 'false', database_reported_by_app_rb('check')
     end
 
-    it "passes an app that's current, strict and well-typed" do
+    it "passes an app that's current and well-typed" do
       _output, status, reports = check('passing')
 
-      assert_equal [0, ["Signatures: passed\n", "Strict boot: passed\n", "Steep: passed\n"]], [status, reports]
+      assert_equal [0, ["Signatures: passed\n", "Steep: passed\n"]], [status, reports]
     end
 
     it 'runs every check on an app that fails each, saying why, and exits 1' do
       output, status, reports = check('failing')
-      reasons = [
-        "sig/generated/goodbye.rbs isn't generated from any file",
-        "Hello#greet (GET /)\n  Its signature leaves the return type untyped, but strict: true refuses",
-        'Ruby::MethodBodyTypeMismatch'
-      ]
+      reasons = ['sig/generated/goodbye.rbs is no longer generated', 'Ruby::MethodBodyTypeMismatch']
 
-      assert_equal [1, ["Signatures: failed\n", "Strict boot: failed\n", "Steep: failed\n"], reasons],
+      assert_equal [1, ["Signatures: failed\n", "Steep: failed\n"], reasons],
                    [status, reports, reasons.select { |reason| output.include?(reason) }]
     end
   end
@@ -80,7 +76,7 @@ describe 'skyward/api/commands.rb' do
     Dir.mktmpdir do |directory|
       FileUtils.cp_r("#{File.expand_path('../../fixtures/check/passing', __dir__)}/.", directory)
       app_rb = File.join(directory, 'app.rb')
-      File.write(app_rb, File.read(app_rb).gsub('{ message: String }', '{ message: Integer }'))
+      File.write(app_rb, File.read(app_rb).sub('returns: :string', 'returns: :integer'))
       yield directory
     end
   end
@@ -88,7 +84,7 @@ describe 'skyward/api/commands.rb' do
   describe 'routes' do
     it 'regenerates sig/generated first, so it prints the types app.rb has now' do
       retyped_passing_app do |directory|
-        assert_equal ["GET  /  Hello#greet  () -> { message: Integer }\n", 0], skyward('routes', chdir: directory)
+        assert_equal ["GET  /  Hello#greet  () -> Integer\n", 0], skyward('routes', chdir: directory)
       end
     end
 
@@ -105,7 +101,7 @@ describe 'skyward/api/commands.rb' do
 
     it 'fails without a backtrace in a directory with no app.rb' do
       Dir.mktmpdir do |directory|
-        message = Skyward::API::CLI::AppFile.load(File.realpath(directory), -> {})
+        message = Skyward::API::CLI::AppFile.load(File.realpath(directory))
 
         assert_equal ["#{message}\n", 1], skyward('routes', chdir: directory)
       end
@@ -117,9 +113,9 @@ describe 'skyward/api/commands.rb' do
       retyped_passing_app do |directory|
         written, status = skyward('openapi', chdir: directory)
         response = JSON.parse(written).dig('paths', '/', 'get', 'responses', '200')
-        message = response.dig('content', 'application/json', 'schema', 'properties', 'message')
+        schema = response.dig('content', 'application/json', 'schema')
 
-        assert_equal [0, { 'type' => 'integer' }], [status, message]
+        assert_equal [0, { 'type' => 'integer' }], [status, schema]
       end
     end
 
@@ -131,7 +127,7 @@ describe 'skyward/api/commands.rb' do
       written, status = skyward('openapi', chdir: fixture)
       document = JSON.parse(written)
 
-      assert_equal [0, "#{JSON.pretty_generate(document)}\n", ['/todos', '/todos/{id}', '/todos/{id}/complete']],
+      assert_equal [0, "#{JSON.pretty_generate(document)}\n", ['/todos', '/todos/{id}']],
                    [status, written, document['paths'].keys]
     end
   end

@@ -8,7 +8,7 @@ module Skyward::ORM::Tables::Values
     float: [Float, Integer],
     decimal: [BigDecimal, Integer],
     string: [String],
-    bool: [TrueClass, FalseClass],
+    boolean: [TrueClass, FalseClass],
     date: [Date],
     time: [Time],
     uuid: [String],
@@ -18,26 +18,12 @@ module Skyward::ORM::Tables::Values
   }.freeze #: Hash[Symbol, Array[Module]]
 
   WRITTEN = {
-    integer: 'Integer',
-    float: 'Float',
-    decimal: 'BigDecimal',
-    string: 'String',
-    bool: 'bool',
-    date: 'Date',
-    time: 'Time',
+    **Skyward::Core::Types::CLASSES,
     uuid: 'uuid',
     bytes: 'bytes',
     int32: 'int32',
-    int16: 'int16',
-    json: 'Hash[String, untyped]'
+    int16: 'int16'
   }.freeze #: Hash[Symbol, String]
-
-  UUID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/ #: Regexp
-
-  RANGES = {
-    int32: -(2**31)...(2**31),
-    int16: -(2**15)...(2**15)
-  }.freeze #: Hash[Symbol, Range[Integer]]
 
   WHOLE = {
     json: "a #{WRITTEN.fetch(:json)}",
@@ -173,7 +159,7 @@ module Skyward::ORM::Tables::Values
   def accepts?(column, value)
     if column.type == :untyped then !value.is_a?(Array) && !value.is_a?(Hash)
     elsif value.nil? then column.nullable
-    elsif Skyward::ORM::Tables::ColumnTypes::UNIONS.include?(column.type) then column.union.include?(value)
+    elsif Skyward::ORM::Tables::Columns::UNIONS.include?(column.type) then column.union.include?(value)
     else ACCEPTED.fetch(column.type).any? { |klass| value.is_a?(klass) } && holds?(column.type, value)
     end
   end
@@ -184,9 +170,8 @@ module Skyward::ORM::Tables::Values
   def holds?(type, value)
     case type
     when :float, :decimal then value.is_a?(Integer) || !value.nan?
-    when :uuid then UUID.match?(value)
+    when :uuid, :int32, :int16 then Skyward::Core::Types.narrowed?(type, value)
     when :date then value.instance_of?(Date)
-    when :int32, :int16 then RANGES.fetch(type).cover?(value)
     else true
     end
   end

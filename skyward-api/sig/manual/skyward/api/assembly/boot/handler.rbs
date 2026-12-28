@@ -1,0 +1,3 @@
+module Skyward::API::Assembly::Boot::Handler
+  extend ::Skyward::API::Assembly::Boot::Handler
+end

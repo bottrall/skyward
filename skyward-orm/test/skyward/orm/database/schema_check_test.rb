@@ -112,7 +112,7 @@ describe Skyward::ORM::Database::SchemaCheck do
                 #{migrate} Or change TablesFixtures::Todo#done's type to match.
       MESSAGE
 
-      assert_equal expected, mismatch([declared(:done, :bool)], todos(stored(:done, 'TEXT')))
+      assert_equal expected, mismatch([declared(:done, :boolean)], todos(stored(:done, 'TEXT')))
     end
 
     describe 'on PostgreSQL' do
@@ -166,7 +166,7 @@ describe Skyward::ORM::Database::SchemaCheck do
     end
 
     it 'reports every problem, aligned to the longest column' do
-      columns = [declared(:id, :integer), declared(:done, :bool), declared(:created_at, :time)]
+      columns = [declared(:id, :integer), declared(:done, :boolean), declared(:created_at, :time)]
       expected = <<~MESSAGE.chomp
         TablesFixtures::Todo doesn't match the todos table
 

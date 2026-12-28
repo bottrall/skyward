@@ -4,10 +4,10 @@ module Skyward::ORM::Tables
   class Check < Data
     attr_reader column(): Symbol
 
-    attr_reader rule(): SQL | Length
+    attr_reader rule(): SQL
 
-    def self.new: (Symbol column, SQL | Length rule) -> instance
-                | (column: Symbol, rule: SQL | Length) -> instance
+    def self.new: (Symbol column, SQL rule) -> instance
+                | (column: Symbol, rule: SQL) -> instance
 
     def self.members: () -> [ :column, :rule ]
 

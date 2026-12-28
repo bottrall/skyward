@@ -4,14 +4,10 @@ require 'test_helper'
 require_relative '../../../fixtures/tables/tables_fixtures'
 
 module ClausesFixtures
-  Done = Data.define(:done)
+  Done = Skyward.data { field :done, :untyped, description: 'The done.' }
 end
 
 describe Skyward::ORM::Queries::Clauses do
-  reader = Skyward::Core::Types::Reader.new(
-    Skyward::Core::Signatures.load(File.expand_path('../../../fixtures/tables/sig', __dir__)),
-    refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
-  )
   todo = TablesFixtures::Todo
   list = TablesFixtures::List
   with_list = TablesFixtures::TodoWithList
@@ -36,7 +32,7 @@ describe Skyward::ORM::Queries::Clauses do
   let(:check) { false }
   let(:connection) do
     types = empty.adapter
-    definitions = Skyward::ORM::Tables::ColumnTypes.new(reader).columns(todo).map do |column|
+    definitions = todo.schema.columns.values.map do |column|
       "#{column.name} #{types.sql_type(column)}"
     end
     empty.connect.tap do |connection|
@@ -52,7 +48,6 @@ describe Skyward::ORM::Queries::Clauses do
         Skyward::ORM::Database.new(
           adapter,
           Skyward::ORM::Connection::Pool.new(1, -> { TestDatabase::Recording.new(connection:, sent:) }),
-          Skyward::ORM::Tables::ColumnTypes.new(reader),
           empty.adapter.tables(connection),
           check:
         )
@@ -63,7 +58,7 @@ describe Skyward::ORM::Queries::Clauses do
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
-      attr_reader :id
+      field :id, :untyped, description: 'The id.'
     end
   end
   let(:milk) do
@@ -559,7 +554,8 @@ describe Skyward::ORM::Queries::Clauses do
     it 'keeps the NULL rows of an untyped column' do
       memos = Class.new(Skyward::ORM::Record) do
         table :memos
-        attr_reader :id, :body
+        field :id, :untyped, description: 'The id.'
+        field :body, :untyped, description: 'The body.'
       end
 
       assert_equal empty.shown(%(SELECT "id", "body" FROM "memos" WHERE (NOT ("body" = ?) OR "body" IS NULL)), ['a']),
@@ -1067,7 +1063,8 @@ describe Skyward::ORM::Queries::Clauses do
       tag = Class.new(Skyward::ORM::Record) do
         table :tags
         primary_key :name
-        attr_reader :name, :colour
+        field :name, :untyped, description: 'The name.'
+        field :colour, :untyped, description: 'The colour.'
       end
       connection.execute('CREATE TABLE tags (name TEXT PRIMARY KEY, colour TEXT)')
       insert(tag.new(name: 'work', colour: 'blue'), tag.new(name: 'home', colour: 'green'))
@@ -1424,7 +1421,9 @@ describe Skyward::ORM::Queries::Clauses do
     it 'quotes every identifier, so a column named order, group or user can be queried' do
       reserved = Class.new(Skyward::ORM::Record) do
         table :user
-        attr_reader :order, :group, :user
+        field :order, :untyped, description: 'The order.'
+        field :group, :untyped, description: 'The group.'
+        field :user, :untyped, description: 'The user.'
       end
       connection.execute(%(CREATE TABLE "user" ("order" TEXT, "group" TEXT, "user" TEXT)))
       row = reserved.new(order: '1', group: 'staff', user: 'jake')

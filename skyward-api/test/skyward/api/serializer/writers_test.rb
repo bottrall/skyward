@@ -3,65 +3,49 @@
 require 'test_helper'
 
 module WritersFixtures
-  class User
-    attr_reader :id, :name, :password_hash
-
-    def initialize(id, name, password_hash)
-      @id = id
-      @name = name
-      @password_hash = password_hash
-      freeze
-    end
-
-    def to_h = raise('to_h must never be called')
+  User = Skyward.data do
+    field :id, :integer, description: "The user's id."
+    field :name, nullable(:string), description: 'Their name.'
   end
 
   Point = Data.define(:x, :at)
 end
 
 describe Skyward::API::Serializer::Writers do
+  words = Object.new.extend(Skyward::Core::Types::Words)
   types = Skyward::Core::Types
-  integer = types::Scalar.new(name: :integer)
-  string = types::Scalar.new(name: :string)
-  untyped = types::Scalar.new(name: :untyped)
-  decimal = types::Scalar.new(name: :decimal)
-  priority = types::Enum.new(symbols: %i[low high])
-
+  integer = types.read(:integer)
+  string = types.read(:string)
+  untyped = types.read(:untyped)
+  decimal = types.read(:decimal)
+  priority = words.enum(:low, :high)
   user = WritersFixtures::User
-  named_user = types::Named.new(
-    name: 'User',
-    klass: user,
-    fields: [types::Field.new(name: :id, type: integer, required: true)]
-  )
 
   define_method(:writer) { |type| Skyward::API::Serializer::Writers.writer(type) }
   define_method(:write) { |type, value| writer(type).write.call(value) }
 
   def misfit(at, expected, got) = Skyward::API::Serializer::Writers::Misfit.new(at:, expected:, got:)
 
-  def field(name, type, required: true) = Skyward::Core::Types::Field.new(name:, type:, required:)
-
   describe '.writer' do
     describe 'a scalar' do
-      it 'writes an Integer, a Float, a String and a bool as themselves' do
-        written = [[integer, 42], [types::Scalar.new(name: :float), 1.5], [string, 'Ship it'],
-                   [types::Scalar.new(name: :bool), false]].map { |type, value| write(type, value) }
+      it 'writes numbers, Strings and booleans as themselves' do
+        values = { integer: 42, int32: 7, int16: 1, float: 1.5, string: 'Ship it', uuid: 'an ID', boolean: false }
 
-        assert_equal [42, 1.5, 'Ship it', false], written
+        assert_equal(values.values, values.map { |name, value| write(types.read(name), value) })
       end
 
       it 'writes a Date as YYYY-MM-DD' do
-        assert_equal '2026-10-18', write(types::Scalar.new(name: :date), Date.new(2026, 10, 18))
+        assert_equal '2026-10-18', write(types.read(:date), Date.new(2026, 10, 18))
       end
 
       it 'writes a DateTime typed Date as its date alone, which iso8601 would write with its time' do
-        assert_equal '2026-10-18', write(types::Scalar.new(name: :date), DateTime.new(2026, 10, 18, 9, 30))
+        assert_equal '2026-10-18', write(types.read(:date), DateTime.new(2026, 10, 18, 9, 30))
       end
 
       it 'writes a Time in UTC, as ISO 8601 with six fractional digits, so it reads back from JSON equal' do
         time = Time.new(2026, 10, 18, 11, 30, Rational(123_456, 1_000_000), '+02:00')
 
-        assert_equal '2026-10-18T09:30:00.123456Z', write(types::Scalar.new(name: :time), time)
+        assert_equal '2026-10-18T09:30:00.123456Z', write(types.read(:time), time)
       end
 
       it 'writes a BigDecimal as a decimal string, which a client reading doubles keeps whole, with no exponent' do
@@ -70,22 +54,29 @@ describe Skyward::API::Serializer::Writers do
         assert_equal ['12.5', '100.0', '-0.001', "1#{'0' * 30}.0"], written
       end
 
-      it 'names each by its RBS type' do
-        names = %i[integer float string bool date time decimal untyped].map do |name|
-          writer(types::Scalar.new(name:)).name
-        end
+      it 'writes bytes as base64' do
+        assert_equal '/wA=', write(types.read(:bytes), "\xFF\x00".b)
+      end
 
-        assert_equal %w[Integer Float String bool Date Time BigDecimal untyped], names
+      it 'writes json as an object, its values as untyped' do
+        assert_equal({ 'tags' => ['low'] }, write(types.read(:json), { 'tags' => [:low] }))
+      end
+
+      it 'names each by its RBS type' do
+        names = types::CLASSES.keys.map { |name| writer(types.read(name)).name }
+
+        assert_equal types::CLASSES.values, names
       end
 
       it 'fits only a value of its class' do
-        given = { integer: 1.0, float: 1, string: :ship, bool: nil, date: Time.now, time: Date.today, decimal: 1.5 }
+        given = { integer: 1.0, float: 1, string: :ship, boolean: nil, date: Time.now, time: Date.today, decimal: 1.5,
+                  bytes: 1, json: [] }
 
-        assert_equal([false] * 7, given.map { |name, value| writer(types::Scalar.new(name:)).fits.call(value) })
+        assert_equal([false] * 9, given.map { |name, value| writer(types.read(name)).fits.call(value) })
       end
 
       it "doesn't fit a Float that isn't finite, which JSON can't write" do
-        float = types::Scalar.new(name: :float)
+        float = types.read(:float)
         values = [Float::INFINITY, -Float::INFINITY, Float::NAN]
 
         assert_equal(
@@ -150,27 +141,13 @@ describe Skyward::API::Serializer::Writers do
       end
     end
 
-    describe 'a literal' do
-      it 'writes the one value it fits' do
-        assert_equal ['done', misfit('', '"done"', 'String')],
-                     [write(types::Literal.new(value: 'done'), 'done'),
-                      write(types::Literal.new(value: 'done'), 'open')]
-      end
-
-      it "doesn't fit an equal value of another class" do
-        refute writer(types::Literal.new(value: 1)).fits.call(1.0)
-      end
-
-      it 'writes nil, named nil' do
-        nil_writer = writer(types::Literal.new(value: nil))
-
-        assert_equal [nil, 'nil'], [nil_writer.write.call(nil), nil_writer.name]
-      end
-    end
-
     describe 'an enum' do
       it 'writes a Symbol it lists as its name' do
         assert_equal 'high', write(priority, :high)
+      end
+
+      it 'writes a String it lists as itself' do
+        assert_equal 'en-NZ', write(words.enum('en-NZ', 'fr'), 'en-NZ')
       end
 
       it "doesn't fit a Symbol it doesn't list, or its name as a String" do
@@ -190,13 +167,12 @@ describe Skyward::API::Serializer::Writers do
         assert_equal([true, false], [nil, '42'].map { |value| nullable.fits.call(value) })
       end
 
-      it 'is named with a ?, grouping a union or an enum of several symbols' do
-        names = [integer, priority, types::Enum.new(symbols: [:low]),
-                 types::Union.new(types: [integer, string])].map do |type|
+      it 'is named with a ?, grouping a union or an enum' do
+        names = [integer, priority, words.enum(:low), words.any_of(:integer, :string)].map do |type|
           writer(types::Nullable.new(type:)).name
         end
 
-        assert_equal ['Integer?', '(:low | :high)?', ':low?', '(Integer | String)?'], names
+        assert_equal ['Integer?', '(:low | :high)?', '(:low)?', '(Integer | String)?'], names
       end
     end
 
@@ -216,97 +192,46 @@ describe Skyward::API::Serializer::Writers do
       end
     end
 
-    describe 'a Hash' do
-      let(:lists) { types::HashOf.new(type: types::ArrayOf.new(type: named_user)) }
-
-      it 'writes each value as its type, with String or Symbol keys as strings' do
-        written = write(lists, { 'admins' => [user.new(1, 'Ada', 'x')], guests: [] })
-
-        assert_equal({ 'admins' => [{ id: 1 }], 'guests' => [] }, written)
+    describe 'a data class' do
+      it 'writes each of its fields' do
+        assert_equal({ id: 1, name: nil }, write(types.read(user), user.new(id: 1)))
       end
 
-      it "answers a value that doesn't fit with a misfit at its key, quoted as JSON" do
-        assert_equal misfit('["a.b"][0].id', 'Integer', 'String'),
-                     write(lists, { 'a.b' => [user.new('1', 'Ada', 'x')] })
-      end
-
-      it 'fits only a Hash whose keys are Strings or Symbols, and is named Hash[String, T]' do
-        fits = [{}, { 'a' => [], b: [] }, { 1 => [] }, []].map { |value| writer(lists).fits.call(value) }
-
-        assert_equal [[true, true, false, false], 'Hash[String, Array[User]]'], [fits, writer(lists).name]
-      end
-    end
-
-    describe 'a record' do
-      let(:record) { types::Record.new(fields: [field(:id, integer), field(:note, string, required: false)]) }
-
-      it 'writes the keys it declares from a Hash, and drops the rest' do
-        assert_equal({ id: 1, note: 'soon' }, write(record, { id: 1, note: 'soon', password_hash: 'x' }))
-      end
-
-      it "leaves out an optional key that's absent" do
-        assert_equal({ id: 1 }, write(record, { id: 1 }))
-      end
-
-      it "answers a required key that's absent with a misfit" do
-        assert_equal misfit('.id', 'Integer', 'nothing'), write(record, { note: 'soon' })
-      end
-
-      it "answers a value that doesn't fit with a misfit at its key" do
-        assert_equal misfit('.note', 'String', 'nil'), write(record, { id: 1, note: nil })
-      end
-
-      it "doesn't fit anything but a Hash, and is named like RBS" do
-        assert_equal [false, '{ id: Integer, ?note: String }'], [writer(record).fits.call([]), writer(record).name]
-      end
-    end
-
-    describe 'a class with typed readers' do
-      it 'writes only the readers it declares, never through to_h' do
-        assert_equal({ id: 1 }, write(named_user, user.new(1, 'Ada', '$2a$12$secret')))
-      end
-
-      it "answers a reader whose value doesn't fit with a misfit at the reader" do
-        assert_equal misfit('.id', 'Integer', 'String'), write(named_user, user.new('1', 'Ada', 'x'))
+      it "answers a field whose value doesn't fit with a misfit at the field" do
+        assert_equal misfit('.id', 'Integer', 'String'), write(types.read(user), user.new(id: '1'))
       end
 
       it 'fits only an instance of its class, and is named by it' do
-        assert_equal [false, 'User'], [writer(named_user).fits.call({ id: 1 }), writer(named_user).name]
+        writer = writer(types.read(user))
+
+        assert_equal [false, 'WritersFixtures::User'], [writer.fits.call({ id: 1 }), writer.name]
+      end
+    end
+
+    describe 'a partial data class' do
+      it 'writes the fields a Hash has, and drops any other key' do
+        assert_equal({ name: nil }, write(user.partial, { name: nil, password_hash: 'x' }))
+      end
+
+      it "answers a field whose value doesn't fit with a misfit at the field" do
+        assert_equal misfit('.id', 'Integer', 'String'), write(user.partial, { id: '1' })
+      end
+
+      it 'fits only a Hash' do
+        refute writer(user.partial).fits.call(user.new(id: 1))
       end
     end
 
     describe 'a union' do
       it 'writes a value with the first member it fits' do
-        union = types::Union.new(types: [named_user, types::Record.new(fields: [field(:id, string)])])
+        union = words.any_of(user, :json)
 
-        assert_equal [{ id: 1 }, { id: 'a' }], [write(union, user.new(1, 'Ada', 'x')), write(union, { id: 'a' })]
-      end
-
-      it 'writes a value with a later record that fits it by its fields' do
-        ok = types::Literal.new(value: true)
-        failed = types::Literal.new(value: false)
-        union = types::Union.new(
-          types: [
-            types::Record.new(fields: [field(:ok, ok), field(:id, integer)]),
-            types::Record.new(fields: [field(:ok, failed), field(:error, string)])
-          ]
-        )
-
-        assert_equal({ ok: false, error: 'nope' }, write(union, { ok: false, error: 'nope' }))
+        assert_equal [{ id: 1, name: nil }, { 'id' => 'a' }],
+                     [write(union, user.new(id: 1)), write(union, { 'id' => 'a' })]
       end
 
       it 'writes a value with a later array that fits its items' do
-        union = types::Union.new(types: [types::ArrayOf.new(type: integer), types::ArrayOf.new(type: string)])
-
-        assert_equal %w[a b], write(union, %w[a b])
-      end
-    end
-
-    describe 'a refined type' do
-      it 'writes and is named as the type it refines' do
-        refined = writer(types::Refined.new(type: string, as: :uuid))
-
-        assert_equal %w[a String], [refined.write.call('a'), refined.name]
+        assert_equal %w[a b], write(words.any_of([:integer], [:string]), %w[a b])
       end
     end
   end

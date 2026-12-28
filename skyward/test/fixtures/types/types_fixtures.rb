@@ -4,66 +4,62 @@ module TypesFixtures
   class Everything < Skyward::ORM::Record
     table :everythings
 
-    attr_reader :id,
-                :count,
-                :ratio,
-                :amount,
-                :title,
-                :done,
-                :due_on,
-                :due_at,
-                :priority,
-                :status,
-                :settings,
-                :counts,
-                :ratios,
-                :amounts,
-                :titles,
-                :flags,
-                :due_ons,
-                :due_ats,
-                :priorities,
-                :statuses,
-                :nullable_count,
-                :nullable_ratio,
-                :nullable_amount,
-                :nullable_title,
-                :nullable_done,
-                :nullable_due_on,
-                :nullable_due_at,
-                :nullable_priority,
-                :nullable_status,
-                :nullable_settings,
-                :nullable_titles
+    field :id, :integer, description: 'An integer key.'
+    field :count, :integer, description: 'An integer.'
+    field :small, :int32, description: 'A 32-bit integer.'
+    field :tiny, :int16, description: 'A 16-bit integer.'
+    field :ratio, :float, description: 'A float.'
+    field :amount, :decimal, description: 'A decimal.'
+    field :title, :string, description: 'A string.'
+    field :token, :uuid, description: 'A UUID.'
+    field :contents, :bytes, description: 'Some bytes.'
+    field :done, :boolean, description: 'A boolean.'
+    field :due_on, :date, description: 'A date.'
+    field :due_at, :time, description: 'A time.'
+    field :priority, enum(:low, :high), description: 'An enum of Symbols.'
+    field :status, enum('on hold', "it's done"), description: 'An enum of Strings.'
+    field :settings, :json, description: 'An object.'
+    field :counts, [:integer], description: 'Integers.'
+    field :ratios, [:float], description: 'Floats.'
+    field :amounts, [:decimal], description: 'Decimals.'
+    field :titles, [:string], description: 'Strings.'
+    field :flags, [:boolean], description: 'Booleans.'
+    field :due_ons, [:date], description: 'Dates.'
+    field :due_ats, [:time], description: 'Times.'
+    field :priorities, [enum(:low, :high)], description: 'Symbols of an enum.'
+    field :statuses, [enum('on hold', "it's done")], description: 'Strings of an enum.'
+    field :nullable_count, nullable(:integer), description: 'An integer or null.'
+    field :nullable_ratio, nullable(:float), description: 'A float or null.'
+    field :nullable_amount, nullable(:decimal), description: 'A decimal or null.'
+    field :nullable_title, nullable(:string), description: 'A string or null.'
+    field :nullable_token, nullable(:uuid), description: 'A UUID or null.'
+    field :nullable_contents, nullable(:bytes), description: 'Some bytes or null.'
+    field :nullable_done, nullable(:boolean), description: 'A boolean or null.'
+    field :nullable_due_on, nullable(:date), description: 'A date or null.'
+    field :nullable_due_at, nullable(:time), description: 'A time or null.'
+    field :nullable_priority, nullable(enum(:low, :high)), description: 'An enum of Symbols or null.'
+    field :nullable_status, nullable(enum('on hold', "it's done")), description: 'An enum of Strings or null.'
+    field :nullable_settings, nullable(:json), description: 'An object or null.'
+    field :nullable_titles, nullable([:string]), description: 'Strings or null.'
   end
 
   class EverythingAPI < Skyward::API
-    get '/everythings/:id', to: :show
-    post '/everythings', to: :receive
-
     def initialize(received:)
       super()
       @received = received
     end
 
-    def show(id:) = Everything.find_by(id:) || not_found
+    get '/everythings/:id', returns: Everything, or: :not_found
+    def show(id:) = Everything.find_by(id: id.to_i) || not_found
 
+    post '/everythings', body: Everything, returns: :no_content
     def receive(body:)
       @received.push(body)
       no_content
     end
   end
 
-  class ColumnProbe < Skyward::ORM::Record
-    attr_reader :value
+  Item = Skyward.data do
+    field :id, :integer, description: 'The ID.'
   end
-
-  class BodyProbe < Skyward::API
-    post '/', to: :echo
-
-    def echo(body:) = body
-  end
-
-  Item = Data.define(:id)
-  Tag = Data.define(:name)
 end

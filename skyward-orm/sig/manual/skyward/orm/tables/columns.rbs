@@ -1,0 +1,3 @@
+module Skyward::ORM::Tables::Columns
+  extend ::Skyward::ORM::Tables::Columns
+end

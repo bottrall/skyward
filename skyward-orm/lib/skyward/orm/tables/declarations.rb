@@ -2,10 +2,13 @@
 
 # @rbs module-self Module
 module Skyward::ORM::Tables::Declarations
+  include Skyward::Core::Types::Words
+  include Skyward::Core::Types::Shape
+
   EMPTY = Skyward::ORM::Tables::Schema.new(
     table: nil,
     primary_key: :id,
-    columns: [],
+    columns: {},
     references: [],
     defaults: {},
     checks: [],
@@ -37,32 +40,47 @@ module Skyward::ORM::Tables::Declarations
     )
   end
 
-  # @rbs return: void
-  def clear_declarations
-    remove_own_methods(Skyward::ORM::Tables::Rows::METHODS + schema.columns)
-    @schema = nil
-    @locations = nil
-  end
-
-  # @rbs *names: interned
-  # @rbs return: Array[Symbol]
-  def attr_reader(*names)
-    readers = super
-    columns = schema.columns + readers
-    repeated = columns.find { |column| columns.count(column) > 1 }
-    raise ArgumentError, "#{self} already has a column #{repeated}" if repeated
-
-    declare(:attr_reader, readers, columns: columns.freeze)
-    remove_own_methods(Skyward::ORM::Tables::Rows::METHODS)
-    class_eval(Skyward::ORM::Tables::Rows.source(columns), __FILE__, __LINE__)
-    readers
-  end
-
   # @rbs name: Symbol
   # @rbs return: void
   def table(name)
     refuse(:table, [name], "the table's name must be a Symbol, such as :todos") unless symbol?(name)
     declare(:table, [name], table: name)
+  end
+
+  # @rbs name: Symbol
+  # @rbs type: Skyward::Core::Types::spec
+  # @rbs description: String
+  # @rbs default: untyped
+  # @rbs length: Range[Integer?]?
+  # @rbs range: Range[Integer?]?
+  # @rbs example: untyped
+  # @rbs references: singleton(Skyward::ORM::Record)?
+  # @rbs on_delete: Skyward::ORM::Tables::on_delete?
+  # @rbs return: void
+  def field(
+    name,
+    type,
+    description:,
+    default: nil,
+    length: nil,
+    range: nil,
+    example: nil,
+    references: nil,
+    on_delete: nil
+  )
+    problem = unreferenceable(references, on_delete)
+    refuse(:field, [name], problem) if problem
+
+    value = default unless default.is_a?(Skyward::ORM::Tables::SQL)
+    added = Skyward::Core::Types::Fields.build(name, type, description:, default: value, length:, range:, example:)
+    column = Skyward::ORM::Tables::Columns.read(added)
+    refuse(:field, [name], "length: can't limit a list in a table") if column.type == :array && added.length
+
+    add_fields([added])
+    add_reader(name)
+    declare(:field, [name], **field_changes(column, added, default, references, on_delete))
+  rescue Skyward::Core::Types::Invalid => e
+    refuse(:field, [name], e.message)
   end
 
   # @rbs column: Symbol
@@ -71,23 +89,6 @@ module Skyward::ORM::Tables::Declarations
     problem = unnamed([column])
     refuse(:primary_key, [column], problem) if problem
     declare(:primary_key, [column], primary_key: column)
-  end
-
-  # @rbs column: Symbol
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs on_delete: Skyward::ORM::Tables::on_delete?
-  # @rbs return: void
-  def references(column, table, on_delete: nil)
-    problem = unnamed([column]) || unreferenceable(table, on_delete)
-    refuse(:references, [column], problem) if problem
-    reference = Skyward::ORM::Tables::Reference.new(column:, table:, on_delete:)
-    declare(:references, [column], references: [*schema.references, reference].freeze)
-  end
-
-  # @rbs **values: untyped
-  # @rbs return: void
-  def default(**values)
-    declare(:default, values.keys, defaults: schema.defaults.merge(values).freeze)
   end
 
   # @rbs *columns: Symbol
@@ -99,16 +100,12 @@ module Skyward::ORM::Tables::Declarations
   end
 
   # @rbs column: Symbol
-  # @rbs sql: Skyward::ORM::Tables::SQL?
-  # @rbs length: Range[Integer?]?
+  # @rbs rule: Skyward::ORM::Tables::SQL
   # @rbs return: void
-  def check(column, sql = nil, length: nil)
-    rule = unnamed([column]) || check_rule(sql, length)
-    case rule
-    when String then refuse(:check, [column], rule)
-    else
-      declare(:check, [column], checks: [*schema.checks, Skyward::ORM::Tables::Check.new(column:, rule:)].freeze)
-    end
+  def check(column, rule)
+    problem = unnamed([column]) || unwritten(rule)
+    refuse(:check, [column], problem) if problem
+    declare(:check, [column], checks: [*schema.checks, Skyward::ORM::Tables::Check.new(column:, rule:)].freeze)
   end
 
   # @rbs *columns: Symbol
@@ -144,6 +141,33 @@ module Skyward::ORM::Tables::Declarations
     @locations = (@locations || {}).merge(located)
   end
 
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs added: Skyward::Core::Types::Field
+  # @rbs default: untyped
+  # @rbs references: singleton(Skyward::ORM::Record)?
+  # @rbs on_delete: Skyward::ORM::Tables::on_delete?
+  # @rbs return: Hash[Symbol, untyped]
+  def field_changes(column, added, default, references, on_delete)
+    name = added.name
+    reference = [Skyward::ORM::Tables::Reference.new(column: name, table: references, on_delete:)] if references
+    {
+      columns: { **schema.columns, name => column }.freeze,
+      defaults: (default.nil? ? schema.defaults : { **schema.defaults, name => default }).freeze,
+      references: (schema.references + reference.to_a).freeze,
+      checks: (schema.checks + Skyward::ORM::Tables::Declarations::Limits.checks(added)).freeze
+    }
+  end
+
+  # @rbs name: Symbol
+  # @rbs return: void
+  def add_reader(name)
+    attr_reader(name)
+
+    (Skyward::ORM::Tables::Rows::METHODS & (instance_methods(false) + private_instance_methods(false)))
+      .each { |method| remove_method(method) }
+    class_eval(Skyward::ORM::Tables::Rows.source(fields.map(&:name)), __FILE__, __LINE__)
+  end
+
   # @rbs declaration: Symbol
   # @rbs arguments: Array[untyped]
   # @rbs problem: String
@@ -168,38 +192,21 @@ module Skyward::ORM::Tables::Declarations
   # @rbs on_delete: untyped
   # @rbs return: String?
   def unreferenceable(table, on_delete)
-    if !table.is_a?(Class) || !(table < Skyward::ORM::Record)
+    if table.nil? then ('on_delete: needs references:' if on_delete)
+    elsif !table.is_a?(Class) || !(table < Skyward::ORM::Record)
       "it references #{table.inspect}, which isn't a table class"
     elsif !on_delete.nil? && !ON_DELETE.include?(on_delete)
       "on_delete: is #{on_delete.inspect}, but it can only be :#{ON_DELETE.join(', :')} or nil"
     end
   end
 
-  # @rbs sql: untyped
-  # @rbs length: untyped
-  # @rbs return: Skyward::ORM::Tables::SQL | Skyward::ORM::Tables::Length | String
-  def check_rule(sql, length)
-    if sql && length then 'it takes Skyward.sql("...") or length:, not both'
-    elsif sql.is_a?(Skyward::ORM::Tables::SQL) then sql
-    elsif sql.is_a?(String) then "write the SQL as Skyward.sql(#{sql.inspect}), not a plain String"
-    elsif sql then "it takes Skyward.sql(\"...\") or length:, not #{sql.inspect}"
-    elsif length.nil? then 'it needs Skyward.sql("...") or length:'
-    else length_rule(length)
-    end
-  end
-
-  # @rbs range: untyped
-  # @rbs return: Skyward::ORM::Tables::Length | String
-  def length_rule(range)
-    unless range.is_a?(Range) && [range.begin, range.end].compact.all?(Integer)
-      return "length: must be a Range of Integers, such as 1..200, not #{range.inspect}"
-    end
-
-    min = range.begin
-    max = range.exclude_end? && range.end ? range.end - 1 : range.end
-    if min.nil? && max.nil? then "length: #{range.inspect} needs a bound, such as 1..200"
-    elsif min && max && min > max then "length: #{range.inspect} is empty"
-    else Skyward::ORM::Tables::Length.new(min:, max:)
+  # @rbs rule: untyped
+  # @rbs return: String?
+  def unwritten(rule)
+    case rule
+    when Skyward::ORM::Tables::SQL then nil
+    when String then "write the SQL as Skyward.sql(#{rule.inspect}), not a plain String"
+    else "it takes Skyward.sql(\"...\"), not #{rule.inspect}"
     end
   end
 end

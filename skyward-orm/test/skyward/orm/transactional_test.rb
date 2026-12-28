@@ -3,7 +3,6 @@
 require 'test_helper'
 
 describe Skyward::ORM::Transactional do
-  signatures = File.expand_path('../../fixtures/tables/sig', __dir__)
   insert = lambda do |name|
     database = Skyward::ORM::Connection::SESSION.database
     database.connection do |connection|
@@ -13,7 +12,7 @@ describe Skyward::ORM::Transactional do
   names = -> { Skyward::ORM::Connection::SESSION.database.execute('SELECT name FROM lists ORDER BY id') }
 
   let(:empty) { TestDatabase.empty }
-  let(:database) { Skyward.connect(empty.url, signatures:, check: false) }
+  let(:database) { Skyward.connect(empty.url, check: false) }
 
   before { database.execute("CREATE TABLE lists (id #{empty.primary_key}, name TEXT)") }
 
@@ -78,7 +77,7 @@ describe Skyward::ORM::Transactional do
 
   describe 'with a second database' do
     let(:second) { TestDatabase.empty(second: true) }
-    let(:switched) { Skyward.connect(second.url, signatures:, check: false, default: false) }
+    let(:switched) { Skyward.connect(second.url, check: false, default: false) }
 
     before { switched.execute("CREATE TABLE lists (id #{second.primary_key}, name TEXT)") }
 

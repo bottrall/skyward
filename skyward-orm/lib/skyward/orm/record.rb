@@ -84,9 +84,6 @@ class Skyward::ORM::Record
     Skyward::ORM::Insertion.new(self, conflict: Skyward::ORM::Statements.do_update(self, columns, set))
   end
 
-  # @rbs return: Array[Symbol]
-  def self.members = schema.columns
-
   # @rbs **columns: untyped
   # @rbs return: void
   def initialize(**columns)

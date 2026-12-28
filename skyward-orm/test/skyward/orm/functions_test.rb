@@ -5,8 +5,6 @@ require 'test_helper'
 require_relative '../../fixtures/tables/tables_fixtures'
 
 describe Skyward::ORM::Functions do
-  fixtures = File.expand_path('../../fixtures/tables', __dir__)
-
   let(:empty) { TestDatabase.empty }
 
   def run_without_other_tests_table_classes(script)
@@ -16,34 +14,22 @@ describe Skyward::ORM::Functions do
 
   describe '#connect' do
     todo = TablesFixtures::Todo
-    priority = Class.new(Skyward::ORM::Record) { attr_reader :priority }
+    priority = Class.new(Skyward::ORM::Record) { field :priority, :untyped, description: 'The priority.' }
 
     it 'keeps the database it connects to, for every query' do
-      database = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
+      database = Skyward.connect(empty.url, check: false)
 
       assert_same database, Skyward::ORM::Connection::SESSION.database
     end
 
-    it 'reads column types from the signatures given' do
-      database = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
+    it "reads each column by its table's type" do
+      database = Skyward.connect(empty.url, check: false)
 
       assert_equal :normal, database.decoder(todo, priority, []).call(['normal']).priority
-    end
-
-    it 'reads them from sig/ in the current directory by default' do
-      database = Dir.chdir(fixtures) { Skyward.connect(empty.url, check: false) }
-
-      assert_equal :normal, database.decoder(todo, priority, []).call(['normal']).priority
-    end
-
-    it "reads Skyward ORM's aliases as the column types they name" do
-      database = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
-
-      assert_equal %i[uuid int32 int16 uuid bytes], database.column_types.columns(TablesFixtures::Refined).map(&:type)
     end
 
     it 'opens up to pool: connections' do
-      database = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), pool: 2, check: false)
+      database = Skyward.connect(empty.url, pool: 2, check: false)
       outer, inner = database.connection { |first| database.connection { |second| [first, second] } }
 
       refute_same outer, inner
@@ -55,11 +41,11 @@ describe Skyward::ORM::Functions do
 
         class Note < Skyward::ORM::Record
           table :notes
-          attr_reader :id
+          field :id, :untyped, description: 'The id.'
         end
 
         begin
-          Skyward.connect(#{empty.url.inspect}, signatures: #{File.expand_path('missing', __dir__).inspect})
+          Skyward.connect(#{empty.url.inspect})
         rescue Skyward::ORM::SchemaMismatch => e
           puts e.message.lines.first
         end
@@ -70,13 +56,13 @@ describe Skyward::ORM::Functions do
 
     it "refuses with check: true when this process's loaded table classes don't match the database" do
       assert_raises(Skyward::Core::BootError) do
-        Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: true, default: false)
+        Skyward.connect(empty.url, check: true, default: false)
       end
     end
 
     it "connects with the check off inside the session's without_check" do
       database = Skyward::ORM::Connection::SESSION.without_check do
-        Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'))
+        Skyward.connect(empty.url)
       end
 
       assert_same database, Skyward::ORM::Connection::SESSION.database
@@ -85,7 +71,7 @@ describe Skyward::ORM::Functions do
     describe 'in a command that boots without a database' do
       def connect_without_database(url)
         Skyward::Core::CLI::BOOT.without_database do
-          Skyward.connect(url, signatures: File.expand_path('../../fixtures/tables/sig', __dir__))
+          Skyward.connect(url)
         end
       end
 
@@ -108,11 +94,11 @@ describe Skyward::ORM::Functions do
 
         class Note < Skyward::ORM::Record
           table :notes
-          attr_reader :id
+          field :id, :untyped, description: 'The id.'
         end
 
         begin
-          Skyward.connect(#{empty.url.inspect}, signatures: #{File.expand_path('missing', __dir__).inspect}, default: false)
+          Skyward.connect(#{empty.url.inspect}, default: false)
         rescue Skyward::ORM::SchemaMismatch => e
           puts e.message.lines.first
         end
@@ -122,18 +108,17 @@ describe Skyward::ORM::Functions do
     end
 
     it "doesn't keep a database that doesn't match" do
-      signatures = File.expand_path('missing', __dir__).inspect
       script = <<~RUBY
         require "skyward/orm"
 
         class Note < Skyward::ORM::Record
           table :notes
-          attr_reader :id
+          field :id, :untyped, description: 'The id.'
         end
 
-        kept = Skyward.connect(#{empty.url.inspect}, signatures: #{signatures}, check: false)
+        kept = Skyward.connect(#{empty.url.inspect}, check: false)
         begin
-          Skyward.connect(#{empty.url.inspect}, signatures: #{signatures})
+          Skyward.connect(#{empty.url.inspect})
         rescue Skyward::ORM::SchemaMismatch
           p Skyward::ORM::Connection::SESSION.database.equal?(kept)
         end
@@ -143,8 +128,8 @@ describe Skyward::ORM::Functions do
     end
 
     it 'returns a database without keeping it with default: false' do
-      kept = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
-      database = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false, default: false)
+      kept = Skyward.connect(empty.url, check: false)
+      database = Skyward.connect(empty.url, check: false, default: false)
 
       assert_equal [Skyward::ORM::Database, kept], [database.class, Skyward::ORM::Connection::SESSION.database]
     end
@@ -160,7 +145,7 @@ describe Skyward::ORM::Functions do
           durations << run.call
         end
       end
-      let(:database) { Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false, instrument:) }
+      let(:database) { Skyward.connect(empty.url, check: false, instrument:) }
       let(:schema_reads) { recorded { |connection| empty.adapter.tables(connection) } }
 
       def execution(sql, binds = []) = Skyward::ORM::Execution.new(sql:, binds:, adapter: empty.adapter.adapter_name)
@@ -279,7 +264,7 @@ describe Skyward::ORM::Functions do
       end
 
       it "leaves the pool's connections the adapter's own without it" do
-        plain = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false, default: false)
+        plain = Skyward.connect(empty.url, check: false, default: false)
 
         assert_equal [empty.connect.class, Skyward::ORM::Connection::Instrumented],
                      [plain.connection(&:class), database.connection(&:class)]
@@ -296,16 +281,14 @@ describe Skyward::ORM::Functions do
       end
 
       it 'keeps the statements the database runs by default' do
-        database = Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
+        database = Skyward.connect(empty.url, check: false)
         database.execute('SELECT 1')
 
         assert_equal [['SELECT 1', '1']], kept(database)
       end
 
       it 'keeps nothing with prepared_statements: false' do
-        database = Skyward.connect(
-          empty.url, signatures: File.join(fixtures, 'sig'), check: false, prepared_statements: false
-        )
+        database = Skyward.connect(empty.url, check: false, prepared_statements: false)
         database.execute('SELECT 1')
 
         assert_empty kept(database)
@@ -317,10 +300,10 @@ describe Skyward::ORM::Functions do
     list = TablesFixtures::List
 
     let(:second) { TestDatabase.empty(second: true) }
-    let(:switched) { Skyward.connect(second.url, signatures: File.join(fixtures, 'sig'), check: false, default: false) }
+    let(:switched) { Skyward.connect(second.url, check: false, default: false) }
 
     before do
-      Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
+      Skyward.connect(empty.url, check: false)
       create = "CREATE TABLE lists (id #{empty.primary_key}, name TEXT NOT NULL)"
       Skyward.query(create)
       switched.execute(create)
@@ -380,8 +363,8 @@ describe Skyward::ORM::Functions do
         script = <<~RUBY
           require "skyward/orm"
 
-          Skyward.connect(#{empty.url.inspect}, signatures: #{directory.inspect}, check: false)
-          switched = Skyward.connect(#{second.url.inspect}, signatures: #{directory.inspect}, check: false, default: false)
+          Skyward.connect(#{empty.url.inspect}, check: false)
+          switched = Skyward.connect(#{second.url.inspect}, check: false, default: false)
           p Skyward.using(switched) { Skyward.migrate(#{directory.inspect}) }, Skyward.migrate(#{directory.inspect})
         RUBY
 
@@ -407,7 +390,7 @@ describe Skyward::ORM::Functions do
 
   describe '#transaction' do
     it 'runs the block in a transaction on the connected database' do
-      Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
+      Skyward.connect(empty.url, check: false)
 
       assert(Skyward.transaction { Skyward.transaction? })
     end
@@ -415,7 +398,7 @@ describe Skyward::ORM::Functions do
 
   describe '#transaction?' do
     it 'is false outside a transaction on the connected database' do
-      Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
+      Skyward.connect(empty.url, check: false)
 
       refute_predicate Skyward, :transaction?
     end
@@ -423,8 +406,8 @@ describe Skyward::ORM::Functions do
 
   describe '#query' do
     before do
-      Skyward.connect(empty.url, signatures: File.join(fixtures, 'sig'), check: false)
-      due_on, done = %i[date bool].map { |type| empty.adapter.sql_type(TestDatabase.column(type)) }
+      Skyward.connect(empty.url, check: false)
+      due_on, done = %i[date boolean].map { |type| empty.adapter.sql_type(TestDatabase.column(type)) }
       Skyward.query("CREATE TABLE todos (title TEXT NOT NULL, due_on #{due_on}, done #{done} NOT NULL)")
       Skyward.query('INSERT INTO todos VALUES (?, ?, ?)', 'Milk', Date.new(2026, 10, 1), false)
       Skyward.query('INSERT INTO todos VALUES (?, ?, ?)', 'Eggs', Date.today + 1, false)
@@ -454,10 +437,10 @@ describe Skyward::ORM::Functions do
 
           class Note < Skyward::ORM::Record
             table :notes
-            attr_reader :id
+            field :id, :untyped, description: 'The id.'
           end
 
-          Skyward.connect(#{empty.url.inspect}, signatures: #{directory.inspect}, check: false)
+          Skyward.connect(#{empty.url.inspect}, check: false)
           p Skyward.migrate(#{directory.inspect}), Skyward.migrate(#{directory.inspect})
         RUBY
 
@@ -472,10 +455,10 @@ describe Skyward::ORM::Functions do
 
           class Note < Skyward::ORM::Record
             table :notes
-            attr_reader :id
+            field :id, :untyped, description: 'The id.'
           end
 
-          Skyward.connect(#{empty.url.inspect}, signatures: #{directory.inspect}, check: false)
+          Skyward.connect(#{empty.url.inspect}, check: false)
           begin
             Skyward.migrate(#{directory.inspect})
           rescue Skyward::ORM::SchemaMismatch => e
@@ -489,7 +472,7 @@ describe Skyward::ORM::Functions do
 
     it "checks this process's loaded table classes once it has migrated" do
       Dir.mktmpdir do |directory|
-        Skyward.connect(empty.url, signatures: File.expand_path('missing', __dir__), check: false)
+        Skyward.connect(empty.url, check: false)
 
         assert_raises(Skyward::Core::BootError) { Skyward.migrate(directory) }
       end

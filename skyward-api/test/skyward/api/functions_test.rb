@@ -63,63 +63,57 @@ describe Skyward::API::Functions do
       assert_predicate kept, :frozen?
     end
 
-    it "reads signatures from sig/ in the current directory by default, with Skyward::API's own" do
-      app = Dir.chdir(fixtures) { Skyward.app(logger: nil) { |builder| builder.mount hello } }
+    it "reads its providers' signatures from sig/ in the current directory by default" do
+      app = Dir.chdir(fixtures) do
+        Skyward.app(logger: nil) do |builder|
+          builder.provide :current_user, BootFixtures::CurrentUser.new
+          builder.mount BootFixtures::Projects.new
+        end
+      end
+
+      assert_equal(
+        %w[BootFixtures::User],
+        app.endpoints.first.hooks.first.providers.first.value.map do |type|
+          type.to_s.delete_prefix('::')
+        end
+      )
+    end
+
+    it 'boots an app that provides nothing without reading any signatures' do
+      app = Skyward.app(signatures: '/nowhere', logger: nil) { |builder| builder.mount hello }
 
       assert_equal 200, app.call({ 'REQUEST_METHOD' => 'GET', 'PATH_INFO' => '/ruby' }).first
     end
 
-    it 'returns an app that keeps no reader, so the signatures it loaded can be collected' do
+    it 'returns an app that keeps no signatures, so what it loaded can be collected' do
       Dir.mktmpdir do |unshared_signatures|
         FileUtils.cp(File.join(signatures, 'boot_fixtures.rbs'), unshared_signatures)
         _app, loaded_id = on_a_finished_thread do
-          app = Skyward.app(signatures: unshared_signatures, logger: nil) { |builder| builder.mount hello }
-          [app, Skyward::Core::Signatures.load(unshared_signatures).object_id]
+          app = Skyward.app(signatures: unshared_signatures, logger: nil) do |builder|
+            builder.provide :current_user, BootFixtures::CurrentUser.new
+            builder.mount hello
+          end
+          [app, Skyward::Core::Signatures::LOADER.load(unshared_signatures).object_id]
         end
         GC.start
 
-        refute_equal loaded_id, Skyward::Core::Signatures.load(unshared_signatures).object_id
+        refute_equal loaded_id, Skyward::Core::Signatures::LOADER.load(unshared_signatures).object_id
       end
     end
 
-    it "boots the README's opening example, which has no signatures directory, and answers it" do
+    it "boots the README's opening example, and answers it" do
       response = nil
       capture_io do
         app = Dir.chdir(File.expand_path('../../fixtures/hello', __dir__)) { Rack::Builder.parse_file('config.ru') }
         response = Skyward::API::Test.client(app).get('/hello/ruby?shout=true')
       end
 
-      assert_equal '{"message":"HELLO, RUBY"}', response.body
+      assert_equal '"HELLO, RUBY"', response.body
     end
 
     it "refuses to boot a route that doesn't fit its method" do
       assert_raises_with_message(Skyward::Core::BootError, %r{\ABootFixtures::Positional#show \(GET /:id\)\n}) do
         Skyward.app(signatures:, logger: nil) { |builder| builder.mount BootFixtures::Positional.new }
-      end
-    end
-
-    it 'refuses to boot an untyped endpoint with strict: true' do
-      assert_raises_with_message(
-        Skyward::Core::BootError,
-        %r{\ABootFixtures::Unsigned#greet \(GET /:name\)\n  It has no RBS signature}
-      ) do
-        Skyward.app(signatures:, logger: nil, strict: true) { |builder| builder.mount BootFixtures::Unsigned.new }
-      end
-    end
-
-    describe 'SKYWARD_STRICT' do
-      def with_strict(value)
-        saved = ENV.fetch('SKYWARD_STRICT', nil)
-        ENV['SKYWARD_STRICT'] = value
-        yield
-      ensure
-        ENV['SKYWARD_STRICT'] = saved
-      end
-
-      def boot_unsigned = Skyward.app(signatures:, logger: nil) { |builder| builder.mount BootFixtures::Unsigned.new }
-
-      it "turns strict mode on when it's 1, whatever strict: says" do
-        with_strict('1') { assert_raises(Skyward::Core::BootError) { boot_unsigned } }
       end
     end
 
@@ -270,7 +264,7 @@ describe Skyward::API::Functions do
         me = paths.dig('/me', 'get')
         index = paths.dig('/todos', 'get')
 
-        assert_equal [%w[200 401], nil, %w[200 401 422], ['limit']],
+        assert_equal [%w[200 401], nil, %w[200 401 422], %w[done limit]],
                      [me['responses'].keys, me['parameters'], index['responses'].keys,
                       index['parameters'].map { |parameter| parameter['name'] }]
       end
@@ -300,7 +294,7 @@ describe Skyward::API::Functions do
       it 'documents what each hook before an endpoint can answer' do
         paths = client(docs: true).get('/openapi.json').json[:paths]
 
-        assert_equal [%i[200 401 403], %i[204 401 403 409 422]],
+        assert_equal [%i[200 401 403], %i[204 401 403 409]],
                      [paths.dig(:/, :get, :responses).keys, paths.dig(:'/{id}', :delete, :responses).keys]
       end
     end
@@ -312,10 +306,6 @@ describe Skyward::API::Functions do
             builder.mount BootFixtures::Responding.new
           end
         )
-      end
-
-      it 'writes only the fields the return type declares' do
-        assert_equal({ id: 1, name: 'Ada' }, client.get('/users/1').json)
       end
 
       it 'answers a response value with its status' do
@@ -385,12 +375,12 @@ describe Skyward::API::Functions do
         end
       end
 
-      describe 'with a Rack triple from an untyped endpoint' do
+      describe 'with a Rack triple whose body can be closed' do
         let(:body) { StringIO.new('Hello') }
         let(:client) do
           Skyward::API::Test.client(
             Skyward.app(signatures:, logger: nil) do |builder|
-              builder.mount BootFixtures::UnsignedRacking.new(body)
+              builder.mount BootFixtures::RackingBody.new(body)
             end
           )
         end
@@ -575,6 +565,7 @@ describe Skyward::API::Functions do
       it 'answers a 500 for a provider that raises' do
         app = Skyward.app(signatures:, logger:) do |builder|
           builder.provide :current_user, ->(_request) { raise 'sessions are down' }
+          builder.provide :tenant, ->(_request) { 'acme' }
           builder.mount BootFixtures::Authenticated.new
         end
         response = with_env(nil) { Skyward::API::Test.client(app).get('/me', headers: { 'X-Request-Id' => 'abc-123' }) }

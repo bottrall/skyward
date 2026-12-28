@@ -102,33 +102,6 @@ describe Skyward::Core::Diagnostics::Spots do
     end
   end
 
-  describe '.keyword_key' do
-    it "is under a keyword argument's key" do
-      assert_equal under('default lsit_id:', 'lsit_id:'),
-                   spots.keyword_key(path, line_of('default lsit_id:'), call: :default, key: :lsit_id)
-    end
-
-    it "is nil for a key the call doesn't pass" do
-      assert_nil spots.keyword_key(path, line_of('default lsit_id:'), call: :default, key: :list_id)
-    end
-
-    it 'is nil for a call with no arguments' do
-      assert_nil spots.keyword_key(path, line_of('clear'), call: :clear, key: :lsit_id)
-    end
-
-    it 'is nil for a call with no keyword arguments' do
-      assert_nil spots.keyword_key(path, line_of('index :lsit_id'), call: :index, key: :lsit_id)
-    end
-
-    it 'is nil when no call of that name starts on the line' do
-      assert_nil spots.keyword_key(path, line_of('default lsit_id:'), call: :get, key: :lsit_id)
-    end
-
-    it "is nil for a file that isn't on disk" do
-      assert_nil spots.keyword_key(missing, 1, call: :default, key: :lsit_id)
-    end
-  end
-
   describe '.keyword_value' do
     it "is under a keyword argument's value" do
       assert_equal under("get '/:id'", ':show'), spots.keyword_value(path, line_of("get '/:id'"), call: :get, key: :to)
@@ -136,6 +109,22 @@ describe Skyward::Core::Diagnostics::Spots do
 
     it "is nil for a key the call doesn't pass" do
       assert_nil spots.keyword_value(path, line_of("get '/:id'"), call: :get, key: :as)
+    end
+
+    it 'is nil for a call with no arguments' do
+      assert_nil spots.keyword_value(path, line_of('clear'), call: :clear, key: :to)
+    end
+
+    it 'is nil for a call with no keyword arguments' do
+      assert_nil spots.keyword_value(path, line_of('index :lsit_id'), call: :index, key: :to)
+    end
+
+    it 'is nil when no call of that name starts on the line' do
+      assert_nil spots.keyword_value(path, line_of('clear'), call: :get, key: :to)
+    end
+
+    it "is nil for a file that isn't on disk" do
+      assert_nil spots.keyword_value(missing, 1, call: :get, key: :to)
     end
 
     it 'counts characters, not bytes, after non-ASCII text' do
@@ -165,24 +154,6 @@ describe Skyward::Core::Diagnostics::Spots do
 
     it 'is nil when no String argument has the part' do
       assert_nil spots.string(path, line_of("get '/:id'"), call: :get, part: ':todo_id')
-    end
-  end
-
-  describe '.reader_type' do
-    it "is nil for a file that isn't on disk" do
-      assert_nil spots.reader_type(missing, 1)
-    end
-
-    it 'is nil for a line with no attr_reader' do
-      assert_nil spots.reader_type(path, line_of('def show'))
-    end
-
-    it "is under the type in an attr_reader's #: comment" do
-      assert_equal under('attr_reader :list', 'Lisst'), spots.reader_type(path, line_of('attr_reader :list'))
-    end
-
-    it 'is nil for an attr_reader with no #: comment' do
-      assert_nil spots.reader_type(path, line_of('attr_reader :count'))
     end
   end
 end

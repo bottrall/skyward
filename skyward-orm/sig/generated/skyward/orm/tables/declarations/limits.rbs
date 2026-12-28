@@ -1,0 +1,14 @@
+# Generated from lib/skyward/orm/tables/declarations/limits.rb with RBS::Inline
+
+module Skyward::ORM::Tables::Declarations::Limits
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: Array[Skyward::ORM::Tables::Check]
+  def checks: (Skyward::Core::Types::Field field) -> Array[Skyward::ORM::Tables::Check]
+
+  private
+
+  # @rbs subject: String
+  # @rbs range: Range[Integer?]
+  # @rbs return: String
+  def rule: (String subject, Range[Integer?] range) -> String
+end

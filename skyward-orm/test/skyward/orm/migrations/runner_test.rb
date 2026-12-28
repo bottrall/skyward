@@ -590,7 +590,7 @@ describe Skyward::ORM::Migrations::Runner do
   describe '.migrate' do
     let(:empty) { TestDatabase.empty }
     let(:database) do
-      Skyward.connect(empty.url, signatures: File.expand_path('missing', __dir__), check: false, default: false)
+      Skyward.connect(empty.url, check: false, default: false)
     end
 
     it "raises what went wrong when it can't migrate" do
@@ -603,7 +603,8 @@ describe Skyward::ORM::Migrations::Runner do
     it "raises SchemaMismatch for a table class given that doesn't match once it has migrated" do
       note = Class.new(Skyward::ORM::Record) do
         table :notes
-        attr_reader :id, :body
+        field :id, :untyped, description: 'The id.'
+        field :body, :untyped, description: 'The body.'
       end
 
       assert_raises(Skyward::ORM::SchemaMismatch) { runner.migrate(database, [create_a], [note]) }
@@ -612,7 +613,7 @@ describe Skyward::ORM::Migrations::Runner do
     it 'returns the versions it ran, once the table classes given match' do
       a = Class.new(Skyward::ORM::Record) do
         table :a
-        attr_reader :id
+        field :id, :untyped, description: 'The id.'
       end
 
       assert_equal [create_a.version], runner.migrate(database, [create_a], [a])

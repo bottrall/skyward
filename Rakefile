@@ -33,19 +33,21 @@ end
 
 def signature_files(pattern) = Dir[pattern].to_h { |path| [path, File.read(path)] }
 
-def ruby_sources(dir) = Dir.glob(%w[lib/**/*.rb modules/**/*.rb *.rb], base: dir)
-
 def manual_root(dir) = EXAMPLES.include?(dir) ? dir : File.join(dir, 'lib')
 
 SHIPPED_STUBS = %w[skyward-orm/sig/manual/pg.rbs skyward-orm/sig/manual/sqlite3.rbs].freeze
 
-def write_signatures(dir, output)
-  sources = ruby_sources(dir)
+BOOTED = [*EXAMPLES, BENCHMARKS, 'skyward-orm/test/fixtures/writes'].freeze
+
+def write_gem_signatures(dir, output)
   FileUtils.rm_rf(File.expand_path(output, dir))
   FileUtils.mkdir_p(File.expand_path(output, dir))
-  return if sources.empty?
-
+  sources = Dir.glob('lib/**/*.rb', base: dir)
   sh 'rbs-inline', '--opt-out', "--output=#{output}", *sources, chdir: dir, verbose: false
+end
+
+def write_booted_signatures(dir)
+  Bundler.with_unbundled_env { sh 'bundle', 'exec', 'skyward', 'signatures', chdir: dir, verbose: false }
 end
 
 def prepare_test_database(dir)
@@ -98,9 +100,10 @@ task :setup do
   sh 'rbs collection install'
 end
 
-desc 'Generate RBS signatures from inline annotations in every gem, example and the benchmarks'
+desc 'Generate the RBS signatures of every gem, example and the benchmarks'
 task :generate do
-  BUNDLES.each { |dir| write_signatures(dir, 'sig/generated') }
+  GEMS_IN_DEPENDENCY_ORDER.each { |dir| write_gem_signatures(dir, 'sig/generated') }
+  BOOTED.each { |dir| write_booted_signatures(dir) }
 end
 
 namespace :generate do
@@ -125,16 +128,25 @@ namespace :rbs do
     abort 'rbs_collection.lock.yaml is out of date; run `bin/setup` and commit the result'
   end
 
-  desc "Fail if any gem's, example's or the benchmarks' rbs-inline output is out of date with its Ruby"
+  desc "Fail if any gem's, example's or the benchmarks' sig/generated is out of date with its Ruby"
   task :check do
-    BUNDLES.each do |source|
+    GEMS_IN_DEPENDENCY_ORDER.each do |gem|
       Dir.mktmpdir('rbs-check') do |dir|
-        write_signatures(source, dir)
-        FileUtils.mkdir_p("#{source}/sig/generated")
-        sh "diff -ruN #{source}/sig/generated #{dir}" do |ok, _|
-          abort "#{source}/sig/generated is out of date; run bin/generate and commit the result" unless ok
+        write_gem_signatures(gem, dir)
+        sh "diff -ruN #{gem}/sig/generated #{dir}" do |ok, _|
+          abort "#{gem}/sig/generated is out of date; run bin/generate and commit the result" unless ok
         end
       end
+    end
+    BOOTED.each do |dir|
+      before = signature_files("#{dir}/sig/generated/**/*.rbs")
+      write_booted_signatures(dir)
+      after = signature_files("#{dir}/sig/generated/**/*.rbs")
+      next if before == after
+
+      rm_f after.keys - before.keys, verbose: false
+      before.each { |path, text| File.write(path, text) }
+      abort "#{dir}/sig/generated is out of date; run bin/generate and commit the result"
     end
   end
 
@@ -150,9 +162,12 @@ namespace :rbs do
     abort "sig/manual files without a Ruby counterpart: #{stale.join(', ')}" unless stale.empty?
   end
 
-  desc "Fail if a class a bundle's sig/ declares `< Data` is declared again anywhere in that sig/"
+  desc "Fail if a `Data.define` class in a bundle's sig/ is declared again anywhere in that sig/"
   task :lint_data do
-    offences = BUNDLES.flat_map { |dir| SigCheck.reopened_data_classes(signature_files("#{dir}/sig/**/*.rbs")) }
+    offences = BUNDLES.flat_map do |dir|
+      files = signature_files("#{dir}/sig/**/*.rbs").except("#{dir}/sig/generated/skyward.rbs")
+      SigCheck.reopened_data_classes(files)
+    end
     abort offences.join("\n") unless offences.empty?
   end
 

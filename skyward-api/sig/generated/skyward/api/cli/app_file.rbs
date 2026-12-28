@@ -9,13 +9,16 @@ module Skyward::API::CLI::AppFile
   # @rbs output: _Writer
   # @rbs kernel: singleton(Kernel)
   # @rbs boot: Skyward::Core::CLI::Boot
-  # @rbs generate: ^() -> String?
+  # @rbs refresh: ^() { () -> untyped } -> untyped
   # @rbs &: (Skyward::API::Assembly::Application) -> String
   # @rbs return: void
-  def run: (String directory, output: _Writer, kernel: singleton(Kernel), boot: Skyward::Core::CLI::Boot, generate: ^() -> String?) { (Skyward::API::Assembly::Application) -> String } -> void
+  def run: (String directory, output: _Writer, kernel: singleton(Kernel), boot: Skyward::Core::CLI::Boot, refresh: ^() { () -> untyped } -> untyped) { (Skyward::API::Assembly::Application) -> String } -> void
 
   # @rbs directory: String
-  # @rbs generate: ^() -> String?
+  # @rbs refresh: ^() { () -> untyped } -> untyped
   # @rbs return: Skyward::API::Assembly::Application | String
-  def load: (String directory, ^() -> String? generate) -> (Skyward::API::Assembly::Application | String)
+  def load: (String directory, ?refresh: ^() { () -> untyped } -> untyped) -> (Skyward::API::Assembly::Application | String)
+
+  # @rbs return: Skyward::API::Assembly::Application?
+  def assigned: () -> Skyward::API::Assembly::Application?
 end

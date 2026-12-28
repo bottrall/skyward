@@ -15,10 +15,6 @@ describe Skyward::ORM::Record do
   end
 
   describe 'querying the connected database' do
-    reader = Skyward::Core::Types::Reader.new(
-      Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__)),
-      refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS
-    )
     todo = TablesFixtures::Todo
 
     let(:session) { Skyward::ORM::Connection::SESSION }
@@ -50,7 +46,7 @@ describe Skyward::ORM::Record do
           'title TEXT NOT NULL CONSTRAINT todos_title_key UNIQUE ' \
           'CONSTRAINT todos_title_check CHECK (length(title) BETWEEN 1 AND 200), ' \
           "priority TEXT NOT NULL DEFAULT 'normal', due_on #{types.sql_type(TestDatabase.column(:date))}, " \
-          "done #{types.sql_type(TestDatabase.column(:bool))} NOT NULL DEFAULT #{done}, " \
+          "done #{types.sql_type(TestDatabase.column(:boolean))} NOT NULL DEFAULT #{done}, " \
           "created_at #{types.sql_type(TestDatabase.column(:time))} NOT NULL DEFAULT #{created_at})"
         )
         connection.execute("INSERT INTO lists VALUES (1, 'Home')")
@@ -62,7 +58,6 @@ describe Skyward::ORM::Record do
         Skyward::ORM::Database.new(
           empty.adapter,
           Skyward::ORM::Connection::Pool.new(1, -> { connection }),
-          Skyward::ORM::Tables::ColumnTypes.new(reader),
           empty.adapter.tables(connection),
           check: false
         )
@@ -196,12 +191,6 @@ describe Skyward::ORM::Record do
 
         assert_equal [[1, 1], [milk.with(done: true)]], [written, todo.all.to_a]
       end
-    end
-  end
-
-  describe '.members' do
-    it 'is the columns, in order' do
-      assert_equal %i[id name], TablesFixtures::List.members
     end
   end
 

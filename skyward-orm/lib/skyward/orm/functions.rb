@@ -2,7 +2,6 @@
 
 module Skyward::ORM::Functions
   # @rbs url: String
-  # @rbs signatures: String
   # @rbs pool: Integer
   # @rbs check: bool
   # @rbs default: bool
@@ -11,7 +10,6 @@ module Skyward::ORM::Functions
   # @rbs return: Skyward::ORM::Database
   def connect(
     url,
-    signatures: 'sig',
     pool: 5,
     check: Skyward::ORM::Connection::SESSION.check?,
     default: true,
@@ -20,8 +18,6 @@ module Skyward::ORM::Functions
   )
     Skyward::ORM::Connection::Instrumented.require_callable(instrument)
 
-    reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures), refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS)
-    column_types = Skyward::ORM::Tables::ColumnTypes.new(reader)
     adapter, location = Skyward::ORM::Adapters.resolve(
       url,
       schemes: Skyward::ORM::Adapters::SCHEMES,
@@ -39,7 +35,7 @@ module Skyward::ORM::Functions
     connections = Skyward::ORM::Connection::Pool.new(adapter.pool_size(location, pool), opener)
     connect_now = Skyward::Core::CLI::BOOT.database?
     tables = connections.with { |connection| adapter.tables(connection) } if connect_now
-    database = Skyward::ORM::Database.new(adapter, connections, column_types, tables, check:, prepared_statements:)
+    database = Skyward::ORM::Database.new(adapter, connections, tables, check:, prepared_statements:)
     database.check(Skyward::ORM::Tables::Loaded.table_classes(Skyward::ORM::Record)) if connect_now && check
     default ? Skyward::ORM::Connection::SESSION.connect(database) : database
   end

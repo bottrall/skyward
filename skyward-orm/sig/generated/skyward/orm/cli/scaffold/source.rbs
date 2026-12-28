@@ -35,9 +35,15 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   DROPPED: String
 
+  REPEATED: String
+
   KEPT: String
 
   REWRITTEN: String
+
+  DESCRIPTION: String
+
+  WIDTH: Integer
 
   class Default < Data
     attr_reader column(): Skyward::ORM::Catalog::Column
@@ -78,22 +84,40 @@ module Skyward::ORM::CLI::Scaffold::Source
   def typed_column: (Skyward::ORM::Catalog::Column column, Array[Symbol]? symbols, Skyward::ORM::_Adapter adapter) -> Skyward::ORM::Tables::Column
 
   # @rbs table: Skyward::ORM::Catalog::Table
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
+  # @rbs return: [Array[String], Array[String]]
+  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Constraint] checks) -> [ Array[String], Array[String] ]
+
+  # @rbs index: Skyward::ORM::Catalog::Index
   # @rbs return: Array[String]
-  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes, Array[Skyward::ORM::Catalog::Constraint] checks, Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column] typed_columns) -> Array[String]
+  def unique_index: (Skyward::ORM::Catalog::Index index) -> Array[String]
+
+  # @rbs table: Skyward::ORM::Catalog::Table
+  # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs return: Array[Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
+  def unkept: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Constraint] checks) -> Array[Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
+
+  # @rbs declared: Array[Default]
+  # @rbs return: String?
+  def rewritten: (Array[Default] declared) -> String?
 
   # @rbs heading: String
   # @rbs undeclared: Array[Skyward::ORM::Catalog::Column | Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
   # @rbs return: Array[String]
   def listed: (String heading, Array[Skyward::ORM::Catalog::Column | Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index] undeclared) -> Array[String]
 
-  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs return: String
+  def type: (Skyward::ORM::Tables::Column column) -> String
+
+  # @rbs table: Symbol
+  # @rbs found: Skyward::ORM::Catalog::Column
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs default: Default?
+  # @rbs reference: Skyward::ORM::Catalog::Constraint?
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[String]
-  def readers: (Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column] typed_columns) -> Array[String]
+  def field: (Symbol table, Skyward::ORM::Catalog::Column found, Skyward::ORM::Tables::Column column, Default? default, Skyward::ORM::Catalog::Constraint? reference, Array[singleton(Skyward::ORM::Record)] classes) -> Array[String]
 
   # @rbs column: Skyward::ORM::Catalog::Column
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
@@ -146,8 +170,8 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs table: Symbol
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
-  # @rbs return: Array[String]
-  def reference: (Symbol table, Skyward::ORM::Catalog::Constraint constraint, Array[singleton(Skyward::ORM::Record)] classes) -> Array[String]
+  # @rbs return: [String?, Array[String]]
+  def reference: (Symbol table, Skyward::ORM::Catalog::Constraint constraint, Array[singleton(Skyward::ORM::Record)] classes) -> [ String?, Array[String] ]
 
   # @rbs index: Skyward::ORM::Catalog::Index
   # @rbs return: bool

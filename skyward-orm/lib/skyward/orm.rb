@@ -20,3 +20,7 @@ dir = __dir__ #: String
 Skyward::Core::Signatures.register(File.expand_path('../../sig', dir))
 
 Skyward.extend(Skyward::ORM::Functions)
+
+Skyward::Core::Signatures.declare do
+  Skyward::ORM::Tables::Declared.declarations(Skyward::ORM::Tables::Loaded.descendants(Skyward::ORM::Record))
+end

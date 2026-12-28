@@ -11,10 +11,6 @@ describe Skyward::ORM::Migrations::Status do
   create_a = runner.parse('20261001000000_create_a.sql', "CREATE TABLE a (id INTEGER);\n")
   create_c = runner.parse('20261003000000_create_c.sql', "CREATE TABLE c (id INTEGER);\n")
   create_lists = Skyward::ORM::Migrations::CreateTable.new(klass: list, columns: [])
-  signatures = File.expand_path('../../../fixtures/migrations/sig', __dir__)
-  column_types = Skyward::ORM::Tables::ColumnTypes.new(
-    Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures))
-  )
 
   def table(name) = Skyward::ORM::Catalog::Table.new(name:, columns: [], indexes: [], constraints: [])
 
@@ -63,11 +59,11 @@ describe Skyward::ORM::Migrations::Status do
       todos = table(:todos).with(constraints: [pair.with(name: 'todos_pair_check')])
 
       assert_equal [[list, %w[lists_lower_name_index unnamed]], [MigrationsFixtures::Todo, ['todos_pair_check']]],
-                   status.kept([MigrationsFixtures::Todo, list], column_types, [todos, lists])
+                   status.kept([MigrationsFixtures::Todo, list], [todos, lists])
     end
 
     it 'leaves out a class whose table keeps nothing, or that has no table' do
-      assert_empty status.kept([list, MigrationsFixtures::Todo], column_types, [table(:lists)])
+      assert_empty status.kept([list, MigrationsFixtures::Todo], [table(:lists)])
     end
   end
 

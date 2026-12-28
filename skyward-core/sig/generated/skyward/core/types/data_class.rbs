@@ -1,0 +1,23 @@
+# Generated from lib/skyward/core/types/data_class.rb with RBS::Inline
+
+# @rbs module-self Class
+module Skyward::Core::Types::DataClass : Class
+  include Skyward::Core::Types::Shape
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: Class & Skyward::Core::Types::DataClass
+  def self.define: (Array[Skyward::Core::Types::Field] fields) -> (Class & Skyward::Core::Types::DataClass)
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: String
+  def self.initializer: (Array[Skyward::Core::Types::Field] fields) -> String
+
+  # @rbs return: Skyward::Core::Types::Partial
+  def partial: () -> Skyward::Core::Types::Partial
+
+  private
+
+  # @rbs subclass: Class
+  # @rbs return: void
+  def inherited: (Class subclass) -> void
+end

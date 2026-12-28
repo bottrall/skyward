@@ -4,15 +4,21 @@ require 'stringio'
 require 'test_helper'
 require 'tmpdir'
 
+module DispatcherFixtures
+  Todo = Skyward.data do
+    field :id, :string, description: 'The ID.'
+  end
+end
+
 describe Skyward::API::Assembly::Dispatcher do
   let(:root) { Dir.mktmpdir }
   let(:todos) do
     Class.new(Skyward::API) do
-      def show(id:) = { id:, title: 'Ship it' }
+      def show(id:) = DispatcherFixtures::Todo.new(id:)
 
       def fail(id:) = raise("todo #{id} is secret")
 
-      def rename(id:, body:) = { id: "#{id}: #{body}" }
+      def rename(id:, body:) = DispatcherFixtures::Todo.new(id: "#{id}: #{body}")
     end.new
   end
   let(:middleware) { [] }
@@ -20,19 +26,12 @@ describe Skyward::API::Assembly::Dispatcher do
   let(:reported) { [] }
   let(:report) { ->(exception, env) { reported << [exception, env] } }
   let(:providers) { [] }
-  let(:returns) do
-    id = Skyward::Core::Types::Field.new(
-      name: :id,
-      type: Skyward::Core::Types::Scalar.new(name: :string),
-      required: true
-    )
-    [Skyward::Core::Types::Record.new(fields: [id])]
-  end
+  let(:returns) { [Skyward::Core::Types.read(DispatcherFixtures::Todo)] }
   let(:dispatcher) do
     serializer = Skyward::API::Serializer.new(returns, label: 'Todos#show')
-    string = Skyward::Core::Types::Scalar.new(name: :string)
-    id = Skyward::API::Routing::Router::Keyword.new(name: :id, source: :path, required: true, type: string)
-    body = Skyward::API::Routing::Router::Keyword.new(name: :body, source: :body, required: true, type: string)
+    string = Skyward::Core::Types.read(:string)
+    id = Skyward::API::Routing::Router::Keyword.new(name: :id, source: :path, type: string, field: nil)
+    body = Skyward::API::Routing::Router::Keyword.new(name: :body, source: :body, type: string, field: nil)
     endpoints = [
       ['GET', [id], :id, :show],
       ['DELETE', [id], :id, :destroy],
@@ -52,8 +51,7 @@ describe Skyward::API::Assembly::Dispatcher do
         providers: [],
         hooks: [],
         returns:,
-        signature: '(id: String) -> { id: String }',
-        inputs: Skyward::API::Inputs.new(keywords, providers:, hooks: [], max_body_size: 10),
+        inputs: Skyward::API::Inputs.new(keywords, request: false, providers:, hooks: [], max_body_size: 10),
         serializer:
       )
     end

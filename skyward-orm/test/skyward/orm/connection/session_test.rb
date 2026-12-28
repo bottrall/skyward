@@ -4,7 +4,6 @@ require 'test_helper'
 
 describe Skyward::ORM::Connection::Session do
   sqlite = Skyward::ORM::Adapters::SQLite
-  reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(File.expand_path('missing', __dir__)))
 
   recording = Class.new do
     attr_reader :calls
@@ -32,7 +31,6 @@ describe Skyward::ORM::Connection::Session do
     Skyward::ORM::Database.new(
       sqlite,
       Skyward::ORM::Connection::Pool.new(1, -> { sqlite.connect(':memory:') }, timeout: 0.1),
-      Skyward::ORM::Tables::ColumnTypes.new(reader),
       [],
       check: true
     ).tap { |connected| connected.execute('CREATE TABLE lists (name TEXT)') }

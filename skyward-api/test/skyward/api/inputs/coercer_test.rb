@@ -3,9 +3,13 @@
 require 'test_helper'
 
 module CoercerFixtures
-  Todo = Data.define(:title)
-  Task = Data.define(:title, :done)
-  Account = Data.define(:settings)
+  Todo = Skyward.data do
+    field :title, :string, description: 'What needs doing.', length: 1..20
+    field :done, nullable(:boolean), description: "Whether it's done."
+    field :priority, enum(:low, :high), description: 'How soon it matters.', default: :low
+  end
+
+  Text = Skyward.data { field :title, :string, description: 'What needs doing.' }
 
   class CountingTodo
     attr_reader :built
@@ -14,24 +18,35 @@ module CoercerFixtures
       @built = []
     end
 
+    def name = 'CountingTodo'
+
+    def fields = Text.fields
+
     def new(title:)
       @built << title
-      Todo.new(title:)
+      Text.new(title:)
     end
   end
 end
 
 describe Skyward::API::Inputs::Coercer do
+  words = Object.new.extend(Skyward::Core::Types::Words)
   types = Skyward::Core::Types
 
-  integer = types::Scalar.new(name: :integer)
-  float = types::Scalar.new(name: :float)
-  string = types::Scalar.new(name: :string)
-  bool = types::Scalar.new(name: :bool)
-  date = types::Scalar.new(name: :date)
-  time = types::Scalar.new(name: :time)
-  decimal = types::Scalar.new(name: :decimal)
-  priority = types::Enum.new(symbols: %i[low normal high])
+  integer = types.read(:integer)
+  float = types.read(:float)
+  string = types.read(:string)
+  boolean = types.read(:boolean)
+  date = types.read(:date)
+  time = types.read(:time)
+  decimal = types.read(:decimal)
+  priority = words.enum(:low, :normal, :high)
+
+  def data(**fields)
+    Skyward::Core::Types::Named.new(
+      klass: Skyward.data { fields.each { |name, type| field name, type, description: 'A field.' } }
+    )
+  end
 
   def coerce(type, raw, strings: false) = Skyward::API::Inputs::Coercer.compile(type, strings:).call(raw, 'body')
 
@@ -112,26 +127,26 @@ describe Skyward::API::Inputs::Coercer do
       end
     end
 
-    describe 'bool' do
+    describe 'a boolean' do
       it 'accepts false' do
-        assert_equal ok(false), coerce(bool, false)
+        assert_equal ok(false), coerce(boolean, false)
       end
 
       it 'parses true, false, 1 and 0 from a path or query' do
         assert_equal ok([true, false, true, false]),
-                     coerce(types::ArrayOf.new(type: bool), %w[true false 1 0], strings: true)
+                     coerce(types::ArrayOf.new(type: boolean), %w[true false 1 0], strings: true)
       end
 
       it 'refuses any other String from a path or query' do
-        assert_equal mismatch('expected bool, got "yes"'), coerce(bool, 'yes', strings: true)
+        assert_equal mismatch('expected bool, got "yes"'), coerce(boolean, 'yes', strings: true)
       end
 
       it 'refuses a String in a body' do
-        assert_equal mismatch('expected bool, got "true"'), coerce(bool, 'true')
+        assert_equal mismatch('expected bool, got "true"'), coerce(boolean, 'true')
       end
 
       it 'refuses a value that is neither a boolean nor a String' do
-        assert_equal mismatch('expected bool, got 1'), coerce(bool, 1)
+        assert_equal mismatch('expected bool, got 1'), coerce(boolean, 1)
       end
     end
 
@@ -259,63 +274,94 @@ describe Skyward::API::Inputs::Coercer do
       end
     end
 
+    describe 'a UUID' do
+      uuid = types.read(:uuid)
+
+      it 'accepts a UUID in either case' do
+        ids = %w[0199d1c5-9f0b-7a1e-8c57-0a1b2c3d4e5f 0199D1C5-9F0B-7A1E-8C57-0A1B2C3D4E5F]
+
+        assert_equal(ids.map { |id| ok(id) }, ids.map { |id| coerce(uuid, id) })
+      end
+
+      it 'refuses any other String' do
+        assert_equal mismatch('expected String (a UUID), got "42"'), coerce(uuid, '42')
+      end
+
+      it 'refuses anything but a String' do
+        assert_equal mismatch('expected String (a UUID), got 42'), coerce(uuid, 42)
+      end
+    end
+
+    describe 'bytes' do
+      bytes = types.read(:bytes)
+
+      it 'decodes base64' do
+        assert_equal ok("\xFF\x00".b), coerce(bytes, '/wA=')
+      end
+
+      it "refuses a String that isn't base64" do
+        assert_equal mismatch('expected String (base64), got "/wA"'), coerce(bytes, '/wA')
+      end
+
+      it 'refuses anything but a String' do
+        assert_equal mismatch('expected String (base64), got 1'), coerce(bytes, 1)
+      end
+    end
+
+    { int32: [-2_147_483_648, 2_147_483_647], int16: [-32_768, 32_767] }.each do |name, (smallest, largest)|
+      describe name.to_s do
+        sized = types.read(name)
+
+        it 'accepts the smallest and the largest it holds' do
+          assert_equal [ok(smallest), ok(largest)],
+                       [coerce(sized, smallest), coerce(sized, largest.to_s, strings: true)]
+        end
+
+        it 'refuses a larger number' do
+          assert_equal mismatch("expected Integer (#{smallest} to #{largest}), got #{largest + 1}"),
+                       coerce(sized, largest + 1)
+        end
+
+        it 'refuses anything but a number' do
+          assert_equal mismatch("expected Integer (#{smallest} to #{largest}), got null"), coerce(sized, nil)
+        end
+      end
+    end
+
+    describe 'json' do
+      json = types.read(:json)
+
+      it 'takes an object as it is, with String keys at every level' do
+        settings = { 'theme' => { 'dark' => true }, 'tags' => [{ 'id' => 1 }] }
+
+        assert_equal ok(settings), coerce(json, settings)
+      end
+
+      it 'refuses anything but an object' do
+        assert_equal mismatch('expected Hash[String, untyped], got []'), coerce(json, [])
+      end
+    end
+
     describe 'untyped' do
-      untyped = types::Scalar.new(name: :untyped)
-
-      it "takes the last value of a query key given more than once, as Rack's params do" do
-        assert_equal ok('b'), coerce(untyped, %w[a b], strings: true)
-      end
-
-      it 'takes a path or query String as it is' do
-        assert_equal ok('42'), coerce(untyped, '42', strings: true)
-      end
-
-      it 'takes a body with symbol keys at every level' do
-        assert_equal ok({ todo: { tags: [{ name: 'low' }] }, done: true }),
-                     coerce(untyped, { 'todo' => { 'tags' => [{ 'name' => 'low' }] }, 'done' => true })
-      end
-
-      it 'takes any other body value as it is' do
-        assert_equal ok(42), coerce(untyped, 42)
+      it 'takes any value as it is' do
+        assert_equal ok([{ 'theme' => nil }]), coerce(types.read(:untyped), [{ 'theme' => nil }])
       end
     end
 
-    describe 'a literal' do
-      it 'parses an Integer from a path or query' do
-        assert_equal ok(1), coerce(types::Literal.new(value: 1), '1', strings: true)
-      end
-
-      it 'accepts a String' do
-        assert_equal ok('ok'), coerce(types::Literal.new(value: 'ok'), 'ok')
-      end
-
-      it 'accepts nil as nil' do
-        assert_equal ok(nil), coerce(types::Literal.new(value: nil), nil)
-      end
-
-      it 'parses a boolean from a path or query' do
-        assert_equal ok(true), coerce(types::Literal.new(value: true), '1', strings: true)
-      end
-
-      it 'refuses a value of another type' do
-        assert_equal mismatch('expected 1, got "1"'), coerce(types::Literal.new(value: 1), '1')
-      end
-
-      it 'refuses another value of its type' do
-        assert_equal mismatch('expected 1, got 2'), coerce(types::Literal.new(value: 1), 2)
-      end
-    end
-
-    describe 'a symbol union' do
-      it "takes a symbol's name and gives the Symbol" do
+    describe 'an enum' do
+      it "takes a Symbol's name and gives the Symbol" do
         assert_equal ok(:low), coerce(priority, 'low')
+      end
+
+      it 'takes a String as the String' do
+        assert_equal ok('en-NZ'), coerce(words.enum('en-NZ', 'fr'), 'en-NZ')
       end
 
       it 'refuses any other String' do
         assert_equal mismatch('expected :low | :normal | :high, got "urgent"'), coerce(priority, 'urgent')
       end
 
-      it "refuses a Symbol's name that isn't a String" do
+      it "refuses what isn't a String" do
         assert_equal mismatch('expected :low | :normal | :high, got 1'), coerce(priority, 1)
       end
     end
@@ -336,12 +382,6 @@ describe Skyward::API::Inputs::Coercer do
 
       it 'coerces each item' do
         assert_equal ok([1, 2]), coerce(integers, %w[1 2], strings: true)
-      end
-
-      it 'gives an untyped item Symbol keys at every level' do
-        untyped = types::ArrayOf.new(type: types::Scalar.new(name: :untyped))
-
-        assert_equal ok([{ theme: { dark: true } }]), coerce(untyped, [{ 'theme' => { 'dark' => true } }])
       end
 
       it 'takes one value from a path or query as a one-item array' do
@@ -374,162 +414,77 @@ describe Skyward::API::Inputs::Coercer do
 
       it "doesn't coerce the items after MAX_ERRORS problems" do
         counted = CoercerFixtures::CountingTodo.new
-        fields = [types::Field.new(name: :title, type: string, required: true)]
-        todos = types::ArrayOf.new(type: types::Named.new(name: 'Todo', klass: counted, fields:))
+        todos = types::ArrayOf.new(type: types::Named.new(klass: counted))
         coerce(todos, [*Array.new(max, 1), { 'title' => 'late' }])
 
         assert_empty counted.built
       end
     end
 
-    describe 'a Hash' do
-      let(:lists) do
-        title = [types::Field.new(name: :title, type: string, required: true)]
-        todo = types::Named.new(name: 'Todo', klass: CoercerFixtures::Todo, fields: title)
-        types::HashOf.new(type: types::ArrayOf.new(type: todo))
+    describe 'a data class' do
+      todo = types.read(CoercerFixtures::Todo)
+
+      it 'builds it from its fields, ignoring any other key' do
+        assert_equal ok(CoercerFixtures::Todo.new(title: 'Ship it', done: true, priority: :high)),
+                     coerce(todo, { 'title' => 'Ship it', 'done' => true, 'priority' => 'high', 'x' => 1 })
       end
 
-      it 'coerces each value, keeping its String key' do
-        expected = ok({ 'home' => [CoercerFixtures::Todo.new(title: 'Ship it')], 'work' => [] })
-
-        assert_equal expected, coerce(lists, { 'home' => [{ 'title' => 'Ship it', 'x' => 1 }], 'work' => [] })
+      it 'gives an absent field its default, or nil when it may be null' do
+        assert_equal ok(CoercerFixtures::Todo.new(title: 'Ship it', done: nil, priority: :low)),
+                     coerce(todo, { 'title' => 'Ship it' })
       end
 
-      it 'accepts an empty object' do
-        assert_equal ok({}), coerce(lists, {})
+      it 'refuses null for a field with a default' do
+        assert_equal invalid(['body.priority', 'expected :low | :high, got null']),
+                     coerce(todo, { 'title' => 'Ship it', 'priority' => nil })
       end
 
-      describe 'of untyped' do
-        let(:settings) { { 'theme' => { 'dark' => true }, 'tags' => [{ 'id' => 1 }] } }
-        let(:untyped) { types::Scalar.new(name: :untyped) }
-        let(:held) { types::HashOf.new(type: untyped) }
-
-        it 'keeps String keys at every level' do
-          assert_equal ok(settings), coerce(held, settings)
-        end
-
-        it 'keeps String keys at every level of a nullable value, and takes null' do
-          nullable = types::HashOf.new(type: types::Nullable.new(type: untyped))
-
-          assert_equal ok(settings.merge('none' => nil)), coerce(nullable, settings.merge('none' => nil))
-        end
-
-        it "keeps String keys at every level in a record's field" do
-          record = types::Record.new(fields: [types::Field.new(name: :settings, type: held, required: true)])
-
-          assert_equal ok({ settings: }), coerce(record, { 'settings' => settings })
-        end
-
-        it "keeps String keys at every level in a class's reader" do
-          fields = [types::Field.new(name: :settings, type: held, required: true)]
-          named = types::Named.new(name: 'Account', klass: CoercerFixtures::Account, fields:)
-
-          assert_equal ok(CoercerFixtures::Account.new(settings:)), coerce(named, { 'settings' => settings })
-        end
-
-        it "keeps String keys at every level in an Array's item" do
-          assert_equal ok([settings]), coerce(types::ArrayOf.new(type: held), [settings])
-        end
+      it "refuses a value of another type before it checks a field's limits" do
+        assert_equal invalid(['body.title', 'expected String, got 1']), coerce(todo, { 'title' => 1 })
       end
 
-      it 'refuses anything but an object' do
-        assert_equal mismatch('expected Hash[String, Array[Todo]], got []'), coerce(lists, [])
+      it "refuses a value outside a field's limits" do
+        assert_equal invalid(['body.title', 'expected a length of 1 to 20, got 0']), coerce(todo, { 'title' => '' })
       end
 
-      it "reports every value that doesn't fit, at its key, quoted as JSON so a dot or bracket in it stays the key's" do
-        expected = invalid(
-          ['body["home"][0].title', 'expected String, got 1'],
-          ['body["a.b[0]\\""]', 'expected Array[Todo], got null']
-        )
-
-        assert_equal expected, coerce(lists, { 'home' => [{ 'title' => 1 }], 'work' => [], 'a.b[0]"' => nil })
-      end
-
-      it 'cuts a key longer than MAX_SHOWN characters, ending with …' do
-        shown = Skyward::API::Inputs::Coercer::MAX_SHOWN
-        expected = invalid(["body[\"#{'k' * (shown - 1)}…\"]", 'expected Array[Todo], got null'])
-
-        assert_equal expected, coerce(lists, { 'k' * (shown + 1) => nil })
-      end
-
-      it 'reports no more than MAX_ERRORS values' do
-        max = Skyward::API::Inputs::Coercer::MAX_ERRORS
-        scores = types::HashOf.new(type: integer)
-
-        assert_equal max, coerce(scores, Array.new(max + 1) { |index| [index.to_s, nil] }.to_h).errors.size
-      end
-    end
-
-    describe 'a record' do
-      let(:record) do
-        types::Record.new(
-          fields: [
-            types::Field.new(name: :priority, type: priority, required: true),
-            types::Field.new(name: :due_on, type: types::Nullable.new(type: date), required: true),
-            types::Field.new(name: :page, type: integer, required: false)
-          ]
-        )
-      end
-
-      it 'makes a Hash with Symbol keys, ignoring undeclared keys' do
-        expected = ok({ priority: :low, due_on: Date.new(2026, 2, 28), page: 2 })
-
-        assert_equal expected, coerce(record, { 'priority' => 'low', 'due_on' => '2026-02-28', 'page' => 2, 'x' => 1 })
-      end
-
-      it 'gives an absent nullable field nil and leaves out an absent optional one' do
-        assert_equal ok({ priority: :low, due_on: nil }), coerce(record, { 'priority' => 'low' })
-      end
-
-      it 'refuses anything but an object' do
-        message = 'expected { priority: :low | :normal | :high, due_on: Date?, ?page: Integer }, got []'
-
-        assert_equal mismatch(message), coerce(record, [])
+      it "refuses anything but an object, by the class's name" do
+        assert_equal mismatch('expected CoercerFixtures::Todo, got "Ship it"'), coerce(todo, 'Ship it')
       end
 
       it "reports every field that doesn't fit, at its name" do
-        expected = invalid(['body.priority', 'is required'], ['body.page', 'expected Integer, got "2"'])
-
-        assert_equal expected, coerce(record, { 'page' => '2' })
+        assert_equal invalid(['body.title', 'is required'], ['body.done', 'expected bool, got "yes"']),
+                     coerce(todo, { 'done' => 'yes' })
       end
 
       it "doesn't coerce the fields after MAX_ERRORS problems" do
         counted = CoercerFixtures::CountingTodo.new
-        title = [types::Field.new(name: :title, type: string, required: true)]
-        todo = types::Named.new(name: 'Todo', klass: counted, fields: title)
-        max = Skyward::API::Inputs::Coercer::MAX_ERRORS
-        fields = Array.new(max) { |index| types::Field.new(name: :"f#{index}", type: integer, required: true) }
-        record = types::Record.new(fields: [*fields, types::Field.new(name: :todo, type: todo, required: true)])
-        coerce(record, { 'todo' => { 'title' => 'late' } })
+        numbers = Array.new(Skyward::API::Inputs::Coercer::MAX_ERRORS) { |index| [:"f#{index}", integer] }.to_h
+        coerce(data(**numbers, todo: types::Named.new(klass: counted)), { 'todo' => { 'title' => 'late' } })
 
         assert_empty counted.built
       end
     end
 
-    describe 'a class with typed readers' do
-      let(:todo) do
-        types::Named.new(
-          name: 'Todo',
-          klass: CoercerFixtures::Task,
-          fields: [
-            types::Field.new(name: :title, type: string, required: true),
-            types::Field.new(name: :done, type: types::Nullable.new(type: bool), required: true)
-          ]
+    describe 'a partial data class' do
+      partial = CoercerFixtures::Todo.partial
+
+      it 'gives a Hash of only the fields sent, null among them' do
+        assert_equal [ok({}), ok({ title: 'Ship it', done: nil })],
+                     [coerce(partial, {}), coerce(partial, { 'title' => 'Ship it', 'done' => nil, 'x' => 1 })]
+      end
+
+      it "refuses a value outside a field's limits, and null for a field that may not be null" do
+        assert_equal(
+          invalid(
+            ['body.title', 'expected a length of 1 to 20, got 0'],
+            ['body.priority', 'expected :low | :high, got null']
+          ),
+          coerce(partial, { 'title' => '', 'priority' => nil })
         )
       end
 
-      it 'builds it with new(**fields)' do
-        assert_equal ok(CoercerFixtures::Task.new(title: 'Ship it', done: nil)), coerce(todo, { 'title' => 'Ship it' })
-      end
-
       it "refuses anything but an object, by the class's name" do
-        assert_equal mismatch('expected Todo, got "Ship it"'), coerce(todo, 'Ship it')
-      end
-    end
-
-    describe 'a refined type' do
-      it 'coerces as the type it refines' do
-        assert_equal ok(Date.new(2026, 10, 18)), coerce(types::Refined.new(type: date, as: :day), '2026-10-18')
+        assert_equal mismatch('expected CoercerFixtures::Todo, got []'), coerce(partial, [])
       end
     end
 
@@ -550,8 +505,7 @@ describe Skyward::API::Inputs::Coercer do
 
       it 'stops coercing a member at its first problem' do
         counted = CoercerFixtures::CountingTodo.new
-        fields = [types::Field.new(name: :title, type: string, required: true)]
-        todos = types::ArrayOf.new(type: types::Named.new(name: 'Todo', klass: counted, fields:))
+        todos = types::ArrayOf.new(type: types::Named.new(klass: counted))
         coerce(types::Union.new(types: [todos, string]), [1, { 'title' => 'late' }])
 
         assert_empty counted.built
@@ -559,14 +513,7 @@ describe Skyward::API::Inputs::Coercer do
 
       it "stops coercing a member's fields at its first problem" do
         counted = CoercerFixtures::CountingTodo.new
-        title = [types::Field.new(name: :title, type: string, required: true)]
-        todo = types::Named.new(name: 'Todo', klass: counted, fields: title)
-        note = types::Record.new(
-          fields: [
-            types::Field.new(name: :text, type: string, required: true),
-            types::Field.new(name: :todo, type: todo, required: true)
-          ]
-        )
+        note = data(text: string, todo: types::Named.new(klass: counted))
         coerce(types::Union.new(types: [note, string]), { 'todo' => { 'title' => 'late' } })
 
         assert_empty counted.built
@@ -583,20 +530,12 @@ describe Skyward::API::Inputs::Coercer do
 
       it 'coerces a value once for members that hold equal unions' do
         counted = CoercerFixtures::CountingTodo.new
-        title = [types::Field.new(name: :title, type: string, required: true)]
         members = %i[due page].map do |name|
-          todo = types::Union.new(types: [types::Named.new(name: 'Todo', klass: counted, fields: title), string])
-          types::Record.new(
-            fields: [
-              types::Field.new(name: :todo, type: todo, required: true),
-              types::Field.new(name:, type: integer, required: true)
-            ]
-          )
+          data(todo: types::Union.new(types: [types::Named.new(klass: counted), string]), name => integer)
         end
         result = coerce(types::Union.new(types: members), { 'todo' => { 'title' => 'Ship it' }, 'page' => 2 })
 
-        assert_equal [['Ship it'], 'Ship it', 2],
-                     [counted.built, result.value.fetch(:todo).title, result.value.fetch(:page)]
+        assert_equal [['Ship it'], 'Ship it', 2], [counted.built, result.value.todo.title, result.value.page]
       end
 
       it 'costs no more for an Array of a union the deeper it nests' do
@@ -609,18 +548,10 @@ describe Skyward::API::Inputs::Coercer do
         assert_operator cpu_seconds { coercer.call(body, 'body') }, :<, 0.05
       end
 
-      it 'costs no more for overlapping records the deeper they nest' do
+      it 'costs no more for overlapping data classes the deeper they nest' do
         names = %i[b c]
         nested = 15.times.reduce(integer) do |inner, _|
-          records = names.map do |name|
-            types::Record.new(
-              fields: [
-                types::Field.new(name: :a, type: inner, required: true),
-                types::Field.new(name:, type: integer, required: true)
-              ]
-            )
-          end
-          types::Union.new(types: records)
+          types::Union.new(types: names.map { |name| data(a: inner, name => integer) })
         end
         coercer = Skyward::API::Inputs::Coercer.compile(nested, strings: false)
         body = 15.times.reduce('x') { |inner, _| { 'a' => inner } }
@@ -641,10 +572,6 @@ describe Skyward::API::Inputs::Coercer do
     end
 
     describe 'messages' do
-      let(:fields) do
-        Array.new(20) { |index| types::Field.new(name: :"description#{index}", type: string, required: true) }
-      end
-
       it 'write a Date or Time inside another type without its format' do
         dates = types::ArrayOf.new(type: types::Union.new(types: [date, time]))
 
@@ -654,25 +581,15 @@ describe Skyward::API::Inputs::Coercer do
       it 'write a type of MAX_SHOWN characters in full' do
         long = 'a' * (Skyward::API::Inputs::Coercer::MAX_SHOWN - 2)
 
-        assert_equal mismatch("expected \"#{long}\", got 1"), coerce(types::Literal.new(value: long), 1)
+        assert_equal mismatch("expected \"#{long}\", got 1"), coerce(words.enum(long), 1)
       end
 
-      it 'cut a longer type to MAX_SHOWN characters, ending with …' do
+      it 'cut a longer type to MAX_SHOWN characters in every message, so a 422 stays proportional to its body' do
         long = 'a' * (Skyward::API::Inputs::Coercer::MAX_SHOWN - 1)
-
-        assert_equal mismatch("expected \"#{long.chop}…, got 1"), coerce(types::Literal.new(value: long), 1)
-      end
-
-      it 'cut a large union in every message, so a 422 stays proportional to its body' do
-        records = types::Union.new(types: [types::Record.new(fields:), types::Record.new(fields: fields.reverse)])
         max = Skyward::API::Inputs::Coercer::MAX_ERRORS
-        messages = coerce(types::ArrayOf.new(type: records), Array.new(max, 1)).errors.map(&:message)
+        messages = coerce(types.read([words.enum(long)]), Array.new(max, 1)).errors.map(&:message)
 
-        assert_equal [max, []], [messages.size, messages.grep_v(/\Aexpected \{ .{197}…, got 1\z/)]
-      end
-
-      it 'cut a large record' do
-        assert_match(/\Aexpected \{ .{197}…, got 1\z/, coerce(types::Record.new(fields:), 1).errors.first.message)
+        assert_equal ["expected \"#{long.chop}…, got 1"] * max, messages
       end
 
       it "write bytes that aren't UTF-8, which JSON.generate raises on, as replacement characters" do
@@ -684,46 +601,22 @@ describe Skyward::API::Inputs::Coercer do
 
         assert_instance_of Skyward::API::Inputs::Coercer::Invalid, coerce(string, nested)
       end
-
-      it 'write a nullable union of types in parentheses' do
-        nullable = types::ArrayOf.new(type: types::Nullable.new(type: types::Union.new(types: [integer, string])))
-
-        assert_equal mismatch('expected Array[(Integer | String)?], got 1'), coerce(nullable, 1)
-      end
-
-      it 'write a nullable union in parentheses' do
-        nullable = types::ArrayOf.new(type: types::Nullable.new(type: priority))
-
-        assert_equal mismatch('expected Array[(:low | :normal | :high)?], got 1'), coerce(nullable, 1)
-      end
-
-      it 'write a nullable single symbol without them' do
-        nullable = types::ArrayOf.new(type: types::Nullable.new(type: types::Enum.new(symbols: [:low])))
-
-        assert_equal mismatch('expected Array[:low?], got 1'), coerce(nullable, 1)
-      end
-
-      it 'write a refined type as the type it refines' do
-        refined = types::ArrayOf.new(type: types::Refined.new(type: string, as: :uuid))
-
-        assert_equal mismatch('expected Array[String], got 1'), coerce(refined, 1)
-      end
     end
   end
 
   describe '.absent' do
-    it 'gives nothing for an optional keyword' do
-      assert_nil Skyward::API::Inputs::Coercer.absent(integer, false, 'query.limit')
+    define_method(:absent) { |type, default| Skyward::API::Inputs::Coercer.absent(type, default, 'query.limit') }
+
+    it 'says a type with no default is required' do
+      assert_equal invalid(['query.limit', 'is required']), absent(integer, nil)
     end
 
-    it 'gives nil for a required nullable keyword' do
-      assert_equal ok(nil),
-                   Skyward::API::Inputs::Coercer.absent(types::Nullable.new(type: integer), true, 'query.limit')
+    it 'gives the default, even false' do
+      assert_equal [ok(50), ok(false)], [absent(integer, 50), absent(boolean, false)]
     end
 
-    it 'says a required keyword is required' do
-      assert_equal invalid(['query.limit', 'is required']),
-                   Skyward::API::Inputs::Coercer.absent(integer, true, 'query.limit')
+    it 'gives nil for a nullable type' do
+      assert_equal ok(nil), absent(types::Nullable.new(type: integer), nil)
     end
   end
 

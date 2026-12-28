@@ -1,0 +1,7 @@
+module PrivateModuleMethods
+  def method_added: (Symbol name) -> void
+end
+
+module Skyward::API::Endpoints::Declarations
+  include PrivateModuleMethods
+end

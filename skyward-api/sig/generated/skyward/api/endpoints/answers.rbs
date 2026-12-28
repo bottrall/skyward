@@ -1,0 +1,26 @@
+# Generated from lib/skyward/api/endpoints/answers.rb with RBS::Inline
+
+module Skyward::API::Endpoints::Answers
+  RESPONSES: Hash[Symbol, Skyward::API::Routing::Router::Response]
+
+  NAMED: Hash[Symbol, Skyward::API::Routing::Router::answer]
+
+  # @rbs value: untyped
+  # @rbs return: bool
+  def response?: (untyped value) -> bool
+
+  # @rbs returns: untyped
+  # @rbs others: untyped
+  # @rbs return: Array[Skyward::API::Routing::Router::returned]
+  def read: (untyped returns, untyped others) -> Array[Skyward::API::Routing::Router::returned]
+
+  private
+
+  # @rbs spec: untyped
+  # @rbs return: Skyward::API::Routing::Router::answer?
+  def answer: (untyped spec) -> Skyward::API::Routing::Router::answer?
+
+  # @rbs spec: untyped
+  # @rbs return: Skyward::API::Routing::Router::answer
+  def other: (untyped spec) -> Skyward::API::Routing::Router::answer
+end

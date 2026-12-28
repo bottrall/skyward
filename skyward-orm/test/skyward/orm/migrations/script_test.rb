@@ -12,25 +12,17 @@ describe Skyward::ORM::Migrations::Script do
   catalog = Skyward::ORM::Catalog
   sqlite = Skyward::ORM::Adapters::SQLite
   postgres = Skyward::ORM::Adapters::PostgreSQL
-  readers = %w[migrations tables changes].to_h do |name|
-    signatures = File.expand_path("../../../fixtures/#{name}/sig", __dir__)
-    builder = Skyward::Core::Signatures.load(signatures)
-    [name, Skyward::Core::Types::Reader.new(builder, refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS)]
-  end
 
-  let(:column_types) { Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('migrations')) }
-  let(:changes_types) { Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('changes')) }
+  def create(klass) = Skyward::ORM::Migrations::CreateTable.new(klass:, columns: klass.schema.columns.values)
 
-  def create(klass) = Skyward::ORM::Migrations::CreateTable.new(klass:, columns: column_types.columns(klass))
-
-  def alter(klass, edits, table: catalog_table(klass.table_name), types: column_types)
+  def alter(klass, edits, table: catalog_table(klass.table_name))
     Skyward::ORM::Migrations::AlterTable.new(
-      klass:, columns: types.columns(klass), table:, edits:, kept_indexes: [], kept_constraints: []
+      klass:, columns: klass.schema.columns.values, table:, edits:, kept_indexes: [], kept_constraints: []
     )
   end
 
   def add(klass, *names)
-    columns = column_types.columns(klass).select { |column| names.include?(column.name) }
+    columns = klass.schema.columns.values.select { |column| names.include?(column.name) }
     alter(klass, columns.map { |column| Skyward::ORM::Migrations::AddColumn.new(column:) })
   end
 
@@ -47,7 +39,7 @@ describe Skyward::ORM::Migrations::Script do
       readme = File.read(File.expand_path('../../../../README.md', __dir__))
       example = readme[%r{^-- db/migrate/\d+_create_todos\.sql\n(.*?)^```}m, 1]
       todo = TablesFixtures::Todo
-      columns = Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('tables')).columns(todo)
+      columns = todo.schema.columns.values
 
       assert_equal example, write([migrations::CreateTable.new(klass: todo, columns:)], postgres)
     end
@@ -83,7 +75,7 @@ describe Skyward::ORM::Migrations::Script do
           "score"         REAL    NOT NULL DEFAULT 1.5,
           "joined_on"     TEXT    NOT NULL DEFAULT '2026-10-18',
           "role"          TEXT    CONSTRAINT "members_role_check" CHECK ("role" IN ('admin', 'member')),
-          "note"          TEXT    DEFAULT NULL,
+          "note"          TEXT,
           CONSTRAINT "members_list_id_handle_key" UNIQUE ("list_id", "handle")
         );
 
@@ -370,8 +362,8 @@ describe Skyward::ORM::Migrations::Script do
     migrating_on_every_database = proc do
       def section(changes, part) = write(changes, adapter).split("-- down\n").fetch(part == :up ? 0 : 1)
 
-      def diff(classes, types = changes_types)
-        database = TestDatabase.database(adapter, types) { connection }
+      def diff(classes)
+        database = TestDatabase.database(adapter) { connection }
         Skyward::ORM::Migrations::Diff.changes(classes, database, ->(*) { true })
       end
 
@@ -419,38 +411,38 @@ describe Skyward::ORM::Migrations::Script do
       end
 
       it 'changes a table whose every name is an SQL keyword, and then finds nothing to change, and undoes it' do
-        migrate(section(diff([fixtures::Grant], column_types), :up))
+        migrate(section(diff([fixtures::Grant]), :up))
         had = schema_in_any_column_order
-        changes = diff([fixtures::Regrant], column_types)
+        changes = diff([fixtures::Regrant])
         migrate(section(changes, :up))
-        matched = diff([fixtures::Regrant], column_types)
+        matched = diff([fixtures::Regrant])
         migrate(section(changes, :down))
 
-        assert_equal [[], had, []], [matched, schema_in_any_column_order, diff([fixtures::Grant], column_types)]
+        assert_equal [[], had, []], [matched, schema_in_any_column_order, diff([fixtures::Grant])]
       end
 
       it 'creates a JSON column, and then finds nothing to change, its default included' do
-        migrate(section(diff([fixtures::Webhook], column_types), :up))
+        migrate(section(diff([fixtures::Webhook]), :up))
 
-        assert_empty diff([fixtures::Webhook], column_types)
+        assert_empty diff([fixtures::Webhook])
       end
 
       it 'creates Array columns, and then finds nothing to change, their defaults included' do
-        migrate(section(diff([fixtures::Shelf], column_types), :up))
+        migrate(section(diff([fixtures::Shelf]), :up))
 
-        assert_empty diff([fixtures::Shelf], column_types)
+        assert_empty diff([fixtures::Shelf])
       end
 
       it 'creates BigDecimal columns, and then finds nothing to change, their defaults included' do
-        migrate(section(diff([fixtures::Product], column_types), :up))
+        migrate(section(diff([fixtures::Product]), :up))
 
-        assert_empty diff([fixtures::Product], column_types)
+        assert_empty diff([fixtures::Product])
       end
 
       it 'creates bytes columns, and then finds nothing to change, their defaults included' do
-        migrate(section(diff([fixtures::Upload], column_types), :up))
+        migrate(section(diff([fixtures::Upload]), :up))
 
-        assert_empty diff([fixtures::Upload], column_types)
+        assert_empty diff([fixtures::Upload])
       end
 
       it 'names a check, so its violation names it' do

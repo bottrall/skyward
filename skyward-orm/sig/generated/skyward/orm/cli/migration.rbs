@@ -19,9 +19,8 @@ module Skyward::ORM::CLI::Migration
   # @rbs kernel: singleton(Kernel)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs discover: ^() -> Array[singleton(Skyward::ORM::Record)]
-  # @rbs generate: ^() -> String?
   # @rbs return: void
-  def run: (Array[String] args, directory: String, time: Time, input: IO, output: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)], generate: ^() -> String?) -> void
+  def run: (Array[String] args, directory: String, time: Time, input: IO, output: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, discover: ^() -> Array[singleton(Skyward::ORM::Record)]) -> void
 
   private
 

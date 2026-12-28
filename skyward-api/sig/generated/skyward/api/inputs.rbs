@@ -22,11 +22,12 @@ class Skyward::API::Inputs
   @keywords: Array[[ Skyward::API::Routing::Router::Keyword, Coercer::t ]]
 
   # @rbs keywords: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs request: bool
   # @rbs providers: Array[Skyward::API::Routing::Router::Provider]
   # @rbs hooks: Array[Skyward::API::Routing::Router::Hook]
   # @rbs max_body_size: Integer
   # @rbs return: void
-  def initialize: (Array[Skyward::API::Routing::Router::Keyword] keywords, providers: Array[Skyward::API::Routing::Router::Provider], hooks: Array[Skyward::API::Routing::Router::Hook], max_body_size: Integer) -> void
+  def initialize: (Array[Skyward::API::Routing::Router::Keyword] keywords, request: bool, providers: Array[Skyward::API::Routing::Router::Provider], hooks: Array[Skyward::API::Routing::Router::Hook], max_body_size: Integer) -> void
 
   # @rbs env: Hash[String, untyped]
   # @rbs params: Hash[Symbol, String]
@@ -52,8 +53,8 @@ class Skyward::API::Inputs
   # @rbs params: Hash[Symbol, String]
   # @rbs query: Hash[String, String | Array[String]] | Coercer::Invalid
   # @rbs body: Coercer::result?
-  # @rbs return: [Symbol, Coercer::result]?
-  def argument: (Skyward::API::Routing::Router::Keyword keyword, Coercer::t coercer, Hash[Symbol, String] params, Hash[String, String | Array[String]] | Coercer::Invalid query, Coercer::result? body) -> [ Symbol, Coercer::result ]?
+  # @rbs return: [Symbol, Coercer::result]
+  def argument: (Skyward::API::Routing::Router::Keyword keyword, Coercer::t coercer, Hash[Symbol, String] params, Hash[String, String | Array[String]] | Coercer::Invalid query, Coercer::result? body) -> [ Symbol, Coercer::result ]
 
   # @rbs query: Hash[String, String | Array[String]] | Coercer::Invalid
   # @rbs key: String

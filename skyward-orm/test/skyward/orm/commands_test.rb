@@ -39,16 +39,6 @@ describe 'skyward/orm/commands.rb' do
       end
     end
 
-    it 'uses sig/ as it is, and says nothing about it, in a bundle without rbs-inline, as this one is' do
-      app do |directory|
-        File.write(File.join(directory, 'app/note.rb'), "# rbs_inline: enabled\n\nclass Note\nend\n")
-        output, status = skyward('migration', 'create_todos', chdir: directory)
-
-        assert_equal [0, false, false],
-                     [status, output.include?('rbs-inline'), File.exist?(File.join(directory, 'sig/generated'))]
-      end
-    end
-
     it 'has nothing to write once that migration has run' do
       app do |directory|
         skyward('migration', 'create_todos', chdir: directory)
@@ -144,19 +134,10 @@ describe 'skyward/orm/commands.rb' do
   describe 'scaffold' do
     nothing = ["Every table matches its class. Nothing to write.\n", 0]
 
-    def signature_as_rbs_inline_writes_it(source)
-      uses = source.scan(/^# @rbs (use .*)$/).map { |(use)| "#{use}\n" }
-      readers = source.scan(/^  attr_reader :(\w+) +#: (.*)$/).map { |name, type| "  attr_reader #{name}: #{type}\n" }
-      [*uses, "class #{source[/^class (\w+)/, 1]} < ::Skyward::ORM::Record\n", *readers, "end\n"].join
-    end
-
     def replace_todo(directory)
       File.delete(File.join(directory, 'app/todo.rb'))
-      app_rbs = File.join(directory, 'sig/app.rbs')
-      File.write(app_rbs, File.read(app_rbs)[/\Aclass List\b.*?^end\n/m])
       output, status = skyward('scaffold', 'todos', chdir: directory)
       File.write(File.join(directory, 'app/todo.rb'), output)
-      File.write(File.join(directory, 'sig/todo.rbs'), signature_as_rbs_inline_writes_it(output))
       status
     end
 
@@ -176,7 +157,7 @@ describe 'skyward/orm/commands.rb' do
        "table written by hand, with PostgreSQL's default constraint names" do
       app do |directory|
         adapter = empty.adapter
-        integer, text, date, bool, time = %i[integer string date bool time].map do |type|
+        integer, text, date, bool, time = %i[integer string date boolean time].map do |type|
           adapter.sql_type(TestDatabase.column(type))
         end
         FileUtils.mkdir_p(File.join(directory, 'db/migrate'))
@@ -204,7 +185,7 @@ describe 'skyward/orm/commands.rb' do
     describe 'on PostgreSQL' do
       let(:empty) { TestDatabase.empty('postgresql') }
 
-      it 'prints a jsonb column, with and without a default, as Hash[String, untyped], and then has nothing to write' do
+      it 'prints a jsonb column, with and without a default, as :json, and then has nothing to write' do
         app do |directory|
           FileUtils.mkdir_p(File.join(directory, 'db/migrate'))
           File.write(File.join(directory, 'db/migrate/20261001000000_by_hand.sql'), <<~SQL)
@@ -218,9 +199,9 @@ describe 'skyward/orm/commands.rb' do
           SQL
           skyward('migrate', chdir: directory)
           replace_todo(directory)
-          types = File.read(File.join(directory, 'app/todo.rb')).scan(/^  attr_reader :\w+ +#: (.*)$/).flatten
+          types = File.read(File.join(directory, 'app/todo.rb')).scan(/^  field :\w+, (.*?), description:/).flatten
 
-          assert_equal [['Integer', 'Hash[String, untyped]', *['Hash[String, untyped]?'] * 2], nothing],
+          assert_equal [[':integer', ':json', *['nullable(:json)'] * 2], nothing],
                        [types, skyward('migration', 'again', chdir: directory)]
         end
       end

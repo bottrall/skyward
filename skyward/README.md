@@ -5,7 +5,7 @@
 
 This gem installs both halves of Skyward, and adds `skyward new`, which writes an app that uses them:
 
-- [Skyward API](../skyward-api/README.md), a web framework where an endpoint is a method and its RBS signature is the API contract.
+- [Skyward API](../skyward-api/README.md), a web framework where an endpoint is a method and the route above it is the API contract.
 - [Skyward ORM](../skyward-orm/README.md), an ORM where a class is a table, its rows are frozen values and its migrations are written for you.
 
 ## Install

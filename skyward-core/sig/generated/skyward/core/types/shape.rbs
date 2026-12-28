@@ -1,0 +1,14 @@
+# Generated from lib/skyward/core/types/shape.rb with RBS::Inline
+
+module Skyward::Core::Types::Shape
+  @fields: Array[Skyward::Core::Types::Field]?
+
+  # @rbs return: Array[Skyward::Core::Types::Field]
+  def fields: () -> Array[Skyward::Core::Types::Field]
+
+  private
+
+  # @rbs added: Array[Skyward::Core::Types::Field]
+  # @rbs return: void
+  def add_fields: (Array[Skyward::Core::Types::Field] added) -> void
+end

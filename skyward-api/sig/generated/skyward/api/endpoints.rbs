@@ -1,4 +1,7 @@
 # Generated from lib/skyward/api/endpoints.rb with RBS::Inline
 
 module Skyward::API::Endpoints
+  type others = Symbol | Skyward::API::Routing::Router::answer | Array[Symbol | Skyward::API::Routing::Router::answer]
+
+  type returns = Skyward::Core::Types::spec | Symbol | Skyward::API::Routing::Router::answer
 end

@@ -1,0 +1,49 @@
+# Generated from lib/skyward/core/signatures/undeclared.rb with RBS::Inline
+
+module Skyward::Core::Signatures::Undeclared
+  # @rbs files: Hash[String, String]
+  # @rbs declared: Array[String]
+  # @rbs own: Array[String]
+  # @rbs return: Hash[String, String]
+  def files: (Hash[String, String] files, Array[String] declared, Array[String] own) -> Hash[String, String]
+
+  # @rbs declared: String
+  # @rbs own: Array[String]
+  # @rbs return: String
+  def unaliased: (String declared, Array[String] own) -> String
+
+  private
+
+  # @rbs text: String
+  # @rbs names: Array[String]
+  # @rbs return: String
+  def without: (String text, Array[String] names) -> String
+
+  # @rbs member: untyped
+  # @rbs return: Array[Integer]
+  def lines: (untyped member) -> Array[Integer]
+
+  # @rbs text: String
+  # @rbs return: Array[[String, untyped]]
+  def members: (String text) -> Array[[ String, untyped ]]
+
+  # @rbs members: Array[untyped]
+  # @rbs namespace: String
+  # @rbs return: Array[[String, untyped]]
+  def named: (Array[untyped] members, String namespace) -> Array[[ String, untyped ]]
+
+  # @rbs member: untyped
+  # @rbs namespace: String
+  # @rbs return: String?
+  def name: (untyped member, String namespace) -> String?
+
+  # @rbs member: untyped
+  # @rbs name: Symbol
+  # @rbs namespace: String
+  # @rbs return: String
+  def method_name: (untyped member, Symbol name, String namespace) -> String
+
+  # @rbs member: untyped
+  # @rbs return: bool
+  def parent?: (untyped member) -> bool
+end

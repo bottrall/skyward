@@ -12,7 +12,7 @@ describe Skyward::ORM::Tables::Loaded do
     def items(name, namespace: Object)
       klass = Class.new(base) do
         table :items
-        attr_reader :id
+        field :id, :integer, description: 'The id.'
       end
       namespace.const_set(name, klass)
     end
@@ -51,11 +51,11 @@ describe Skyward::ORM::Tables::Loaded do
       shared = Class.new(base)
       projects = Class.new(shared) do
         table :projects
-        attr_reader :id
+        field :id, :integer, description: 'The id.'
       end
       archived = Class.new(projects) do
         table :archived
-        attr_reader :id
+        field :id, :integer, description: 'The id.'
       end
 
       assert_equal [archived, projects].sort_by(&:to_s), Skyward::ORM::Tables::Loaded.table_classes(base)

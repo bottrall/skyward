@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 class DiagnosticsFixtures
-  attr_reader :list #: Lisst
-  attr_reader :count
-
   def show(todo_id:, limit: 10) = [todo_id, limit]
 
   def index = nil
@@ -17,7 +14,6 @@ class DiagnosticsFixtures
 
   def routes
     get '/:id', to: :show
-    default lsit_id: 0
     index :lsit_id
     get '/café/:id', to: :show
     clear

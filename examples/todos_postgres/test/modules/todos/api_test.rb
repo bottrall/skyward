@@ -13,24 +13,24 @@ describe Todos::API do
   end
 
   describe '#index' do
-    it 'lists 50 todos, open or done, by default' do
-      50.times { create }
-      todos.complete(create.id)
+    it 'lists todos, open or done, when done is nil' do
+      create('Open')
+      todos.complete(create('Done').id)
 
-      assert_equal todos.list(done: nil, limit: 50), api.index
+      assert_equal %w[Done Open], api.index(done: nil, limit: 50).map(&:title)
     end
 
     it 'lists only done todos when done is true' do
       create('Open')
       todos.complete(create('Done').id)
 
-      assert_equal %w[Done], api.index(done: true).map(&:title)
+      assert_equal %w[Done], api.index(done: true, limit: 50).map(&:title)
     end
 
     it 'lists at most limit todos' do
       %w[First Second].each { |title| create(title) }
 
-      assert_equal %w[Second], api.index(limit: 1).map(&:title)
+      assert_equal %w[Second], api.index(done: nil, limit: 1).map(&:title)
     end
   end
 
@@ -38,11 +38,11 @@ describe Todos::API do
     it 'answers the todo' do
       todo = create
 
-      assert_equal todo, api.show(id: todo.id)
+      assert_equal todo, api.show(id: todo.id.to_s)
     end
 
     it "answers 404 for a todo that doesn't exist" do
-      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: 0)
+      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: '0')
     end
   end
 
@@ -74,21 +74,21 @@ describe Todos::API do
     it 'answers the todo, done' do
       todo = create
 
-      assert_equal todo.with(done: true), api.complete(id: todo.id)
+      assert_equal todo.with(done: true), api.complete(id: todo.id.to_s)
     end
 
     it "answers 404 for a todo that doesn't exist" do
-      assert_instance_of Skyward::API::Responses::NotFound, api.complete(id: 0)
+      assert_instance_of Skyward::API::Responses::NotFound, api.complete(id: '0')
     end
   end
 
   describe '#destroy' do
     it 'answers 204 once the todo is deleted' do
-      assert_instance_of Skyward::API::Responses::NoContent, api.destroy(id: create.id)
+      assert_instance_of Skyward::API::Responses::NoContent, api.destroy(id: create.id.to_s)
     end
 
     it "answers 404 for a todo that doesn't exist" do
-      assert_instance_of Skyward::API::Responses::NotFound, api.destroy(id: 0)
+      assert_instance_of Skyward::API::Responses::NotFound, api.destroy(id: '0')
     end
   end
 end

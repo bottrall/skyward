@@ -4,9 +4,6 @@ require 'test_helper'
 require_relative '../../fixtures/tables/tables_fixtures'
 
 describe Skyward::ORM::Projection do
-  reader = Skyward::Core::Types::Reader.new(
-    Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__))
-  )
   todo = TablesFixtures::Todo
   list = TablesFixtures::List
   title = TablesFixtures::TodoTitle
@@ -29,7 +26,7 @@ describe Skyward::ORM::Projection do
   let(:empty) { TestDatabase.empty }
   let(:adapter) { empty.adapter }
   let(:connection) do
-    integer, date, bool, time = %i[integer date bool time].map { |type| adapter.sql_type(TestDatabase.column(type)) }
+    integer, date, bool, time = %i[integer date boolean time].map { |type| adapter.sql_type(TestDatabase.column(type)) }
     empty.connect.tap do |connection|
       connection.execute("CREATE TABLE lists (id #{integer} PRIMARY KEY, name TEXT CONSTRAINT lists_name_key UNIQUE)")
       connection.execute("INSERT INTO lists VALUES (1, 'Home'), (2, 'Work')")
@@ -52,7 +49,6 @@ describe Skyward::ORM::Projection do
         Skyward::ORM::Database.new(
           adapter,
           Skyward::ORM::Connection::Pool.new(1, -> { TestDatabase::Recording.new(connection:, sent:) }),
-          Skyward::ORM::Tables::ColumnTypes.new(reader),
           adapter.tables(connection),
           check: false
         )
