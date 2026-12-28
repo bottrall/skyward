@@ -15,25 +15,27 @@ describe Skyward::ORM::Tables::Columns do
   end
 
   describe '.names' do
-    it "is a Skyward.data class's fields, in order" do
-      assert_equal %i[id title], columns.names(TablesFixtures::TodoTitle)
-    end
-
     it "refuses a class that isn't a table class or a Skyward.data class" do
       assert_raises_with_message(
         ArgumentError, "ColumnsFixtures::Undescribed isn't a row class. Use a table class or a Skyward.data class"
       ) { columns.names(ColumnsFixtures::Undescribed) }
     end
+
+    it "is a Skyward.data class's fields, in order" do
+      assert_equal %i[id title], columns.names(TablesFixtures::TodoTitle)
+    end
   end
 
   describe '.of' do
+    it "refuses a class that isn't a row class" do
+      assert_raises_with_message(
+        ArgumentError, "String isn't a row class. Use a table class or a Skyward.data class"
+      ) { columns.of(String) }
+    end
+
     it "is each of a row class's fields as a column" do
       assert_equal [column(:title, :string), column(:due_on, :date), column(:note, :untyped)],
                    columns.of(TablesFixtures::Due)
-    end
-
-    it "refuses a class that isn't a row class" do
-      assert_raises(ArgumentError) { columns.of(String) }
     end
 
     it 'names the class of a field no column can hold' do

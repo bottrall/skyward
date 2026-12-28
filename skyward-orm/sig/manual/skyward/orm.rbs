@@ -66,8 +66,6 @@ module Skyward::ORM
     def end_migration: () -> String?
   end
 
-  # A class whose rows Skyward.query returns: a table class or a Skyward.data
-  # class.
   interface _Row[T]
     def new: (?) -> T
   end

@@ -18,82 +18,70 @@ describe Skyward::Core::Types::Fields do
     Skyward::Core::Types::Fields.build(name, type, description:, **)
   end
 
-  def refusal(...) = assert_raises(ArgumentError) { build(...) }.message
+  def assert_refuses(message, ...) = assert_raises_with_message(ArgumentError, message) { build(...) }
 
   describe '.build' do
     it "refuses a name that isn't a Symbol a keyword can have" do
-      messages = ['title', :Title, :'due-on'].map { |name| refusal(name:) }
-
-      assert_equal ["a field's name must be a Symbol, such as :title"], messages.uniq
+      ['title', :Title, :'due-on'].each do |name|
+        assert_refuses("a field's name must be a Symbol, such as :title", name:)
+      end
     end
 
     it "refuses a description that isn't a String, or is blank" do
-      assert_equal(
-        ['description: must say what the field is, not nil', 'description: must say what the field is, not " "'],
-        [nil, ' '].map { |description| refusal(description:) }
-      )
+      { nil => 'nil', ' ' => '" "' }.each do |description, written|
+        assert_refuses("description: must say what the field is, not #{written}", description:)
+      end
     end
 
     it "refuses length: for a type that has none, even though it's nullable" do
-      assert_equal ['length: is only for a :string, :bytes or list field'],
-                   [:integer, words.nullable(:integer), words.enum('a')].map { |type|
-                     refusal(type, length: 1..2)
-                   }.uniq
+      [:integer, words.nullable(:integer), words.enum('a')].each do |type|
+        assert_refuses('length: is only for a :string, :bytes or list field', type, length: 1..2)
+      end
     end
 
     it "refuses range: for a type that isn't a number" do
-      assert_equal ['range: is only for a number'], [:string, [:integer]].map { |type| refusal(type, range: 1..2) }.uniq
+      [:string, [:integer]].each { |type| assert_refuses('range: is only for a number', type, range: 1..2) }
     end
 
     it "refuses limits that aren't a Range of Integers with an end" do
-      given = [5, 1.5..2, nil..nil, 'a'..'b']
-
-      assert_equal(
-        given.map { |range| "length: must be a Range of Integers, such as 1..200, not #{range.inspect}" },
-        given.map { |range| refusal(length: range) }
-      )
+      [5, 1.5..2, nil..nil, 'a'..'b'].each do |length|
+        assert_refuses("length: must be a Range of Integers, such as 1..200, not #{length.inspect}", length:)
+      end
     end
 
     it 'refuses limits that nothing fits' do
-      assert_equal ['length: 3..1 is empty', 'range: 1...1 is empty'],
-                   [refusal(length: 3..1), refusal(:integer, range: 1...1)]
+      { 'length: 3..1 is empty' => [:string, { length: 3..1 }],
+        'range: 1...1 is empty' => [:integer, { range: 1...1 }] }
+        .each do |message, (type, limits)|
+        assert_refuses(message, type, **limits)
+      end
     end
 
     it 'refuses a range that leaves out its end for a number with a fraction, which could fall just before it' do
-      message = 'range: must include its end for a :float or a :decimal, such as 0..1, not '
-
-      assert_equal(
-        ["#{message}0...1", "#{message}#{(...5).inspect}", "#{message}0...1"],
-        [refusal(:float, range: 0...1), refusal(:decimal, range: ...5), refusal(words.nullable(:float), range: 0...1)]
-      )
+      { float: 0...1, decimal: ...5, words.nullable(:float) => 0...1 }.each do |type, range|
+        assert_refuses(
+          "range: must include its end for a :float or a :decimal, such as 0..1, not #{range.inspect}", type, range:
+        )
+      end
     end
 
     it "refuses a default or an example that doesn't fit the type" do
-      assert_equal(
-        [
-          'default: must be Integer?, not "1"',
-          'default: must be String, not ["a"]',
-          'example: must be Array[String], not [1]',
-          'default: must be Integer (-32768 to 32767), not 32768',
-          'example: must be String (a UUID), not "1"'
-        ],
-        [
-          refusal(words.nullable(:integer), default: '1'),
-          refusal(default: ['a']),
-          refusal([:string], example: [1]),
-          refusal(:int16, default: 32_768),
-          refusal(:uuid, example: '1')
-        ]
-      )
+      {
+        'default: must be Integer?, not "1"' => [words.nullable(:integer), { default: '1' }],
+        'default: must be String, not ["a"]' => [:string, { default: ['a'] }],
+        'example: must be Array[String], not [1]' => [[:string], { example: [1] }],
+        'default: must be Integer (-32768 to 32767), not 32768' => [:int16, { default: 32_768 }],
+        'example: must be String (a UUID), not "1"' => [:uuid, { example: '1' }]
+      }.each { |message, (type, options)| assert_refuses(message, type, **options) }
     end
 
     it 'refuses a default or an example outside its own limits' do
-      message = 'its default: and example: must fit its own limits: '
-
-      assert_equal(
-        ["#{message}expected a length of 1 to 3, got 0", "#{message}expected at most 5, got 6"],
-        [refusal(length: 1..3, default: ''), refusal(:integer, range: ..5, example: 6)]
-      )
+      {
+        'expected a length of 1 to 3, got 0' => [:string, { length: 1..3, default: '' }],
+        'expected at most 5, got 6' => [:integer, { range: ..5, example: 6 }]
+      }.each do |reason, (type, options)|
+        assert_refuses("its default: and example: must fit its own limits: #{reason}", type, **options)
+      end
     end
 
     it 'reads the type, and keeps the rest' do
@@ -136,11 +124,12 @@ describe Skyward::Core::Types::Fields do
   end
 
   describe '.joined' do
-    def join_refusal(added) = assert_raises(ArgumentError) { Skyward::Core::Types::Fields.joined([], added) }.message
-
     it 'refuses a field with the name of another, however often' do
-      assert_equal ['it already has a field title. Define each field once'],
-                   [2, 3].map { |times| join_refusal([build] * times) }.uniq
+      [2, 3].each do |times|
+        assert_raises_with_message(ArgumentError, 'it already has a field title. Define each field once') do
+          fields.joined([], [build] * times)
+        end
+      end
     end
 
     it 'is every field, in a frozen array' do
@@ -153,8 +142,6 @@ describe Skyward::Core::Types::Fields do
   end
 
   describe '.picked' do
-    def pick_refusal(...) = assert_raises(ArgumentError) { Skyward::Core::Types::Fields.picked(...) }.message
-
     it 'refuses a source with no fields to pick' do
       assert_raises_with_message(ArgumentError, 'it takes a table class or a Skyward.data class, not String') do
         fields.picked(String, [:title])
@@ -172,13 +159,11 @@ describe Skyward::Core::Types::Fields do
     end
 
     it "refuses a field the source doesn't have, suggesting the closest when there is one" do
-      assert_equal(
-        [
-          'FieldsFixtures::Todo has no field titel. Did you mean :title?',
-          'FieldsFixtures::Todo has no field colour.'
-        ],
-        %i[titel colour].map { |name| pick_refusal(FieldsFixtures::Todo, [name]) }
-      )
+      { titel: 'titel. Did you mean :title?', colour: 'colour.' }.each do |name, ending|
+        assert_raises_with_message(ArgumentError, "FieldsFixtures::Todo has no field #{ending}") do
+          fields.picked(FieldsFixtures::Todo, [name])
+        end
+      end
     end
   end
 

@@ -16,8 +16,6 @@ describe Skyward::Core::Types do
   todo = TypesFixtures::Todo
 
   describe '.read' do
-    def refusal(spec) = assert_raises(ArgumentError) { Skyward::Core::Types.read(spec) }.message
-
     it "refuses a value that can't be a type" do
       assert_raises_with_message(
         ArgumentError,
@@ -34,9 +32,11 @@ describe Skyward::Core::Types do
     end
 
     it 'refuses a list that names no type, or more than one' do
-      reason = "isn't a type. A list names the one type of its items, such as [:string]"
-
-      assert_equal ["[] #{reason}", "[:string, :integer] #{reason}"], [refusal([]), refusal(%i[string integer])]
+      { [] => '[]', %i[string integer] => '[:string, :integer]' }.each do |list, written|
+        assert_raises_with_message(
+          ArgumentError, "#{written} isn't a type. A list names the one type of its items, such as [:string]"
+        ) { types.read(list) }
+      end
     end
 
     it 'refuses a class with no fields' do
@@ -49,7 +49,9 @@ describe Skyward::Core::Types do
       unnamed = Skyward.data { field :title, :string, description: 'What needs doing.' }
       reason = "a class with no name can't be a type. Assign it to a constant, such as Todo = Skyward.data { ... }"
 
-      assert_equal [reason, reason], [refusal(unnamed), refusal(unnamed.partial)]
+      [unnamed, unnamed.partial].each do |type|
+        assert_raises_with_message(ArgumentError, reason) { types.read(type) }
+      end
     end
 
     it 'refuses a class with no fields of its own' do

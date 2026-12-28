@@ -17,15 +17,12 @@ describe Skyward::Core::Types::Words do
   end
 
   describe '#enum' do
-    def refusal(*values) = assert_raises(ArgumentError) { words.enum(*values) }.message
-
     it 'refuses no values, a mix, and values that are neither Symbols nor Strings' do
-      assert_equal(
-        ['[]', '[:low, "high"]', '[1, 2]'].map do |given|
-          "enum takes Symbols, or Strings, such as enum(:low, :high), not #{given}"
-        end,
-        [refusal, refusal(:low, 'high'), refusal(1, 2)]
-      )
+      { [] => '[]', [:low, 'high'] => '[:low, "high"]', [1, 2] => '[1, 2]' }.each do |values, written|
+        assert_raises_with_message(
+          ArgumentError, "enum takes Symbols, or Strings, such as enum(:low, :high), not #{written}"
+        ) { words.enum(*values) }
+      end
     end
 
     it 'keeps each value once' do

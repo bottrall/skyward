@@ -31,6 +31,8 @@ class Skyward::API::Assembly::Builder
     def members: () -> [ :prefix, :from, :cache_control, :fallback ]
   end
 
+  RESERVED: Array[Symbol]
+
   # @dynamic mounts
   attr_reader mounts: Array[Mount]
 

@@ -6,8 +6,6 @@ module Skyward::API::Assembly::Boot::Handler
   # @rbs!
   #   type refused = Skyward::API::Assembly::Boot::Refusals::Refusal?
 
-  RESERVED = %i[body request].freeze #: Array[Symbol]
-
   UNNAMED = %i[req opt rest keyrest].freeze #: Array[Symbol]
 
   # @rbs klass: Class
@@ -53,7 +51,8 @@ module Skyward::API::Assembly::Boot::Handler
   # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
   # @rbs return: refused
   def reserved(route, inputs)
-    keyword = inputs.find { |input| input.source != :body && RESERVED.include?(input.name) }
+    names = Skyward::API::Assembly::Builder::RESERVED
+    keyword = inputs.find { |input| input.source != :body && names.include?(input.name) }
     return unless keyword
 
     Skyward::API::Assembly::Boot::Refusals.refused(

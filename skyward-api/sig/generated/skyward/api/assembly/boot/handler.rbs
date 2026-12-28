@@ -3,8 +3,6 @@
 module Skyward::API::Assembly::Boot::Handler
   type refused = Skyward::API::Assembly::Boot::Refusals::Refusal?
 
-  RESERVED: Array[Symbol]
-
   UNNAMED: Array[Symbol]
 
   # @rbs klass: Class
