@@ -5,16 +5,16 @@ require_relative '../../../fixtures/boot/boot_fixtures'
 
 describe Skyward::API::Assembly::Boot do
   define_method(:boot) do |*mounts, providers: {}|
-    Skyward::API::Assembly::Boot.endpoints(
+    Skyward::API::Assembly::Boot.run(
       mounts.map { |api, prefix| Skyward::API::Assembly::Builder::Mount.new(api:, at: prefix) },
       providers:,
       lookup: Skyward::Core::Signatures::Lookup.new(BootFixtures::SIGNATURES),
       max_body_size: 10
-    )
+    ).endpoints
   end
 
-  def refusal(*mounts, providers: {})
-    assert_raises(Skyward::Core::BootError) { boot(*mounts, providers:) }.message
+  def assert_refuses(message, *mounts)
+    assert_raises_with_message(Skyward::Core::BootError, message) { boot(*mounts) }
   end
 
   def keyword(name, source, type, field: nil)
@@ -28,9 +28,9 @@ describe Skyward::API::Assembly::Boot do
   let(:todos) { BootFixtures::Todos.new }
   let(:current_user) { BootFixtures::CurrentUser.new }
 
-  describe '.endpoints' do
+  describe '.run' do
     it 'refuses a route with no method under it, with carets under its path' do
-      assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::Methodless.new, '/todos'])
+      assert_refuses <<~MESSAGE.chomp, [BootFixtures::Methodless.new, '/todos']
         BootFixtures::Methodless (GET /todos)
           It has no method. Define its method right below it.
 
@@ -43,12 +43,12 @@ describe Skyward::API::Assembly::Boot do
     it 'refuses a route with no method in a parent class' do
       child = Class.new(BootFixtures::Methodless)
 
-      assert_match(%r{ \(GET /todos\)\n  It has no method\.}, refusal([child.new, '/todos']))
+      assert_refuses(%r{ \(GET /todos\)\n  It has no method\.}, [child.new, '/todos'])
     end
 
     describe 'shadowing' do
       it 'refuses a route that a route before it in the same class matches every path of, under both paths' do
-        assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::StaticLast.new, '/'])
+        assert_refuses <<~MESSAGE.chomp, [BootFixtures::StaticLast.new, '/']
           BootFixtures::StaticLast#new_form (GET /new)
             BootFixtures::StaticLast#show (GET /:id) is tried first and matches every path this route does, so this route is never reached. Declare the static route first.
 
@@ -62,16 +62,17 @@ describe Skyward::API::Assembly::Boot do
       end
 
       it 'refuses a route that a route in an earlier mount matches every path of' do
-        assert_match(
+        assert_refuses(
           %r{\ABootFixtures::NewForm#new_form \(GET /todos/new\)\n  BootFixtures::Todos#show \(GET /todos/:id\) is},
-          refusal([todos, '/todos'], [BootFixtures::NewForm.new, '/todos'])
+          [todos, '/todos'],
+          [BootFixtures::NewForm.new, '/todos']
         )
       end
 
       it 'refuses a route with the same shape as one before it' do
-        assert_match(
+        assert_refuses(
           %r{#show \(GET /:id\) is tried first and matches exactly the same paths, so this route is never reached\.},
-          refusal([BootFixtures::SameShape.new, '/'])
+          [BootFixtures::SameShape.new, '/']
         )
       end
 
@@ -85,7 +86,7 @@ describe Skyward::API::Assembly::Boot do
     end
 
     it "refuses a route that doesn't fit its method, labelled with the class, method and route" do
-      assert_equal <<~MESSAGE.chomp, refusal([BootFixtures::Positional.new, '/todos'])
+      assert_refuses <<~MESSAGE.chomp, [BootFixtures::Positional.new, '/todos']
         BootFixtures::Positional#show (GET /todos/:id)
           The method takes positional arguments or **rest, but Skyward API passes only named keywords. Take each input as a keyword, such as `id:`.
 
@@ -166,7 +167,7 @@ describe Skyward::API::Assembly::Boot do
       assert_equal [keyword(:body, :body, BootFixtures::Draft)], endpoint(boot([todos, '/']), :create, 'POST').keywords
     end
 
-    it "asks for the request only when the method takes request:, which isn't one of its keywords" do
+    it 'asks for the request only when the method takes request:' do
       endpoints = boot([todos, '/todos'], [BootFixtures::Requesting.new, '/me'])
       index = endpoints.last
       passed = [endpoint(endpoints, :show), index].map do |found|

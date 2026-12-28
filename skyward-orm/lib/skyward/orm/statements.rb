@@ -19,7 +19,7 @@ module Skyward::ORM::Statements
     tables = database.tables
     columns = values.keys
     require_values(tables, table, values)
-    require_present(table, table.schema.columns.values, columns, generated(tables, table), "#{table}.insert")
+    require_present(table, columns, generated(tables, table), "#{table}.insert")
     require_resolvable(columns, conflict, "#{table}.insert") if conflict
     sql = database.cached_sql([:insert, table, columns, returned_row, conflict]) do
       inserted = if columns.empty? then "INSERT INTO #{quote(table.table_name)} DEFAULT VALUES"
@@ -51,7 +51,7 @@ module Skyward::ORM::Statements
       refused = unwritable(generated, table, row)
       raise ArgumentError, "#{subject}: #{refused}" if refused
     end
-    require_present(table, table.schema.columns.values, columns, generated, "#{table}.insert_all row 0")
+    require_present(table, columns, generated, "#{table}.insert_all row 0")
     require_resolvable(columns, conflict, "#{table}.insert_all row 0") if conflict
     named = table.schema.columns
     [
@@ -247,14 +247,13 @@ module Skyward::ORM::Statements
   end
 
   # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs given: Array[Symbol]
   # @rbs generated: Array[Symbol]
   # @rbs subject: String
   # @rbs return: void
-  def require_present(table, columns, given, generated, subject)
+  def require_present(table, given, generated, subject)
     schema = table.schema
-    required = columns.reject do |column|
+    required = schema.columns.values.reject do |column|
       Skyward::ORM::Tables::Columns.optional?(schema, column) || generated.include?(column.name)
     end
     missing = required.map(&:name) - given

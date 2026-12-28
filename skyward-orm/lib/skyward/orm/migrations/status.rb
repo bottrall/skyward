@@ -46,7 +46,7 @@ module Skyward::ORM::Migrations::Status
       table = tables.find { |candidate| candidate.name == klass.table_name }
       next unless table
 
-      indexes, constraints = Skyward::ORM::Migrations::Diff.kept(klass, klass.schema.columns.values, table, tables)
+      indexes, constraints = Skyward::ORM::Migrations::Diff.kept(klass, table, tables)
       names = indexes.map(&:name) + constraints.map { |constraint| constraint.name || 'unnamed' }
       [klass, names] unless names.empty?
     end

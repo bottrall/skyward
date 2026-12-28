@@ -5,6 +5,11 @@ module Skyward::API::Assembly::Boot
 
   PATH_TYPE = Skyward::Core::Types::Scalar.new(name: :string) #: Skyward::Core::Types::Scalar
 
+  Booted = Data.define(
+    :endpoints, #: Array[Skyward::API::Routing::Router::Endpoint]
+    :providers #: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  )
+
   Place = Data.define(
     :verb, #: String
     :pattern, #: Array[String | Symbol]
@@ -15,25 +20,49 @@ module Skyward::API::Assembly::Boot
   # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
   # @rbs lookup: Skyward::Core::Signatures::Lookup
   # @rbs max_body_size: Integer
-  # @rbs return: Array[Skyward::API::Routing::Router::Endpoint]
-  def endpoints(mounts, providers:, lookup:, max_body_size:)
+  # @rbs return: Booted
+  def run(mounts, providers:, lookup:, max_body_size:)
     provided = Steps.providers(providers, lookup)
+    Booted.new(endpoints: endpoints(mounts, provided, lookup, max_body_size), providers: provided)
+  end
+
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs pattern: Array[String | Symbol]
+  # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
+  def keywords(route, pattern = pattern(route.path))
+    keyword = Skyward::API::Routing::Router::Keyword
+    names = pattern.grep(Symbol) #: Array[Symbol]
+    body = route.body
+    none = [] #: Array[Skyward::API::Routing::Router::Keyword]
+    [
+      *names.map { |name| keyword.new(name:, source: :path, type: PATH_TYPE, field: nil) },
+      *route.query.map { |field| keyword.new(name: field.name, source: :query, type: field.type, field:) },
+      *(body ? [keyword.new(name: :body, source: :body, type: body, field: nil)] : none)
+    ]
+  end
+
+  private
+
+  # @rbs mounts: Array[Skyward::API::Assembly::Builder::Mount]
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs lookup: Skyward::Core::Signatures::Lookup
+  # @rbs max_body_size: Integer
+  # @rbs return: Array[Skyward::API::Routing::Router::Endpoint]
+  def endpoints(mounts, providers, lookup, max_body_size)
     none = [] #: Array[[Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint]]
     routed = mounts.reduce(none) do |booted, mount|
       klass = mount.api.class
       unattached = klass.methodless_routes.first
       raise Skyward::Core::BootError, methodless(mount, unattached) if unattached
 
-      hooks = klass.hooks.to_h { |declared| [declared, Steps.hook(mount.api, declared, provided, lookup)] }
+      hooks = klass.hooks.to_h { |declared| [declared, Steps.hook(mount.api, declared, providers, lookup)] }
       klass.routes.reduce(booted) do |so_far, route|
         before = hooks.filter_map { |declared, hook| hook if [nil, route.to].include?(declared.only) }
-        [*so_far, [route, endpoint(mount, route, so_far, provided, before, max_body_size)]]
+        [*so_far, [route, endpoint(mount, route, so_far, providers, before, max_body_size)]]
       end
     end
     routed.map(&:last)
   end
-
-  private
 
   # @rbs mount: Skyward::API::Assembly::Builder::Mount
   # @rbs route: Skyward::API::Endpoints::Route
@@ -81,21 +110,6 @@ module Skyward::API::Assembly::Boot
       ),
       serializer: Skyward::API::Serializer.new(route.returns, label: place.label)
     )
-  end
-
-  # @rbs route: Skyward::API::Endpoints::Route
-  # @rbs pattern: Array[String | Symbol]
-  # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
-  def keywords(route, pattern)
-    keyword = Skyward::API::Routing::Router::Keyword
-    names = pattern.grep(Symbol) #: Array[Symbol]
-    body = route.body
-    none = [] #: Array[Skyward::API::Routing::Router::Keyword]
-    [
-      *names.map { |name| keyword.new(name:, source: :path, type: PATH_TYPE, field: nil) },
-      *route.query.map { |field| keyword.new(name: field.name, source: :query, type: field.type, field:) },
-      *(body ? [keyword.new(name: :body, source: :body, type: body, field: nil)] : none)
-    ]
   end
 
   # @rbs mount: Skyward::API::Assembly::Builder::Mount

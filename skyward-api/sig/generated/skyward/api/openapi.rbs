@@ -36,6 +36,8 @@ module Skyward::API::OpenAPI
 
   DECIMAL_TYPE: Skyward::Core::Types::Scalar
 
+  UNTYPED_TYPE: Skyward::Core::Types::Scalar
+
   NULL: schema
 
   PROBLEM: schema

@@ -12,6 +12,14 @@ describe Skyward::Core::Signatures::Declared do
       Dir.mktmpdir { |directory| assert_empty signatures::Declared.text([], directory) }
     end
 
+    it 'leaves out a class in a module with no name' do
+      namespace = Module.new
+      namespace.const_set(:Item, Class.new)
+      item = signatures::Declaration.new(klass: namespace.const_get(:Item), body: ['def held: () -> void'])
+
+      refute_includes signatures::Declared.text([item], fixtures), 'held'
+    end
+
     it "declares each class the directory defines, and the modules they're in, and types pick by their fields" do
       table = signatures::Declaration.new(klass: DeclaredFixtures::Table, body: ['def self.count: () -> ::Integer'])
       elsewhere = signatures::Declaration.new(klass: Skyward::Core::BootError, body: [])
@@ -20,7 +28,22 @@ describe Skyward::Core::Signatures::Declared do
         module DeclaredFixtures
         end
 
+        module DeclaredFixtures::Order
+        end
+
         class DeclaredFixtures::Shop
+        end
+
+        class DeclaredFixtures::Order::Fill < ::Data
+          attr_reader partial: :yes | :no
+        end
+
+        class DeclaredFixtures::Order::Fill < ::Data
+          type partial = { ?partial: :yes | :no }
+          def self.new: (partial: :yes | :no) -> instance
+          def self.partial: () -> ::Skyward::Core::Types::Partial
+          def with: (?partial: :yes | :no) -> self
+          def to_h: () -> { partial: :yes | :no }
         end
 
         class DeclaredFixtures::Shop::Item < ::Data
@@ -45,7 +68,8 @@ describe Skyward::Core::Signatures::Declared do
         end
 
         class Skyward::Core::Types::DataBuilder
-          def pick: (singleton(::DeclaredFixtures::Shop::Item) source, *(:id | :kind | :labels | :end) names) -> void
+          def pick: (singleton(::DeclaredFixtures::Order::Fill) source, *(:partial) names) -> void
+                  | (singleton(::DeclaredFixtures::Shop::Item) source, *(:id | :kind | :labels | :end) names) -> void
                   | ...
         end
       RBS
@@ -54,7 +78,7 @@ describe Skyward::Core::Signatures::Declared do
     it 'declares valid RBS' do
       text = signatures::Declared.text([], fixtures)
 
-      assert_equal 5, RBS::Parser.parse_signature(text).last.size
+      assert_equal 8, RBS::Parser.parse_signature(text).last.size
     end
   end
 end

@@ -4,11 +4,13 @@ require 'test_helper'
 
 describe Skyward::API::Assembly::Application do
   let(:endpoints) { [] }
+  let(:providers) { {} }
   let(:built) { [] }
   let(:application) do
     Skyward::API::Assembly::Application.new(
       ->(env) { [200, {}, [env['PATH_INFO']]] },
       endpoints:,
+      providers:,
       openapi: lambda do
         built << :openapi
         { openapi: '3.1.0' }
@@ -18,6 +20,10 @@ describe Skyward::API::Assembly::Application do
 
   it 'keeps its endpoints' do
     assert_same endpoints, application.endpoints
+  end
+
+  it 'keeps its providers' do
+    assert_same providers, application.providers
   end
 
   it 'is frozen' do

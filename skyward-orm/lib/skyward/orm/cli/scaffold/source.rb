@@ -36,8 +36,6 @@ module Skyward::ORM::CLI::Scaffold::Source
   REWRITTEN = '`skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each ' \
               'as it was written: ' #: String
 
-  DESCRIPTION = 'TODO' #: String
-
   WIDTH = 120 #: Integer
 
   Default = Data.define(
@@ -60,12 +58,13 @@ module Skyward::ORM::CLI::Scaffold::Source
     defaults = typed_columns.filter_map { |found, column| default(found, column.type, adapter) }
     declared, unread = defaults.partition(&:ruby)
     parents = references.uniq { |reference| reference.columns.fetch(0) }
-    keys, others = declarations(table, checks - unions.values.map(&:first))
+    key = primary_key(table).fetch(0)
+    others = declarations(table, checks - unions.values.map(&:first))
     kept = unreferenced + unkept(table, checks)
     [
       "class #{class_name(table.name)} < Skyward::ORM::Record\n",
       "  table #{literal(table.name)}\n",
-      *keys,
+      ("  primary_key #{literal(key)}\n" unless key == :id),
       *listed(DROPPED, unread.map(&:column)),
       *listed(REPEATED, references - parents),
       *listed(KEPT, kept),
@@ -112,9 +111,8 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs return: [Array[String], Array[String]]
+  # @rbs return: Array[String]
   def declarations(table, checks)
-    key = primary_key(table).fetch(0)
     unique_indexes, indexes = table.indexes.select { |index| plain?(index) }.partition(&:unique)
     uniques = table.constraints.filter_map { |constraint| columns('unique', constraint) if constraint.kind == :unique }
     rules = checks.filter_map do |check|
@@ -122,11 +120,8 @@ module Skyward::ORM::CLI::Scaffold::Source
 
       "  check #{literal(check.columns.fetch(0))}, Skyward.sql(#{literal(rule(check))})\n"
     end
-    [
-      key == :id ? [] : ["  primary_key #{literal(key)}\n"],
-      uniques + unique_indexes.flat_map { |index| unique_index(index) } + rules +
-        indexes.map { |index| columns('index', index) }
-    ]
+    uniques + unique_indexes.flat_map { |index| unique_index(index) } + rules +
+      indexes.map { |index| columns('index', index) }
   end
 
   # @rbs index: Skyward::ORM::Catalog::Index
@@ -185,7 +180,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     arguments = [
       literal(name),
       type(column),
-      "description: #{literal(DESCRIPTION)}",
+      "description: 'TODO'",
       ("default: #{default.ruby}" if default),
       *references
     ].compact

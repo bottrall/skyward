@@ -136,14 +136,13 @@ module Skyward::API::Assembly::Boot::Handler
   # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
   # @rbs return: refused
   def defaulted(method, inputs)
-    optional = method.parameters.filter_map { |kind, name| name if kind == :key }
-    keyword = inputs.find { |filled| optional.include?(filled.name) }
-    return unless keyword
+    _, name = method.parameters.find { |kind, _| kind == :key }
+    return unless name
 
-    name = keyword.name
+    queried = inputs.any? { |keyword| keyword.source == :query && keyword.name == name }
     Skyward::API::Assembly::Boot::Refusals.refused(
       "`#{name}:` has a default in the method, which never applies, since every request fills it. " \
-      "#{keyword.source == :query ? "Move it to the field's default:." : 'Remove it.'}",
+      "#{queried ? "Move it to the field's default:." : 'Remove it.'}",
       spots: [Skyward::Core::Diagnostics::Spots.keyword_parameter(method, name)]
     )
   end

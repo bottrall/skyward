@@ -109,27 +109,35 @@ describe Skyward::API::CLI::Check do
       end
     end
 
-    it 'fails for a provider an endpoint asks for whose type is unknown, once' do
+    it 'says nothing of a provider whose type is unknown until sig/generated is current' do
       source = <<~RUBY
-        CheckLocale = Class.new { def call = 'en' }
-        api = Class.new(Skyward::API) do
-          get '/', returns: :no_content
-          def index(user:, locale:) = (no_content if user && locale)
-
-          get '/again', returns: :no_content
-          def again(user:) = (no_content if user)
-        end
         App = Skyward.app(logger: nil, signatures: "\#{__dir__}/sig") do |app|
           app.provide :user, ->(_request) { 'Ada' }
-          app.provide :unused, ->(_request) { 'Ada' }
+        end
+      RUBY
+      app('app.rb' => source) do |directory|
+        detail = <<~TEXT
+          sig/generated doesn't match the app's Ruby:
+            sig/generated/skyward.rbs is missing
+          Run `bundle exec skyward signatures` and commit the result.
+        TEXT
+
+        assert_equal outcome(false, detail), signatures(directory)
+      end
+    end
+
+    it 'fails for each provider whose type is unknown' do
+      source = <<~RUBY
+        CheckLocale = Class.new { def call = 'en' }
+        App = Skyward.app(logger: nil, signatures: "\#{__dir__}/sig") do |app|
+          app.provide :user, ->(_request) { 'Ada' }
           app.provide :locale, CheckLocale.new
-          app.mount api.new
         end
       RUBY
       locale = "class CheckLocale\n  def call: () -> String\nend\n"
       app('app.rb' => source, 'sig/locale.rbs' => locale, 'sig/generated/skyward.rbs' => '') do |directory|
         detail = "The :user provider's `call` has no return type, so `user:` is untyped. " \
-                 "Annotate it with `# @rbs return:`.\n"
+                 "Annotate it with `# @rbs return:`, in a class if it's a lambda.\n"
 
         assert_equal outcome(false, detail), signatures(directory)
       end

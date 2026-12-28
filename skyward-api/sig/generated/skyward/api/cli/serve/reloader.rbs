@@ -27,8 +27,8 @@ class Skyward::API::CLI::Serve::Reloader
   # @rbs return: Skyward::API::rack_response
   def call: (Hash[String, untyped] env) -> Skyward::API::rack_response
 
-  # @rbs return: void
-  def refresh: () -> void
+  # @rbs return: Skyward::API::_RackApp
+  def refresh: () -> Skyward::API::_RackApp
 
   private
 

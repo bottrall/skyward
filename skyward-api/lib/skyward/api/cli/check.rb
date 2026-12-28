@@ -52,11 +52,9 @@ module Skyward::API::CLI::Check
     return failed("#{app}\n") if app.is_a?(String)
 
     expected = Skyward::Core::Signatures.complete(directory, inline)
-    problems = [
-      stale(differences(Skyward::Core::Signatures::Files.read(File.join(directory, GENERATED)), expected)),
-      *untyped(app.endpoints)
-    ].compact
-    problems.empty? ? PASSED : failed(problems.join)
+    current = Skyward::Core::Signatures::Files.read(File.join(directory, GENERATED))
+    problem = stale(differences(current, expected)) || untyped(app.providers.values)
+    problem ? failed(problem) : PASSED
   rescue Skyward::Core::BootError => e
     failed("#{e.message}\n")
   end
@@ -98,15 +96,16 @@ module Skyward::API::CLI::Check
     ].join
   end
 
-  # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
-  # @rbs return: Array[String]
-  def untyped(endpoints)
-    endpoints.flat_map(&:providers).uniq.filter_map do |provider|
-      next if provider.value
+  # @rbs providers: Array[Skyward::API::Routing::Router::Provider]
+  # @rbs return: String?
+  def untyped(providers)
+    unknown = providers.reject(&:value)
+    return if unknown.empty?
 
+    unknown.map do |provider|
       "The :#{provider.name} provider's `call` has no return type, so `#{provider.name}:` is untyped. " \
-        "Annotate it with `# @rbs return:`.\n"
-    end
+        "Annotate it with `# @rbs return:`, in a class if it's a lambda.\n"
+    end.join
   end
 
   # @rbs current: Hash[String, String]

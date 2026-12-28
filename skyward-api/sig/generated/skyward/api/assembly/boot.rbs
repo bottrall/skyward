@@ -3,6 +3,19 @@
 module Skyward::API::Assembly::Boot
   PATH_TYPE: Skyward::Core::Types::Scalar
 
+  class Booted < Data
+    attr_reader endpoints(): Array[Skyward::API::Routing::Router::Endpoint]
+
+    attr_reader providers(): Hash[Symbol, Skyward::API::Routing::Router::Provider]
+
+    def self.new: (Array[Skyward::API::Routing::Router::Endpoint] endpoints, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers) -> instance
+                | (endpoints: Array[Skyward::API::Routing::Router::Endpoint], providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]) -> instance
+
+    def self.members: () -> [ :endpoints, :providers ]
+
+    def members: () -> [ :endpoints, :providers ]
+  end
+
   class Place < Data
     attr_reader verb(): String
 
@@ -22,10 +35,22 @@ module Skyward::API::Assembly::Boot
   # @rbs providers: Hash[Symbol, Skyward::API::_Provider & Object]
   # @rbs lookup: Skyward::Core::Signatures::Lookup
   # @rbs max_body_size: Integer
-  # @rbs return: Array[Skyward::API::Routing::Router::Endpoint]
-  def endpoints: (Array[Skyward::API::Assembly::Builder::Mount] mounts, providers: Hash[Symbol, Skyward::API::_Provider & Object], lookup: Skyward::Core::Signatures::Lookup, max_body_size: Integer) -> Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs return: Booted
+  def run: (Array[Skyward::API::Assembly::Builder::Mount] mounts, providers: Hash[Symbol, Skyward::API::_Provider & Object], lookup: Skyward::Core::Signatures::Lookup, max_body_size: Integer) -> Booted
+
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs pattern: Array[String | Symbol]
+  # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
+  def keywords: (Skyward::API::Endpoints::Route route, ?Array[String | Symbol] pattern) -> Array[Skyward::API::Routing::Router::Keyword]
 
   private
+
+  # @rbs mounts: Array[Skyward::API::Assembly::Builder::Mount]
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+  # @rbs lookup: Skyward::Core::Signatures::Lookup
+  # @rbs max_body_size: Integer
+  # @rbs return: Array[Skyward::API::Routing::Router::Endpoint]
+  def endpoints: (Array[Skyward::API::Assembly::Builder::Mount] mounts, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Skyward::Core::Signatures::Lookup lookup, Integer max_body_size) -> Array[Skyward::API::Routing::Router::Endpoint]
 
   # @rbs mount: Skyward::API::Assembly::Builder::Mount
   # @rbs route: Skyward::API::Endpoints::Route
@@ -40,11 +65,6 @@ module Skyward::API::Assembly::Boot
   # @rbs max_body_size: Integer
   # @rbs return: Skyward::API::Routing::Router::Endpoint
   def endpoint: (Skyward::API::Assembly::Builder::Mount mount, Skyward::API::Endpoints::Route route, Array[[ Skyward::API::Endpoints::Route, Skyward::API::Routing::Router::Endpoint ]] built, Hash[Symbol, Skyward::API::Routing::Router::Provider] providers, Array[Skyward::API::Routing::Router::Hook] hooks, Integer max_body_size) -> Skyward::API::Routing::Router::Endpoint
-
-  # @rbs route: Skyward::API::Endpoints::Route
-  # @rbs pattern: Array[String | Symbol]
-  # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
-  def keywords: (Skyward::API::Endpoints::Route route, Array[String | Symbol] pattern) -> Array[Skyward::API::Routing::Router::Keyword]
 
   # @rbs mount: Skyward::API::Assembly::Builder::Mount
   # @rbs route: Skyward::API::Endpoints::Route

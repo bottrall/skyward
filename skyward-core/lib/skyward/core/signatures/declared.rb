@@ -55,7 +55,8 @@ module Skyward::Core::Signatures::Declared
     Data.subclasses.grep(Skyward::Core::Types::DataClass).flat_map do |klass|
       data = klass #: Class & Skyward::Core::Types::DataClass
       fields = data.fields
-      [aliases(fields) + readers(fields), data_methods(fields)].map do |body|
+      named = aliases(fields.reject { |field| field.name == :partial })
+      [named + readers(fields), data_methods(fields)].map do |body|
         Skyward::Core::Signatures::Declaration.new(klass: data, body:)
       end
     end
@@ -78,7 +79,8 @@ module Skyward::Core::Signatures::Declared
   # @rbs return: bool
   def own?(klass, directory)
     name = klass.name
-    return false unless name && Object.const_defined?(name) && Object.const_get(name).equal?(klass)
+    return false unless name&.start_with?(/\p{Upper}/)
+    return false unless Object.const_defined?(name) && Object.const_get(name).equal?(klass)
 
     location = Object.const_source_location(name) #: [String, Integer]
     Skyward::Core::Signatures::Inline.source?(directory, location.first)

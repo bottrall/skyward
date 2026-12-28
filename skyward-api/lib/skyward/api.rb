@@ -24,5 +24,10 @@ end
 Skyward.extend(Skyward::API::Functions)
 
 Skyward::Core::Signatures.declare do
-  Skyward::API::Endpoints::Declared.declarations(Skyward::API::CLI::AppFile.assigned&.endpoints || [])
+  app = Skyward::API::CLI::AppFile.assigned
+  Skyward::API::Endpoints::Declared.declarations(
+    ObjectSpace.each_object(Skyward::API.singleton_class).to_a - [Skyward::API],
+    endpoints: app&.endpoints || [],
+    providers: app&.providers || {}
+  )
 end

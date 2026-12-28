@@ -314,7 +314,7 @@ describe Skyward::API::Endpoints::Declarations do
       def query(type) = Skyward.data { field :near, type, description: 'Where to look.' }
 
       { json: :json, 'a list of lists': [[:string]] }.each do |name, type|
-        it "refuses #{name}, which a query string can't carry" do
+        it "refuses #{name} in a query" do
           written = Skyward::Core::Types.written(Skyward::Core::Types.read(type))
 
           assert_raises_with_message(
@@ -343,6 +343,15 @@ describe Skyward::API::Endpoints::Declarations do
         ArgumentError,
         %(#{api} GET "/": summary: has a line break, but a summary is one line. Put the rest in description:)
       ) { api.get '/', returns: :no_content, summary: "List todos.\nNewest first." }
+    end
+
+    it 'refuses to route to an alias, saying to put the route above the method it names' do
+      api.define_method(:index) { nil }
+      api.get '/all', returns: :no_content
+
+      assert_raises_with_message(
+        ArgumentError, %(#{api} GET "/all": `all` is an alias. Put the route above `def index` instead)
+      ) { api.alias_method :all, :index }
     end
 
     it 'declares nothing when it refuses' do

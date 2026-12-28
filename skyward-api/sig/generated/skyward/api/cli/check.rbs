@@ -56,9 +56,9 @@ module Skyward::API::CLI::Check
   # @rbs return: String?
   def stale: (Array[String] differences) -> String?
 
-  # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
-  # @rbs return: Array[String]
-  def untyped: (Array[Skyward::API::Routing::Router::Endpoint] endpoints) -> Array[String]
+  # @rbs providers: Array[Skyward::API::Routing::Router::Provider]
+  # @rbs return: String?
+  def untyped: (Array[Skyward::API::Routing::Router::Provider] providers) -> String?
 
   # @rbs current: Hash[String, String]
   # @rbs expected: Hash[String, String]

@@ -41,8 +41,6 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   REWRITTEN: String
 
-  DESCRIPTION: String
-
   WIDTH: Integer
 
   class Default < Data
@@ -85,8 +83,8 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs return: [Array[String], Array[String]]
-  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Constraint] checks) -> [ Array[String], Array[String] ]
+  # @rbs return: Array[String]
+  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Constraint] checks) -> Array[String]
 
   # @rbs index: Skyward::ORM::Catalog::Index
   # @rbs return: Array[String]

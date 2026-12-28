@@ -48,10 +48,17 @@ describe Skyward::API::Endpoints::Declared do
     endpoint(:update, verb:, keywords: [id, keyword(:body, :body, body)], returns: [answers.fetch(:no_content)])
   end
 
+  def declarations(classes, endpoints = [], providers: {})
+    Skyward::API::Endpoints::Declared.declarations(classes, endpoints:, providers:)
+  end
+
+  def bodies(...) = declarations(...).to_h { |declaration| [declaration.klass, declaration.body] }
+
   describe '.declarations' do
     it 'writes each method of a class once, with the types of its routes' do
       index = endpoint(:index, returns: [types.read([DeclaredFixtures::Todo])])
-      written = declared.declarations([index, endpoint(:show, keywords: [id], returns: [todo]), index])
+      shown = endpoint(:show, keywords: [id], returns: [todo])
+      written = declarations([DeclaredFixtures::Todos], [index, shown, index])
 
       assert_equal(
         [
@@ -71,7 +78,9 @@ describe Skyward::API::Endpoints::Declared do
       assert_equal(
         ['def update: (id: ::String, body: ::DeclaredFixtures::Todo) -> ::Skyward::API::Responses::NoContent | ' \
          '(id: ::String, body: ::DeclaredFixtures::Todo::partial) -> ::Skyward::API::Responses::NoContent'],
-        declared.declarations([update('PUT', todo), update('PATCH', DeclaredFixtures::Todo.partial)]).fetch(0).body
+        bodies(
+          [DeclaredFixtures::Todos], [update('PUT', todo), update('PATCH', DeclaredFixtures::Todo.partial)]
+        ).fetch(DeclaredFixtures::Todos)
       )
     end
 
@@ -79,18 +88,65 @@ describe Skyward::API::Endpoints::Declared do
       parent = Class.new(DeclaredFixtures::Todos)
       child = Class.new(parent) { def show(id:) = id }
       api = child.new
-      written = declared.declarations(
-        [endpoint(:index, api:, returns: [todo]), endpoint(:show, api:, keywords: [id], returns: [todo])]
-      )
+      mounted = [endpoint(:index, api:, returns: [todo]), endpoint(:show, api:, keywords: [id], returns: [todo])]
 
       assert_equal(
-        [
-          [parent, []],
-          [DeclaredFixtures::Todos, ['def index: () -> ::DeclaredFixtures::Todo']],
-          [child, ['def show: (id: ::String) -> ::DeclaredFixtures::Todo']]
-        ],
-        written.map { |declaration| [declaration.klass, declaration.body] }
+        {
+          parent => [],
+          DeclaredFixtures::Todos => ['def index: () -> ::DeclaredFixtures::Todo'],
+          child => ['def show: (id: ::String) -> ::DeclaredFixtures::Todo']
+        },
+        bodies([DeclaredFixtures::Todos, parent, child], mounted)
       )
+    end
+
+    describe 'a class that is not mounted' do
+      filters = Skyward.data { field :limit, :integer, description: 'How many to return.', default: 50 }
+      let(:drafts) do
+        Class.new(Skyward::API) do
+          post '/:id', query: filters, body: DeclaredFixtures::Todo, returns: :no_content
+          def create(id:, limit:, body:, request:) = (no_content if id && limit && body && request)
+        end
+      end
+
+      it "types its methods from its routes' paths, queries and bodies" do
+        assert_equal(
+          {
+            drafts => [
+              'def create: (id: ::String, limit: ::Integer, body: ::DeclaredFixtures::Todo, ' \
+              'request: ::Skyward::API::Request) -> ::Skyward::API::Responses::NoContent'
+            ]
+          },
+          bodies([drafts])
+        )
+      end
+
+      it 'types a provided keyword as its provider does, and one only its mount could fill as untyped' do
+        api = Class.new(Skyward::API) do
+          get '/', returns: :no_content
+          def index(user:, tenant_id:) = (no_content if user && tenant_id)
+        end
+
+        assert_equal(
+          { api => ['def index: (user: ::Integer, tenant_id: untyped) -> ::Skyward::API::Responses::NoContent'] },
+          bodies([api], providers: { user: provider(:user, ['::Integer']) })
+        )
+      end
+
+      it "leaves a method another class's mount fills typed by that mount" do
+        parent = Class.new(Skyward::API) do
+          get '/', returns: :no_content
+          def index(tenant_id:) = (no_content if tenant_id)
+        end
+        child = Class.new(parent)
+        tenant = router::Keyword.new(name: :tenant_id, source: :path, type: types.read(:string), field: nil)
+        mounted = endpoint(:index, api: child.new, keywords: [tenant], returns: [answers.fetch(:no_content)])
+
+        assert_equal(
+          { parent => ['def index: (tenant_id: ::String) -> ::Skyward::API::Responses::NoContent'], child => [] },
+          bodies([parent, child], [mounted])
+        )
+      end
     end
   end
 

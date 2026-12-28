@@ -12,6 +12,12 @@ module DeclaredFixtures
     end
   end
 
+  module Order
+    Fill = Skyward.data do
+      field :partial, enum(:yes, :no), description: 'Whether only some of it is filled.'
+    end
+  end
+
   class Table
     extend Skyward::Core::Types::Shape
 

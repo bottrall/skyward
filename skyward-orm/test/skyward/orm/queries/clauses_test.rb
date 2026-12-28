@@ -933,7 +933,7 @@ describe Skyward::ORM::Queries::Clauses do
     it "refuses an expression for a name that isn't a member" do
       assert_raises_with_message(
         ArgumentError,
-        'TablesFixtures::TodoTitle has no member total to take an expression'
+        'TablesFixtures::TodoTitle has no field total to take an expression'
       ) do
         query.into(title, total: 'count(*)')
       end

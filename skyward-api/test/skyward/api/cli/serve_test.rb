@@ -461,7 +461,7 @@ describe Skyward::API::CLI::Serve do
       assert_equal [1, 1], [gone.routes.size, nested.routes.size]
     end
 
-    it "removes the app's data classes, so a renamed one isn't left defined" do
+    it "removes the app's data classes" do
       source = <<~RUBY
         class ServeUnloadTodos < Skyward::API
           Todo = Skyward.data { field :title, :string, description: "What needs doing." }

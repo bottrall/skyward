@@ -37,18 +37,17 @@ module Skyward::ORM::Migrations::Diff
     end
     altered = sorted.filter_map do |klass|
       table = existing[klass.table_name]
-      altered(klass, klass.schema.columns.values, table, database, rename) if table
+      altered(klass, table, database, rename) if table
     end
     parents_first(created) + altered
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs return: [Array[Skyward::ORM::Catalog::Index], Array[Skyward::ORM::Catalog::Constraint]]
-  def kept(klass, columns, table, tables)
-    wanted = Skyward::ORM::Migrations::Definitions.constraints(klass, columns)
+  def kept(klass, table, tables)
+    wanted = Skyward::ORM::Migrations::Definitions.constraints(klass, klass.schema.columns.values)
     [
       table.indexes.reject { |index| index.definition.match?(DECLARABLE_INDEX) },
       table.constraints.reject do |constraint|
@@ -76,20 +75,20 @@ module Skyward::ORM::Migrations::Diff
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs database: Skyward::ORM::Database
   # @rbs rename: ^(Symbol table, Symbol from, Symbol to) -> bool
   # @rbs return: Skyward::ORM::Migrations::AlterTable?
-  def altered(klass, columns, table, database, rename)
+  def altered(klass, table, database, rename)
     adapter = database.adapter
+    columns = klass.schema.columns.values
     names = columns.map(&:name)
     had = table.columns.map(&:name)
     added = columns.reject { |column| had.include?(column.name) }
     removed = table.columns.reject { |column| column.generated || names.include?(column.name) }
     renamed = renames(klass.table_name, removed, added, adapter, rename)
     new_columns = added.reject { |column| renamed.value?(column.name) }
-    kept_indexes, kept_constraints = kept(klass, columns, table, database.tables)
+    kept_indexes, kept_constraints = kept(klass, table, database.tables)
     compared = table.with(indexes: table.indexes - kept_indexes, constraints: table.constraints - kept_constraints)
     dropped_indexes, added_indexes = indexes(klass, compared, renamed)
     dropped_columns = removed.reject { |column| renamed.key?(column.name) }

@@ -396,7 +396,7 @@ module Skyward::ORM::Queries::Clauses
   def require_members(row, expressions)
     members = Skyward::ORM::Tables::Columns.names(row)
     unknown = expressions.keys - members
-    raise ArgumentError, "#{row} has no member #{unknown.join(', ')} to take an expression" unless unknown.empty?
+    raise ArgumentError, "#{row} has no field #{unknown.join(', ')} to take an expression" unless unknown.empty?
 
     unread = members - @table.schema.columns.keys - expressions.keys
     return if unread.empty?

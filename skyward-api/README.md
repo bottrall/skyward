@@ -498,7 +498,7 @@ get '/', returns: [Todo], summary: 'List your todos.'
 def index(current_user:) = @todos.for(current_user)
 ```
 
-- A provider is anything that responds to `call(request)`: an instance of a class, a lambda or a method.
+- A provider is anything that responds to `call(request)`: an instance of a class, or a method.
 - The keyword's type is the return type of the provider's `call`, without its responses. Write it in [RBS](https://github.com/ruby/rbs), as [rbs-inline](https://github.com/soutaro/rbs-inline) comments or in `sig/`.
 - `Skyward.unauthorized`, `Skyward.forbidden`, `Skyward.bad_request` and `Skyward.redirect` build a response outside an API class.
 

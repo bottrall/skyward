@@ -140,7 +140,7 @@ describe Skyward::Core::Types do
       assert_equal(specs.keys, specs.values.map { |spec| types.written(types.read(spec)) })
     end
 
-    it "is RBS for a nullable enum of one value, whose ? isn't part of the Symbol" do
+    it 'is RBS for a nullable enum of one value' do
       written = types.written(words.nullable(words.enum(:low)))
 
       assert_instance_of RBS::Types::Optional, RBS::Parser.parse_type(written)

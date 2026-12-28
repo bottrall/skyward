@@ -137,12 +137,11 @@ module Skyward::ORM::Statements
   def refusal: (singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) { (Skyward::ORM::Tables::Column column, untyped value) -> String? } -> String?
 
   # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs given: Array[Symbol]
   # @rbs generated: Array[Symbol]
   # @rbs subject: String
   # @rbs return: void
-  def require_present: (singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Tables::Column] columns, Array[Symbol] given, Array[Symbol] generated, String subject) -> void
+  def require_present: (singleton(Skyward::ORM::Record) table, Array[Symbol] given, Array[Symbol] generated, String subject) -> void
 
   # @rbs subject: String
   # @rbs columns: Array[Symbol]

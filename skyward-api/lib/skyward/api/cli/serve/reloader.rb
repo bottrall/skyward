@@ -29,9 +29,9 @@ class Skyward::API::CLI::Serve::Reloader
 
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response
-  def call(env) = @mutex.synchronize { current }.call(env)
+  def call(env) = refresh.call(env)
 
-  # @rbs return: void
+  # @rbs return: Skyward::API::_RackApp
   def refresh = @mutex.synchronize { current }
 
   private

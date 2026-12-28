@@ -1077,10 +1077,10 @@ describe Skyward::ORM::Database do
     let(:overdue) { TablesFixtures::Overdue }
     let(:due) { TablesFixtures::Due }
 
-    it 'refuses a column the row class has no member for, naming it' do
+    it 'refuses a column the row class has no field for, naming it' do
       assert_raises_with_message(
         ArgumentError,
-        'TablesFixtures::Overdue has no member for id, done, which the SQL returns'
+        'TablesFixtures::Overdue has no field for id, done, which the SQL returns'
       ) do
         database.rows(overdue, 'SELECT name AS title, 3 AS days_late, id, 1 AS done FROM lists', [])
       end

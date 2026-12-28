@@ -762,10 +762,8 @@ describe Skyward::ORM::Migrations::Diff do
 
   describe '.kept' do
     def kept(tables)
-      item = ChangesFixtures::Item
-      Skyward::ORM::Migrations::Diff.kept(
-        item, item.schema.columns.values, tables.find { |table| table.name == :items }, tables
-      )
+      items = tables.find { |table| table.name == :items }
+      Skyward::ORM::Migrations::Diff.kept(ChangesFixtures::Item, items, tables)
     end
 
     it "has the indexes and constraints the table has that the class can't declare" do

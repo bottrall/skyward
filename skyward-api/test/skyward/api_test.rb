@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require_relative '../fixtures/boot/boot_fixtures'
 
 describe Skyward::API do
   it "loads every file under its own part of the Skyward namespace, each file's name matching its constant" do
@@ -17,16 +18,24 @@ describe Skyward::API do
     assert_kind_of Skyward::API::Functions, Skyward
   end
 
-  it 'declares the signatures of the APIs App mounts, and of none without an App' do
-    without_app = Skyward::Core::Signatures::DECLARERS.declarations
+  it 'declares the signatures of every API class, with the types of what App provides once there is one' do
     api = Class.new(Skyward::API) do
       get '/', returns: :string
-      def index = 'Hello'
+      def index(user:) = user
     end
-    Object.const_set(:App, Skyward.app(logger: nil) { |app| app.mount api.new })
-    declared = Skyward::Core::Signatures::DECLARERS.declarations
+    declared = lambda do
+      Skyward::Core::Signatures::DECLARERS.declarations.find { |declaration| declaration.klass == api }.body
+    end
+    without_app = declared.call
+    app = Skyward.app(logger: nil, signatures: BootFixtures::SIGNATURES) do |builder|
+      builder.provide :user, BootFixtures::CurrentUser.new
+    end
+    Object.const_set(:App, app)
 
-    assert_equal [[], [['def index: () -> ::String']]], [without_app, declared.map(&:body)]
+    assert_equal(
+      [['def index: (user: untyped) -> ::String'], ['def index: (user: ::BootFixtures::User) -> ::String']],
+      [without_app, declared.call]
+    )
   ensure
     Object.send(:remove_const, :App) if Object.const_defined?(:App)
   end

@@ -202,7 +202,7 @@ module Skyward::API::Inputs::Coercer
     when :uuid then ->(raw) { Ok.new(value: raw) if raw.is_a?(String) && Skyward::Core::Types.narrowed?(:uuid, raw) }
     when :bytes then ->(raw) { bytes(raw) }
     when :json then ->(raw) { Ok.new(value: raw) if raw.is_a?(Hash) }
-    else ->(raw) { Ok.new(value: raw) }
+    else ->(raw) { Ok.new(value: strings && raw.is_a?(Array) ? raw.last : raw) }
     end
   end
 

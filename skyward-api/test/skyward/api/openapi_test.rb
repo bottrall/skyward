@@ -286,6 +286,13 @@ describe Skyward::API::OpenAPI do
         assert_equal [false, { 'type' => 'string' }],
                      parameters(id, query(:done, words.nullable(:string))).last.values_at('required', 'schema')
       end
+
+      it 'writes an untyped field as a string' do
+        assert_equal(
+          { 'type' => 'string' },
+          parameters(id, query(:done, words.nullable(:untyped))).last.fetch('schema')
+        )
+      end
     end
 
     describe 'the request body' do
@@ -356,7 +363,7 @@ describe Skyward::API::OpenAPI do
         )
       end
 
-      it 'adds no 422 to an endpoint with only path parameters, which are never refused' do
+      it 'adds no 422 to an endpoint with only path parameters' do
         show = endpoint(:show, path: ['', 'todos', :id], keywords: [keyword(:id, :path, string)])
 
         refute_includes responses(show, path: '/todos/{id}').keys, '422'
@@ -641,7 +648,7 @@ describe Skyward::API::OpenAPI do
         )
       end
 
-      it "has the range of a number, except a decimal's, which JSON carries as a string" do
+      it "has the range of a number, except a decimal's" do
         assert_equal(
           [{ 'minimum' => 1 }, {}],
           [property(:integer, range: 1..), property(:decimal, range: 1..)].map do |schema|
@@ -656,7 +663,7 @@ describe Skyward::API::OpenAPI do
         assert_equal ['2026-01-01', ['2026-02-28']], written.values_at('default', 'examples')
       end
 
-      it 'has no default in a response, which always sends it' do
+      it 'has no default in a response' do
         refute_includes property(:integer, form: :response, default: 1).keys, 'default'
       end
     end

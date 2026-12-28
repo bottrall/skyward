@@ -367,7 +367,7 @@ class Skyward::ORM::Database
   # @rbs return: void
   def unmatched(row, columns, members)
     extra = columns - members
-    raise ArgumentError, "#{row} has no member for #{extra.join(', ')}, which the SQL returns" if extra.any?
+    raise ArgumentError, "#{row} has no field for #{extra.join(', ')}, which the SQL returns" if extra.any?
 
     missing = members - columns
     raise ArgumentError, "The SQL returns no #{missing.join(', ')} for #{row}" if missing.any?

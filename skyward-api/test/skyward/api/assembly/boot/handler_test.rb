@@ -210,7 +210,7 @@ describe Skyward::API::Assembly::Boot::Handler do
                    problem(klass, [input(:body, :body)]).first
     end
 
-    it 'refuses a default for a query field, which belongs on the field' do
+    it 'refuses a default for a query field' do
       klass = api do
         get '/', query: filters, returns: :no_content
         def index(limit: 50) = (no_content if limit)
@@ -235,6 +235,16 @@ describe Skyward::API::Assembly::Boot::Handler do
 
       assert_equal '`id:` has a default in the method, which never applies, since every request fills it. Remove it.',
                    problem(klass, [input(:id, :path)]).first
+    end
+
+    it "refuses a default for a keyword that's provided" do
+      klass = api do
+        get '/', returns: :no_content
+        def index(user: nil) = (no_content if user)
+      end
+
+      assert_equal '`user:` has a default in the method, which never applies, since every request fills it. Remove it.',
+                   problem(klass, provided: %i[user]).first
     end
 
     it 'takes a method whose keywords are its inputs, what it asks for and request:' do

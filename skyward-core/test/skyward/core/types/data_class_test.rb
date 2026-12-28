@@ -36,7 +36,7 @@ describe Skyward::Core::Types::DataClass do
   end
 
   describe '#inherited' do
-    it 'refuses a subclass, which would have no fields' do
+    it 'refuses a subclass' do
       assert_raises_with_message(
         ArgumentError,
         "a Skyward.data class can't be subclassed. Assign it to a constant, and reopen that class to add methods"

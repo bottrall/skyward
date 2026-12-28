@@ -195,7 +195,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal expected.gsub(/^/, '  '), comments([column(:a, 'bigint')], constraints: [reference])
     end
 
-    it "comments on a column's second reference, which a field can't declare" do
+    it "comments on a column's second reference" do
       constraints = %w[one two].map do |name|
         constraint(name, :foreign_key, [:a], 'FOREIGN KEY (a) REFERENCES lists(id)', references: :lists)
       end

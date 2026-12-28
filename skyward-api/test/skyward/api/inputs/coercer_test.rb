@@ -343,6 +343,14 @@ describe Skyward::API::Inputs::Coercer do
     end
 
     describe 'untyped' do
+      it "takes the last value of a query key given more than once, as Rack's params do" do
+        assert_equal ok('2'), coerce(types.read(:untyped), %w[1 2], strings: true)
+      end
+
+      it 'takes a path or query String as it is' do
+        assert_equal ok('1'), coerce(types.read(:untyped), '1', strings: true)
+      end
+
       it 'takes any value as it is' do
         assert_equal ok([{ 'theme' => nil }]), coerce(types.read(:untyped), [{ 'theme' => nil }])
       end

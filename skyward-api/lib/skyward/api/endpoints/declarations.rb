@@ -86,6 +86,12 @@ module Skyward::API::Endpoints::Declarations
     routes = pending_routes
     return if routes.empty?
 
+    original = instance_method(name).original_name
+    unless original == name
+      route = routes.fetch(0)
+      refuse(route.verb, route.path, "`#{name}` is an alias. Put the route above `def #{original}` instead")
+    end
+
     @pending = nil
     @routes = (self.routes + routes.map { |route| route.with(to: name) }).freeze
   end

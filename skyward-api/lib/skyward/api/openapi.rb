@@ -48,6 +48,8 @@ module Skyward::API::OpenAPI
 
   DECIMAL_TYPE = Skyward::Core::Types::Scalar.new(name: :decimal) #: Skyward::Core::Types::Scalar
 
+  UNTYPED_TYPE = Skyward::Core::Types::Scalar.new(name: :untyped) #: Skyward::Core::Types::Scalar
+
   NULL = { type: 'null' }.freeze #: schema
 
   PROBLEM = { '$ref': '#/components/schemas/Problem' }.freeze #: schema
@@ -253,12 +255,13 @@ module Skyward::API::OpenAPI
     parameter = { name: keyword.name, in: keyword.source }
     return { **parameter, required: true, schema: schema(keyword.type, :request, names) } unless field
 
+    type = Skyward::Core::Types.present(field.type)
     {
       **parameter,
       description: field.description,
       required: Skyward::Core::Types.required?(field.type, field.default),
       schema: {
-        **schema(Skyward::Core::Types.present(field.type), :request, names),
+        **(type == UNTYPED_TYPE ? SCALARS.fetch(:string) : schema(type, :request, names)),
         **limits(field),
         **values(field, :request)
       }

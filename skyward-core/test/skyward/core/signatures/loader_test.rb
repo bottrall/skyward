@@ -80,7 +80,7 @@ describe Skyward::Core::Signatures::Loader do
       assert(%w[::Todo ::NewTodo].all? { |name| env.class_decl?(RBS::TypeName.parse(name)) })
     end
 
-    it 'leaves out the generated signatures, which may be out of date' do
+    it 'leaves out the generated signatures' do
       Dir.mktmpdir do |directory|
         FileUtils.mkdir_p(File.join(directory, 'generated'))
         File.write(File.join(directory, 'generated/skyward.rbs'), 'class Todo end')

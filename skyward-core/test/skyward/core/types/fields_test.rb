@@ -57,7 +57,7 @@ describe Skyward::Core::Types::Fields do
       end
     end
 
-    it 'refuses a range that leaves out its end for a number with a fraction, which could fall just before it' do
+    it 'refuses a range that leaves out its end for a number with a fraction' do
       { float: 0...1, decimal: ...5, words.nullable(:float) => 0...1 }.each do |type, range|
         assert_refuses(
           "range: must include its end for a :float or a :decimal, such as 0..1, not #{range.inspect}", type, range:
