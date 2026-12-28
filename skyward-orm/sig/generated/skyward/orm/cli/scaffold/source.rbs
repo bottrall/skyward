@@ -35,6 +35,8 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   DROPPED: String
 
+  KEPT: String
+
   REWRITTEN: String
 
   class Default < Data
@@ -77,6 +79,11 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs types: Hash[Symbol, Skyward::ORM::Tables::column_type?]
   # @rbs return: Array[String]
   def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes, Array[Skyward::ORM::Catalog::Constraint] checks, Hash[Symbol, Skyward::ORM::Tables::column_type?] types) -> Array[String]
+
+  # @rbs heading: String
+  # @rbs undeclared: Array[Skyward::ORM::Catalog::Column | Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
+  # @rbs return: Array[String]
+  def listed: (String heading, Array[Skyward::ORM::Catalog::Column | Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index] undeclared) -> Array[String]
 
   # @rbs columns: Array[Skyward::ORM::Catalog::Column]
   # @rbs unions: Hash[Symbol, [Skyward::ORM::Catalog::Constraint, Array[Symbol]]]
