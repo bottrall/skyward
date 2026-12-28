@@ -33,23 +33,6 @@ $ curl localhost:9292/hello/ruby?shout=true
 
 ---
 
-## Contents
-
-- [Install](#install)
-- [Endpoints](#endpoints)
-- [Inputs](#inputs)
-- [Responses](#responses)
-- [Types](#types)
-- [OpenAPI docs](#openapi-docs)
-- [Building an app](#building-an-app)
-- [Providers](#providers)
-- [Hooks](#hooks)
-- [Errors](#errors)
-- [Testing](#testing)
-- [CLI](#cli)
-
----
-
 ## Install
 
 ```ruby
@@ -63,8 +46,6 @@ Skyward API supports every Ruby that isn't end-of-life (3.3 and later, as of Nov
 ---
 
 ## Endpoints
-
-An endpoint is a public method. The class lists its routes at the top with `get`, `post`, `put`, `patch` and `delete`, and each route names the method it calls.
 
 ```ruby
 class TodosAPI < Skyward::API
@@ -86,9 +67,7 @@ class TodosAPI < Skyward::API
 end
 ```
 
-- The prefix comes from where you [mount](#building-an-app) the API (`at: "/todos"`), not from the class.
-- Each API object is created **once**, at boot, and shared by every request. Take collaborators through `initialize`, and per-request data as arguments, never as instance state.
-- A subclass starts with its parent's routes and hooks.
+Each API object is created **once**, at boot, and shared by every request.
 
 ---
 
@@ -104,8 +83,6 @@ Skyward API fills each keyword argument by its name:
 | a [provided](#providers) name (`current_user:`) | your provider                                                                     |
 | anything else                                   | the query string                                                                  |
 
-A keyword with no default is required: if it's missing, the request fails with a 422 before your method runs. A keyword with a default is optional.
-
 Without types, path and query values arrive as `String`s and `body:` arrives as a `Hash` with symbol keys, which suits pattern matching:
 
 ```ruby
@@ -119,13 +96,11 @@ def create(body:)
 end
 ```
 
-`request:` is a frozen `Skyward::API::Request`, with the request's `headers` by lowercase name (`request.headers["authorization"]`), its `cookies`, the client's `ip`, its `request_id`, and `env`, the raw Rack env.
+`request:` has the request's `headers` by lowercase name (`request.headers["authorization"]`), its `cookies`, the client's `ip`, its `request_id`, and `env`, the raw Rack env.
 
 ---
 
 ## Responses
-
-Return a value and Skyward API turns it into a response.
 
 | Return                                             | Status             | Helper                    |
 | -------------------------------------------------- | ------------------ | ------------------------- |
@@ -143,7 +118,7 @@ Return a value and Skyward API turns it into a response.
 | `Skyward::API::Responses::Redirect`                | 303 (or `status:`) | `redirect(to)`            |
 | a Rack triple `[status, headers, body]`            | as given           | —                         |
 
-`redirect` takes a `status:` of 301, 302, 303, 307 or 308. Every response helper takes `headers:`:
+Every response helper takes `headers:`:
 
 ```ruby
 created todo, headers: { 'location' => "/todos/#{todo.id}" }
@@ -151,18 +126,7 @@ created todo, headers: { 'location' => "/todos/#{todo.id}" }
 
 A header's value is a String, or an Array of Strings to send the header once for each.
 
-Error responses use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) `application/problem+json`:
-
-```json
-{
-  "type": "about:blank",
-  "title": "Not Found",
-  "status": 404,
-  "detail": "Todo 42 does not exist"
-}
-```
-
-Return a Rack triple for anything a value can't express, such as a file, or a status or content type of your own. It's sent as given, so write its header names in lowercase, as Rack 3 wants. A typed endpoint says so in its return type, with `rack`:
+Return a Rack triple for anything a value can't express, such as a file, or a status or content type of your own. A typed endpoint says so in its return type, with `rack`:
 
 ```ruby
 # @rbs id: Integer
@@ -173,11 +137,9 @@ def export(id:)
 end
 ```
 
-An endpoint with no signature can return a triple too: an Array of a status, a Hash of headers, and a body that responds to `each` or `call`.
-
 ### Streaming
 
-`stream_events` keeps a response open and sends [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html), which a browser reads with `EventSource`. Its block runs once the headers are sent, and the response ends when the block does. This endpoint tells every open page when a todo changes:
+`stream_events` keeps a response open and sends [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html), which a browser reads with `EventSource`. This endpoint tells every open page when a todo changes:
 
 ```ruby
 # @rbs return: Responses::Events[Change]
@@ -194,10 +156,10 @@ end
 ```
 
 - `push(data)` sends one event, its `data` written as JSON by the `T` of `Responses::Events[T]`. `event:` names it, for `addEventListener`, and `id:` sets what a browser that reconnects sends back in `request.headers['last-event-id']`. For events of several types, write `Responses::Events[Added | Removed]`.
-- `ping` sends a comment, which the browser ignores. It keeps a proxy from closing a quiet connection, and it's how a quiet stream finds out that the client has left. So never wait without a limit: ping every 15 seconds or so. The same loop can check that the session is still valid, and end the stream if it isn't.
+- `ping` sends a comment. It keeps a proxy from closing a quiet connection, and it's how a quiet stream finds out that the client has left. So never wait without a limit: ping every 15 seconds or so.
 - **When the client leaves**, a `push` or `ping` soon after raises `Skyward::API::DisconnectedError`, usually the second one. Let it through: it runs your `ensure`s and ends the block, and nothing is logged or reported.
 
-`@feed` is an ordinary object of yours. Here it gives each open stream a queue, and takes it back however the stream ends:
+`@feed` gives each open stream a queue:
 
 ```ruby
 class ChangeFeed
@@ -224,8 +186,6 @@ class ChangeFeed
 end
 ```
 
-A feed like this one reaches only the streams in its own process. With several, publish through something they share, such as PostgreSQL's `NOTIFY`.
-
 `stream_bytes(content_type)` streams anything else, a String at a time, such as an export too large to build first:
 
 ```ruby
@@ -238,7 +198,6 @@ end
 ```
 
 - **If the block raises**, the client already has its 200, so the exception is logged and passed to `on_error:`, as [Errors](#errors) describes, and the response is cut short. Under Puma that looks to the client like the end, so finish a download with something it can check.
-- **Hold nothing while you wait.** A stream can stay open for hours, so don't open a transaction around it. Under Puma each open stream takes one of its threads, so Falcon suits many open streams better.
 - **Falcon doesn't wait for a slow client.** It keeps what you've written in memory until the client reads it.
 
 **Shutting down.** A server waits for open responses before it stops. End them yourself when it's told to stop, and each `EventSource` reconnects to the next process. In `config.ru`:
@@ -282,46 +241,24 @@ def sign_out
 end
 ```
 
-| Keyword        | Default   | What it does                                                                                                                                                                        |
-| -------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max_age:`     | `nil`     | How many seconds it lasts. Without it or `expires:`, it lasts until the browser closes, and `max_age: 0` deletes it.                                                                |
-| `expires:`     | `nil`     | The `Time` it lasts until. A browser given both uses `max_age:`.                                                                                                                    |
-| `domain:`      | `nil`     | `nil` sends it only to the host that set it. A domain sends it to that domain and all its subdomains.                                                                               |
-| `path:`        | `'/'`     | Sends it only to this path and those under it.                                                                                                                                      |
-| `secure:`      | `true`    | Sends it only over HTTPS (most browsers also allow `http://localhost`).                                                                                                             |
-| `http_only:`   | `true`    | Hides it from JavaScript.                                                                                                                                                           |
-| `same_site:`   | `:strict` | `:strict` leaves it out of every request that another site starts, a followed link included. `:lax` sends it when someone follows a link to your app, and `:none` with any request. |
-| `partitioned:` | `false`   | Keeps a separate cookie for each site that embeds your app. It's sent there only with `same_site: :none`.                                                                           |
+| Keyword        | Default   |
+| -------------- | --------- |
+| `max_age:`     | `nil`     |
+| `expires:`     | `nil`     |
+| `domain:`      | `nil`     |
+| `path:`        | `'/'`     |
+| `secure:`      | `true`    |
+| `http_only:`   | `true`    |
+| `same_site:`   | `:strict` |
+| `partitioned:` | `false`   |
 
-- To delete a cookie, set it with `max_age: 0` and the same `domain:`, `path:` and `partitioned:` you set it with.
-- The value is percent-encoded, and `request.cookies` decodes it. It isn't signed or encrypted, so store a random token rather than anything a user mustn't change or see.
-
-To set several cookies in one response, pass an Array:
-
-```ruby
-def sign_in(body:)
-  session = @sessions.start(body)
-  no_content headers: {
-    'set-cookie' => [
-      cookie('__Host-session', session.token),
-      cookie('theme', session.theme, max_age: 365 * 24 * 60 * 60, http_only: false)
-    ]
-  }
-end
-```
+The value isn't signed or encrypted.
 
 ---
 
 ## Types
 
-Everything above works without types. Add a signature and:
-
-- `"42"` in the path becomes `42` when the signature says `Integer`.
-- A body that doesn't match its type gets a 422 saying exactly what's wrong, before your method runs.
-- The signature becomes the OpenAPI operation, with every response it can return.
-- Steep checks your handlers like any other Ruby.
-
-Signatures are plain [RBS](https://github.com/ruby/rbs). Write them inline with [rbs-inline](https://github.com/soutaro/rbs-inline), or in `sig/*.rbs` files. With rbs-inline in your bundle, `skyward serve`, `skyward routes` and `skyward openapi` regenerate `sig/generated` from your inline annotations, so you never run rbs-inline yourself. The app reads `sig/` when it boots, so commit it and deploy it.
+Write [RBS](https://github.com/ruby/rbs) signatures inline with [rbs-inline](https://github.com/soutaro/rbs-inline), or in `sig/*.rbs` files. With rbs-inline in your bundle, `skyward serve`, `skyward routes` and `skyward openapi` regenerate `sig/generated` from your inline annotations, so you never run rbs-inline yourself. The app reads `sig/` when it boots, so commit it and deploy it.
 
 A file whose signatures name Skyward API's types starts with `# @rbs use Skyward::API::*`, so they can write `Responses::NotFound`, `Responses::Created[Todo]` and `Request`. The line reaches only signatures: Ruby code, and a `#:` after an expression, write the full name (`Skyward::API::Responses::NotFound`).
 
@@ -397,7 +334,7 @@ class TodosAPI < Skyward::API
 end
 ```
 
-`body:` is now a `NewTodo`, not a `Hash`, and `id:` is an `Integer`. The return type `Todo | Responses::NotFound` tells the docs this endpoint can answer with a 200 or a 404. A response has only the fields its type declares.
+A response has only the fields its type declares.
 
 ### How types map
 
@@ -416,8 +353,6 @@ end
 | `{ id: Integer }` (record) | object                                                            | inline `object`                          |
 | a class with typed readers | object                                                            | `object` component, referenced by `$ref` |
 | `A \| B` (such classes)   | either                                                            | `oneOf`                                  |
-
-A `BigDecimal` is a string in JSON, both ways, so it keeps every digit.
 
 A validation failure looks like this:
 
@@ -439,8 +374,6 @@ A validation failure looks like this:
 }
 ```
 
-You can mix typed and untyped endpoints in one app.
-
 ---
 
 ## OpenAPI docs
@@ -456,17 +389,13 @@ end
 | `/openapi.json` | the OpenAPI 3.1 document     |
 | `/docs`         | an interactive API reference |
 
-The document is built from your routes and signatures, the documentation you write in Ruby, and the responses your providers and hooks can return. Without `docs: true`, neither path is served.
-
-To generate a client, write the document to a file and give it to whatever tooling suits the client's code. The same app always writes the same bytes, and writing it needs no database:
+To generate a client, write the document to a file:
 
 ```sh
 $ skyward openapi > openapi.json
 ```
 
 ### Documenting your API
-
-Every piece is optional:
 
 ```ruby
 App = Skyward.app(
@@ -497,19 +426,7 @@ class TodosAPI < Skyward::API
 end
 ```
 
-| Where                          | Says                                    | Becomes                                                            |
-| ------------------------------ | --------------------------------------- | ------------------------------------------------------------------ |
-| `Skyward.app(title:, version:)` | what the API is                         | the document's `info`, and the heading of `/docs`                  |
-| `Skyward.app(description:)`    | more about the API                      | the introduction on `/docs`                                        |
-| `description "..."` in a class | what this group of endpoints is for     | its tag's description: a section of `/docs`                        |
-| `summary:` on a route          | what the endpoint does, in one line     | the operation's summary                                            |
-| `description:` on a route      | anything else a caller needs to know    | the operation's description                                        |
-
-A `summary:` is one line, and a `description:` is Markdown.
-
 ### Names in the document
-
-A client generated from the document takes its names from it:
 
 - Each API class is a tag, named by its constant path with `::` as `.`, so `Admin::TodosAPI` is `Admin.TodosAPI`.
 - Each operation's ID is its tag and its method, such as `Admin.TodosAPI_index`. IDs are unique, so with `docs: true`, route each method once and mount each class once.
@@ -539,8 +456,6 @@ end
 
 ## Building an app
 
-`Skyward.app` is where you create your collaborators and pass them in. It returns a Rack app.
-
 ```ruby
 # app.rb
 require 'skyward/api'
@@ -556,12 +471,6 @@ App = Skyward.app(docs: true) do |app|
 end
 ```
 
-```ruby
-# config.ru
-require_relative 'app'
-run App
-```
-
 | Option           | Default     | What it does                                                                                                                                                      |
 | ---------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs:`          | `false`     | Serves the [OpenAPI docs](#openapi-docs). `title:`, `version:`, `description:`, `schema_names:` and `scalar_url:` set what's in them.                               |
@@ -575,41 +484,29 @@ Every response carries an `x-request-id`: the request's own `X-Request-Id`, or a
 
 ### Middleware
 
-`use` adds Rack middleware around the whole app, the first `use` outermost. Pass a class and its arguments, or a block that builds it, whose arguments Steep checks:
+`use` takes a class and its arguments, or a block, whose arguments Steep checks:
 
 ```ruby
 app.use Rack::Deflater
 app.use { |next_app| RateLimit.new(next_app, limit: 10) }
 ```
 
-CORS, for example, is [rack-cors](https://github.com/cyu/rack-cors):
-
-```ruby
-app.use Rack::Cors do
-  allow do
-    origins 'https://todos.example'
-    resource '*', headers: :any, methods: %i[get post delete]
-  end
-end
-```
-
 ### Static files
 
-`static` serves files from a directory. Your routes come first, then each `static` in order:
+Your routes come first, then each `static` in order:
 
 ```ruby
 app.static '/assets', from: 'public/assets', cache_control: { public: true, max_age: 31_536_000, immutable: true }
 app.static '/', from: 'public', fallback: 'index.html'
 ```
 
-- Browsers check back for each file on every load, unless `cache_control:` says how long to keep it. It takes the header's directives by their names in snake case.
-- `fallback:` names the file that answers a page load no route or file matches, for a single-page app that routes in the browser. It answers only requests that accept `text/html`, so a missing script or a `fetch` still gets a 404.
+`fallback:` answers a page load no route or file matches, and only requests that accept `text/html`.
 
 ---
 
 ## Providers
 
-Some inputs don't come from the request directly, such as the current user. Register a provider, and any endpoint that asks for that keyword gets its value:
+Register a provider, and any endpoint that asks for that keyword gets its value:
 
 ```ruby
 # @rbs use Skyward::API::*
@@ -647,16 +544,13 @@ end
 ```
 
 - A provider is anything that responds to `call(request)`: an instance of a class, a lambda or a method.
-- If a provider returns a response, such as `Skyward::API::Responses::Unauthorized`, the request stops there and your method never runs. Authentication is just a provider.
 - `Skyward.unauthorized`, `Skyward.forbidden`, `Skyward.bad_request` and `Skyward.redirect` build a response outside an API class.
-- The responses in the provider's signature are documented on every endpoint that asks for it.
-- A provider runs before the body is read and the inputs are checked, and once for each request, however many hooks and endpoints ask for it.
 
 ---
 
 ## Hooks
 
-A hook is a method that runs before an API class's endpoints, for all of them or for one. Declare it with `before`, above the routes:
+A hook runs before an API class's endpoints, for all of them or for one:
 
 ```ruby
 # @rbs use Skyward::API::*
@@ -686,53 +580,17 @@ class ProjectsAPI < Skyward::API
 end
 ```
 
-- Without `only:`, a hook runs before every endpoint in the class. `only:` names one endpoint by its method. For two endpoints, declare the hook twice.
-- Return a response, such as `forbidden(detail)`, and the request stops there. Return `nil` and it carries on. Anything else is a 500.
-- Hooks run in the order they're declared, before the body is read and the inputs are checked, so a hook's keywords are provided values and `request:` only.
-- The responses in its signature are documented on every endpoint it runs before.
-
-To share a hook between classes, put its method in a module, and declare it in each class that includes the module:
-
-```ruby
-# @rbs use Skyward::API::*
-
-# @rbs module-self Skyward::API
-module Membership
-  private
-
-  # @rbs current_user: User
-  # @rbs return: Responses::Forbidden?
-  def require_member(current_user:)
-    forbidden('Members only') unless current_user.member?
-  end
-end
-
-class ProjectsAPI < Skyward::API
-  include Membership
-
-  before :require_member
-end
-```
+- `only:` takes one endpoint. For two, declare the hook twice.
+- Return a response or `nil`. Anything else is a 500.
+- A hook's keywords are provided values and `request:` only.
 
 ---
 
 ## Errors
 
-Skyward API checks your app at boot, so mistakes such as a route to a missing method, a shadowed route or a signature that doesn't match its method stop it from starting:
+Returning a value that doesn't fit the endpoint's return type raises `Skyward::API::ReturnTypeError`.
 
-```
-Skyward::Core::BootError: TodosAPI#show (GET /todos/:id)
-  The route has a path parameter :id, but the method has no `id:` keyword. Add `id:` to the method, or rename the path parameter.
-
-    app/todos_api.rb:12
-    get '/:id', to: :show
-    ...
-    def show(todo_id:)
-             ^^^^^^^^
-  Did you mean `def show(id:)`?
-```
-
-When your code raises at runtime, the response is a 500 problem+json that carries the request ID, and the exception is logged. So is returning a value that doesn't fit the endpoint's return type, which raises `Skyward::API::ReturnTypeError`. A [stream](#streaming) has already sent its status, so its response is cut short instead. In development, when `RACK_ENV` (or `APP_ENV` without it) is `development`, the response also includes the exception and its backtrace.
+When `RACK_ENV` (or `APP_ENV` without it) is `development`, a 500 includes the exception and its backtrace.
 
 To send exceptions to Sentry or a similar service, pass `on_error:`, anything that responds to `call(exception, env)`:
 
@@ -748,7 +606,7 @@ end
 
 ## Testing
 
-Endpoints are methods on plain objects, so the fastest test is a method call:
+Call the method:
 
 ```ruby
 describe TodosAPI do
@@ -760,7 +618,7 @@ describe TodosAPI do
 end
 ```
 
-To test the whole stack, including routing, coercion, providers and middleware, use the test client:
+Or test the whole stack with the test client:
 
 ```ruby
 describe 'POST /todos' do
@@ -775,13 +633,13 @@ describe 'POST /todos' do
 end
 ```
 
-The client has a method for each HTTP verb, which takes `json:`, `headers:` and `cookies:`, and returns a response with `status`, `headers`, `body` and `json`. It works in any test framework, and with any Rack app. It reads a [stream](#streaming) to its end, so give the test a source that ends, such as a queue it has already filled and closed.
+It also takes `headers:` and `cookies:`. It reads a [stream](#streaming) to its end, so give the test a source that ends, such as a queue it has already filled and closed.
 
 ---
 
 ## CLI
 
-Run these in your app's directory. `skyward serve` runs `config.ru`, and the others load `app.rb`, which assigns `App = Skyward.app { ... }`. They need no database.
+`skyward serve` runs `config.ru`, and the others load `app.rb`, which assigns `App = Skyward.app { ... }`.
 
 | Command           | Does                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------ |
@@ -801,16 +659,4 @@ DELETE  /todos/:id           TodosAPI#destroy   (id: Integer) -> (Responses::NoC
 
 If your app has a Zeitwerk loader, call `loader.enable_reloading` on it in development, so `skyward serve` can reload it.
 
-### `skyward check` in CI
-
-Run `skyward check` as a required CI step. The app validates requests against the signatures you deploy, so a stale `sig/generated` means validating against the old contract, and `check` is what catches it. It exits 1 if any of its checks fails.
-
-It needs rbs-inline and Steep in the app's bundle, and a `Steepfile`:
-
-```ruby
-# Gemfile
-group :development, :test do
-  gem 'rbs-inline', require: false
-  gem 'steep', require: false
-end
-```
+Run `skyward check` in CI. It needs rbs-inline and Steep in the app's bundle, and a `Steepfile`.

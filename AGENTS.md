@@ -1,6 +1,6 @@
 # Skyward
 
-Four gems: `skyward-core/` (the namespace, the `skyward` command and RBS loading), `skyward-api/` (a web framework), `skyward-orm/` (an ORM) and `skyward/` (installs both, and adds `skyward new`). Each gem's `README.md` and the guides in `docs/` are for the developers and agents using Skyward; read a gem's README before changing that gem. They describe only what the code does today and what a reader needs to use it: never what's planned, how it's implemented or how it's tested.
+Four gems: `skyward-core/` (the namespace, the `skyward` command and RBS loading), `skyward-api/` (a web framework), `skyward-orm/` (an ORM) and `skyward/` (installs both, and adds `skyward new`). Read a gem's `README.md` before changing that gem.
 
 ## Commands
 

@@ -2,58 +2,6 @@
 
 A JSON API for todos, built with [Skyward API](../../skyward-api/README.md) and stored with [Skyward ORM](../../skyward-orm/README.md). [`examples/todos_postgres`](../todos_postgres/README.md) is the same app on PostgreSQL.
 
----
-
-## Contents
-
-- [Layout](#layout)
-- [Endpoints](#endpoints)
-- [Running it](#running-it)
-- [Testing it](#testing-it)
-- [Checking it](#checking-it)
-
----
-
-## Layout
-
-The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwerk, eager loads them, and calls `Skyward.connect`.
-
-| Path                       | Holds                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------- |
-| `boot.rb`                  | loads the app's code and connects to `DATABASE_URL`, or `db/todos.sqlite3` without it |
-| `app.rb`                   | requires `boot.rb` and assigns `App`, wiring each API to its collaborators          |
-| `config.ru`                | runs `App`                                                                         |
-| `lib/health_api.rb`        | `HealthAPI`, for load balancers and uptime checks                                  |
-| `modules/lists/record.rb`  | `Lists::Record`, the `lists` table                                                 |
-| `modules/todos/record.rb`  | `Todos::Record`, the `todos` table                                                 |
-| `modules/todos/service.rb` | `Todos::Service`, the queries and writes                                           |
-| `modules/todos/api.rb`     | `Todos::API`, the `/todos` endpoints, which return `Todos::Record` rows directly    |
-| `db/migrate/`              | the migration `skyward migration` wrote from the table classes on SQLite, committed as written |
-| `sig/`                     | the signatures: `sig/generated` from the inline annotations, and `sig/manual`          |
-| `Steepfile`                | what `skyward check` type-checks |
-| `Gemfile`                  | the Skyward gems, the `sqlite3` driver, Falcon to serve the app, and the rbs-inline and Steep that `skyward check` runs |
-
-`Todos::Record` uses each of the ORM's declarations: a reference to `Lists::Record` that cascades on delete, defaults for `priority` and `done`, a check on the title's length, a symbol union for `priority` and an index on `list_id` and `done`.
-
----
-
-## Endpoints
-
-| Endpoint                   | Does                                                                                   |
-| -------------------------- | -------------------------------------------------------------------------------------- |
-| `GET /up`                  | says the app is up                                                                     |
-| `GET /todos`               | lists todos, newest first: `done=true` or `done=false` filters them, and `limit` caps them at 50 by default |
-| `GET /todos/:id`           | answers a todo, or 404                                                                 |
-| `POST /todos`              | creates a todo from `title`, `priority` (`low`, `normal` or `high`), and an optional `due_on` and `list_id` |
-| `POST /todos/:id/complete` | marks a todo as done, or 404                                                           |
-| `DELETE /todos/:id`        | deletes a todo, or 404                                                                 |
-
-`POST /todos` answers 201 with the todo, 404 when `list_id` names a list that doesn't exist, and 422 when the title is empty or longer than 200 characters. The database enforces both: the service turns the `Skyward::ORM::Violation` into a symbol, and the endpoint matches it with `case`/`when` to answer 404 or 422.
-
-`/openapi.json` is the OpenAPI document, and `/docs` is its API reference.
-
----
-
 ## Running it
 
 Run `bin/setup` at the repository's root first. Then, from `examples/todos`:
@@ -63,9 +11,7 @@ bundle exec skyward migrate   # creates db/todos.sqlite3 and its tables
 bundle exec skyward serve     # http://localhost:9292/docs
 ```
 
-`PORT` picks another port for `skyward serve`, and `DATABASE_URL` another SQLite database. After changing a table class, `bundle exec skyward migration NAME` writes the migration that brings the database in line with it, in SQLite's SQL, since that's the database it connects to.
-
----
+`PORT` picks another port for `skyward serve`, and `DATABASE_URL` another SQLite database.
 
 ## Testing it
 
@@ -73,16 +19,4 @@ bundle exec skyward serve     # http://localhost:9292/docs
 bundle exec rake test
 ```
 
-The tests run on an in-memory SQLite database of their own, migrated from empty each run, or on the SQLite database `TEST_DATABASE_URL` names. They never read `DATABASE_URL`, so they can't touch the app's database.
-
-Every test runs in a transaction that's rolled back after it, the HTTP tests included, so each starts from an empty database.
-
----
-
-## Checking it
-
-```sh
-bundle exec skyward check
-```
-
-checks that `sig/generated` is current, boots `app.rb` in strict mode and runs Steep with this directory's `Steepfile`. It needs no database.
+The tests run on an in-memory SQLite database of their own, migrated from empty each run, or on the SQLite database `TEST_DATABASE_URL` names.
