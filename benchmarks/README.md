@@ -1,6 +1,6 @@
 # Benchmarks
 
-How fast Skyward API answers requests and Skyward ORM reads rows, and how many objects each allocates, so a change can show it made them faster. They measure what [`skyward-api/README.md` → Production](../skyward-api/README.md#production) and [`skyward-orm/README.md` → Performance](../skyward-orm/README.md#performance) claim. Every release attaches a run to its GitHub release, as `benchmarks-vX.Y.Z.json` and `.md`, and a performance PR shows a run before and after, on one machine, in its Proof.
+How fast Skyward API answers requests and Skyward ORM reads rows, and how many objects each allocates, so a change can show it made them faster. Every release attaches a run to its GitHub release, as `benchmarks-vX.Y.Z.json` and `.md`, and a performance PR shows a run before and after, on one machine, in its Proof.
 
 ```sh
 bin/bench                # every scenario

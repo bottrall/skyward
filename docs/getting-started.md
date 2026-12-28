@@ -1,6 +1,6 @@
 # Getting started with Skyward
 
-This guide takes you from installing Skyward to a running, tested, documented API. It's written for Skyward 0.3. You start from the blank app `skyward new` writes and build a resource in it, todos, from nothing. Each step shows the command to run, the code to write and the output to expect. Where output is long, `...` marks what's left out. Timestamps, migration versions, request IDs and test seeds will differ on your machine.
+This guide takes you from installing Skyward to a running, tested, documented API. You start from the blank app `skyward new` writes and build a resource in it, todos, from nothing. Each step shows the command to run, the code to write and the output to expect. Where output is long, `...` marks what's left out. Timestamps, migration versions, request IDs and test seeds will differ on your machine.
 
 ## 1. Install Skyward
 
@@ -8,8 +8,6 @@ You need Ruby 3.3 or later.
 
 ```sh
 $ gem install skyward
-...
-Successfully installed skyward-0.3.0
 ```
 
 That gives you the `skyward` command. Run it on its own to see what it can do:
@@ -24,6 +22,7 @@ Usage: skyward COMMAND [ARGS]
   openapi    Write the OpenAPI document to stdout
   rollback   Undo the latest migration by running its -- down section
   routes     Print every route with its handler and signature
+  scaffold   Print a table class for a table in the database
   serve      Serve config.ru with Falcon in development, on PORT (default 9292)
   status     List which migrations have run, and how your table classes differ from the database
 ```
@@ -54,8 +53,6 @@ Wrote todos/test/app_test.rb
 Wrote todos/test/health_api_test.rb
 Wrote todos/test/test_helper.rb
 ...
-Bundle complete! 7 Gemfile dependencies, 62 gems now installed.
-Use `bundle info [gemname]` to see where a bundled gem is installed.
 Next: cd todos && bin/setup
 ```
 
@@ -65,9 +62,6 @@ Next: cd todos && bin/setup
 $ cd todos
 $ bin/setup
 ...
-Bundle complete! 7 Gemfile dependencies, 62 gems now installed.
-...
-It's done! 20 gems' RBSs now installed.
 No pending migrations.
 ```
 
@@ -465,20 +459,7 @@ $ curl -X POST localhost:9292/todos -H "content-type: application/json" -d '{"ti
 {"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"A title needs 1 to 200 characters"}
 ```
 
-Now open <http://localhost:9292/docs> in your browser. It's the API reference, built from the routes, their summaries and their signatures. The page itself is small, and loads [Scalar](https://github.com/scalar/scalar) to render the OpenAPI document at `/openapi.json`:
-
-```sh
-$ curl localhost:9292/docs
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Todos</title>
-  </head>
-  ...
-</html>
-```
+Now open <http://localhost:9292/docs> in your browser. It's the API reference, built from the routes, their summaries and their signatures.
 
 Stop the server with Ctrl-C.
 
@@ -499,7 +480,7 @@ $ head -6 openapi.json
 
 It's the same document the app serves at `/openapi.json`, and the same app always writes the same bytes, so you can commit it and see in review how a change alters the contract. Writing it doesn't need a database, so CI can do it without one.
 
-Skyward doesn't write clients. Each consumer generates its own from the document, with whatever tooling suits its code. For example, a TypeScript frontend could use [OpenAPI Generator](https://openapi-generator.tech), which isn't part of Skyward:
+Each consumer generates its own client from the document, with whatever tooling suits its code. For example, a TypeScript frontend could use [OpenAPI Generator](https://openapi-generator.tech):
 
 ```sh
 $ docker run --rm -v "$PWD:/local" openapitools/openapi-generator-cli generate -i /local/openapi.json -g typescript-fetch -o /local/client

@@ -1,8 +1,6 @@
 # Todos on SQLite
 
-A JSON API for todos, built with [Skyward API](../../skyward-api/README.md) and stored with [Skyward ORM](../../skyward-orm/README.md). It's Skyward's end-to-end test on SQLite: its API and service tests run the two halves together on a real database, and its app test checks they're mounted. [`examples/todos_postgres`](../todos_postgres/README.md) is the same app on PostgreSQL.
-
-It has no frontend. Its tests and `/docs` exercise it, and a client is whatever you generate from its OpenAPI document at `/openapi.json`.
+A JSON API for todos, built with [Skyward API](../../skyward-api/README.md) and stored with [Skyward ORM](../../skyward-orm/README.md). [`examples/todos_postgres`](../todos_postgres/README.md) is the same app on PostgreSQL.
 
 ---
 
@@ -18,7 +16,7 @@ It has no frontend. Its tests and `/docs` exercise it, and a client is whatever 
 
 ## Layout
 
-The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwerk, eager loads them, and calls `Skyward.connect`. Its loader has reloading on in development, since `skyward serve` unloads the app's code to reload it, which Zeitwerk allows only for such a loader.
+The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwerk, eager loads them, and calls `Skyward.connect`.
 
 | Path                       | Holds                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------- |
@@ -31,9 +29,9 @@ The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwe
 | `modules/todos/service.rb` | `Todos::Service`, the queries and writes                                           |
 | `modules/todos/api.rb`     | `Todos::API`, the `/todos` endpoints, which return `Todos::Record` rows directly    |
 | `db/migrate/`              | the migration `skyward migration` wrote from the table classes on SQLite, committed as written |
-| `sig/`                     | `sig/generated` from the inline annotations (`bin/generate`), and `sig/manual`          |
-| `Steepfile`                | what `skyward check` type-checks, with the Skyward gems' signatures from the gems and the rest from the repository's RBS collection, which `bin/setup` installs |
-| `Gemfile`                  | the Skyward gems, the `sqlite3` driver Skyward ORM connects with, Falcon, which serves the app in development (`skyward serve`) and in production, and the rbs-inline and Steep that `skyward check` runs |
+| `sig/`                     | the signatures: `sig/generated` from the inline annotations, and `sig/manual`          |
+| `Steepfile`                | what `skyward check` type-checks |
+| `Gemfile`                  | the Skyward gems, the `sqlite3` driver, Falcon to serve the app, and the rbs-inline and Steep that `skyward check` runs |
 
 `Todos::Record` uses each of the ORM's declarations: a reference to `Lists::Record` that cascades on delete, defaults for `priority` and `done`, a check on the title's length, a symbol union for `priority` and an index on `list_id` and `done`.
 
@@ -50,7 +48,7 @@ The code is grouped by domain. `boot.rb` loads `lib/` and `modules/` with Zeitwe
 | `POST /todos/:id/complete` | marks a todo as done, or 404                                                           |
 | `DELETE /todos/:id`        | deletes a todo, or 404                                                                 |
 
-`POST /todos` answers 201 with the todo, 404 when `list_id` names a list that doesn't exist, and 422 when the title is empty or longer than 200 characters. The database enforces both: the service turns the `Skyward::ORM::Violation` into a symbol, and the endpoint matches it with `case`/`when` to answer 404 or 422. The API has already checked that `priority` is one of its values, so the list and the title's length are all the database can refuse.
+`POST /todos` answers 201 with the todo, 404 when `list_id` names a list that doesn't exist, and 422 when the title is empty or longer than 200 characters. The database enforces both: the service turns the `Skyward::ORM::Violation` into a symbol, and the endpoint matches it with `case`/`when` to answer 404 or 422.
 
 `/openapi.json` is the OpenAPI document, and `/docs` is its API reference.
 
@@ -77,9 +75,7 @@ bundle exec rake test
 
 The tests run on an in-memory SQLite database of their own, migrated from empty each run, or on the SQLite database `TEST_DATABASE_URL` names. They never read `DATABASE_URL`, so they can't touch the app's database.
 
-`test/test_helper.rb` boots the app with a `$stdout` of its own, because `App` logs every request to the `$stdout` it boots with, which would bury the test report. It boots with the schema check off, since an unmigrated database would fail it, and `Skyward.migrate` checks the tables once it has migrated them.
-
-Every test runs in a transaction that's rolled back after it, the HTTP tests included, so each starts from an empty database: the test client calls `App` on the test's fiber, so its requests run in that transaction. `bin/test` at the repository's root runs them too, with every gem's.
+Every test runs in a transaction that's rolled back after it, the HTTP tests included, so each starts from an empty database.
 
 ---
 
@@ -89,4 +85,4 @@ Every test runs in a transaction that's rolled back after it, the HTTP tests inc
 bundle exec skyward check
 ```
 
-checks that `sig/generated` is current, boots `app.rb` in strict mode and runs Steep with this directory's `Steepfile`. It needs no database. CI runs it on every change.
+checks that `sig/generated` is current, boots `app.rb` in strict mode and runs Steep with this directory's `Steepfile`. It needs no database.

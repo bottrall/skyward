@@ -10,6 +10,7 @@ watch:
 
 redirects:
   /guides/: /guides/getting-started/
+  /guides/core/: /guides/skyward/
 
 outputs:
   llms_full: true
@@ -33,9 +34,6 @@ groups:
       - source: skyward/README.md
         slug: skyward
         description: Installs Skyward API and Skyward ORM, and adds skyward new and the app it writes
-      - source: skyward-core/README.md
-        slug: core
-        description: The namespace, the skyward command and RBS loading the other gems share
 
   - label: Examples
     pages:

@@ -3,7 +3,7 @@
 Typed JSON APIs in Ruby. You write the RBS types, and Skyward validates requests against them, publishes them as OpenAPI and writes your database migrations from them.
 
 > [!CAUTION]
-> Skyward is pre-1.0. It works, but parts of each gem's spec aren't built yet, and any release may change the API. Don't run it in production yet.
+> Skyward is pre-1.0. Any release may change the API, so don't run it in production yet.
 
 ## What it looks like
 
@@ -71,8 +71,6 @@ $ curl --json '{"title": "Ship it", "priority": "urgent"}' localhost:9292/todos
 
 The same signatures are your OpenAPI 3.1 document at `/openapi.json`, with an API reference at `/docs`, and Steep type-checks your methods against them. A `Todo` read from the database and a `Todo` sent as JSON are the same type, and the app won't boot if the database doesn't match the class.
 
-If you've used FastAPI, the API half is the same idea. If you've used ActiveRecord, the ORM half does less on purpose: rows are frozen values, and there are no callbacks, no lazy loading and no associations, so every query is one you wrote.
-
 ## Try it
 
 ```sh
@@ -91,13 +89,12 @@ $ bundle exec skyward serve   # http://localhost:9292/docs
 | [`skyward-api`](skyward-api/README.md) | The web framework: endpoints are methods, and their RBS signatures validate requests and become the OpenAPI document. |
 | [`skyward-orm`](skyward-orm/README.md) | The ORM, for PostgreSQL and SQLite: a class is a table, its rows are frozen values, and migrations are written from the class. |
 | [`skyward`](skyward/README.md) | Both, plus `skyward new`. |
-| [`skyward-core`](skyward-core/README.md) | What the others share. You never add it yourself. |
 
-Each README is that gem's spec, and its Status section lists what's built. The API and the ORM each work without the other, and all four gems release together at one version.
+The API and the ORM each work without the other, and every gem releases together at one version.
 
 ## Ruby
 
-Skyward supports every Ruby that isn't end-of-life (3.3 and later, as of November 2026), and CI tests each one.
+Skyward supports every Ruby that isn't end-of-life (3.3 and later, as of November 2026).
 
 ## Contributing
 
