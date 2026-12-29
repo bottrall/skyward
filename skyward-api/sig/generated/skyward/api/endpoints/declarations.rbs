@@ -4,6 +4,27 @@
 module Skyward::API::Endpoints::Declarations : Class
   include Skyward::Core::Types::Words
 
+  class Contract < Data
+    attr_reader returns(): Skyward::API::Endpoints::returns
+
+    attr_reader query(): Class?
+
+    attr_reader body(): Skyward::Core::Types::spec?
+
+    attr_reader or(): Skyward::API::Endpoints::others?
+
+    attr_reader summary(): String?
+
+    attr_reader description(): String?
+
+    def self.new: (Skyward::API::Endpoints::returns returns, Class? query, Skyward::Core::Types::spec? body, Skyward::API::Endpoints::others? or, String? summary, String? description) -> instance
+                | (returns: Skyward::API::Endpoints::returns, query: Class?, body: Skyward::Core::Types::spec?, or: Skyward::API::Endpoints::others?, summary: String?, description: String?) -> instance
+
+    def self.members: () -> [ :returns, :query, :body, :or, :summary, :description ]
+
+    def members: () -> [ :returns, :query, :body, :or, :summary, :description ]
+  end
+
   @class_description: String?
 
   @hooks: Array[Skyward::API::Endpoints::Hook]?
@@ -61,13 +82,9 @@ module Skyward::API::Endpoints::Declarations : Class
   # @rbs verb: Symbol
   # @rbs path: String
   # @rbs returns: Skyward::API::Endpoints::returns
-  # @rbs query: Class?
-  # @rbs body: Skyward::Core::Types::spec?
-  # @rbs or: Skyward::API::Endpoints::others?
-  # @rbs summary: String?
-  # @rbs description: String?
+  # @rbs **: untyped
   # @rbs return: void
-  def declare: (Symbol verb, String path, returns: Skyward::API::Endpoints::returns, ?query: Class?, ?body: Skyward::Core::Types::spec?, ?or: Skyward::API::Endpoints::others?, ?summary: String?, ?description: String?) -> void
+  def declare: (Symbol verb, String path, returns: Skyward::API::Endpoints::returns, **untyped) -> void
 
   # @rbs verb: Symbol
   # @rbs path: untyped

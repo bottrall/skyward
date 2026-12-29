@@ -4,6 +4,15 @@
 module Skyward::API::Endpoints::Declarations
   include Skyward::Core::Types::Words
 
+  Contract = Data.define(
+    :returns, #: Skyward::API::Endpoints::returns
+    :query, #: Class?
+    :body, #: Skyward::Core::Types::spec?
+    :or, #: Skyward::API::Endpoints::others?
+    :summary, #: String?
+    :description #: String?
+  )
+
   # @rbs @routes: Array[Skyward::API::Endpoints::Route]?
   # @rbs @pending: Array[Skyward::API::Endpoints::Route]?
   # @rbs @hooks: Array[Skyward::API::Endpoints::Hook]?
@@ -108,15 +117,12 @@ module Skyward::API::Endpoints::Declarations
   # @rbs verb: Symbol
   # @rbs path: String
   # @rbs returns: Skyward::API::Endpoints::returns
-  # @rbs query: Class?
-  # @rbs body: Skyward::Core::Types::spec?
-  # @rbs or: Skyward::API::Endpoints::others?
-  # @rbs summary: String?
-  # @rbs description: String?
+  # @rbs **: untyped
   # @rbs return: void
-  def declare(verb, path, returns:, query: nil, body: nil, or: nil, summary: nil, description: nil)
-    fields = fields(query)
-    problem = unroutable(path) || uncarried(fields) || unsummarised(summary)
+  def declare(verb, path, returns:, **)
+    contract = Contract.new(returns:, query: nil, body: nil, or: nil, summary: nil, description: nil, **)
+    fields = fields(contract.query)
+    problem = unroutable(path) || uncarried(fields) || unsummarised(contract.summary)
     refuse(verb, path, problem) if problem
 
     locations = caller_locations(2, 1) #: Array[Thread::Backtrace::Location]
@@ -127,10 +133,10 @@ module Skyward::API::Endpoints::Declarations
       path: path.dup.freeze,
       to: nil,
       query: fields,
-      body: (Skyward::Core::Types.read(body) unless body.nil?),
-      returns: Skyward::API::Endpoints::Answers.read(returns, binding.local_variable_get(:or)),
-      summary: summary.dup.freeze,
-      description: description.dup.freeze,
+      body: (Skyward::Core::Types.read(contract.body) unless contract.body.nil?),
+      returns: Skyward::API::Endpoints::Answers.read(contract.returns, contract.or),
+      summary: contract.summary.dup.freeze,
+      description: contract.description.dup.freeze,
       file:,
       line: declared_at.lineno
     )

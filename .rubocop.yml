@@ -54,11 +54,3 @@ Bottrall/RbsInlineForm:
 Bottrall/DataDefine:
   Exclude:
     - 'skyward-core/lib/skyward/core/types/data_class.rb'
-
-# `or:` reads as the words of a route's contract.
-Naming/MethodParameterName:
-  inherit_mode:
-    merge:
-      - AllowedNames
-  AllowedNames:
-    - or
