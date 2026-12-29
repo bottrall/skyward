@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.1](https://github.com/bottrall/skyward/compare/v0.9.0...v0.9.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **api:** allow overlapping union members in OpenAPI ([#359](https://github.com/bottrall/skyward/issues/359)) ([f9c505d](https://github.com/bottrall/skyward/commit/f9c505d394d5797ffa1dfbac5b906466299334a9))
+* **orm:** drop reloaded table classes from the schema check ([#366](https://github.com/bottrall/skyward/issues/366)) ([62a74c5](https://github.com/bottrall/skyward/commit/62a74c5211abee5426ee9cf85df1a4b49bc025dd)), refs [#348](https://github.com/bottrall/skyward/issues/348)
+* **orm:** pass skyward check when an app's bundle loads pg ([#363](https://github.com/bottrall/skyward/issues/363)) ([c93589f](https://github.com/bottrall/skyward/commit/c93589fa420aa1a1e9919c8c2f79ae1dd7cc39b0))
+* **orm:** quote table and column names in migrations ([#364](https://github.com/bottrall/skyward/issues/364)) ([a20db52](https://github.com/bottrall/skyward/commit/a20db52c630bc53b111d252ae5f182dc1cb5d051)), refs [#345](https://github.com/bottrall/skyward/issues/345)
+* **orm:** reload table classes loaded without Zeitwerk ([#368](https://github.com/bottrall/skyward/issues/368)) ([ac1cae3](https://github.com/bottrall/skyward/commit/ac1cae3b92c9752c7d3993af306fba3385cd2f45)), refs [#365](https://github.com/bottrall/skyward/issues/365)
+* **orm:** scaffold PostgreSQL array columns as Arrays ([#362](https://github.com/bottrall/skyward/issues/362)) ([3030968](https://github.com/bottrall/skyward/commit/30309687b0467dbee437cedfe6faf5e2f004a19a))
+
 ## [0.9.0](https://github.com/bottrall/skyward/compare/v0.8.0...v0.9.0) (2026-12-29)
 
 
