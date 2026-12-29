@@ -4,6 +4,9 @@ cd "$(dirname "$0")/.."
 source bin/lib/steps.sh
 
 check_docs() { bin/docs --check; }
+test_on_sqlite() { TEST_DATABASE=sqlite bin/test; }
+test_on_postgresql() { TEST_DATABASE=postgresql bin/test skyward-orm/test skyward/test; }
+run_tests() { run_in_turn test_on_sqlite test_on_postgresql; }
 
 export TEST_ORDER_REPORT=1
-run_at_once bin/lint bin/typecheck check_docs bin/build bin/test
+run_at_once bin/lint bin/typecheck check_docs bin/build run_tests

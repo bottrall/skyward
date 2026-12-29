@@ -43,7 +43,7 @@ TEST_DATABASE=postgresql bin/test   # and on PostgreSQL
 docker stop skyward-postgres
 ```
 
-CI runs both suites both ways, on every supported Ruby. Each example runs on its own database alone, whatever `TEST_DATABASE` says: [`examples/todos`](examples/todos/README.md) on SQLite, and `examples/todos_postgres` on PostgreSQL.
+`bin/ci` runs both suites both ways, as CI does on every supported Ruby. Each example runs on its own database alone, whatever `TEST_DATABASE` says: [`examples/todos`](examples/todos/README.md) on SQLite, and `examples/todos_postgres` on PostgreSQL.
 
 ## Pull requests
 
