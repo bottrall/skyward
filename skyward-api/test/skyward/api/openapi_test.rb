@@ -520,11 +520,11 @@ describe Skyward::API::OpenAPI do
         )
       end
 
-      it 'gives members that share a status one response, with oneOf their schemas' do
-        written = responses(endpoint(:index, returns: [todo, types::Reader::NIL_LITERAL]))
+      it 'accepts a response that matches more than one schema for the same status and media type' do
+        written = responses(endpoint(:index, returns: [integer, types::Scalar.new(name: :float)]))
 
         assert_equal(
-          { 'oneOf' => [todo_ref, { 'type' => 'null' }] },
+          { 'anyOf' => [{ 'type' => 'integer' }, { 'type' => 'number' }] },
           written.dig('200', 'content', 'application/json', 'schema')
         )
       end
@@ -693,9 +693,18 @@ describe Skyward::API::OpenAPI do
         assert_equal({ 'type' => 'string' }, returned(types::Refined.new(type: string, as: :uuid)))
       end
 
-      it 'maps a union to oneOf its members' do
+      it 'accepts a request body that matches both members of a union' do
+        union = types::Union.new(types: [integer, types::Scalar.new(name: :float)])
+
         assert_equal(
-          { 'oneOf' => [{ 'type' => 'integer' }, todo_ref] },
+          { 'anyOf' => [{ 'type' => 'integer' }, { 'type' => 'number' }] },
+          sent(union).dig('content', 'application/json', 'schema')
+        )
+      end
+
+      it 'maps a union to anyOf its members' do
+        assert_equal(
+          { 'anyOf' => [{ 'type' => 'integer' }, todo_ref] },
           returned(types::Union.new(types: [integer, todo]))
         )
       end
