@@ -70,7 +70,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 - Skyward supports every Ruby that isn't end-of-life, and CI tests each one. Use only what the oldest supported Ruby has: until Ruby 3.3 reaches end-of-life on 31 March 2027, that means no `it` block parameter, so name block parameters.
 - Expected outcomes are returned as values (the row, or a symbol naming what went wrong) and matched with `case`/`when`. Steep 2.1 can't type-check `case`/`in`.
 - Each gem is its own Steep target, which sees only its own signatures and those of the Skyward gems it depends on.
-- skyward-orm declares the `PG` and `SQLite3` types its shipped signatures name in one `sig/manual/` file per driver, not in the file of the namespace whose code uses them, since several of each adapter's files do.
+- skyward-orm declares the `PG` and `SQLite3` types its shipped signatures name in one `sig/manual/` file per driver, not in the file of the namespace whose code uses them, since several of each adapter's files do. An app gets the collection's signatures for a driver only when its bundle has that driver's gem, so each file has to load both with them and without them: a class the collection declares too is repeated with the same superclass and none of the members the collection gives it.
 - Declare instance variables with `# @rbs @name: Type` at the top of the class, not with a private reader.
 - The `extend self` re-declaration in `sig/manual/` is `module X; extend ::X; end`.
 

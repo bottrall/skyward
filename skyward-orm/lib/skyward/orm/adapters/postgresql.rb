@@ -257,7 +257,9 @@ module Skyward::ORM::Adapters::PostgreSQL
 
   # @rbs bytes: String
   # @rbs return: String
-  def encode_bytes(bytes) = PG::TextEncoder::Bytea.new.encode(bytes)
+  def encode_bytes(bytes)
+    PG::TextEncoder::Bytea.new.encode(bytes) #: String
+  end
 
   # @rbs bytes: String
   # @rbs return: String
@@ -286,7 +288,7 @@ module Skyward::ORM::Adapters::PostgreSQL
         else encode(item)
         end
       end
-    )
+    ) #: String
   end
 
   # @rbs column: Skyward::ORM::Tables::Column
