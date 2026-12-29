@@ -146,11 +146,15 @@ module Skyward::ORM::Statements
 
   # @rbs row: Class
   # @rbs return: String
-  def returning(row) = "RETURNING #{Skyward::ORM::Tables::Members.of(row).map { |column| quote(column) }.join(', ')}"
+  def returning(row) = "RETURNING #{quote_list(Skyward::ORM::Tables::Members.of(row))}"
 
-  # @rbs name: Symbol
+  # @rbs name: Symbol | String
   # @rbs return: String
-  def quote(name) = %("#{name.name.gsub('"', '""')}")
+  def quote(name) = %("#{name.to_s.gsub('"', '""')}")
+
+  # @rbs names: Array[Symbol]
+  # @rbs return: String
+  def quote_list(names) = names.map { |name| quote(name) }.join(', ')
 
   # @rbs [T] (T | Skyward::ORM::Violation written) -> T
   def unviolated(written)
@@ -175,7 +179,7 @@ module Skyward::ORM::Statements
   def insertion(adapter, table, columns, rows)
     tuples = Array.new(rows * columns.size) { |index| adapter.placeholder(index + 1) }
                   .each_slice(columns.size).map { |placeholders| "(#{placeholders.join(', ')})" }
-    "INSERT INTO #{quote(table.table_name)} (#{columns.map { |column| quote(column) }.join(', ')}) " \
+    "INSERT INTO #{quote(table.table_name)} (#{quote_list(columns)}) " \
       "VALUES #{tuples.join(', ')}"
   end
 
@@ -190,7 +194,7 @@ module Skyward::ORM::Statements
   # @rbs conflict: Conflict
   # @rbs return: String
   def resolution(conflict)
-    target = " (#{conflict.columns.map { |column| quote(column) }.join(', ')})" unless conflict.columns.empty?
+    target = " (#{quote_list(conflict.columns)})" unless conflict.columns.empty?
     assignments = conflict.set.map { |column| "#{quote(column)} = excluded.#{quote(column)}" }
     "ON CONFLICT#{target} DO #{assignments.empty? ? 'NOTHING' : "UPDATE SET #{assignments.join(', ')}"}"
   end

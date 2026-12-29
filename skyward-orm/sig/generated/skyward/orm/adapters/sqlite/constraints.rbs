@@ -37,9 +37,10 @@ module Skyward::ORM::Adapters::SQLite::Constraints
 
   private
 
-  # @rbs sql: String
-  # @rbs return: Array[[Symbol, String]]
-  def comparable: (String sql) -> Array[[ Symbol, String ]]
+  # @rbs one: token
+  # @rbs other: token
+  # @rbs return: bool
+  def same_token?: (token one, token other) -> bool
 
   # @rbs sql: String
   # @rbs return: Array[token]

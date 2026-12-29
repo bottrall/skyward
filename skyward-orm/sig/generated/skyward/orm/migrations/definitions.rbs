@@ -69,6 +69,10 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs return: Skyward::ORM::Catalog::Constraint
   def reference: (Symbol table, Skyward::ORM::Tables::Reference reference) -> Skyward::ORM::Catalog::Constraint
 
+  # @rbs name: Symbol | String
+  # @rbs return: String
+  def quote: (Symbol | String name) -> String
+
   # @rbs table: Symbol
   # @rbs columns: Array[Symbol]
   # @rbs suffix: String

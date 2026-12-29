@@ -21,27 +21,27 @@ describe Skyward::ORM::Migrations::Definitions do
     it 'names each constraint as PostgreSQL names an unnamed one, column by column as each lists them, then the ' \
        'uniques on more than one column' do
       expected = [
-        constraint('members_pkey', :primary_key, [:email], 'PRIMARY KEY (email)'),
+        constraint('members_pkey', :primary_key, [:email], 'PRIMARY KEY ("email")'),
         constraint(
           'members_list_id_fkey',
           :foreign_key,
           [:list_id],
-          'FOREIGN KEY (list_id) REFERENCES lists ON DELETE SET NULL',
+          'FOREIGN KEY ("list_id") REFERENCES "lists" ON DELETE SET NULL',
           :lists
         ),
         constraint(
           'members_mentor_email_fkey',
           :foreign_key,
           [:mentor_email],
-          'FOREIGN KEY (mentor_email) REFERENCES members',
+          'FOREIGN KEY ("mentor_email") REFERENCES "members"',
           :members
         ),
-        constraint('members_handle_key', :unique, [:handle], 'UNIQUE (handle)'),
-        constraint('members_handle_check', :check, [:handle], 'CHECK (length(handle) >= 3)'),
+        constraint('members_handle_key', :unique, [:handle], 'UNIQUE ("handle")'),
+        constraint('members_handle_check', :check, [:handle], 'CHECK (length("handle") >= 3)'),
         constraint('members_handle_check1', :check, [:handle], 'CHECK (handle = lower(handle))'),
-        constraint('members_nickname_check', :check, [:nickname], 'CHECK (length(nickname) <= 20)'),
-        constraint('members_role_check', :check, [:role], "CHECK (role IN ('admin', 'member'))"),
-        constraint('members_list_id_handle_key', :unique, %i[list_id handle], 'UNIQUE (list_id, handle)')
+        constraint('members_nickname_check', :check, [:nickname], 'CHECK (length("nickname") <= 20)'),
+        constraint('members_role_check', :check, [:role], %(CHECK ("role" IN ('admin', 'member')))),
+        constraint('members_list_id_handle_key', :unique, %i[list_id handle], 'UNIQUE ("list_id", "handle")')
       ]
 
       assert_equal expected, definitions.constraints(fixtures::Member, column_types.columns(fixtures::Member))
@@ -56,7 +56,7 @@ describe Skyward::ORM::Migrations::Definitions do
         name: :size, type: :string_enum, nullable: false, union: ['small', "men's"], element: nil
       )
 
-      assert_equal [constraint('shirts_size_check', :check, [:size], "CHECK (size IN ('small', 'men''s'))")],
+      assert_equal [constraint('shirts_size_check', :check, [:size], %(CHECK ("size" IN ('small', 'men''s'))))],
                    definitions.constraints(sized, [size])
     end
 
@@ -65,7 +65,7 @@ describe Skyward::ORM::Migrations::Definitions do
         had.kind == :check
       end
 
-      assert_equal 'CHECK (length(title) BETWEEN 1 AND 200)', found&.definition
+      assert_equal 'CHECK (length("title") BETWEEN 1 AND 200)', found&.definition
     end
   end
 
@@ -75,7 +75,7 @@ describe Skyward::ORM::Migrations::Definitions do
         name: 'todos_list_id_done_index',
         columns: %i[list_id done],
         unique: false,
-        definition: 'CREATE INDEX todos_list_id_done_index ON todos (list_id, done)'
+        definition: 'CREATE INDEX "todos_list_id_done_index" ON "todos" ("list_id", "done")'
       )
 
       assert_equal [expected], definitions.indexes(fixtures::Todo)
@@ -168,10 +168,10 @@ describe Skyward::ORM::Migrations::Definitions do
 
       assert_equal(
         [
-          'CONSTRAINT members_pkey PRIMARY KEY',
-          'CONSTRAINT members_list_id_fkey REFERENCES lists ON DELETE SET NULL',
-          'CONSTRAINT members_mentor_email_fkey REFERENCES members',
-          'CONSTRAINT members_handle_key UNIQUE'
+          'CONSTRAINT "members_pkey" PRIMARY KEY',
+          'CONSTRAINT "members_list_id_fkey" REFERENCES "lists" ON DELETE SET NULL',
+          'CONSTRAINT "members_mentor_email_fkey" REFERENCES "members"',
+          'CONSTRAINT "members_handle_key" UNIQUE'
         ],
         found.map { |had| definitions.inline(had) }
       )

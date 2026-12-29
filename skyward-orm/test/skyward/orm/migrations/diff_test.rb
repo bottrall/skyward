@@ -452,7 +452,7 @@ describe Skyward::ORM::Migrations::Diff do
         kind: :check,
         columns: [:note],
         references: nil,
-        definition: 'CHECK (length(note) <= 500)'
+        definition: 'CHECK (length("note") <= 500)'
       )
 
       dropped = migrations::DropConstraint.new(constraint: title_check)
@@ -467,10 +467,10 @@ describe Skyward::ORM::Migrations::Diff do
       end
 
       assert_equal [
-        [[migrations::DropConstraint, 'UNIQUE (code)'], [migrations::AddConstraint, 'UNIQUE (owner_id, code)']],
+        [[migrations::DropConstraint, 'UNIQUE ("code")'], [migrations::AddConstraint, 'UNIQUE ("owner_id", "code")']],
         [
-          [migrations::DropConstraint, 'FOREIGN KEY (owner_id) REFERENCES owners ON DELETE CASCADE'],
-          [migrations::AddConstraint, 'FOREIGN KEY (owner_id) REFERENCES owners ON DELETE RESTRICT']
+          [migrations::DropConstraint, 'FOREIGN KEY ("owner_id") REFERENCES "owners" ON DELETE CASCADE'],
+          [migrations::AddConstraint, 'FOREIGN KEY ("owner_id") REFERENCES "owners" ON DELETE RESTRICT']
         ]
       ],
                    found

@@ -81,14 +81,14 @@ Review the SQL before you run it:
 
 ```sql
 -- db/migrate/20261110050204_create_todos.sql
-CREATE TABLE todos (
-  id     INTEGER CONSTRAINT todos_pkey PRIMARY KEY,
-  title  TEXT    NOT NULL CONSTRAINT todos_title_check CHECK (length(title) BETWEEN 1 AND 200),
-  done   INTEGER NOT NULL DEFAULT 0
+CREATE TABLE "todos" (
+  "id"     INTEGER CONSTRAINT "todos_pkey" PRIMARY KEY,
+  "title"  TEXT    NOT NULL CONSTRAINT "todos_title_check" CHECK (length("title") BETWEEN 1 AND 200),
+  "done"   INTEGER NOT NULL DEFAULT 0
 );
 
 -- down
-DROP TABLE todos;
+DROP TABLE "todos";
 ```
 
 Then run it:

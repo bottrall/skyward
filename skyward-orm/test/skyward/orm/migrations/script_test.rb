@@ -54,19 +54,19 @@ describe Skyward::ORM::Migrations::Script do
 
     it "writes the README's Todo for SQLite, in SQLite's types" do
       expected = <<~SQL
-        CREATE TABLE todos (
-          id          INTEGER CONSTRAINT todos_pkey PRIMARY KEY,
-          list_id     INTEGER NOT NULL CONSTRAINT todos_list_id_fkey REFERENCES lists ON DELETE CASCADE,
-          title       TEXT    NOT NULL CONSTRAINT todos_title_check CHECK (length(title) BETWEEN 1 AND 200),
-          priority    TEXT    NOT NULL DEFAULT 'normal' CONSTRAINT todos_priority_check CHECK (priority IN ('low', 'normal', 'high')),
-          due_on      TEXT,
-          done        INTEGER NOT NULL DEFAULT 0,
-          created_at  TEXT    NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+        CREATE TABLE "todos" (
+          "id"          INTEGER CONSTRAINT "todos_pkey" PRIMARY KEY,
+          "list_id"     INTEGER NOT NULL CONSTRAINT "todos_list_id_fkey" REFERENCES "lists" ON DELETE CASCADE,
+          "title"       TEXT    NOT NULL CONSTRAINT "todos_title_check" CHECK (length("title") BETWEEN 1 AND 200),
+          "priority"    TEXT    NOT NULL DEFAULT 'normal' CONSTRAINT "todos_priority_check" CHECK ("priority" IN ('low', 'normal', 'high')),
+          "due_on"      TEXT,
+          "done"        INTEGER NOT NULL DEFAULT 0,
+          "created_at"  TEXT    NOT NULL DEFAULT (CURRENT_TIMESTAMP)
         );
-        CREATE INDEX todos_list_id_done_index ON todos (list_id, done);
+        CREATE INDEX "todos_list_id_done_index" ON "todos" ("list_id", "done");
 
         -- down
-        DROP TABLE todos;
+        DROP TABLE "todos";
       SQL
 
       assert_equal expected, write([create(fixtures::Todo)])
@@ -74,21 +74,21 @@ describe Skyward::ORM::Migrations::Script do
 
     it 'writes every other declaration, naming each constraint' do
       expected = <<~SQL
-        CREATE TABLE members (
-          email         TEXT    NOT NULL CONSTRAINT members_pkey PRIMARY KEY,
-          list_id       INTEGER CONSTRAINT members_list_id_fkey REFERENCES lists ON DELETE SET NULL,
-          mentor_email  TEXT    CONSTRAINT members_mentor_email_fkey REFERENCES members,
-          handle        TEXT    NOT NULL CONSTRAINT members_handle_key UNIQUE CONSTRAINT members_handle_check CHECK (length(handle) >= 3) CONSTRAINT members_handle_check1 CHECK (handle = lower(handle)),
-          nickname      TEXT    NOT NULL DEFAULT 'it''s me' CONSTRAINT members_nickname_check CHECK (length(nickname) <= 20),
-          score         REAL    NOT NULL DEFAULT 1.5,
-          joined_on     TEXT    NOT NULL DEFAULT '2026-10-18',
-          role          TEXT    CONSTRAINT members_role_check CHECK (role IN ('admin', 'member')),
-          note          TEXT    DEFAULT NULL,
-          CONSTRAINT members_list_id_handle_key UNIQUE (list_id, handle)
+        CREATE TABLE "members" (
+          "email"         TEXT    NOT NULL CONSTRAINT "members_pkey" PRIMARY KEY,
+          "list_id"       INTEGER CONSTRAINT "members_list_id_fkey" REFERENCES "lists" ON DELETE SET NULL,
+          "mentor_email"  TEXT    CONSTRAINT "members_mentor_email_fkey" REFERENCES "members",
+          "handle"        TEXT    NOT NULL CONSTRAINT "members_handle_key" UNIQUE CONSTRAINT "members_handle_check" CHECK (length("handle") >= 3) CONSTRAINT "members_handle_check1" CHECK (handle = lower(handle)),
+          "nickname"      TEXT    NOT NULL DEFAULT 'it''s me' CONSTRAINT "members_nickname_check" CHECK (length("nickname") <= 20),
+          "score"         REAL    NOT NULL DEFAULT 1.5,
+          "joined_on"     TEXT    NOT NULL DEFAULT '2026-10-18',
+          "role"          TEXT    CONSTRAINT "members_role_check" CHECK ("role" IN ('admin', 'member')),
+          "note"          TEXT    DEFAULT NULL,
+          CONSTRAINT "members_list_id_handle_key" UNIQUE ("list_id", "handle")
         );
 
         -- down
-        DROP TABLE members;
+        DROP TABLE "members";
       SQL
 
       assert_equal expected, write([create(fixtures::Member)])
@@ -99,8 +99,8 @@ describe Skyward::ORM::Migrations::Script do
       columns = [postgres, sqlite].map { |adapter| write([create(fixtures::Webhook)], adapter).lines[2..3].join }
 
       assert_equal [
-        "  settings  jsonb NOT NULL DEFAULT #{default},\n  payload   jsonb\n",
-        "  settings  TEXT    NOT NULL DEFAULT #{default},\n  payload   TEXT\n"
+        %(  "settings"  jsonb NOT NULL DEFAULT #{default},\n  "payload"   jsonb\n),
+        %(  "settings"  TEXT    NOT NULL DEFAULT #{default},\n  "payload"   TEXT\n)
       ],
                    columns
     end
@@ -109,10 +109,16 @@ describe Skyward::ORM::Migrations::Script do
       columns = [postgres, sqlite].map { |adapter| write([create(fixtures::Product)], adapter).lines[2..4].join }
 
       assert_equal [
-        "  price     numeric NOT NULL DEFAULT 1.5,\n  fee       numeric NOT NULL DEFAULT -2.0,\n  discount  numeric\n",
-        "  price     TEXT COLLATE decimal NOT NULL DEFAULT '1.5',\n  " \
-        "fee       TEXT COLLATE decimal NOT NULL DEFAULT '-2.0',\n  " \
-        "discount  TEXT COLLATE decimal\n"
+        <<~PG.gsub(/^/, '  '),
+          "price"     numeric NOT NULL DEFAULT 1.5,
+          "fee"       numeric NOT NULL DEFAULT -2.0,
+          "discount"  numeric
+        PG
+        <<~SQLITE.gsub(/^/, '  ')
+          "price"     TEXT COLLATE decimal NOT NULL DEFAULT '1.5',
+          "fee"       TEXT COLLATE decimal NOT NULL DEFAULT '-2.0',
+          "discount"  TEXT COLLATE decimal
+        SQLITE
       ],
                    columns
     end
@@ -122,44 +128,44 @@ describe Skyward::ORM::Migrations::Script do
 
       assert_equal [
         <<~PG.gsub(/^/, '  '),
-          integers  bigint[]           NOT NULL DEFAULT '{}',
-          floats    double precision[] NOT NULL DEFAULT '{1.0e+20,-1.5}',
-          decimals  numeric[]          NOT NULL DEFAULT '{2.0,0.5}',
-          strings   text[]             NOT NULL DEFAULT '{it''s,"a,b","say \\"hi\\"","NULL",""}',
-          bools     boolean[]          NOT NULL DEFAULT '{t,f}',
-          dates     date[]             NOT NULL DEFAULT '{2026-10-18}',
-          times     timestamptz[]      NOT NULL DEFAULT '{"2026-10-18 09:30:00.5+00"}',
-          weekdays  text[]             NOT NULL DEFAULT '{mon}',
-          tags      text[]
+          "integers"  bigint[]           NOT NULL DEFAULT '{}',
+          "floats"    double precision[] NOT NULL DEFAULT '{1.0e+20,-1.5}',
+          "decimals"  numeric[]          NOT NULL DEFAULT '{2.0,0.5}',
+          "strings"   text[]             NOT NULL DEFAULT '{it''s,"a,b","say \\"hi\\"","NULL",""}',
+          "bools"     boolean[]          NOT NULL DEFAULT '{t,f}',
+          "dates"     date[]             NOT NULL DEFAULT '{2026-10-18}',
+          "times"     timestamptz[]      NOT NULL DEFAULT '{"2026-10-18 09:30:00.5+00"}',
+          "weekdays"  text[]             NOT NULL DEFAULT '{mon}',
+          "tags"      text[]
         PG
         <<~SQLITE.gsub(/^/, '  ')
-          integers  TEXT    NOT NULL DEFAULT '[]',
-          floats    TEXT    NOT NULL DEFAULT '#{JSON.generate([1e20, -1.5])}',
-          decimals  TEXT    NOT NULL DEFAULT '["2.0","0.5"]',
-          strings   TEXT    NOT NULL DEFAULT '["it''s","a,b","say \\"hi\\"","NULL",""]',
-          bools     TEXT    NOT NULL DEFAULT '[true,false]',
-          dates     TEXT    NOT NULL DEFAULT '["2026-10-18"]',
-          times     TEXT    NOT NULL DEFAULT '["2026-10-18 09:30:00.500000"]',
-          weekdays  TEXT    NOT NULL DEFAULT '["mon"]',
-          tags      TEXT
+          "integers"  TEXT    NOT NULL DEFAULT '[]',
+          "floats"    TEXT    NOT NULL DEFAULT '#{JSON.generate([1e20, -1.5])}',
+          "decimals"  TEXT    NOT NULL DEFAULT '["2.0","0.5"]',
+          "strings"   TEXT    NOT NULL DEFAULT '["it''s","a,b","say \\"hi\\"","NULL",""]',
+          "bools"     TEXT    NOT NULL DEFAULT '[true,false]',
+          "dates"     TEXT    NOT NULL DEFAULT '["2026-10-18"]',
+          "times"     TEXT    NOT NULL DEFAULT '["2026-10-18 09:30:00.500000"]',
+          "weekdays"  TEXT    NOT NULL DEFAULT '["mon"]',
+          "tags"      TEXT
         SQLITE
       ],
                    columns
     end
 
     it 'quotes a default its adapter passes through as its text' do
-      assert_match(/^  joined_on +date +NOT NULL DEFAULT '2026-10-18',$/, write([create(fixtures::Member)], postgres))
+      assert_match(/^  "joined_on" +date +NOT NULL DEFAULT '2026-10-18',$/, write([create(fixtures::Member)], postgres))
     end
 
     it 'leaves a column with no type for you to write, with no comma after the column before it' do
       expected = <<~SQL
-        CREATE TABLE scraps (
-          id       INTEGER CONSTRAINT scraps_pkey PRIMARY KEY
+        CREATE TABLE "scraps" (
+          "id"       INTEGER CONSTRAINT "scraps_pkey" PRIMARY KEY
           -- TODO: scraps.payload needs a type
         );
 
         -- down
-        DROP TABLE scraps;
+        DROP TABLE "scraps";
       SQL
 
       assert_equal expected, write([create(fixtures::Scrap)])
@@ -167,24 +173,24 @@ describe Skyward::ORM::Migrations::Script do
 
     it "numbers an int32 or int16 primary key, and gives a uuid one its default, in PostgreSQL's types" do
       expected = <<~SQL
-        CREATE TABLE counters (
-          id    integer GENERATED ALWAYS AS IDENTITY CONSTRAINT counters_pkey PRIMARY KEY,
-          hits  smallint NOT NULL
+        CREATE TABLE "counters" (
+          "id"    integer GENERATED ALWAYS AS IDENTITY CONSTRAINT "counters_pkey" PRIMARY KEY,
+          "hits"  smallint NOT NULL
         );
 
-        CREATE TABLE tallies (
-          id  smallint GENERATED ALWAYS AS IDENTITY CONSTRAINT tallies_pkey PRIMARY KEY
+        CREATE TABLE "tallies" (
+          "id"  smallint GENERATED ALWAYS AS IDENTITY CONSTRAINT "tallies_pkey" PRIMARY KEY
         );
 
-        CREATE TABLE visits (
-          id          uuid NOT NULL DEFAULT gen_random_uuid() CONSTRAINT visits_pkey PRIMARY KEY,
-          invited_by  uuid
+        CREATE TABLE "visits" (
+          "id"          uuid NOT NULL DEFAULT gen_random_uuid() CONSTRAINT "visits_pkey" PRIMARY KEY,
+          "invited_by"  uuid
         );
 
         -- down
-        DROP TABLE visits;
-        DROP TABLE tallies;
-        DROP TABLE counters;
+        DROP TABLE "visits";
+        DROP TABLE "tallies";
+        DROP TABLE "counters";
       SQL
 
       created = [fixtures::Counter, fixtures::Tally, fixtures::Visit].map { |klass| create(klass) }
@@ -194,24 +200,24 @@ describe Skyward::ORM::Migrations::Script do
 
     it "writes them in SQLite's types, where an INTEGER PRIMARY KEY numbers its rows" do
       expected = <<~SQL
-        CREATE TABLE counters (
-          id    INTEGER CONSTRAINT counters_pkey PRIMARY KEY,
-          hits  INTEGER NOT NULL
+        CREATE TABLE "counters" (
+          "id"    INTEGER CONSTRAINT "counters_pkey" PRIMARY KEY,
+          "hits"  INTEGER NOT NULL
         );
 
-        CREATE TABLE tallies (
-          id  INTEGER CONSTRAINT tallies_pkey PRIMARY KEY
+        CREATE TABLE "tallies" (
+          "id"  INTEGER CONSTRAINT "tallies_pkey" PRIMARY KEY
         );
 
-        CREATE TABLE visits (
-          id          TEXT NOT NULL DEFAULT (gen_random_uuid()) CONSTRAINT visits_pkey PRIMARY KEY,
-          invited_by  TEXT
+        CREATE TABLE "visits" (
+          "id"          TEXT NOT NULL DEFAULT (gen_random_uuid()) CONSTRAINT "visits_pkey" PRIMARY KEY,
+          "invited_by"  TEXT
         );
 
         -- down
-        DROP TABLE visits;
-        DROP TABLE tallies;
-        DROP TABLE counters;
+        DROP TABLE "visits";
+        DROP TABLE "tallies";
+        DROP TABLE "counters";
       SQL
 
       created = [fixtures::Counter, fixtures::Tally, fixtures::Visit].map { |klass| create(klass) }
@@ -221,17 +227,17 @@ describe Skyward::ORM::Migrations::Script do
 
     it 'adds columns, asking for a type, or a default for a required column with none' do
       expected = <<~SQL
-        ALTER TABLE todos ADD COLUMN notes TEXT;
-        ALTER TABLE todos ADD COLUMN rank INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE "todos" ADD COLUMN "notes" TEXT;
+        ALTER TABLE "todos" ADD COLUMN "rank" INTEGER NOT NULL DEFAULT 0;
         -- TODO: todos.code needs a DEFAULT for the rows todos already has
-        ALTER TABLE todos ADD COLUMN code TEXT NOT NULL;
+        ALTER TABLE "todos" ADD COLUMN "code" TEXT NOT NULL;
         -- TODO: todos.extra needs a type
 
         -- down
-        ALTER TABLE todos DROP COLUMN extra;
-        ALTER TABLE todos DROP COLUMN code;
-        ALTER TABLE todos DROP COLUMN rank;
-        ALTER TABLE todos DROP COLUMN notes;
+        ALTER TABLE "todos" DROP COLUMN "extra";
+        ALTER TABLE "todos" DROP COLUMN "code";
+        ALTER TABLE "todos" DROP COLUMN "rank";
+        ALTER TABLE "todos" DROP COLUMN "notes";
       SQL
 
       assert_equal expected, write([add(fixtures::NotedTodo, :notes, :rank, :code, :extra)])
@@ -239,16 +245,16 @@ describe Skyward::ORM::Migrations::Script do
 
     it 'separates each change with a blank line, and reverses them in the down section' do
       expected = <<~SQL
-        CREATE TABLE lists (
-          id    INTEGER CONSTRAINT lists_pkey PRIMARY KEY,
-          name  TEXT    NOT NULL
+        CREATE TABLE "lists" (
+          "id"    INTEGER CONSTRAINT "lists_pkey" PRIMARY KEY,
+          "name"  TEXT    NOT NULL
         );
 
-        ALTER TABLE todos ADD COLUMN notes TEXT;
+        ALTER TABLE "todos" ADD COLUMN "notes" TEXT;
 
         -- down
-        ALTER TABLE todos DROP COLUMN notes;
-        DROP TABLE lists;
+        ALTER TABLE "todos" DROP COLUMN "notes";
+        DROP TABLE "lists";
       SQL
 
       assert_equal expected, write([create(fixtures::List), add(fixtures::NotedTodo, :notes)])
@@ -287,29 +293,29 @@ describe Skyward::ORM::Migrations::Script do
           migrations::AddIndex.new(index: index.with(name: 'todos_done_index1'))
         ]
         expected = <<~SQL
-          DROP INDEX todos_done_index;
-          ALTER TABLE todos DROP CONSTRAINT todos_title_check;
-          ALTER TABLE todos DROP COLUMN note;
-          ALTER TABLE todos RENAME COLUMN due TO due_on;
-          ALTER TABLE todos RENAME CONSTRAINT fk_rails_0123456789 TO todos_list_id_fkey;
-          ALTER TABLE todos ALTER COLUMN rank TYPE text USING rank::text;
-          ALTER TABLE todos ALTER COLUMN done SET DEFAULT false;
+          DROP INDEX "todos_done_index";
+          ALTER TABLE "todos" DROP CONSTRAINT "todos_title_check";
+          ALTER TABLE "todos" DROP COLUMN "note";
+          ALTER TABLE "todos" RENAME COLUMN "due" TO "due_on";
+          ALTER TABLE "todos" RENAME CONSTRAINT "fk_rails_0123456789" TO "todos_list_id_fkey";
+          ALTER TABLE "todos" ALTER COLUMN "rank" TYPE text USING "rank"::text;
+          ALTER TABLE "todos" ALTER COLUMN "done" SET DEFAULT false;
           -- TODO: backfill the NULLs in todos.title before it becomes NOT NULL
-          ALTER TABLE todos ALTER COLUMN title SET NOT NULL;
-          ALTER TABLE todos ADD CONSTRAINT todos_title_check1 CHECK (title <> '');
+          ALTER TABLE "todos" ALTER COLUMN "title" SET NOT NULL;
+          ALTER TABLE "todos" ADD CONSTRAINT "todos_title_check1" CHECK (title <> '');
           CREATE INDEX todos_done_index ON todos (done);
 
           -- down
-          DROP INDEX todos_done_index1;
-          ALTER TABLE todos DROP CONSTRAINT todos_title_check1;
-          ALTER TABLE todos ALTER COLUMN title DROP NOT NULL;
-          ALTER TABLE todos ALTER COLUMN done DROP DEFAULT;
-          ALTER TABLE todos ALTER COLUMN rank TYPE integer USING rank::integer;
-          ALTER TABLE todos RENAME CONSTRAINT todos_list_id_fkey TO fk_rails_0123456789;
-          ALTER TABLE todos RENAME COLUMN due_on TO due;
+          DROP INDEX "todos_done_index1";
+          ALTER TABLE "todos" DROP CONSTRAINT "todos_title_check1";
+          ALTER TABLE "todos" ALTER COLUMN "title" DROP NOT NULL;
+          ALTER TABLE "todos" ALTER COLUMN "done" DROP DEFAULT;
+          ALTER TABLE "todos" ALTER COLUMN "rank" TYPE integer USING "rank"::integer;
+          ALTER TABLE "todos" RENAME CONSTRAINT "todos_list_id_fkey" TO "fk_rails_0123456789";
+          ALTER TABLE "todos" RENAME COLUMN "due_on" TO "due";
           -- todos.note comes back empty: dropping it lost its data
-          ALTER TABLE todos ADD COLUMN note text NOT NULL DEFAULT 'none';
-          ALTER TABLE todos ADD CONSTRAINT todos_title_check CHECK (title <> '');
+          ALTER TABLE "todos" ADD COLUMN "note" text NOT NULL DEFAULT 'none';
+          ALTER TABLE "todos" ADD CONSTRAINT "todos_title_check" CHECK (title <> '');
           CREATE INDEX todos_done_index ON todos (done);
         SQL
 
@@ -322,20 +328,26 @@ describe Skyward::ORM::Migrations::Script do
           postgres
         )
 
-        assert_equal "ALTER TABLE todos ALTER COLUMN title DROP NOT NULL;\n\n-- down\n" \
-                     "-- TODO: backfill the NULLs in todos.title before it becomes NOT NULL\n" \
-                     "ALTER TABLE todos ALTER COLUMN title SET NOT NULL;\n",
-                     down
+        assert_equal <<~SQL, down
+          ALTER TABLE "todos" ALTER COLUMN "title" DROP NOT NULL;
+
+          -- down
+          -- TODO: backfill the NULLs in todos.title before it becomes NOT NULL
+          ALTER TABLE "todos" ALTER COLUMN "title" SET NOT NULL;
+        SQL
       end
 
       it 'asks for a default before it adds back a required column that had none' do
         dropped = migrations::DropColumn.new(column: note.with(default: nil))
 
-        assert_equal "ALTER TABLE todos DROP COLUMN note;\n\n-- down\n" \
-                     "-- todos.note comes back empty: dropping it lost its data\n" \
-                     "-- TODO: todos.note needs a DEFAULT for the rows todos already has\n" \
-                     "ALTER TABLE todos ADD COLUMN note text NOT NULL;\n",
-                     write([alter(fixtures::Todo, [dropped])], postgres)
+        assert_equal <<~SQL, write([alter(fixtures::Todo, [dropped])], postgres)
+          ALTER TABLE "todos" DROP COLUMN "note";
+
+          -- down
+          -- todos.note comes back empty: dropping it lost its data
+          -- TODO: todos.note needs a DEFAULT for the rows todos already has
+          ALTER TABLE "todos" ADD COLUMN "note" text NOT NULL;
+        SQL
       end
 
       it 'drops a default, and adds back one with no type and no name' do
@@ -346,11 +358,12 @@ describe Skyward::ORM::Migrations::Script do
           migrations::DropConstraint.new(constraint: unnamed)
         ]
 
-        assert_equal "ALTER TABLE todos ADD CHECK (title <> '');\n" \
-                     "-- todos.note comes back empty: dropping it lost its data\n" \
-                     "ALTER TABLE todos ADD COLUMN note;\n" \
-                     "ALTER TABLE todos ALTER COLUMN done SET DEFAULT false;\n",
-                     write([alter(fixtures::Todo, edits)], postgres).split("-- down\n").fetch(1)
+        assert_equal <<~SQL, write([alter(fixtures::Todo, edits)], postgres).split("-- down\n").fetch(1)
+          ALTER TABLE "todos" ADD CHECK (title <> '');
+          -- todos.note comes back empty: dropping it lost its data
+          ALTER TABLE "todos" ADD COLUMN "note";
+          ALTER TABLE "todos" ALTER COLUMN "done" SET DEFAULT false;
+        SQL
       end
     end
 
@@ -403,6 +416,17 @@ describe Skyward::ORM::Migrations::Script do
         migrate(section(created, :down))
 
         assert_equal [%i[notes rank], []], [notes, adapter.tables(connection)]
+      end
+
+      it 'changes a table whose every name is an SQL keyword, and then finds nothing to change, and undoes it' do
+        migrate(section(diff([fixtures::Grant], column_types), :up))
+        had = schema_in_any_column_order
+        changes = diff([fixtures::Regrant], column_types)
+        migrate(section(changes, :up))
+        matched = diff([fixtures::Regrant], column_types)
+        migrate(section(changes, :down))
+
+        assert_equal [[], had, []], [matched, schema_in_any_column_order, diff([fixtures::Grant], column_types)]
       end
 
       it 'creates a JSON column, and then finds nothing to change, its default included' do
@@ -619,11 +643,11 @@ describe Skyward::ORM::Migrations::Script do
         dropped = migrations::DropColumn.new(column: scraps.columns.fetch(2))
 
         assert_equal <<~SQL, write([alter(fixtures::Scrap, [dropped], table: scraps)])
-          ALTER TABLE scraps DROP COLUMN old;
+          ALTER TABLE "scraps" DROP COLUMN "old";
 
           -- down
           -- scraps.old comes back empty: dropping it lost its data
-          ALTER TABLE scraps ADD COLUMN old TEXT;
+          ALTER TABLE "scraps" ADD COLUMN "old" TEXT;
         SQL
       end
 
@@ -638,7 +662,7 @@ describe Skyward::ORM::Migrations::Script do
       end
 
       it "keeps what the class can't declare when it rebuilds, recreating each index and copying each constraint" do
-        created = section(diff([changed::Owner, changed::Item]), :up).sub(/(CREATE TABLE items \(.*?)\n\);/m) do
+        created = section(diff([changed::Owner, changed::Item]), :up).sub(/(CREATE TABLE "items" \(.*?)\n\);/m) do
           "#{Regexp.last_match(1)},\n  CONSTRAINT items_pair_check CHECK (rank < length(title)),\n  CHECK (1 = 1)\n);"
         end
         migrate(<<~SQL)
@@ -669,15 +693,15 @@ describe Skyward::ORM::Migrations::Script do
         sql = write(diff([changed::Owner, changed::Renamed]) + diff([changed::Owner, changed::Reindexed]))
 
         assert_equal <<~SQL, sql
-          ALTER TABLE items RENAME COLUMN note TO remark;
+          ALTER TABLE "items" RENAME COLUMN "note" TO "remark";
 
-          DROP INDEX items_owner_id_index;
-          CREATE INDEX items_owner_id_status_index ON items (owner_id, status);
+          DROP INDEX "items_owner_id_index";
+          CREATE INDEX "items_owner_id_status_index" ON "items" ("owner_id", "status");
 
           -- down
-          DROP INDEX items_owner_id_status_index;
-          CREATE INDEX items_owner_id_index ON items (owner_id);
-          ALTER TABLE items RENAME COLUMN remark TO note;
+          DROP INDEX "items_owner_id_status_index";
+          CREATE INDEX "items_owner_id_index" ON "items" ("owner_id");
+          ALTER TABLE "items" RENAME COLUMN "remark" TO "note";
         SQL
       end
 
@@ -687,39 +711,39 @@ describe Skyward::ORM::Migrations::Script do
 
         assert_equal <<~SQL, sql
           -- TODO: backfill the NULLs in items.note before it becomes NOT NULL
-          CREATE TABLE items_new (
-            id        INTEGER CONSTRAINT items_pkey PRIMARY KEY,
-            owner_id  INTEGER NOT NULL CONSTRAINT items_owner_id_fkey REFERENCES owners ON DELETE CASCADE,
-            title     TEXT    NOT NULL CONSTRAINT items_title_check CHECK (length(title) BETWEEN 1 AND 100),
-            code      TEXT    NOT NULL CONSTRAINT items_code_key UNIQUE,
-            status    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT items_status_check CHECK (status IN ('open', 'closed')),
-            note      TEXT    NOT NULL,
-            rank      INTEGER
+          CREATE TABLE "items_new" (
+            "id"        INTEGER CONSTRAINT "items_pkey" PRIMARY KEY,
+            "owner_id"  INTEGER NOT NULL CONSTRAINT "items_owner_id_fkey" REFERENCES "owners" ON DELETE CASCADE,
+            "title"     TEXT    NOT NULL CONSTRAINT "items_title_check" CHECK (length("title") BETWEEN 1 AND 100),
+            "code"      TEXT    NOT NULL CONSTRAINT "items_code_key" UNIQUE,
+            "status"    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT "items_status_check" CHECK ("status" IN ('open', 'closed')),
+            "note"      TEXT    NOT NULL,
+            "rank"      INTEGER
           );
-          INSERT INTO items_new (id, owner_id, title, code, status, note, rank) SELECT id, owner_id, title, code, status, note, rank FROM items;
-          DROP TABLE items;
-          ALTER TABLE items_new RENAME TO items;
-          CREATE INDEX items_owner_id_index ON items (owner_id);
+          INSERT INTO "items_new" ("id", "owner_id", "title", "code", "status", "note", "rank") SELECT "id", "owner_id", "title", "code", "status", "note", "rank" FROM "items";
+          DROP TABLE "items";
+          ALTER TABLE "items_new" RENAME TO "items";
+          CREATE INDEX "items_owner_id_index" ON "items" ("owner_id");
 
           -- down
-          CREATE TABLE items_new (
-            id        INTEGER NOT NULL,
-            owner_id  INTEGER NOT NULL,
-            title     TEXT    NOT NULL,
-            code      TEXT    NOT NULL,
-            status    TEXT    NOT NULL DEFAULT 'open',
-            note      TEXT,
-            rank      INTEGER,
-            CONSTRAINT items_pkey PRIMARY KEY (id),
-            CONSTRAINT items_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES owners ON DELETE CASCADE,
-            CONSTRAINT items_title_check CHECK (length(title) BETWEEN 1 AND 100),
-            CONSTRAINT items_code_key UNIQUE (code),
-            CONSTRAINT items_status_check CHECK (status IN ('open', 'closed'))
+          CREATE TABLE "items_new" (
+            "id"        INTEGER NOT NULL,
+            "owner_id"  INTEGER NOT NULL,
+            "title"     TEXT    NOT NULL,
+            "code"      TEXT    NOT NULL,
+            "status"    TEXT    NOT NULL DEFAULT 'open',
+            "note"      TEXT,
+            "rank"      INTEGER,
+            CONSTRAINT "items_pkey" PRIMARY KEY ("id"),
+            CONSTRAINT "items_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "owners" ON DELETE CASCADE,
+            CONSTRAINT "items_title_check" CHECK (length("title") BETWEEN 1 AND 100),
+            CONSTRAINT "items_code_key" UNIQUE ("code"),
+            CONSTRAINT "items_status_check" CHECK ("status" IN ('open', 'closed'))
           );
-          INSERT INTO items_new (id, owner_id, title, code, status, note, rank) SELECT id, owner_id, title, code, status, note, rank FROM items;
-          DROP TABLE items;
-          ALTER TABLE items_new RENAME TO items;
-          CREATE INDEX items_owner_id_index ON items (owner_id);
+          INSERT INTO "items_new" ("id", "owner_id", "title", "code", "status", "note", "rank") SELECT "id", "owner_id", "title", "code", "status", "note", "rank" FROM "items";
+          DROP TABLE "items";
+          ALTER TABLE "items_new" RENAME TO "items";
+          CREATE INDEX "items_owner_id_index" ON "items" ("owner_id");
         SQL
       end
 
@@ -727,19 +751,19 @@ describe Skyward::ORM::Migrations::Script do
         migrate(section(diff([changed::Owner, changed::Required]), :up))
 
         assert_equal <<~SQL, section(diff([changed::Owner, changed::Renamed]), :up)
-          CREATE TABLE items_new (
-            id        INTEGER CONSTRAINT items_pkey PRIMARY KEY,
-            owner_id  INTEGER NOT NULL CONSTRAINT items_owner_id_fkey REFERENCES owners ON DELETE CASCADE,
-            title     TEXT    NOT NULL CONSTRAINT items_title_check CHECK (length(title) BETWEEN 1 AND 100),
-            code      TEXT    NOT NULL CONSTRAINT items_code_key UNIQUE,
-            status    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT items_status_check CHECK (status IN ('open', 'closed')),
-            remark    TEXT,
-            rank      INTEGER
+          CREATE TABLE "items_new" (
+            "id"        INTEGER CONSTRAINT "items_pkey" PRIMARY KEY,
+            "owner_id"  INTEGER NOT NULL CONSTRAINT "items_owner_id_fkey" REFERENCES "owners" ON DELETE CASCADE,
+            "title"     TEXT    NOT NULL CONSTRAINT "items_title_check" CHECK (length("title") BETWEEN 1 AND 100),
+            "code"      TEXT    NOT NULL CONSTRAINT "items_code_key" UNIQUE,
+            "status"    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT "items_status_check" CHECK ("status" IN ('open', 'closed')),
+            "remark"    TEXT,
+            "rank"      INTEGER
           );
-          INSERT INTO items_new (id, owner_id, title, code, status, remark, rank) SELECT id, owner_id, title, code, status, note, rank FROM items;
-          DROP TABLE items;
-          ALTER TABLE items_new RENAME TO items;
-          CREATE INDEX items_owner_id_index ON items (owner_id);
+          INSERT INTO "items_new" ("id", "owner_id", "title", "code", "status", "remark", "rank") SELECT "id", "owner_id", "title", "code", "status", "note", "rank" FROM "items";
+          DROP TABLE "items";
+          ALTER TABLE "items_new" RENAME TO "items";
+          CREATE INDEX "items_owner_id_index" ON "items" ("owner_id");
 
         SQL
       end
@@ -747,7 +771,7 @@ describe Skyward::ORM::Migrations::Script do
       it "rebuilds to add a unique column, or one whose default is an expression, which ALTER TABLE can't" do
         items
         rebuilt = [changed::Added, changed::Serialed, changed::Stamped].map do |variant|
-          write(diff([changed::Owner, variant])).start_with?('CREATE TABLE items_new')
+          write(diff([changed::Owner, variant])).start_with?('CREATE TABLE "items_new"')
         end
 
         assert_equal [false, true, true], rebuilt
@@ -768,26 +792,26 @@ describe Skyward::ORM::Migrations::Script do
         sql = write([alter(scrap, edits, table: scraps)])
 
         assert_equal <<~SQL, sql
-          CREATE TABLE scraps_new (
-            id       INTEGER CONSTRAINT scraps_pkey PRIMARY KEY,
-            payload  BLOB    NOT NULL
+          CREATE TABLE "scraps_new" (
+            "id"       INTEGER CONSTRAINT "scraps_pkey" PRIMARY KEY,
+            "payload"  BLOB    NOT NULL
           );
-          INSERT INTO scraps_new (id, payload) SELECT id, payload FROM scraps;
-          DROP TABLE scraps;
-          ALTER TABLE scraps_new RENAME TO scraps;
+          INSERT INTO "scraps_new" ("id", "payload") SELECT "id", "payload" FROM "scraps";
+          DROP TABLE "scraps";
+          ALTER TABLE "scraps_new" RENAME TO "scraps";
 
           -- down
           -- scraps.old comes back empty: dropping it lost its data
           -- TODO: scraps.old needs a DEFAULT for the rows scraps already has
-          CREATE TABLE scraps_new (
-            id       INTEGER NOT NULL,
-            payload  BLOB    NOT NULL,
-            old      TEXT    NOT NULL,
-            PRIMARY KEY (id)
+          CREATE TABLE "scraps_new" (
+            "id"       INTEGER NOT NULL,
+            "payload"  BLOB    NOT NULL,
+            "old"      TEXT    NOT NULL,
+            PRIMARY KEY ("id")
           );
-          INSERT INTO scraps_new (id, payload) SELECT id, payload FROM scraps;
-          DROP TABLE scraps;
-          ALTER TABLE scraps_new RENAME TO scraps;
+          INSERT INTO "scraps_new" ("id", "payload") SELECT "id", "payload" FROM "scraps";
+          DROP TABLE "scraps";
+          ALTER TABLE "scraps_new" RENAME TO "scraps";
         SQL
       end
 

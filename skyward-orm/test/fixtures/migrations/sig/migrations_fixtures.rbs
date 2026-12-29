@@ -46,6 +46,23 @@ module MigrationsFixtures
     attr_reader note: String?
   end
 
+  class Grant < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader group: Integer?
+    attr_reader order: String
+    attr_reader check: :select | :insert
+    attr_reader limit: Integer?
+  end
+
+  class Regrant < ::Skyward::ORM::Record
+    attr_reader id: Integer
+    attr_reader group: Integer?
+    attr_reader to: String
+    attr_reader check: :select | :insert
+    attr_reader limit: String
+    attr_reader when: Integer
+  end
+
   class Webhook < ::Skyward::ORM::Record
     attr_reader id: Integer
     attr_reader settings: Hash[String, untyped]
