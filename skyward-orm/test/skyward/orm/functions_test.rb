@@ -219,7 +219,7 @@ describe Skyward::ORM::Functions do
         sent = reported { Skyward.transaction { Skyward.transaction { list.insert(name: 'Home') } } }
 
         assert_equal [
-          execution('BEGIN'),
+          execution(empty.adapter.begin_transaction),
           execution('SAVEPOINT skyward_1'),
           insert,
           execution('RELEASE SAVEPOINT skyward_1'),
@@ -232,8 +232,9 @@ describe Skyward::ORM::Functions do
         test = Class.new(Minitest::Spec) { define_method(:example) { list.insert(name: 'Home') } }
         test.include(Skyward::ORM::Transactional)
         insert = shown(%(INSERT INTO "lists" ("name") VALUES (?)), 'Home')
+        sent = reported { test.new(:example).run }
 
-        assert_equal([execution('BEGIN'), insert, execution('ROLLBACK')], reported { test.new(:example).run })
+        assert_equal [execution(empty.adapter.begin_transaction), insert, execution('ROLLBACK')], sent
       end
 
       it 'reports a migration, its bookkeeping and the schema read after it, with no empty statement' do

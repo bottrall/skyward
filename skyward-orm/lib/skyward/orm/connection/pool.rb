@@ -77,19 +77,16 @@ class Skyward::ORM::Connection::Pool
 
   # @rbs return: Skyward::ORM::_Connection
   def fill
-    @opener.call
-  rescue StandardError
-    @idle.push(:vacant)
-    raise
+    connection = nil #: Skyward::ORM::_Connection?
+    begin
+      connection = @opener.call
+    ensure
+      @idle.push(:vacant) unless connection
+    end
   end
 
   # @rbs return: Skyward::ORM::_Connection?
   def open
-    return unless @mutex.synchronize { (@opened += 1) if @opened < @size }
-
-    @opener.call
-  rescue StandardError
-    @mutex.synchronize { @opened -= 1 }
-    raise
+    fill if @mutex.synchronize { (@opened += 1) if @opened < @size }
   end
 end

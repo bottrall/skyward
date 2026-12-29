@@ -161,6 +161,50 @@ describe Skyward::ORM::Connection::Pool do
       end
     end
 
+    it 'opens a connection for a waiting checkout when the one opening ahead of it fails' do
+      refuse = Thread::Queue.new
+      attempts = Thread::Queue.new([-> { raise refuse.pop }, opener])
+      pool = pool_class.new(1, -> { attempts.pop.call })
+      failing = Thread.new do
+        pool.checkout
+      rescue RuntimeError
+        nil
+      end
+      Thread.pass until refuse.num_waiting == 1
+      waiter = Thread.new { pool.checkout }
+      Thread.pass while waiter.status == 'run'
+      refuse << RuntimeError.new('refused')
+      failing.join
+      connection = waiter.value
+
+      assert_same opened.first, connection
+    end
+
+    it 'keeps no place for a connection whose opening is interrupted' do
+      opening = Thread::Queue.new
+      attempts = Thread::Queue.new([-> { opening.pop }, opener])
+      pool = pool_class.new(1, -> { attempts.pop.call }, timeout: 0.01)
+      interrupted = Thread.new { pool.checkout }
+      Thread.pass until opening.num_waiting == 1
+      interrupted.kill.join
+      connection = pool.checkout
+
+      assert_same opened.first, connection
+    end
+
+    it 'leaves a vacancy whose connection is interrupted as it opens' do
+      opening = Thread::Queue.new
+      attempts = Thread::Queue.new([opener, -> { opening.pop }, opener])
+      pool = pool_class.new(1, -> { attempts.pop.call }, timeout: 0.01)
+      pool.checkin(lose(pool.checkout))
+      interrupted = Thread.new { pool.checkout }
+      Thread.pass until opening.num_waiting == 1
+      interrupted.kill.join
+      connection = pool.checkout
+
+      assert_same opened.last, connection
+    end
+
     it 'wakes a checkout waiting for a connection with a vacancy, and opens one in its place' do
       pool = pool_class.new(1, opener)
       held = pool.checkout

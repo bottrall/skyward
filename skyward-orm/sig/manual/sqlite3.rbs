@@ -8,6 +8,12 @@ module SQLite3
   class ConstraintException < Exception
   end
 
+  class BusyException < Exception
+  end
+
+  class ReadOnlyException < Exception
+  end
+
   class Database[ResultType]
     def extended_result_codes=: (bool enabled) -> void
     def busy_handler_timeout=: (Integer milliseconds) -> void

@@ -14,9 +14,7 @@ class Skyward::ORM::Database
     :rollback #: Array[String]
   )
 
-  TRANSACTION = Statements.new(start: 'BEGIN', commit: ['COMMIT'], rollback: ['ROLLBACK']) #: Statements
-
-  FOREIGN = 'this transaction belongs to another fiber; start your own, or return the result to the block' #: String
+  FOREIGN = 'this transaction belongs to another fiber; return the result to the block, or on PostgreSQL start your own' #: String
 
   SHAPES = 1_000 #: Integer
 
@@ -83,7 +81,7 @@ class Skyward::ORM::Database
   def hold
     connection = pool_with_schema_read.checkout
     Fiber[@held_key] = Held.new(connection:, fiber: Fiber.current, transaction: false, depth: 0)
-    connection.execute(TRANSACTION.start)
+    connection.execute(@adapter.begin_transaction)
   end
 
   # @rbs return: void
@@ -93,7 +91,7 @@ class Skyward::ORM::Database
 
     Fiber[@held_key] = nil
     begin
-      TRANSACTION.rollback.each { |sql| held.connection.execute(sql) }
+      held.connection.execute('ROLLBACK')
     ensure
       @pool.checkin(held.connection)
     end
@@ -303,7 +301,7 @@ class Skyward::ORM::Database
   # @rbs depth: Integer
   # @rbs return: Statements
   def statements(depth)
-    return TRANSACTION if depth.zero?
+    return Statements.new(start: @adapter.begin_transaction, commit: ['COMMIT'], rollback: ['ROLLBACK']) if depth.zero?
 
     name = "skyward_#{depth}"
     Statements.new(

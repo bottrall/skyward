@@ -102,6 +102,7 @@ module Skyward::ORM::Adapters::SQLite
     connection.busy_handler_timeout = BUSY_TIMEOUT_MS
     connection.execute('PRAGMA foreign_keys = ON')
     require_version(connection.execute('SELECT sqlite_version()').dig(0, 0).to_s)
+    log_writes_ahead(connection)
     connection.collation(DECIMAL_COLLATION, DecimalCollation)
     connection.define_aggregator('decimal_sum', DecimalSum.new)
     Connection.new(connection, Skyward::ORM::Adapters::StatementCache.new)
@@ -269,6 +270,9 @@ module Skyward::ORM::Adapters::SQLite
     end
   end
 
+  # @rbs return: String
+  def begin_transaction = 'BEGIN IMMEDIATE'
+
   # The PRAGMA does nothing inside a transaction, so it can't follow the BEGIN:
   # https://www.sqlite.org/pragma.html#pragma_foreign_keys
   # @rbs return: String
@@ -310,6 +314,17 @@ module Skyward::ORM::Adapters::SQLite
   end
 
   private
+
+  # @rbs database: SQLite3::Database[SQLite3::result_as_array]
+  # @rbs return: void
+  def log_writes_ahead(database)
+    # The gem's SQLite syncs a write-ahead log only at a checkpoint, so a power cut could lose committed writes:
+    # https://github.com/sparklemotion/sqlite3-ruby/pull/408
+    database.execute('PRAGMA synchronous = FULL')
+    database.execute('PRAGMA journal_mode = WAL')
+  rescue SQLite3::BusyException, SQLite3::ReadOnlyException
+    nil
+  end
 
   # @rbs value: BigDecimal
   # @rbs return: String
