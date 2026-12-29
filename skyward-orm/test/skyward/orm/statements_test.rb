@@ -566,6 +566,12 @@ describe Skyward::ORM::Statements do
     end
   end
 
+  describe '.quote_list' do
+    it 'quotes each name, in order, with commas between them' do
+      assert_equal '"order", "group"', Skyward::ORM::Statements.quote_list(%i[order group])
+    end
+  end
+
   describe '.unviolated' do
     it 'raises a violation' do
       violation = Skyward::ORM::Violation.new(kind: :check, constraint: nil, columns: [], message: 'refused')

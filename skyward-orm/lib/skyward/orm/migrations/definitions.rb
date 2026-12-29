@@ -21,7 +21,9 @@ module Skyward::ORM::Migrations::Definitions
       name = column.name
       references = schema.references.select { |reference| reference.column == name }
       [
-        (constraint("#{table}_pkey", :primary_key, [name], "PRIMARY KEY (#{name})") if schema.primary_key == name),
+        (if schema.primary_key == name
+           constraint("#{table}_pkey", :primary_key, [name], "PRIMARY KEY (#{quote(name)})")
+         end),
         (unique(table, [name]) if schema.uniques.include?([name])),
         *checks(table, column, schema.checks),
         *references.map { |reference| reference(table, reference) }
@@ -40,7 +42,7 @@ module Skyward::ORM::Migrations::Definitions
         name:,
         columns:,
         unique: false,
-        definition: "CREATE INDEX #{name} ON #{table} (#{columns.join(', ')})"
+        definition: "CREATE INDEX #{quote(name)} ON #{quote(table)} (#{Skyward::ORM::Statements.quote_list(columns)})"
       )
     end
   end
@@ -80,9 +82,9 @@ module Skyward::ORM::Migrations::Definitions
              when :primary_key then 'PRIMARY KEY'
              when :unique then 'UNIQUE'
              when :check then constraint.definition
-             else constraint.definition.delete_prefix("FOREIGN KEY (#{constraint.columns.fetch(0)}) ")
+             else constraint.definition.delete_prefix("FOREIGN KEY (#{quote(constraint.columns.fetch(0))}) ")
              end
-    "CONSTRAINT #{constraint.name} #{clause}"
+    "CONSTRAINT #{quote(constraint.name.to_s)} #{clause}"
   end
 
   # @rbs value: untyped
@@ -112,7 +114,7 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs columns: Array[Symbol]
   # @rbs return: Skyward::ORM::Catalog::Constraint
   def unique(table, columns)
-    constraint(name(table, columns, 'key'), :unique, columns, "UNIQUE (#{columns.join(', ')})")
+    constraint(name(table, columns, 'key'), :unique, columns, "UNIQUE (#{Skyward::ORM::Statements.quote_list(columns)})")
   end
 
   # @rbs table: Symbol
@@ -123,7 +125,7 @@ module Skyward::ORM::Migrations::Definitions
     name = column.name
     values = column.union.map { |value| literal(value) }.join(', ')
     checked = Skyward::ORM::Tables::ColumnTypes::UNIONS.include?(column.type)
-    type_rules = checked ? ["#{name} IN (#{values})"] : [] #: Array[String]
+    type_rules = checked ? ["#{quote(name)} IN (#{values})"] : [] #: Array[String]
     declared_rules = checks.filter_map { |check| rule(name, check.rule) if check.column == name }
     (type_rules + declared_rules).map.with_index do |rule, index|
       constraint("#{table}_#{name}_check#{index unless index.zero?}", :check, [name], "CHECK (#{rule})")
@@ -146,9 +148,10 @@ module Skyward::ORM::Migrations::Definitions
   def length(column, length)
     min = length.min
     max = length.max
-    if min && max then "length(#{column}) BETWEEN #{min} AND #{max}"
-    elsif min then "length(#{column}) >= #{min}"
-    else "length(#{column}) <= #{max}"
+    measured = "length(#{quote(column)})"
+    if min && max then "#{measured} BETWEEN #{min} AND #{max}"
+    elsif min then "#{measured} >= #{min}"
+    else "#{measured} <= #{max}"
     end
   end
 
@@ -163,10 +166,15 @@ module Skyward::ORM::Migrations::Definitions
       "#{table}_#{column}_fkey",
       :foreign_key,
       [column],
-      "FOREIGN KEY (#{column}) REFERENCES #{parent}#{" ON DELETE #{ON_DELETE.fetch(on_delete)}" if on_delete}",
+      "FOREIGN KEY (#{quote(column)}) REFERENCES #{quote(parent)}" \
+      "#{" ON DELETE #{ON_DELETE.fetch(on_delete)}" if on_delete}",
       parent
     )
   end
+
+  # @rbs name: Symbol | String
+  # @rbs return: String
+  def quote(name) = Skyward::ORM::Statements.quote(name)
 
   # @rbs table: Symbol
   # @rbs columns: Array[Symbol]

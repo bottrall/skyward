@@ -21,15 +21,15 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
       SQL
 
       assert_equal [
-        constraint(nil, :primary_key, [:id], 'PRIMARY KEY (id)'),
+        constraint(nil, :primary_key, [:id], 'PRIMARY KEY ("id")'),
         constraint(
           nil,
           :foreign_key,
           [:list_id],
-          'FOREIGN KEY (list_id) REFERENCES lists (id) ON DELETE CASCADE',
+          'FOREIGN KEY ("list_id") REFERENCES lists (id) ON DELETE CASCADE',
           :lists
         ),
-        constraint(nil, :unique, [:code], 'UNIQUE (code)'),
+        constraint(nil, :unique, [:code], 'UNIQUE ("code")'),
         constraint(nil, :check, [:title], 'CHECK (length(title) > 0)')
       ],
                    read(sql, %i[id list_id code title])
@@ -39,8 +39,8 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
       sql = 'CREATE TABLE todos (id INTEGER CONSTRAINT todos_pkey PRIMARY KEY, code TEXT CONSTRAINT todos_key UNIQUE)'
 
       assert_equal [
-        constraint('todos_pkey', :primary_key, [:id], 'PRIMARY KEY (id)'),
-        constraint('todos_key', :unique, [:code], 'UNIQUE (code)')
+        constraint('todos_pkey', :primary_key, [:id], 'PRIMARY KEY ("id")'),
+        constraint('todos_key', :unique, [:code], 'UNIQUE ("code")')
       ],
                    read(sql, %i[id code])
     end
@@ -58,12 +58,18 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
           nil,
           :foreign_key,
           [:a],
-          'FOREIGN KEY (a) REFERENCES lists ON DELETE SET NULL NOT DEFERRABLE',
+          'FOREIGN KEY ("a") REFERENCES lists ON DELETE SET NULL NOT DEFERRABLE',
           :lists
         ),
         constraint(nil, :check, [:a], 'CHECK (a > 0)'),
         constraint('todos_b_check', :check, [:b], 'CHECK (b > 0)'),
-        constraint('todos_b_fkey', :foreign_key, [:b], 'FOREIGN KEY (b) REFERENCES lists ON UPDATE SET DEFAULT', :lists)
+        constraint(
+          'todos_b_fkey',
+          :foreign_key,
+          [:b],
+          'FOREIGN KEY ("b") REFERENCES lists ON UPDATE SET DEFAULT',
+          :lists
+        )
       ],
                    read(sql, %i[a b])
     end
@@ -109,9 +115,9 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
       SQL
 
       assert_equal [
-        constraint('a "b" key', :unique, [:'or"der'], 'UNIQUE (or"der)'),
-        constraint('c d', :unique, [:'gro`up'], 'UNIQUE (gro`up)'),
-        constraint('e f', :foreign_key, [:user], 'FOREIGN KEY (user) REFERENCES "us""ers"', :'us"ers')
+        constraint('a "b" key', :unique, [:'or"der'], 'UNIQUE ("or""der")'),
+        constraint('c d', :unique, [:'gro`up'], 'UNIQUE ("gro`up")'),
+        constraint('e f', :foreign_key, [:user], 'FOREIGN KEY ("user") REFERENCES "us""ers"', :'us"ers')
       ],
                    read(sql, %i[or"der gro`up user])
     end
@@ -171,10 +177,22 @@ describe Skyward::ORM::Adapters::SQLite::Constraints do
   describe '.same_tokens?' do
     def same_tokens?(had, wanted) = Skyward::ORM::Adapters::SQLite::Constraints.same_tokens?(had, wanted)
 
+    it 'tells apart a rule from one that goes on after it' do
+      rules = ["CHECK (title <> '')", "CHECK (title <> '') NOT ENFORCED"]
+
+      assert_equal([false, false], [rules, rules.reverse].map { |had, wanted| same_tokens?(had, wanted) })
+    end
+
     it "ignores spaces, comments, a word's case and the quotes around a name" do
       had = %(check(LENGTH("title")<=5 -- short\n AND [code] /* or none */ IN('a')))
 
       assert same_tokens?(had, "CHECK (length(title) <= 5 AND code IN ('a'))")
+    end
+
+    it 'ignores the case of a quoted name written elsewhere without quotes' do
+      rules = ['CHECK (length(dueOn) > 0)', 'CHECK (length("dueOn") > 0)']
+
+      assert_equal([true, true], [rules, rules.reverse].map { |had, wanted| same_tokens?(had, wanted) })
     end
 
     it 'tells apart strings, and quoted names SQLite may read as strings, by their case' do

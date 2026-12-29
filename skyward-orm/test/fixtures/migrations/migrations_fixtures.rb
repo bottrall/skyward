@@ -48,6 +48,26 @@ module MigrationsFixtures
     attr_reader :email, :list_id, :mentor_email, :handle, :nickname, :score, :joined_on, :role, :note
   end
 
+  class Grant < Skyward::ORM::Record
+    table :grant
+    references :group, Grant
+    unique :order
+    check :order, length: 1..100
+    index :check
+
+    attr_reader :id, :group, :order, :check, :limit
+  end
+
+  class Regrant < Skyward::ORM::Record
+    table :grant
+    references :group, Regrant, on_delete: :cascade
+    default when: 0
+    check :to, length: 1..50
+    index :check, :to
+
+    attr_reader :id, :group, :to, :check, :limit, :when
+  end
+
   class Scrap < Skyward::ORM::Record
     table :scraps
 
@@ -133,7 +153,7 @@ module MigrationsFixtures
           name: 'todos_due_on_index',
           columns: [:due_on],
           unique: false,
-          definition: 'CREATE INDEX todos_due_on_index ON todos (due_on)'
+          definition: 'CREATE INDEX "todos_due_on_index" ON "todos" ("due_on")'
         )
       )
     ]

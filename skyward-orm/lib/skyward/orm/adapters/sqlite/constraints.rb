@@ -65,14 +65,21 @@ module Skyward::ORM::Adapters::SQLite::Constraints
   # @rbs had: String
   # @rbs wanted: String
   # @rbs return: bool
-  def same_tokens?(had, wanted) = comparable(had) == comparable(wanted)
+  def same_tokens?(had, wanted)
+    before = tokens(had)
+    after = tokens(wanted)
+    before.size == after.size && before.each_with_index.all? { |token, index| same_token?(token, after.fetch(index)) }
+  end
 
   private
 
-  # @rbs sql: String
-  # @rbs return: Array[[Symbol, String]]
-  def comparable(sql)
-    tokens(sql).map { |kind, text| kind == :word ? [:name, text.downcase(:ascii)] : [kind, text] }
+  # @rbs one: token
+  # @rbs other: token
+  # @rbs return: bool
+  def same_token?(one, other)
+    return one.take(2) == other.take(2) unless [one.first, other.first].include?(:word)
+
+    one[1].downcase(:ascii) == other[1].downcase(:ascii)
   end
 
   # @rbs sql: String
@@ -146,11 +153,12 @@ module Skyward::ORM::Adapters::SQLite::Constraints
   # @rbs rest: Array[[token, Integer]]
   # @rbs return: String
   def as_table_constraint(sql, kind, column, rest)
+    name = Skyward::ORM::Statements.quote(column)
     case kind
-    when :primary_key then "PRIMARY KEY (#{column})"
-    when :unique then "UNIQUE (#{column})"
+    when :primary_key then "PRIMARY KEY (#{name})"
+    when :unique then "UNIQUE (#{name})"
     when :check then text(sql, until_next_clause(rest))
-    else "FOREIGN KEY (#{column}) #{text(sql, until_next_clause(rest))}"
+    else "FOREIGN KEY (#{name}) #{text(sql, until_next_clause(rest))}"
     end
   end
 

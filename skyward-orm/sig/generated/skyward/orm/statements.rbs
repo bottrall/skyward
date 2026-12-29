@@ -81,9 +81,13 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def returning: (Class row) -> String
 
-  # @rbs name: Symbol
+  # @rbs name: Symbol | String
   # @rbs return: String
-  def quote: (Symbol name) -> String
+  def quote: (Symbol | String name) -> String
+
+  # @rbs names: Array[Symbol]
+  # @rbs return: String
+  def quote_list: (Array[Symbol] names) -> String
 
   # @rbs [T] (T | Skyward::ORM::Violation written) -> T
   def unviolated: [T] (T | Skyward::ORM::Violation written) -> T

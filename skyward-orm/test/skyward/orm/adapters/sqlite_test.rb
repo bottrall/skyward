@@ -763,14 +763,14 @@ describe Skyward::ORM::Adapters::SQLite do
           kind: :primary_key,
           columns: [:id],
           references: nil,
-          definition: 'PRIMARY KEY (id)'
+          definition: 'PRIMARY KEY ("id")'
         ),
         catalog::Constraint.new(
           name: 'todos_list_id_fkey',
           kind: :foreign_key,
           columns: [:list_id],
           references: :lists,
-          definition: 'FOREIGN KEY (list_id) REFERENCES lists ON DELETE RESTRICT'
+          definition: 'FOREIGN KEY ("list_id") REFERENCES lists ON DELETE RESTRICT'
         ),
         catalog::Constraint.new(
           name: 'todos_title_check',

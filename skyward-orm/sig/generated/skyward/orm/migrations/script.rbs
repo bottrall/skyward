@@ -112,6 +112,20 @@ module Skyward::ORM::Migrations::Script
   # @rbs return: String
   def clauses: (Skyward::ORM::Catalog::Column column) -> String
 
+  # @rbs name: Symbol | String
+  # @rbs return: String
+  def quote: (Symbol | String name) -> String
+
+  # @rbs table: Symbol
+  # @rbs column: Symbol
+  # @rbs return: String
+  def drop_column: (Symbol table, Symbol column) -> String
+
+  # @rbs table: Symbol
+  # @rbs column: Symbol
+  # @rbs return: String
+  def alter_column: (Symbol table, Symbol column) -> String
+
   # @rbs table: Symbol
   # @rbs from: Symbol
   # @rbs to: Symbol
