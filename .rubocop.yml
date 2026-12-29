@@ -47,11 +47,8 @@ Local/NoRawSql:
 Local/TypedConstantAlias:
   Enabled: true
 
-# `skyward signatures` types the methods of an API class from their routes.
 Bottrall/RbsInlineForm:
-  Exclude:
-    - 'benchmarks/lib/bench/*_api.rb'
-    - 'examples/*/lib/*_api.rb'
+  TypedBy: [get, post, put, patch, delete]
 
 # The fields a class has are only known once its block has run.
 Bottrall/DataDefine:
