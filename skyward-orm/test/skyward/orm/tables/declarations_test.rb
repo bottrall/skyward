@@ -99,6 +99,50 @@ describe Skyward::ORM::Tables::Declarations do
     end
   end
 
+  describe '#clear_declarations' do
+    let(:table) { Class.new(Skyward::ORM::Record) }
+
+    it "clears the schema, so skyward serve can run a reopened class's declarations again" do
+      table.table :todos
+      table.attr_reader :id
+      table.clear_declarations
+
+      assert_same tables::Declarations::EMPTY, table.schema
+    end
+
+    it 'forgets where each name was declared' do
+      table.define_singleton_method(:name) { 'Named' }
+      table.index :done
+      table.clear_declarations
+
+      assert_nil table.declared_at(:index, :done)
+    end
+
+    it "removes the columns' readers, public or private" do
+      table.attr_reader :id, :secret
+      table.send(:private, :secret)
+      table.clear_declarations
+
+      assert_equal [], table.instance_methods(false) + table.private_instance_methods(false)
+    end
+
+    it "leaves the class's other methods" do
+      table.attr_reader :id
+      table.define_method(:label) { 'Todo' }
+      table.clear_declarations
+
+      assert_equal %i[label], table.instance_methods(false)
+    end
+
+    it 'lets a column be declared again' do
+      table.attr_reader :id, :title
+      table.clear_declarations
+      table.attr_reader :id
+
+      assert_equal({ id: 1 }, table.new(id: 1).to_h)
+    end
+  end
+
   describe '#attr_reader' do
     it 'defines the readers and returns their names' do
       assert_equal %i[id title], table.attr_reader(:id, 'title')

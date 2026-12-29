@@ -37,6 +37,13 @@ module Skyward::ORM::Tables::Declarations
     )
   end
 
+  # @rbs return: void
+  def clear_declarations
+    remove_own_methods(Skyward::ORM::Tables::Rows::METHODS + schema.columns)
+    @schema = nil
+    @locations = nil
+  end
+
   # @rbs *names: interned
   # @rbs return: Array[Symbol]
   def attr_reader(*names)
@@ -46,8 +53,7 @@ module Skyward::ORM::Tables::Declarations
     raise ArgumentError, "#{self} already has a column #{repeated}" if repeated
 
     declare(:attr_reader, readers, columns: columns.freeze)
-    (Skyward::ORM::Tables::Rows::METHODS & (instance_methods(false) + private_instance_methods(false)))
-      .each { |method| remove_method(method) }
+    remove_own_methods(Skyward::ORM::Tables::Rows::METHODS)
     class_eval(Skyward::ORM::Tables::Rows.source(columns), __FILE__, __LINE__)
     readers
   end
@@ -114,6 +120,12 @@ module Skyward::ORM::Tables::Declarations
   end
 
   private
+
+  # @rbs methods: Array[Symbol]
+  # @rbs return: void
+  def remove_own_methods(methods)
+    (methods & (instance_methods(false) + private_instance_methods(false))).each { |method| remove_method(method) }
+  end
 
   # @rbs declaration: Symbol
   # @rbs names: Array[Symbol]
