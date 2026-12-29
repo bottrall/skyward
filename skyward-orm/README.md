@@ -208,6 +208,11 @@ The URL is `postgres://...`, `sqlite://path/to/file.db` or `sqlite://:memory:`.
 
 When you connect, Skyward ORM compares every loaded table class with the database and refuses to start if a table, a column, its type or its nullability doesn't match.
 
+### SQLite
+
+- **Backups.** Connecting switches the file to [WAL mode](https://www.sqlite.org/wal.html), which keeps recent writes in a `-wal` file beside it. Back up with `VACUUM INTO`, because a copy of the database file alone can miss them. Keep the database on a local disk, as WAL doesn't work over a network.
+- **One writer at a time.** A `Skyward.transaction` holds SQLite's write lock until it ends, even if it only reads. Another write or transaction waits 5 seconds for it, then raises `SQLite3::BusyException`, so keep transactions short.
+
 ### A second database
 
 Pass `default: false`, so it doesn't replace the database every query uses:
@@ -468,7 +473,7 @@ end
 ```
 
 - A `Skyward.transaction` inside another is a savepoint, which rolls back only its own writes.
-- A transaction belongs to the fiber that opened it. A fiber or thread started in the block that queries raises `FiberError`, so return its result to the block, or let it start its own transaction.
+- A transaction belongs to the fiber that opened it. A fiber or thread started in the block that queries raises `FiberError`, so return its result to the block, or let it start its own transaction. On SQLite return the result, since a second transaction can't begin until the block's ends.
 
 ---
 

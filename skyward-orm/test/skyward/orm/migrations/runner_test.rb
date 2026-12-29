@@ -283,6 +283,12 @@ describe Skyward::ORM::Migrations::Runner do
         }
       end
 
+      def connect_outside_wal
+        connection.execute('PRAGMA journal_mode = DELETE')
+        connection.execute('BEGIN IMMEDIATE')
+        empty.connect.tap { connection.execute('COMMIT') }
+      end
+
       it "runs nothing when it can't take the migration lock to make schema_migrations" do
         holder = empty.connect
         holder.execute('BEGIN IMMEDIATE')
@@ -334,9 +340,9 @@ describe Skyward::ORM::Migrations::Runner do
                      ]
       end
 
-      it "rolls back a migration that can't commit, as when another connection is reading" do
+      it "rolls back a migration that can't commit, as when another connection is reading outside WAL mode" do
         runner.run(sqlite, connection, [])
-        reader = empty.connect
+        reader = connect_outside_wal
         reader.execute('BEGIN')
         reader.execute('SELECT version FROM schema_migrations')
         connection.execute('PRAGMA busy_timeout = 10')
@@ -353,11 +359,10 @@ describe Skyward::ORM::Migrations::Runner do
         assert_equal [failed, true, []], [migrate(conflicting), idle?, connection.execute('SELECT id FROM d')]
       end
 
-      it "makes schema_migrations only when it's missing, so having nothing to run doesn't wait for a reader" do
+      it "makes schema_migrations only when it's missing, so having nothing to run doesn't wait for a writer" do
         migrate(create_a)
-        reader = empty.connect
-        reader.execute('BEGIN')
-        reader.execute('SELECT version FROM schema_migrations')
+        writer = empty.connect
+        writer.execute('BEGIN IMMEDIATE')
         connection.execute('PRAGMA busy_timeout = 10')
 
         assert_equal [], migrate(create_a)

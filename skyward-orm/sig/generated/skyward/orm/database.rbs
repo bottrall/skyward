@@ -33,35 +33,33 @@ class Skyward::ORM::Database
     def members: () -> [ :start, :commit, :rollback ]
   end
 
-  TRANSACTION: Statements
-
   FOREIGN: String
 
   SHAPES: Integer
 
-  @adapter: Skyward::ORM::_Adapter
-
-  @pool: Skyward::ORM::Connection::Pool
-
-  @column_types: Skyward::ORM::Tables::ColumnTypes
-
-  @tables: Array[Skyward::ORM::Catalog::Table]?
-
-  @check: bool
-
-  @checked: Set[singleton(Skyward::ORM::Record)]
-
-  @lock: Thread::Mutex
-
-  @decoders: Hash[[ singleton(Skyward::ORM::Record), Class, Array[Symbol] ], ^(Array[untyped]) -> untyped]
-
-  @sql: Hash[untyped, String]
-
-  @query_decoders: Hash[[ Class, Array[Symbol] ], ^(Array[untyped]) -> untyped]
+  @prepared_statements: bool
 
   @held_key: Symbol
 
-  @prepared_statements: bool
+  @query_decoders: Hash[[ Class, Array[Symbol] ], ^(Array[untyped]) -> untyped]
+
+  @sql: Hash[untyped, String]
+
+  @decoders: Hash[[ singleton(Skyward::ORM::Record), Class, Array[Symbol] ], ^(Array[untyped]) -> untyped]
+
+  @lock: Thread::Mutex
+
+  @checked: Set[singleton(Skyward::ORM::Record)]
+
+  @check: bool
+
+  @tables: Array[Skyward::ORM::Catalog::Table]?
+
+  @column_types: Skyward::ORM::Tables::ColumnTypes
+
+  @pool: Skyward::ORM::Connection::Pool
+
+  @adapter: Skyward::ORM::_Adapter
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs pool: Skyward::ORM::Connection::Pool

@@ -45,8 +45,6 @@ module Skyward::ORM::Migrations::Runner
   # @rbs migrations: Array[Migration]
   # @rbs return: outcome
   def run(adapter, connection, migrations)
-    # SQLite's COMMIT can fail while another connection is reading, so a table that exists isn't left to IF NOT EXISTS:
-    # https://www.sqlite.org/lang_transaction.html#implicit_versus_explicit_transactions
     refused = create_table(adapter, connection) unless versioned?(adapter, connection)
     if refused
       return migrations.empty? ? [] : Locked.new(file: migrations.fetch(0).file, message: refused)

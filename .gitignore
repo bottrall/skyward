@@ -1,7 +1,7 @@
 /.bundle/
 /*/.bundle/
 /examples/*/.bundle/
-/examples/*/db/*.sqlite3
+/examples/*/db/*.sqlite3*
 /coverage/
 /*/coverage/
 /examples/*/coverage/

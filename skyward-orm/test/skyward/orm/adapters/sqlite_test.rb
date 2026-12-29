@@ -31,6 +31,10 @@ describe Skyward::ORM::Adapters::SQLite do
   let(:connection) { sqlite.connect(':memory:').tap { |connection| connection.execute_batch(schema) } }
   let(:tables) { sqlite.tables(connection) }
 
+  def in_file
+    Dir.mktmpdir { |directory| yield File.join(directory, 'todos.db') }
+  end
+
   def violation(sql, table, tables = self.tables)
     connection.execute(sql)
   rescue StandardError => e
@@ -55,8 +59,7 @@ describe Skyward::ORM::Adapters::SQLite do
 
   describe '.connect' do
     it "waits on another connection's lock while the thread holding it runs" do
-      Dir.mktmpdir do |dir|
-        path = File.join(dir, 'todos.db')
+      in_file do |path|
         holder = sqlite.connect(path)
         holder.execute('CREATE TABLE todos (title TEXT)')
         holder.execute('BEGIN IMMEDIATE')
@@ -71,6 +74,36 @@ describe Skyward::ORM::Adapters::SQLite do
 
     it 'turns foreign keys on' do
       assert_equal [[1]], sqlite.connect(':memory:').execute('PRAGMA foreign_keys')
+    end
+
+    describe 'the write-ahead log' do
+      def modes_of(connection)
+        ['PRAGMA journal_mode', 'PRAGMA synchronous'].map { |sql| connection.execute(sql).dig(0, 0) }
+      end
+
+      it "leaves a file it can't write to in the mode it's in" do
+        in_file do |path|
+          SQLite3::Database.new(path) { |database| database.execute('CREATE TABLE todos (title TEXT)') }
+          File.chmod(0o444, path)
+
+          assert_equal ['delete', 2], modes_of(sqlite.connect(path))
+        end
+      end
+
+      it "leaves a file another connection is writing to in the mode it's in" do
+        in_file do |path|
+          SQLite3::Database.new(path) do |writer|
+            writer.execute('CREATE TABLE todos (title TEXT)')
+            writer.execute('BEGIN IMMEDIATE')
+
+            assert_equal ['delete', 2], modes_of(sqlite.connect(path))
+          end
+        end
+      end
+
+      it 'is on, and synced at every commit' do
+        in_file { |path| assert_equal ['wal', 2], modes_of(sqlite.connect(path)) }
+      end
     end
 
     it "compares a column with the decimal collation by value, in SQL's own comparisons" do
@@ -763,6 +796,16 @@ describe Skyward::ORM::Adapters::SQLite do
       connection.execute('CREATE TABLE counters (id INTEGER PRIMARY KEY AUTOINCREMENT)')
 
       assert_equal([[:counters, []]], sqlite.tables(connection).map { |table| [table.name, table.indexes] })
+    end
+  end
+
+  describe '.begin_transaction' do
+    it "takes SQLite's write lock, so a transaction that reads before it writes can't find another wrote between" do
+      in_file do |path|
+        sqlite.connect(path).execute(sqlite.begin_transaction)
+
+        assert_raises(SQLite3::BusyException) { SQLite3::Database.new(path).execute('BEGIN IMMEDIATE') }
+      end
     end
   end
 

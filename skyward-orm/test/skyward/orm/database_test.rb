@@ -12,7 +12,7 @@ describe Skyward::ORM::Database do
   signatures = File.expand_path('../../fixtures/tables/sig', __dir__)
   reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures))
   refused = Skyward::ORM::Violation.new(kind: :check, constraint: nil, columns: [], message: 'refused')
-  foreign = 'this transaction belongs to another fiber; start your own, or return the result to the block'
+  foreign = 'this transaction belongs to another fiber; return the result to the block, or on PostgreSQL start your own'
 
   counting_adapter = Class.new do
     attr_reader :comparisons, :decodings
@@ -242,21 +242,24 @@ describe Skyward::ORM::Database do
       database = pooled(-> { TestDatabase::Recording.new(connection:, sent:) })
       database.transaction { database.transaction { database.transaction { :done } } }
 
-      assert_equal ['BEGIN', 'SAVEPOINT skyward_1', 'SAVEPOINT skyward_2', 'RELEASE SAVEPOINT skyward_2',
-                    'RELEASE SAVEPOINT skyward_1', 'COMMIT'],
+      assert_equal [adapter.begin_transaction, 'SAVEPOINT skyward_1', 'SAVEPOINT skyward_2',
+                    'RELEASE SAVEPOINT skyward_2', 'RELEASE SAVEPOINT skyward_1', 'COMMIT'],
                    sent.map(&:first)
     end
 
     describe 'when interrupted just after its BEGIN reached the database' do
-      let(:interrupted) { faulty.new(connection:, statement: 'BEGIN') }
+      let(:interrupted) { faulty.new(connection:, statement: adapter.begin_transaction) }
+      let(:database) { pooled(-> { interrupted }) }
 
       it 'raises the interruption' do
-        assert_raises_with_message(IOError, 'raised at BEGIN') { pooled(-> { interrupted }).transaction { :begun } }
+        assert_raises_with_message(IOError, "raised at #{adapter.begin_transaction}") do
+          database.transaction { :begun }
+        end
       end
 
       it 'rolls back' do
         begin
-          pooled(-> { interrupted }).transaction { :begun }
+          database.transaction { :begun }
         rescue IOError
           nil
         end
@@ -285,15 +288,18 @@ describe Skyward::ORM::Database do
           nil
         end
 
-        assert_equal ['BEGIN', 'SAVEPOINT skyward_1', 'ROLLBACK TO SAVEPOINT skyward_1', 'RELEASE SAVEPOINT skyward_1',
-                      'COMMIT'],
+        assert_equal [adapter.begin_transaction, 'SAVEPOINT skyward_1', 'ROLLBACK TO SAVEPOINT skyward_1',
+                      'RELEASE SAVEPOINT skyward_1', 'COMMIT'],
                      sent.map(&:first)
       end
     end
 
     it "raises the start's own error when it never reached the database, which then refuses to roll back" do
-      interrupted = faulty.new(connection:, statement: 'BEGIN', reached: false)
-      assert_raises_with_message(IOError, 'raised at BEGIN') { pooled(-> { interrupted }).transaction { :begun } }
+      database = pooled(-> { faulty.new(connection:, statement: adapter.begin_transaction, reached: false) })
+
+      assert_raises_with_message(IOError, "raised at #{adapter.begin_transaction}") do
+        database.transaction { :begun }
+      end
     end
 
     it "keeps the enclosing savepoint's writes when a savepoint never reached the database and the level between " \
@@ -433,50 +439,48 @@ describe Skyward::ORM::Database do
     it "starts its own in a child fiber that inherited another's" do
       database = two_connections
 
-      assert(database.transaction { Fiber.new { database.transaction { database.transaction? } }.resume })
+      inheriting = database.transaction { Fiber.new { database.transaction { database.transaction? } } }
+
+      assert inheriting.resume
     end
 
     it "leaves another thread's write in place when it rolls back" do
       database = shared
       begun = Thread::Queue.new
-      written = Thread::Queue.new
       rolled_back = Thread.new do
         database.transaction do
-          begun << true
-          written.pop
           insert(database, 'Work')
+          begun << true
           refused
         end
       end
       begun.pop
       insert(database, 'Home')
-      written << true
       rolled_back.join
 
       assert_equal [['Home']], names(database)
     end
 
-    it "leaves another fiber's write in place when it rolls back, after being suspended mid-block" do
+    it "keeps a suspended fiber's writes from another fiber" do
       database = shared
-      rolled_back = Fiber.new do
+      suspended = Fiber.new do
         database.transaction do
-          Fiber.yield
           insert(database, 'Work')
-          refused
+          Fiber.yield
         end
       end
-      rolled_back.resume
-      Fiber.new { insert(database, 'Home') }.resume
-      rolled_back.resume
+      suspended.resume
+      seen = Fiber.new { names(database) }.resume
+      suspended.resume
 
-      assert_equal [['Home']], names(database)
+      assert_equal [[], [['Work']]], [seen, names(database)]
     end
 
     it 'asks its connection to keep none of its own statements' do
       database = recording
       database.transaction { database.execute('SELECT 1') }
 
-      assert_equal [['BEGIN', false], ['SELECT 1', true], ['COMMIT', false]], prepared
+      assert_equal [[adapter.begin_transaction, false], ['SELECT 1', true], ['COMMIT', false]], prepared
     end
   end
 
@@ -619,7 +623,7 @@ describe Skyward::ORM::Database do
       database.hold
       database.release
 
-      assert_equal [['BEGIN', false], ['ROLLBACK', false]], prepared
+      assert_equal [[adapter.begin_transaction, false], ['ROLLBACK', false]], prepared
     end
   end
 

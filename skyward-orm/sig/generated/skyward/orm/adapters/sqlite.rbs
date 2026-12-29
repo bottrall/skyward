@@ -147,6 +147,9 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables: (Skyward::ORM::_Connection connection) -> Array[Skyward::ORM::Catalog::Table]
 
+  # @rbs return: String
+  def begin_transaction: () -> String
+
   # The PRAGMA does nothing inside a transaction, so it can't follow the BEGIN:
   # https://www.sqlite.org/pragma.html#pragma_foreign_keys
   # @rbs return: String
@@ -166,6 +169,10 @@ module Skyward::ORM::Adapters::SQLite
   def violation: (StandardError error, Array[Skyward::ORM::Catalog::Table] tables, Symbol? table) -> Skyward::ORM::Violation?
 
   private
+
+  # @rbs database: SQLite3::Database[SQLite3::result_as_array]
+  # @rbs return: void
+  def log_writes_ahead: (SQLite3::Database[SQLite3::result_as_array] database) -> void
 
   # @rbs value: BigDecimal
   # @rbs return: String

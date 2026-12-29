@@ -160,6 +160,15 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
   end
 
+  describe '.begin_transaction' do
+    it 'begins one' do
+      connection = empty.connect
+      connection.execute(postgresql.begin_transaction)
+
+      assert_predicate connection, :transaction_active?
+    end
+  end
+
   describe '.begin_migration' do
     it 'begins a transaction holding a lock no other connection can take until it ends' do
       migrating = empty.connect

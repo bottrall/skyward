@@ -188,6 +188,9 @@ module Skyward::ORM::Adapters::PostgreSQL
   def alters_in_place? = true
 
   # @rbs return: String
+  def begin_transaction = 'BEGIN'
+
+  # @rbs return: String
   def begin_migration = "BEGIN; SELECT pg_advisory_xact_lock(#{MIGRATION_LOCK})"
 
   # @rbs (Skyward::ORM::_Connection _connection) -> Array[String]

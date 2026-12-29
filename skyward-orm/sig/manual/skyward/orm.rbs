@@ -61,6 +61,7 @@ module Skyward::ORM
     def decode: (Tables::Column column, untyped value) -> untyped
     def tables: (_Connection connection) -> Array[Catalog::Table]
     def violation: (StandardError error, Array[Catalog::Table] tables, Symbol? table) -> Violation?
+    def begin_transaction: () -> String
     # Begins a migration's transaction, first taking a lock that one migrator
     # holds at a time and that ending the transaction releases.
     def begin_migration: () -> String
