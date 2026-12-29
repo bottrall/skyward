@@ -71,25 +71,29 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   private
 
+  # @rbs column: Skyward::ORM::Catalog::Column
+  # @rbs symbols: Array[Symbol]?
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: Skyward::ORM::Tables::Column
+  def typed_column: (Skyward::ORM::Catalog::Column column, Array[Symbol]? symbols, Skyward::ORM::_Adapter adapter) -> Skyward::ORM::Tables::Column
+
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs types: Hash[Symbol, Skyward::ORM::Tables::column_type?]
+  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
   # @rbs return: Array[String]
-  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes, Array[Skyward::ORM::Catalog::Constraint] checks, Hash[Symbol, Skyward::ORM::Tables::column_type?] types) -> Array[String]
+  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Table] tables, Skyward::ORM::_Adapter adapter, Array[singleton(Skyward::ORM::Record)] classes, Array[Skyward::ORM::Catalog::Constraint] checks, Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column] typed_columns) -> Array[String]
 
   # @rbs heading: String
   # @rbs undeclared: Array[Skyward::ORM::Catalog::Column | Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
   # @rbs return: Array[String]
   def listed: (String heading, Array[Skyward::ORM::Catalog::Column | Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index] undeclared) -> Array[String]
 
-  # @rbs columns: Array[Skyward::ORM::Catalog::Column]
-  # @rbs unions: Hash[Symbol, [Skyward::ORM::Catalog::Constraint, Array[Symbol]]]
-  # @rbs types: Hash[Symbol, Skyward::ORM::Tables::column_type?]
+  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
   # @rbs return: Array[String]
-  def readers: (Array[Skyward::ORM::Catalog::Column] columns, Hash[Symbol, [ Skyward::ORM::Catalog::Constraint, Array[Symbol] ]] unions, Hash[Symbol, Skyward::ORM::Tables::column_type?] types) -> Array[String]
+  def readers: (Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column] typed_columns) -> Array[String]
 
   # @rbs column: Skyward::ORM::Catalog::Column
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
@@ -98,16 +102,16 @@ module Skyward::ORM::CLI::Scaffold::Source
   def symbol_union: (Skyward::ORM::Catalog::Column column, Array[Skyward::ORM::Catalog::Constraint] checks, Skyward::ORM::_Adapter adapter) -> [ Skyward::ORM::Catalog::Constraint, Array[Symbol] ]?
 
   # @rbs column: Skyward::ORM::Catalog::Column
-  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: Default?
-  def default: (Skyward::ORM::Catalog::Column column, Skyward::ORM::Tables::column_type? type, Skyward::ORM::_Adapter adapter) -> Default?
+  def default: (Skyward::ORM::Catalog::Column column, Skyward::ORM::Tables::column_type type, Skyward::ORM::_Adapter adapter) -> Default?
 
   # @rbs sql: String
-  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: Array[untyped]
-  def values: (String sql, Skyward::ORM::Tables::column_type? type, Skyward::ORM::_Adapter adapter) -> Array[untyped]
+  def values: (String sql, Skyward::ORM::Tables::column_type type, Skyward::ORM::_Adapter adapter) -> Array[untyped]
 
   # @rbs sql: String
   # @rbs adapter: Skyward::ORM::_Adapter

@@ -49,18 +49,16 @@ module Skyward::ORM::CLI::Scaffold::Source
   def text(table, tables, adapter, classes)
     checks = table.constraints.select { |constraint| constraint.kind == :check }
     unions = table.columns.to_h { |column| [column.name, symbol_union(column, checks, adapter)] }.compact
-    types = table.columns.to_h do |column|
-      [column.name, unions.key?(column.name) ? :enum : adapter.column_type(column.type)]
-    end #: Hash[Symbol, Skyward::ORM::Tables::column_type?]
-    refined = types.values.intersect?(Skyward::ORM::Tables::ColumnTypes::REFINEMENTS.values)
+    typed_columns = table.columns.to_h { |column| [column, typed_column(column, unions[column.name]&.last, adapter)] }
+    refined = typed_columns.values.map(&:type).intersect?(Skyward::ORM::Tables::ColumnTypes::REFINEMENTS.values)
     [
       "# rbs_inline: enabled\n",
       ("# @rbs use Skyward::ORM::*\n" if refined),
       "\nclass #{class_name(table.name)} < Skyward::ORM::Record\n",
       "  table #{literal(table.name)}\n",
-      *declarations(table, tables, adapter, classes, checks - unions.values.map(&:first), types),
+      *declarations(table, tables, adapter, classes, checks - unions.values.map(&:first), typed_columns),
       "\n  # @dynamic #{table.columns.map(&:name).join(', ')}\n",
-      *readers(table.columns, unions, types),
+      *readers(typed_columns),
       "end\n"
     ].compact.join
   end
@@ -77,21 +75,38 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   private
 
+  # @rbs column: Skyward::ORM::Catalog::Column
+  # @rbs symbols: Array[Symbol]?
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: Skyward::ORM::Tables::Column
+  def typed_column(column, symbols, adapter)
+    untyped = Skyward::ORM::Tables::Column.new(
+      name: column.name, type: :untyped, nullable: column.nullable, union: [], element: nil
+    )
+    return untyped.with(type: :enum, union: symbols) if symbols
+
+    type = adapter.column_type(column.type)
+    return untyped.with(type:) if type
+
+    arrays = Skyward::ORM::Tables::ColumnTypes::ELEMENTS.map { |element| untyped.with(type: :array, element:) }
+    arrays.find { |array| adapter.compatible?(array, column.type) } || untyped
+  end
+
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs types: Hash[Symbol, Skyward::ORM::Tables::column_type?]
+  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
   # @rbs return: Array[String]
-  def declarations(table, tables, adapter, classes, checks, types)
+  def declarations(table, tables, adapter, classes, checks, typed_columns)
     key = primary_key(table).fetch(0)
     references, unreferenced = table.constraints.select { |constraint| constraint.kind == :foreign_key }
                                     .partition { |constraint| declarable_reference?(constraint, tables) }
     column_checks, unchecked = checks.partition { |check| check.columns.one? }
     plain, unindexed = table.indexes.partition { |index| plain?(index) }
     unique_indexes, indexes = plain.partition(&:unique)
-    defaults = table.columns.filter_map { |column| default(column, types[column.name], adapter) }
+    defaults = typed_columns.filter_map { |found, column| default(found, column.type, adapter) }
     declared, unread = defaults.partition(&:ruby)
     rewritten = declared.reject(&:round_trips).map { |default| default.column.name }
     assignments = declared.map { |default| "#{default.column.name}: #{default.ruby}" }
@@ -128,30 +143,18 @@ module Skyward::ORM::CLI::Scaffold::Source
     [heading, *undeclared.map { |undeclarable| comment(definition(undeclarable), '  #   ') }]
   end
 
-  # @rbs columns: Array[Skyward::ORM::Catalog::Column]
-  # @rbs unions: Hash[Symbol, [Skyward::ORM::Catalog::Constraint, Array[Symbol]]]
-  # @rbs types: Hash[Symbol, Skyward::ORM::Tables::column_type?]
+  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
   # @rbs return: Array[String]
-  def readers(columns, unions, types)
-    width = columns.map { |column| column.name.length }.max.to_i
-    columns.flat_map do |column|
+  def readers(typed_columns)
+    width = typed_columns.each_value.map { |column| column.name.length }.max.to_i
+    typed_columns.flat_map do |found, column|
       name = column.name
-      column_type = types[name]
-      symbols = unions[name]&.last
-      type = if symbols then symbols.map(&:inspect).join(' | ')
-             elsif column_type then Skyward::ORM::Tables::Values::WRITTEN.fetch(column_type)
-             else 'untyped'
-             end
-      rbs = if column_type.nil? || !column.nullable then type
-            elsif symbols then "(#{type})?"
-            else "#{type}?"
-            end
-      untyped = if column.type.empty? then "#{name} has no SQL type, so it's untyped."
-                else "#{name} is #{column.type}, which has no column type, so it's untyped."
+      untyped = if found.type.empty? then "#{name} has no SQL type, so it's untyped."
+                else "#{name} is #{found.type}, which has no column type, so it's untyped."
                 end
       [
-        (comment(untyped) unless column_type),
-        "  attr_reader :#{name.name.ljust(width)}  #: #{rbs}\n"
+        (comment(untyped) if column.type == :untyped),
+        "  attr_reader :#{name.name.ljust(width)}  #: #{Skyward::ORM::Tables::Values.written(column, 'untyped')}\n"
       ].compact
     end
   end
@@ -176,7 +179,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   end
 
   # @rbs column: Skyward::ORM::Catalog::Column
-  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: Default?
   def default(column, type, adapter)
@@ -197,7 +200,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   end
 
   # @rbs sql: String
-  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: Array[untyped]
   def values(sql, type, adapter)
@@ -214,7 +217,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     when :date then [date(string)]
     when :time then [time(string)]
     when :decimal then [Skyward::ORM::Adapters.read_decimal(string || sql)]
-    when nil then [integer, float, string]
+    when :untyped then [integer, float, string]
     else [] #: Array[untyped]
     end.compact
   end

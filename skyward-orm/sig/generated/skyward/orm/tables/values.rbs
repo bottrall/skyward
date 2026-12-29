@@ -27,6 +27,11 @@ module Skyward::ORM::Tables::Values
   # @rbs return: String?
   def write_mismatch: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value) -> String?
 
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs untyped: String
+  # @rbs return: String
+  def written: (Skyward::ORM::Tables::Column column, String untyped) -> String
+
   private
 
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -70,9 +75,4 @@ module Skyward::ORM::Tables::Values
   # @rbs value: untyped
   # @rbs return: bool
   def holds?: (Skyward::ORM::Tables::column_type type, untyped value) -> bool
-
-  # @rbs column: Skyward::ORM::Tables::Column
-  # @rbs untyped: String
-  # @rbs return: String
-  def written: (Skyward::ORM::Tables::Column column, String untyped) -> String
 end

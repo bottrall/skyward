@@ -63,7 +63,7 @@ module Skyward::ORM::Migrations::Definitions
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs type: Skyward::ORM::Tables::column_type?
+  # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs value: untyped
   # @rbs encoded: untyped
   # @rbs return: String

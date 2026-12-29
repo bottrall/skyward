@@ -339,6 +339,25 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal expected, readers(columns, adapter: sqlite)
     end
 
+    it 'types a PostgreSQL array as an Array of the type that reads its elements' do
+      types = ['bigint[]', 'integer[]', 'real[]', 'numeric(10,2)[]', 'text[]', 'character varying(10)[]', 'uuid[]',
+               'boolean[]', 'date[]', 'timestamp(3) with time zone[]']
+      typed = types.map { |type| readers([column(:value, type)]).last[/#: (.*)$/, 1] }
+      expected = ['Array[Integer]', 'Array[Integer]', 'Array[Float]', 'Array[BigDecimal]', 'Array[String]',
+                  'Array[String]', 'Array[String]', 'Array[bool]', 'Array[Date]', 'Array[Time]']
+
+      assert_equal expected, typed
+    end
+
+    it "leaves a PostgreSQL array untyped when an Array can't hold its elements' type" do
+      expected = [
+        "  # keys is bytea[], which has no column type, so it's untyped.\n",
+        "  attr_reader :keys  #: untyped\n"
+      ]
+
+      assert_equal expected, readers([column(:keys, 'bytea[]')]).drop(1)
+    end
+
     it 'types a text column with a check that lists only strings as a symbol union, as SQLite keeps it, and ' \
        'leaves the check to the type' do
       columns = [column(:status, 'TEXT', nullable: true)]
@@ -442,12 +461,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         ['timestamp with time zone', 'now()', postgresql], ['integer', "nextval('todos_id_seq'::regclass)", postgresql],
         ['numeric(10,2)', '1.10', postgresql], ['date', 'CURRENT_DATE', postgresql],
         ['date', "'2026-02-30'", postgresql], ['boolean', "'t'", postgresql], ['jsonb', "'{}'", postgresql],
-        ['DATETIME', '(CURRENT_TIMESTAMP)', sqlite], ['TEXT', "('a' || 'b')", sqlite]
+        ['text[]', "'{}'", postgresql], ['DATETIME', '(CURRENT_TIMESTAMP)', sqlite], ['TEXT', "('a' || 'b')", sqlite]
       ].map { |type, default, adapter| default_value(type, default, adapter:) }
       expected = [
         %(Skyward.sql('now()')), %(Skyward.sql("nextval('todos_id_seq'::regclass)")), %(Skyward.sql('1.10')),
         %(Skyward.sql('CURRENT_DATE')), %(Skyward.sql("'2026-02-30'")), %(Skyward.sql("'t'")),
-        %(Skyward.sql("'{}'")), %(Skyward.sql('CURRENT_TIMESTAMP')), %(Skyward.sql("'a' || 'b'"))
+        %(Skyward.sql("'{}'")), %(Skyward.sql("'{}'")), %(Skyward.sql('CURRENT_TIMESTAMP')),
+        %(Skyward.sql("'a' || 'b'"))
       ]
 
       assert_equal expected, defaults
