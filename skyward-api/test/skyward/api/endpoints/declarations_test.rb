@@ -70,26 +70,6 @@ describe Skyward::API::Endpoints::Declarations do
     end
   end
 
-  describe '#clear_declarations' do
-    it "clears every declaration, so skyward serve can run a reopened class's again" do
-      api.description 'Things to do.'
-      api.before :require_member
-      declare(:get, '/', :index)
-      api.get '/:id', returns: :no_content
-      api.clear_declarations
-
-      assert_equal [[], [], [], nil], [api.routes, api.pending_routes, api.hooks, api.class_description]
-    end
-
-    it 'lets the class be described again' do
-      api.description 'Things to do.'
-      api.clear_declarations
-      api.description 'Things to avoid.'
-
-      assert_equal 'Things to avoid.', api.class_description
-    end
-  end
-
   describe '#before' do
     it "refuses a method name that isn't a Symbol, which a caller Steep doesn't check can pass" do
       assert_raises_with_message(
@@ -208,16 +188,6 @@ describe Skyward::API::Endpoints::Declarations do
       declare(:get, '/:id', :show, on: Class.new(parent))
 
       assert_equal [route(:get, '/', :index)], declared_unlocated(parent)
-    end
-
-    it 'starts a cleared subclass after the routes its cleared parent declares again' do
-      child = Class.new(parent)
-      declare(:get, '/:id', :show, on: child)
-      [parent, child].each(&:clear_declarations)
-      declare(:get, '/done', :done, on: parent)
-      declare(:get, '/:id', :show, on: child)
-
-      assert_equal [route(:get, '/done', :done), route(:get, '/:id', :show)], declared_unlocated(child)
     end
 
     it "keeps its parent's routes with no method apart from the subclass's own" do

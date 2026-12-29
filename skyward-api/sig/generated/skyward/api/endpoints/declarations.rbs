@@ -31,9 +31,6 @@ module Skyward::API::Endpoints::Declarations : Class
   # @rbs return: void
   def description: (String text) -> void
 
-  # @rbs return: void
-  def clear_declarations: () -> void
-
   # @rbs name: Symbol
   # @rbs only: Symbol?
   # @rbs return: void

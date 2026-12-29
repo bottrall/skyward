@@ -78,8 +78,8 @@ module Skyward::Core::Signatures::Declared
   # @rbs directory: String
   # @rbs return: bool
   def own?(klass, directory)
-    name = klass.name
-    return false unless name&.start_with?(/\p{Upper}/)
+    name = klass.name.to_s
+    return false unless name.start_with?(/\p{Upper}/)
     return false unless Object.const_defined?(name) && Object.const_get(name).equal?(klass)
 
     location = Object.const_source_location(name) #: [String, Integer]

@@ -91,11 +91,8 @@ module Skyward::API::CLI::Serve
             '`loader.enable_reloading` before `loader.setup` in development, then restart skyward serve.'
     end
 
-    classes.grep(Skyward::API::Endpoints::Declarations).each do |klass|
-      api = klass #: singleton(Skyward::API)
-      api.clear_declarations if reloaded_class?(directory, api)
-    end
-    classes.grep(Skyward::Core::Types::Shape).each { |shape| remove(shape) if reloaded_class?(directory, shape) }
+    declared = classes.grep(Skyward::API::Endpoints::Declarations) + classes.grep(Skyward::Core::Types::Shape)
+    declared.each { |klass| remove(klass) if reloaded_class?(directory, klass) }
     drop_features.call { |feature| reloaded?(directory, feature) }
     app_loaders.each do |loader|
       loader.setup

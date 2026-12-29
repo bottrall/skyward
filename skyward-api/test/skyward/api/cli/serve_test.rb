@@ -408,37 +408,28 @@ describe Skyward::API::CLI::Serve do
       assert_equal [%w[/app/app.rb], []], [@kept, loader.calls]
     end
 
-    it 'clears the routes, hooks and description of every API class defined in the directory' do
+    it "removes the app's API classes" do
       source = <<~RUBY
-        class ServeUnloadTodos < Skyward::API
-          description "Things to do."
-          before :require_member
-          get "/", returns: :string
-          def index = "Todos"
-        end
-
-        class ServeUnloadDone < ServeUnloadTodos
-          get "/done", returns: :string
-          def done = "Done"
+        ServeUnloadTodos = Class.new(Skyward::API)
+        module ServeUnloadDone
+          API = Class.new(ServeUnloadTodos)
         end
       RUBY
       defined_in('app.rb' => source) do |directory|
-        unload(directory, classes: [ServeUnloadTodos, ServeUnloadDone])
+        unload(directory, classes: [ServeUnloadTodos, ServeUnloadDone::API])
 
-        todos = ServeUnloadTodos
-
-        assert_equal [[], [], nil, []], [todos.routes, todos.hooks, todos.class_description, ServeUnloadDone.routes]
+        assert_equal [false, false],
+                     [Object.const_defined?(:ServeUnloadTodos), ServeUnloadDone.const_defined?(:API, false)]
       end
     end
 
     it 'leaves alone an API class defined under an ignored directory, or outside the directory' do
       source = %(class ServeUnloadVendored < Skyward::API\n  get "/", returns: :string\n  def index = "Todos"\nend\n)
       defined_in('vendor/bundle/vendored.rb' => source) do |directory|
-        outside = api_class
-        Object.const_set(:ServeUnloadTodos, outside)
+        Object.const_set(:ServeUnloadTodos, api_class)
         unload(directory, classes: [ServeUnloadVendored, ServeUnloadTodos])
 
-        assert_equal [1, 1], [ServeUnloadVendored.routes.size, ServeUnloadTodos.routes.size]
+        assert_equal([true, true], %i[ServeUnloadVendored ServeUnloadTodos].map { |name| Object.const_defined?(name) })
       end
     end
 

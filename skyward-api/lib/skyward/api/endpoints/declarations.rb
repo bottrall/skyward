@@ -32,14 +32,6 @@ module Skyward::API::Endpoints::Declarations
     @class_description = text.dup.freeze
   end
 
-  # @rbs return: void
-  def clear_declarations
-    @routes = nil
-    @pending = nil
-    @hooks = nil
-    @class_description = nil
-  end
-
   # @rbs name: Symbol
   # @rbs only: Symbol?
   # @rbs return: void
