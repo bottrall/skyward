@@ -10,4 +10,13 @@ module Skyward::ORM::Tables::Loaded
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: Array[singleton(Skyward::ORM::Record)]
   def descendants: (singleton(Skyward::ORM::Record) klass) -> Array[singleton(Skyward::ORM::Record)]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: bool
+  def current?: (singleton(Skyward::ORM::Record) klass) -> bool
+
+  # @rbs name: String
+  # @rbs namespace: Module
+  # @rbs return: untyped
+  def loaded_constant: (String name, ?Module namespace) -> untyped
 end

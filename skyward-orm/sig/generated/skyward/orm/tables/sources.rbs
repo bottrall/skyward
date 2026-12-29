@@ -26,8 +26,6 @@ module Skyward::ORM::Tables::Sources
   # @rbs return: String
   def join: (Array[String] problems) -> String
 
-  private
-
   # @rbs name: String
   # @rbs return: bool
   def temporary?: (String name) -> bool
