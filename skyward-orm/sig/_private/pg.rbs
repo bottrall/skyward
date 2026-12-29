@@ -1,0 +1,15 @@
+module PG
+  module Constants
+    PG_DIAG_SOURCE_FUNCTION: Integer
+  end
+
+  class Connection
+    def close_prepared: (String name) -> Result
+  end
+
+  class FeatureNotSupported < ServerError
+  end
+
+  class InvalidSqlStatementName < ServerError
+  end
+end

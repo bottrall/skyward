@@ -36,7 +36,12 @@ class Skyward::ORM::Adapters::PostgreSQL::Connection
   # @rbs *binds: untyped
   # @rbs prepare: bool
   # @rbs return: Array[Array[String?]]
-  def execute2(sql, *binds, prepare: false) = run(sql, binds, prepare) { |result| [result.fields, *result.values] }
+  def execute2(sql, *binds, prepare: false)
+    run(sql, binds, prepare) do |result|
+      columns = result.fields #: Array[String]
+      [columns, *result.values]
+    end
+  end
 
   # @rbs sql: String
   # @rbs return: void

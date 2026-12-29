@@ -3,7 +3,7 @@ sources:
   - type: git
     name: ruby/gem_rbs_collection
     remote: https://github.com/ruby/gem_rbs_collection.git
-    revision: f7a1647651e333fcb55b7f8a7a4ddec9bcb756c2
+    revision: 4c79a6c51162eb00619eaed6fa65241c0f1c421e
     repo_dir: gems
 
 path: .gem_rbs_collection
@@ -20,9 +20,11 @@ gems:
   - name: skyward-orm
     ignore: true
   # Ignoring the Skyward gems also drops their dependencies and the standard
-  # libraries they require, so name those here.
+  # libraries they require, and this bundle leaves out pg, which needs libpq to
+  # build, so name those here.
   - name: prism
   - name: bigdecimal
+  - name: pg
   - name: rbs
   - name: zeitwerk
   # Without a stdlib source, rbs looks each of these up in Gemfile.lock and
