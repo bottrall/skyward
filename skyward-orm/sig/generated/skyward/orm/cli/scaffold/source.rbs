@@ -83,17 +83,13 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs plain_indexes: Array[Skyward::ORM::Catalog::Index]
   # @rbs return: Array[String]
-  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Constraint] checks) -> Array[String]
+  def declarations: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Constraint] checks, Array[Skyward::ORM::Catalog::Index] plain_indexes) -> Array[String]
 
   # @rbs index: Skyward::ORM::Catalog::Index
   # @rbs return: Array[String]
   def unique_index: (Skyward::ORM::Catalog::Index index) -> Array[String]
-
-  # @rbs table: Skyward::ORM::Catalog::Table
-  # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs return: Array[Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
-  def unkept: (Skyward::ORM::Catalog::Table table, Array[Skyward::ORM::Catalog::Constraint] checks) -> Array[Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
 
   # @rbs declared: Array[Default]
   # @rbs return: String?

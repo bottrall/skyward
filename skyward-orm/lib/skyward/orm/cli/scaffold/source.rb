@@ -59,15 +59,16 @@ module Skyward::ORM::CLI::Scaffold::Source
     declared, unread = defaults.partition(&:ruby)
     parents = references.uniq { |reference| reference.columns.fetch(0) }
     key = primary_key(table).fetch(0)
-    others = declarations(table, checks - unions.values.map(&:first))
-    kept = unreferenced + unkept(table, checks)
+    column_checks, other_checks = checks.partition { |check| check.columns.one? }
+    plain_indexes, other_indexes = table.indexes.partition { |index| plain?(index) }
+    others = declarations(table, column_checks - unions.values.map(&:first), plain_indexes)
     [
       "class #{class_name(table.name)} < Skyward::ORM::Record\n",
       "  table #{literal(table.name)}\n",
       ("  primary_key #{literal(key)}\n" unless key == :id),
       *listed(DROPPED, unread.map(&:column)),
       *listed(REPEATED, references - parents),
-      *listed(KEPT, kept),
+      *listed(KEPT, unreferenced + other_checks + other_indexes),
       rewritten(declared),
       "\n",
       *typed_columns.flat_map do |found, column|
@@ -111,13 +112,12 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   # @rbs table: Skyward::ORM::Catalog::Table
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
+  # @rbs plain_indexes: Array[Skyward::ORM::Catalog::Index]
   # @rbs return: Array[String]
-  def declarations(table, checks)
-    unique_indexes, indexes = table.indexes.select { |index| plain?(index) }.partition(&:unique)
+  def declarations(table, checks, plain_indexes)
+    unique_indexes, indexes = plain_indexes.partition(&:unique)
     uniques = table.constraints.filter_map { |constraint| columns('unique', constraint) if constraint.kind == :unique }
-    rules = checks.filter_map do |check|
-      next unless check.columns.one?
-
+    rules = checks.map do |check|
       "  check #{literal(check.columns.fetch(0))}, Skyward.sql(#{literal(rule(check))})\n"
     end
     uniques + unique_indexes.flat_map { |index| unique_index(index) } + rules +
@@ -130,13 +130,6 @@ module Skyward::ORM::CLI::Scaffold::Source
     note = "`skyward migration` will add a unique constraint on the same columns as the index #{index.name}, " \
            'and keep the index.'
     [comment(note), columns('unique', index)]
-  end
-
-  # @rbs table: Skyward::ORM::Catalog::Table
-  # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs return: Array[Skyward::ORM::Catalog::Constraint | Skyward::ORM::Catalog::Index]
-  def unkept(table, checks)
-    checks.reject { |check| check.columns.one? } + table.indexes.reject { |index| plain?(index) }
   end
 
   # @rbs declared: Array[Default]

@@ -46,6 +46,15 @@ def write_gem_signatures(dir, output)
   sh 'rbs-inline', '--opt-out', "--output=#{output}", *sources, chdir: dir, verbose: false
 end
 
+def restore_signatures(pattern, before)
+  after = signature_files(pattern)
+  rm_f after.keys - before.keys, verbose: false
+  before.reject { |path, text| after[path] == text }.each do |path, text|
+    mkdir_p File.dirname(path), verbose: false
+    File.write(path, text)
+  end
+end
+
 def write_booted_signatures(dir)
   Bundler.with_unbundled_env { sh 'bundle', 'exec', 'skyward', 'signatures', chdir: dir, verbose: false }
 end
@@ -139,14 +148,15 @@ namespace :rbs do
       end
     end
     BOOTED.each do |dir|
-      before = signature_files("#{dir}/sig/generated/**/*.rbs")
-      write_booted_signatures(dir)
-      after = signature_files("#{dir}/sig/generated/**/*.rbs")
-      next if before == after
-
-      rm_f after.keys - before.keys, verbose: false
-      before.each { |path, text| File.write(path, text) }
-      abort "#{dir}/sig/generated is out of date; run bin/generate and commit the result"
+      pattern = "#{dir}/sig/generated/**/*.rbs"
+      before = signature_files(pattern)
+      begin
+        write_booted_signatures(dir)
+        after = signature_files(pattern)
+      ensure
+        restore_signatures(pattern, before)
+      end
+      abort "#{dir}/sig/generated is out of date; run bin/generate and commit the result" unless before == after
     end
   end
 

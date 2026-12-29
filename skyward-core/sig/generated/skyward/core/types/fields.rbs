@@ -3,6 +3,8 @@
 module Skyward::Core::Types::Fields
   NAME: Regexp
 
+  KEPT_BY_RUBY: Regexp
+
   NUMBERS: Array[Skyward::Core::Types::scalar]
 
   TEXTS: Array[Skyward::Core::Types::scalar]

@@ -9,6 +9,10 @@ module Skyward::Core::Types::DataClass : Class
   def self.define: (Array[Skyward::Core::Types::Field] fields) -> (Class & Skyward::Core::Types::DataClass)
 
   # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: Module
+  def self.defaults: (Array[Skyward::Core::Types::Field] fields) -> Module
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
   # @rbs return: String
   def self.initializer: (Array[Skyward::Core::Types::Field] fields) -> String
 

@@ -186,14 +186,13 @@ module Skyward::API::Inputs::Coercer
   # @rbs item: coercer
   # @rbs limit: Integer
   # @rbs seen: seen
-  # @rbs &: (Integer) -> String
+  # @rbs at: String
   # @rbs return: Array[result]
-  def items: (Array[untyped] values, coercer item, Integer limit, seen seen) { (Integer) -> String } -> Array[result]
+  def items: (Array[untyped] values, coercer item, Integer limit, seen seen, String at) -> Array[result]
 
   # @rbs results: Array[result]
-  # @rbs &: (Array[untyped]) -> untyped
   # @rbs return: result
-  def collected: (Array[result] results) { (Array[untyped]) -> untyped } -> result
+  def collected: (Array[result] results) -> result
 
   # @rbs fields: Array[[Skyward::Core::Types::Field, coercer]]
   # @rbs limit: Integer

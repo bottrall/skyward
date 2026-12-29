@@ -27,6 +27,10 @@ describe Skyward::Core::Types::Fields do
       end
     end
 
+    it 'refuses a name Ruby keeps for itself' do
+      %i[initialize _1].each { |name| assert_refuses('Ruby keeps that name for itself', name:) }
+    end
+
     it "refuses a description that isn't a String, or is blank" do
       { nil => 'nil', ' ' => '" "' }.each do |description, written|
         assert_refuses("description: must say what the field is, not #{written}", description:)

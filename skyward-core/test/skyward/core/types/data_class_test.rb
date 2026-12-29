@@ -27,6 +27,17 @@ describe Skyward::Core::Types::DataClass do
     it 'keeps a nil given for a field with a default' do
       assert_nil todo.new(title: 'Buy milk', priority: nil).priority
     end
+
+    it "fills defaults for a reopened class's own initialize, through super" do
+      todo.class_eval do
+        def initialize(title:, **)
+          title = title.strip
+          super
+        end
+      end
+
+      assert_equal({ title: 'Buy milk', priority: :normal, due_on: nil }, todo.new(title: ' Buy milk ').to_h)
+    end
   end
 
   describe '#partial' do

@@ -305,7 +305,7 @@ module Skyward::API::Inputs::Coercer
         end
       next mismatch(expected, raw, at) unless values
 
-      collected(items(values, item, limit, seen) { |index| "#{at}[#{index}]" }, &:itself)
+      collected(items(values, item, limit, seen, at))
     end
   end
 
@@ -313,29 +313,28 @@ module Skyward::API::Inputs::Coercer
   # @rbs item: coercer
   # @rbs limit: Integer
   # @rbs seen: seen
-  # @rbs &: (Integer) -> String
+  # @rbs at: String
   # @rbs return: Array[result]
-  def items(values, item, limit, seen)
+  def items(values, item, limit, seen, at)
     none = [[], 0] #: [Array[result], Integer]
     coerced = values.each_with_index.reduce(none) do |state, (value, index)|
       done, count = state
       break state if count >= limit
 
-      result = item.call(value, yield(index), seen)
+      result = item.call(value, "#{at}[#{index}]", seen)
       [done << result, count + errors([result]).size]
     end
     coerced.first
   end
 
   # @rbs results: Array[result]
-  # @rbs &: (Array[untyped]) -> untyped
   # @rbs return: result
   def collected(results)
     errors = errors(results)
     return Invalid.new(errors:) unless errors.empty?
 
     ok = results #: Array[Ok]
-    Ok.new(value: yield(ok.map(&:value)))
+    Ok.new(value: ok.map(&:value))
   end
 
   # @rbs fields: Array[[Skyward::Core::Types::Field, coercer]]

@@ -5,6 +5,8 @@ module Skyward::Core::Types::Fields
 
   NAME = /\A[a-z_]\w*\z/ #: Regexp
 
+  KEPT_BY_RUBY = /\A(?:initialize|_[1-9])\z/ #: Regexp
+
   NUMBERS = %i[integer float decimal int32 int16].freeze #: Array[Skyward::Core::Types::scalar]
 
   TEXTS = %i[string bytes].freeze #: Array[Skyward::Core::Types::scalar]
@@ -21,6 +23,7 @@ module Skyward::Core::Types::Fields
     unless name.is_a?(Symbol) && NAME.match?(name)
       raise Skyward::Core::Types::Invalid, "a field's name must be a Symbol, such as :title"
     end
+    raise Skyward::Core::Types::Invalid, 'Ruby keeps that name for itself' if KEPT_BY_RUBY.match?(name)
     unless description.is_a?(String) && !description.strip.empty?
       raise Skyward::Core::Types::Invalid, "description: must say what the field is, not #{description.inspect}"
     end
