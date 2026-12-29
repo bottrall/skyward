@@ -120,7 +120,7 @@ module Skyward::API::Endpoints::Declarations
   # @rbs **: untyped
   # @rbs return: void
   def declare(verb, path, returns:, **)
-    contract = Contract.new(returns:, query: nil, body: nil, or: nil, summary: nil, description: nil, **)
+    contract = Contract.new(returns:, query: nil, body: nil, or: nil, summary: nil, description: nil).with(**)
     fields = fields(contract.query)
     problem = unroutable(path) || uncarried(fields) || unsummarised(contract.summary)
     refuse(verb, path, problem) if problem
