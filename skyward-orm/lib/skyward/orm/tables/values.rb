@@ -63,20 +63,6 @@ module Skyward::ORM::Tables::Values
     refusal(table, column, value, UNTYPED_WRITE)
   end
 
-  # @rbs column: Skyward::ORM::Tables::Column
-  # @rbs untyped: String
-  # @rbs return: String
-  def written(column, untyped)
-    case column.type
-    when :untyped then untyped
-    when :enum, :string_enum
-      union = column.union.map(&:inspect).join(' | ')
-      column.nullable ? "(#{union})?" : union
-    when :array then "Array[#{written(item(column), untyped)}]#{'?' if column.nullable}"
-    else "#{WRITTEN.fetch(column.type)}#{'?' if column.nullable}"
-    end
-  end
-
   private
 
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -173,6 +159,20 @@ module Skyward::ORM::Tables::Values
     when :uuid, :int32, :int16 then Skyward::Core::Types.narrowed?(type, value)
     when :date then value.instance_of?(Date)
     else true
+    end
+  end
+
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs untyped: String
+  # @rbs return: String
+  def written(column, untyped)
+    case column.type
+    when :untyped then untyped
+    when :enum, :string_enum
+      union = column.union.map(&:inspect).join(' | ')
+      column.nullable ? "(#{union})?" : union
+    when :array then "Array[#{written(item(column), untyped)}]#{'?' if column.nullable}"
+    else "#{WRITTEN.fetch(column.type)}#{'?' if column.nullable}"
     end
   end
 end

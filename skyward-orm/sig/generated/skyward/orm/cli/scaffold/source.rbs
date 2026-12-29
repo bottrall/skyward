@@ -105,13 +105,13 @@ module Skyward::ORM::CLI::Scaffold::Source
   def type: (Skyward::ORM::Tables::Column column) -> String
 
   # @rbs table: Symbol
-  # @rbs found: Skyward::ORM::Catalog::Column
   # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs sql_type: String
   # @rbs default: Default?
   # @rbs reference: Skyward::ORM::Catalog::Constraint?
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[String]
-  def field: (Symbol table, Skyward::ORM::Catalog::Column found, Skyward::ORM::Tables::Column column, Default? default, Skyward::ORM::Catalog::Constraint? reference, Array[singleton(Skyward::ORM::Record)] classes) -> Array[String]
+  def field: (Symbol table, Skyward::ORM::Tables::Column column, String sql_type, Default? default, Skyward::ORM::Catalog::Constraint? reference, Array[singleton(Skyward::ORM::Record)] classes) -> Array[String]
 
   # @rbs column: Skyward::ORM::Catalog::Column
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]

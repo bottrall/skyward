@@ -74,7 +74,7 @@ module Skyward::ORM::CLI::Scaffold::Source
       *typed_columns.flat_map do |found, column|
         reference = parents.find { |parent| parent.columns == [found.name] }
         assigned = declared.find { |default| default.column == found }
-        field(table.name, found, column, assigned, reference, classes)
+        field(table.name, column, found.type, assigned, reference, classes)
       end,
       *(["\n", *others] unless others.empty?),
       "end\n"
@@ -160,15 +160,15 @@ module Skyward::ORM::CLI::Scaffold::Source
   end
 
   # @rbs table: Symbol
-  # @rbs found: Skyward::ORM::Catalog::Column
   # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs sql_type: String
   # @rbs default: Default?
   # @rbs reference: Skyward::ORM::Catalog::Constraint?
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[String]
-  def field(table, found, column, default, reference, classes)
+  def field(table, column, sql_type, default, reference, classes)
     name = column.name
-    untyped = found.type.empty? ? 'has no SQL type' : "is #{found.type}, which has no column type"
+    untyped = sql_type.empty? ? 'has no SQL type' : "is #{sql_type}, which has no column type"
     note, references = reference(table, reference, classes) if reference
     arguments = [
       literal(name),

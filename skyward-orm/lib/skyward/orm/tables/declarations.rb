@@ -163,8 +163,7 @@ module Skyward::ORM::Tables::Declarations
   def add_reader(name)
     attr_reader(name)
 
-    (Skyward::ORM::Tables::Rows::METHODS & (instance_methods(false) + private_instance_methods(false)))
-      .each { |method| remove_method(method) }
+    remove_own_methods(Skyward::ORM::Tables::Rows::METHODS)
     class_eval(Skyward::ORM::Tables::Rows.source(fields.map(&:name)), __FILE__, __LINE__)
   end
 
