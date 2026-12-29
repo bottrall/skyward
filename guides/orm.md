@@ -126,19 +126,19 @@ Wrote db/migrate/20261018093000_create_todos.sql. Review it, then run `skyward m
 
 ```sql
 -- db/migrate/20261018093000_create_todos.sql
-CREATE TABLE todos (
-  id          bigint GENERATED ALWAYS AS IDENTITY CONSTRAINT todos_pkey PRIMARY KEY,
-  list_id     bigint      NOT NULL CONSTRAINT todos_list_id_fkey REFERENCES lists ON DELETE CASCADE,
-  title       text        NOT NULL CONSTRAINT todos_title_check CHECK (length(title) BETWEEN 1 AND 200),
-  priority    text        NOT NULL DEFAULT 'normal' CONSTRAINT todos_priority_check CHECK (priority IN ('low', 'normal', 'high')),
-  due_on      date,
-  done        boolean     NOT NULL DEFAULT false,
-  created_at  timestamptz NOT NULL DEFAULT now()
+CREATE TABLE "todos" (
+  "id"          bigint GENERATED ALWAYS AS IDENTITY CONSTRAINT "todos_pkey" PRIMARY KEY,
+  "list_id"     bigint      NOT NULL CONSTRAINT "todos_list_id_fkey" REFERENCES "lists" ON DELETE CASCADE,
+  "title"       text        NOT NULL CONSTRAINT "todos_title_check" CHECK (length("title") BETWEEN 1 AND 200),
+  "priority"    text        NOT NULL DEFAULT 'normal' CONSTRAINT "todos_priority_check" CHECK ("priority" IN ('low', 'normal', 'high')),
+  "due_on"      date,
+  "done"        boolean     NOT NULL DEFAULT false,
+  "created_at"  timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX todos_list_id_done_index ON todos (list_id, done);
+CREATE INDEX "todos_list_id_done_index" ON "todos" ("list_id", "done");
 
 -- down
-DROP TABLE todos;
+DROP TABLE "todos";
 ```
 
 Later, add `:notes #: String?` to `Todo` and run it again:
@@ -152,10 +152,10 @@ Wrote db/migrate/20261019141500_add_notes_to_todos.sql. Review it, then run `sky
 
 ```sql
 -- db/migrate/20261019141500_add_notes_to_todos.sql
-ALTER TABLE todos ADD COLUMN notes text;
+ALTER TABLE "todos" ADD COLUMN "notes" text;
 
 -- down
-ALTER TABLE todos DROP COLUMN notes;
+ALTER TABLE "todos" DROP COLUMN "notes";
 ```
 
 Rename `notes` to `details`, make `due_on` a `Date`, and add `index :due_on`:
@@ -172,17 +172,18 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 
 ```sql
 -- db/migrate/20261020110000_rework_todos.sql
-ALTER TABLE todos RENAME COLUMN notes TO details;
+ALTER TABLE "todos" RENAME COLUMN "notes" TO "details";
 -- TODO: backfill the NULLs in todos.due_on before it becomes NOT NULL
-ALTER TABLE todos ALTER COLUMN due_on SET NOT NULL;
-CREATE INDEX todos_due_on_index ON todos (due_on);
+ALTER TABLE "todos" ALTER COLUMN "due_on" SET NOT NULL;
+CREATE INDEX "todos_due_on_index" ON "todos" ("due_on");
 
 -- down
-DROP INDEX todos_due_on_index;
-ALTER TABLE todos ALTER COLUMN due_on DROP NOT NULL;
-ALTER TABLE todos RENAME COLUMN details TO notes;
+DROP INDEX "todos_due_on_index";
+ALTER TABLE "todos" ALTER COLUMN "due_on" DROP NOT NULL;
+ALTER TABLE "todos" RENAME COLUMN "details" TO "notes";
 ```
 
+- Migrations quote every table and column name, so a name can be an SQL keyword, such as `order`. In your own SQL, quote it yourself: `check :order, Skyward.sql('"order" > 0')`.
 - Editing the up section of a migration that has run raises `Skyward::ORM::MigrationError`.
 - Write your own with `skyward migration --empty backfill_priorities`, for a backfill, or for what a class can't declare, such as an index on an expression, one with a `WHERE`, or a generated column. `skyward migration` leaves those as they are.
 - A generated column needs its own migration first, and then an `attr_reader`.
