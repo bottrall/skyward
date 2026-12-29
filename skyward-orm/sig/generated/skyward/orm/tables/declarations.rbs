@@ -21,6 +21,9 @@ module Skyward::ORM::Tables::Declarations : Module
   # @rbs return: Symbol
   def table_name: () -> Symbol
 
+  # @rbs return: void
+  def clear_declarations: () -> void
+
   # @rbs *names: interned
   # @rbs return: Array[Symbol]
   def attr_reader: (*interned names) -> Array[Symbol]
@@ -58,6 +61,10 @@ module Skyward::ORM::Tables::Declarations : Module
   def index: (*Symbol columns) -> void
 
   private
+
+  # @rbs methods: Array[Symbol]
+  # @rbs return: void
+  def remove_own_methods: (Array[Symbol] methods) -> void
 
   # @rbs declaration: Symbol
   # @rbs names: Array[Symbol]

@@ -154,7 +154,7 @@ describe Skyward::API::CLI::Serve do
           @directory,
           build:,
           clock: -> { @now },
-          apis: -> { ObjectSpace.each_object(Skyward::API.singleton_class).to_a },
+          classes: -> { ObjectSpace.each_object(Skyward::API.singleton_class).to_a },
           drop_features: ->(&loaded) { $LOADED_FEATURES.reject!(&loaded) },
           loaders: -> { registered_loaders },
           generate:,
@@ -369,10 +369,10 @@ describe Skyward::API::CLI::Serve do
       end
     end
 
-    def unload(directory = '/app', apis: [], features: [], loaders: [])
+    def unload(directory = '/app', classes: [], features: [], loaders: [])
       @kept = features
       drop_features = ->(&loaded) { @kept = features.reject(&loaded) }
-      Skyward::API::CLI::Serve.unload(directory, apis:, drop_features:, loaders:)
+      Skyward::API::CLI::Serve.unload(directory, classes:, drop_features:, loaders:)
     end
 
     def defined_in(files)
@@ -425,7 +425,7 @@ describe Skyward::API::CLI::Serve do
         end
       RUBY
       defined_in('app.rb' => source) do |directory|
-        unload(directory, apis: [ServeUnloadTodos, ServeUnloadDone])
+        unload(directory, classes: [ServeUnloadTodos, ServeUnloadDone])
 
         todos = ServeUnloadTodos
 
@@ -438,7 +438,7 @@ describe Skyward::API::CLI::Serve do
       defined_in('vendor/bundle/vendored.rb' => source) do |directory|
         outside = Class.new(Skyward::API) { get '/', to: :index }
         Object.const_set(:ServeUnloadTodos, outside)
-        unload(directory, apis: [ServeUnloadVendored, ServeUnloadTodos])
+        unload(directory, classes: [ServeUnloadVendored, ServeUnloadTodos])
 
         assert_equal [1, 1], [ServeUnloadVendored.routes.size, ServeUnloadTodos.routes.size]
       end
@@ -447,7 +447,7 @@ describe Skyward::API::CLI::Serve do
     it 'leaves alone an API class with no name, or under an anonymous module, which const_source_location refuses' do
       anonymous = Class.new(Skyward::API) { get '/', to: :index }
       nested = Module.new.const_set(:Todos, Class.new(Skyward::API) { get '/', to: :index })
-      unload(apis: [anonymous, nested])
+      unload(classes: [anonymous, nested])
 
       assert_equal [1, 1], [anonymous.routes.size, nested.routes.size]
     end
@@ -458,7 +458,7 @@ describe Skyward::API::CLI::Serve do
       namespace = Object.const_set(:ServeUnloadGone, Module.new)
       nested = namespace.const_set(:Todos, Class.new(Skyward::API) { get '/', to: :index })
       Object.send(:remove_const, :ServeUnloadGone)
-      unload(apis: [gone, nested])
+      unload(classes: [gone, nested])
 
       assert_equal [1, 1], [gone.routes.size, nested.routes.size]
     end
