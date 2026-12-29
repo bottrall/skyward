@@ -133,7 +133,7 @@ describe "Skyward's types" do
       it "agrees with the ORM's columns on each name, type, nullability and union" do
         union = lambda do |column|
           if [column.type, column.element].include?(:string_enum)
-            { oneOf: column.union.map { |value| { const: value } } }
+            { anyOf: column.union.map { |value| { const: value } } }
           else
             { type: 'string', enum: column.union.map(&:name) }
           end

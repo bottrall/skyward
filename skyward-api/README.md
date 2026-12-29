@@ -352,7 +352,7 @@ A response has only the fields its type declares.
 | `Hash[String, T]`          | object; an `untyped` value keeps String keys at every level       | `object` with `additionalProperties`     |
 | `{ id: Integer }` (record) | object                                                            | inline `object`                          |
 | a class with typed readers | object                                                            | `object` component, referenced by `$ref` |
-| `A \| B` (such classes)   | either                                                            | `oneOf`                                  |
+| `A \| B` (such classes)   | either                                                            | `anyOf`                                  |
 
 A validation failure looks like this:
 
