@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.8.0 · pre-1.0</span>
+  <span class="ver">0.9.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -54,7 +54,6 @@
     <li><a href="/guides/api/" aria-current="page">Skyward API</a></li>
     <li><a href="/guides/orm/">Skyward ORM</a></li>
     <li><a href="/guides/skyward/">Skyward</a></li>
-    <li><a href="/guides/core/">Skyward Core</a></li>
   </ul>
 </div>
 <div class="group">
@@ -81,7 +80,6 @@
     <li><a href="/guides/api/" aria-current="page">Skyward API</a></li>
     <li><a href="/guides/orm/">Skyward ORM</a></li>
     <li><a href="/guides/skyward/">Skyward</a></li>
-    <li><a href="/guides/core/">Skyward Core</a></li>
   </ul>
 </div>
 <div class="group">
@@ -103,7 +101,6 @@
         <details class="toc-menu">
           <summary>On this page</summary>
           <ul class="plain-list">
-  <li><a href="#contents">Contents</a></li>
   <li><a href="#install">Install</a></li>
   <li><a href="#endpoints">Endpoints</a></li>
   <li><a href="#inputs">Inputs</a></li>
@@ -115,18 +112,14 @@
   <li><a href="#hooks">Hooks</a></li>
   <li><a href="#errors">Errors</a></li>
   <li><a href="#testing">Testing</a></li>
-  <li><a href="#production">Production</a></li>
   <li><a href="#cli">CLI</a></li>
-  <li><a href="#coming-from-other-frameworks">Coming from other frameworks</a></li>
-  <li><a href="#design-principles">Design principles</a></li>
-  <li><a href="#status">Status</a></li>
 </ul>
         </details>
         <article>
           
 <div class="alert alert-caution">
   <p class="alert-title">Caution</p>
-  <p>Skyward API is pre-1.0. This README is its spec, most of it is built, and <a href="#status">Status</a> lists exactly what is. Any release may change the API, so don’t run it in production yet.</p>
+  <p>Skyward API is pre-1.0. Any release may change the API, so don’t run it in production yet.</p>
 </div>
 
 <p>A Ruby web framework where <strong>an endpoint is a method</strong>, and its type signature is the API contract.</p>
@@ -159,31 +152,6 @@
 </code></pre></div>  </div>
 </div>
 
-<p>The rest of this README is reference. If you only read one section, read <a href="#types">Types</a>.</p>
-
-<hr />
-
-<h2 id="contents">Contents</h2>
-
-<ul>
-  <li><a href="#install">Install</a></li>
-  <li><a href="#endpoints">Endpoints</a></li>
-  <li><a href="#inputs">Inputs</a></li>
-  <li><a href="#responses">Responses</a></li>
-  <li><a href="#types">Types</a></li>
-  <li><a href="#openapi-docs">OpenAPI docs</a></li>
-  <li><a href="#building-an-app">Building an app</a></li>
-  <li><a href="#providers">Providers</a></li>
-  <li><a href="#hooks">Hooks</a></li>
-  <li><a href="#errors">Errors</a></li>
-  <li><a href="#testing">Testing</a></li>
-  <li><a href="#production">Production</a></li>
-  <li><a href="#cli">CLI</a></li>
-  <li><a href="#coming-from-other-frameworks">Coming from other frameworks</a></li>
-  <li><a href="#design-principles">Design principles</a></li>
-  <li><a href="#status">Status</a></li>
-</ul>
-
 <hr />
 
 <h2 id="install">Install</h2>
@@ -191,16 +159,15 @@
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># Gemfile</span>
 <span class="n">gem</span> <span class="s1">'skyward-api'</span>
+<span class="n">gem</span> <span class="s1">'falcon'</span> <span class="c1"># for `skyward serve`</span>
 </code></pre></div>  </div>
 </div>
 
-<p>Skyward API supports every Ruby that isn’t end-of-life (3.3 and later, as of November 2026), and runs on any Rack 3 server. It recommends <a href="https://github.com/socketry/falcon">Falcon</a> or Puma. <code>skyward serve</code> runs Falcon, so add <code>gem "falcon"</code> to use it.</p>
+<p>Skyward API supports every Ruby that isn’t end-of-life (3.3 and later, as of November 2026), and runs on any Rack 3 server, such as <a href="https://github.com/socketry/falcon">Falcon</a> or Puma.</p>
 
 <hr />
 
 <h2 id="endpoints">Endpoints</h2>
-
-<p>An endpoint is a public method. The class lists its routes at the top, and each route names the method it calls.</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">class</span> <span class="nc">TodosAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
@@ -223,14 +190,7 @@
 </code></pre></div>  </div>
 </div>
 
-<ul>
-  <li><code>Skyward::API</code> gives the class <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code> and <code>delete</code>, and gives its instances the response helpers below. It has no initializer or state of its own, so the initializer is yours, and so are the instance variables.</li>
-  <li>Routes go at the top of the class, so it opens with a table of everything it serves. Each names its method with <code>to:</code>, and two routes can name the same one, except in an app that serves <a href="#names-in-the-document">docs</a>. Below the routes, an endpoint is an ordinary method, written and typed like any other.</li>
-  <li>A route that names a method the class doesn’t have, or a path parameter the method doesn’t take, fails at boot.</li>
-  <li>An API class doesn’t know where it lives. You choose the prefix when you mount it (<code>at: "/todos"</code>).</li>
-  <li>Each API object is created <strong>once</strong>, at boot, and shared by every request. Per-request data arrives as arguments, never as instance state, so your handlers are thread- and fiber-safe by default.</li>
-  <li>A route’s <code>summary:</code> is its documentation, in the <a href="#openapi-docs">OpenAPI docs</a>. It’s optional, and it’s a plain Ruby string: Skyward API never reads comments.</li>
-</ul>
+<p>Each API object is created <strong>once</strong>, at boot, and shared by every request.</p>
 
 <hr />
 
@@ -269,9 +229,7 @@
   </tbody>
 </table>
 
-<p>Ruby already has syntax for required and optional, so Skyward API uses it. A keyword with no default is required: if it’s missing, the request fails with a 422 before your method runs. A keyword with a default is optional.</p>
-
-<p>Without types, path and query values arrive as <code>String</code>s and <code>body:</code> arrives as a <code>Hash</code> with symbol keys. That makes it a good fit for pattern matching:</p>
+<p>Without types, path and query values arrive as <code>String</code>s and <code>body:</code> arrives as a <code>Hash</code> with symbol keys, which suits pattern matching:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">to: :create</span>
@@ -285,13 +243,11 @@
 </code></pre></div>  </div>
 </div>
 
-<p><code>request:</code> covers what typed inputs don’t. It’s a frozen <code>Skyward::API::Request</code>, built only for an endpoint that asks for it, or that has a provider or a hook, with the request’s <code>headers</code> by lowercase name (<code>request.headers["authorization"]</code>), its <code>cookies</code>, the client’s <code>ip</code>, its <code>request_id</code>, and <code>env</code>, the raw Rack env, for anything else. Its type is <code>Skyward::API::Request</code>, it never comes from the query string, and it never appears in the docs.</p>
+<p><code>request:</code> has the request’s <code>headers</code> by lowercase name (<code>request.headers["authorization"]</code>), its <code>cookies</code>, the client’s <code>ip</code>, its <code>request_id</code>, and <code>env</code>, the raw Rack env.</p>
 
 <hr />
 
 <h2 id="responses">Responses</h2>
-
-<p>Return a value and Skyward API turns it into a response. There’s no <code>render</code>, no <code>halt</code>, and nothing is raised for an ordinary 404.</p>
 
 <table>
   <thead>
@@ -379,19 +335,7 @@
 
 <p>A header’s value is a String, or an Array of Strings to send the header once for each.</p>
 
-<p>Error responses use <a href="https://www.rfc-editor.org/rfc/rfc9457">RFC 9457</a> <code>application/problem+json</code>:</p>
-
-<div class="code-block" data-language="json">
-  <div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="w">
-  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"about:blank"</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Not Found"</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">404</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Todo 42 does not exist"</span><span class="w">
-</span><span class="p">}</span><span class="w">
-</span></code></pre></div>  </div>
-</div>
-
-<p>Return a Rack triple for anything a value can’t express, such as a file, or a status or content type of your own. Its status, headers and body are sent as given, so a body that streams through <code>each</code> or <code>call</code> works, though <a href="#streaming"><code>stream_bytes</code></a> also handles a client that leaves and a block that raises. Rack 3 wants lowercase header names, and Skyward API doesn’t rewrite them. A typed endpoint sends a triple only when its return type says so, with <code>Skyward::API::rack</code>, which is <code>[Integer, Hash[String, String | Array[String]], untyped]</code>, written <code>rack</code> under the <a href="#types"><code># @rbs use</code> line</a>:</p>
+<p>Return a Rack triple for anything a value can’t express, such as a file, or a status or content type of your own. A typed endpoint says so in its return type, with <code>rack</code>:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
@@ -403,13 +347,9 @@
 </code></pre></div>  </div>
 </div>
 
-<p>Nothing checks what a triple sends, which is why it’s opt-in through the return type. An <code>Array[T]</code> return is always JSON, even with three items.</p>
-
-<p>Where the return type is <code>untyped</code>, as an untyped endpoint’s is, or has an <code>untyped</code> member, as <code>Todo | untyped</code> does, nothing says a value is a triple. So it’s sent as one only when it’s an <code>Array</code> of exactly three items: an <code>Integer</code> from 100 to 599, a <code>Hash</code>, and a body that responds to <code>each</code> or <code>call</code>. Anything else is JSON, so <code>[200, {}, "hi"]</code> is a JSON array. An untyped endpoint can’t return a three-item array that passes, such as <code>[200, {}, []]</code>, as JSON. Type its return as an <code>Array</code> for that.</p>
-
 <h3 id="streaming">Streaming</h3>
 
-<p><code>stream_events</code> keeps a response open and sends <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html">server-sent events</a>, which a browser reads with <code>EventSource</code>. Its block runs once the headers are sent, and the response ends when the block does. This endpoint tells every open page when a todo changes:</p>
+<p><code>stream_events</code> keeps a response open and sends <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html">server-sent events</a>, which a browser reads with <code>EventSource</code>. This endpoint tells every open page when a todo changes:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Events</span><span class="p">[</span><span class="no">Change</span><span class="p">]</span>
@@ -428,11 +368,11 @@
 
 <ul>
   <li><code>push(data)</code> sends one event, its <code>data</code> written as JSON by the <code>T</code> of <code>Responses::Events[T]</code>. <code>event:</code> names it, for <code>addEventListener</code>, and <code>id:</code> sets what a browser that reconnects sends back in <code>request.headers['last-event-id']</code>. For events of several types, write <code>Responses::Events[Added | Removed]</code>.</li>
-  <li><code>ping</code> sends a comment, which the browser ignores. It keeps a proxy from closing a quiet connection, and it’s how a quiet stream finds out that the client has left. So never wait without a limit: ping every 15 seconds or so. The same loop can check that the session is still valid, and end the stream if it isn’t.</li>
+  <li><code>ping</code> sends a comment. It keeps a proxy from closing a quiet connection, and it’s how a quiet stream finds out that the client has left. So never wait without a limit: ping every 15 seconds or so.</li>
   <li><strong>When the client leaves</strong>, a <code>push</code> or <code>ping</code> soon after raises <code>Skyward::API::DisconnectedError</code>, usually the second one. Let it through: it runs your <code>ensure</code>s and ends the block, and nothing is logged or reported.</li>
 </ul>
 
-<p><code>@feed</code> is an ordinary object of yours. Here it gives each open stream a queue, and takes it back however the stream ends:</p>
+<p><code>@feed</code> gives each open stream a queue:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">class</span> <span class="nc">ChangeFeed</span>
@@ -460,8 +400,6 @@
 </code></pre></div>  </div>
 </div>
 
-<p>A feed like this one reaches only the streams in its own process. With several, publish through something they share, such as PostgreSQL’s <code>NOTIFY</code>.</p>
-
 <p><code>stream_bytes(content_type)</code> streams anything else, a String at a time, such as an export too large to build first:</p>
 
 <div class="code-block" data-language="ruby">
@@ -475,13 +413,11 @@
 </div>
 
 <ul>
-  <li><strong>If the block raises</strong>, the client already has its 200, so the exception is logged and passed to <code>on_error:</code>, as <a href="#errors">Errors</a> describes, and the response is cut short. Falcon lets the client see that it’s incomplete. Puma only closes the connection, which looks like the end, so finish a download with something the client can check.</li>
-  <li><strong>Hold nothing while you wait.</strong> A stream can stay open for hours, so don’t open a transaction around it. Skyward ORM takes a connection only for each statement, so an idle stream holds none. Under Puma each open stream takes one of its threads. Falcon runs each in a fiber, so it suits many open streams better.</li>
+  <li><strong>If the block raises</strong>, the client already has its 200, so the exception is logged and passed to <code>on_error:</code>, as <a href="#errors">Errors</a> describes, and the response is cut short. Under Puma that looks to the client like the end, so finish a download with something it can check.</li>
   <li><strong>Falcon doesn’t wait for a slow client.</strong> It keeps what you’ve written in memory until the client reads it.</li>
-  <li><code>Rack::Deflater</code> leaves both alone, because <code>cache-control: no-transform</code> tells it to: it can’t read a streaming body. Falcon still compresses text itself, and sends each chunk on at once. Events also send <code>no-store</code>, and <code>x-accel-buffering: no</code>, so nginx passes each one on at once. <code>headers:</code> replaces any of these.</li>
 </ul>
 
-<p><strong>Shutting down.</strong> A server waits for open responses before it stops. Falcon kills what’s left after a second, and Puma’s cluster mode after 30, while Puma’s single mode waits for as long as they stay open. End them yourself when it’s told to stop, and it exits straight away, while each <code>EventSource</code> reconnects to the next process. In <code>config.ru</code>:</p>
+<p><strong>Shutting down.</strong> A server waits for open responses before it stops. End them yourself when it’s told to stop, and each <code>EventSource</code> reconnects to the next process. In <code>config.ru</code>:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="sx">%w[INT TERM]</span><span class="p">.</span><span class="nf">each</span> <span class="k">do</span> <span class="o">|</span><span class="n">signal</span><span class="o">|</span>
@@ -493,9 +429,7 @@
 </code></pre></div>  </div>
 </div>
 
-<p>Closing the feed closes each stream’s queue, which ends its loop once it has sent what’s left. <code>previous</code> is the server’s own handler, and the thread is there because Ruby doesn’t let a signal handler lock a mutex.</p>
-
-<p>That covers Falcon, and Puma’s single mode. In cluster mode, each Puma worker replaces the <code>TERM</code> handler after it loads <code>config.ru</code>. So set yours again when its first thread starts, in <code>config/puma.rb</code>:</p>
+<p>Closing the feed closes each stream’s queue, which ends its loop once it has sent what’s left. That covers Falcon, and Puma’s single mode. For Puma’s cluster mode, set the handler in <code>config/puma.rb</code> too:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">trapped_in</span> <span class="o">=</span> <span class="kp">nil</span>
@@ -527,98 +461,58 @@
 </code></pre></div>  </div>
 </div>
 
-<p>A cookie is as locked down as it can be unless you say otherwise, and each keyword sets one attribute:</p>
-
 <table>
   <thead>
     <tr>
       <th>Keyword</th>
       <th>Default</th>
-      <th>What it does</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>max_age:</code></td>
       <td><code>nil</code></td>
-      <td>How many seconds it lasts. Without it or <code>expires:</code>, it lasts until the browser closes, and <code>max_age: 0</code> deletes it.</td>
     </tr>
     <tr>
       <td><code>expires:</code></td>
       <td><code>nil</code></td>
-      <td>The <code>Time</code> it lasts until. A browser given both uses <code>max_age:</code>.</td>
     </tr>
     <tr>
       <td><code>domain:</code></td>
       <td><code>nil</code></td>
-      <td><code>nil</code> sends it only to the host that set it. A domain sends it to that domain and all its subdomains.</td>
     </tr>
     <tr>
       <td><code>path:</code></td>
       <td><code>'/'</code></td>
-      <td>Sends it only to this path and those under it.</td>
     </tr>
     <tr>
       <td><code>secure:</code></td>
       <td><code>true</code></td>
-      <td>Sends it only over HTTPS (most browsers also allow <code>http://localhost</code>).</td>
     </tr>
     <tr>
       <td><code>http_only:</code></td>
       <td><code>true</code></td>
-      <td>Hides it from JavaScript.</td>
     </tr>
     <tr>
       <td><code>same_site:</code></td>
       <td><code>:strict</code></td>
-      <td><code>:strict</code> leaves it out of every request that another site starts, a followed link included. <code>:lax</code> sends it when someone follows a link to your app, and <code>:none</code> with any request.</td>
     </tr>
     <tr>
       <td><code>partitioned:</code></td>
       <td><code>false</code></td>
-      <td>Keeps a separate cookie for each site that embeds your app. It’s sent there only with <code>same_site: :none</code>.</td>
     </tr>
   </tbody>
 </table>
 
-<ul>
-  <li>Start the name with <code>__Host-</code>, and a browser refuses a cookie of that name from anything but your host over HTTPS, so another subdomain can’t replace it. The prefix is part of the name, so read it with <code>request.cookies['__Host-session']</code>.</li>
-  <li>A browser silently drops a cookie whose attributes contradict each other: a <code>__Host-</code> name needs the default <code>domain:</code>, <code>path:</code> and <code>secure:</code>, and <code>same_site: :none</code> and <code>partitioned: true</code> each need <code>secure: true</code>.</li>
-  <li>To delete a cookie, give the <code>domain:</code>, <code>path:</code> and <code>partitioned:</code> you set it with. With any other, it’s a different cookie.</li>
-  <li>The value is percent-encoded, and <code>request.cookies</code> decodes it. It isn’t signed or encrypted, so store a random token rather than anything a user mustn’t change or see.</li>
-</ul>
-
-<p>To set several cookies in one response, pass an Array:</p>
-
-<div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">def</span> <span class="nf">sign_in</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
-  <span class="n">session</span> <span class="o">=</span> <span class="vi">@sessions</span><span class="p">.</span><span class="nf">start</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-  <span class="n">no_content</span> <span class="ss">headers: </span><span class="p">{</span>
-    <span class="s1">'set-cookie'</span> <span class="o">=&gt;</span> <span class="p">[</span>
-      <span class="n">cookie</span><span class="p">(</span><span class="s1">'__Host-session'</span><span class="p">,</span> <span class="n">session</span><span class="p">.</span><span class="nf">token</span><span class="p">),</span>
-      <span class="n">cookie</span><span class="p">(</span><span class="s1">'theme'</span><span class="p">,</span> <span class="n">session</span><span class="p">.</span><span class="nf">theme</span><span class="p">,</span> <span class="ss">max_age: </span><span class="mi">365</span> <span class="o">*</span> <span class="mi">24</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">60</span><span class="p">,</span> <span class="ss">http_only: </span><span class="kp">false</span><span class="p">)</span>
-    <span class="p">]</span>
-  <span class="p">}</span>
-<span class="k">end</span>
-</code></pre></div>  </div>
-</div>
+<p>The value isn’t signed or encrypted.</p>
 
 <hr />
 
 <h2 id="types">Types</h2>
 
-<p>Everything above works without types. Add a signature and:</p>
+<p>Write <a href="https://github.com/ruby/rbs">RBS</a> signatures inline with <a href="https://github.com/soutaro/rbs-inline">rbs-inline</a>, or in <code>sig/*.rbs</code> files. With rbs-inline in your bundle, <code>skyward serve</code>, <code>skyward routes</code> and <code>skyward openapi</code> regenerate <code>sig/generated</code> from your inline annotations, so you never run rbs-inline yourself. The app reads <code>sig/</code> when it boots, so commit it and deploy it.</p>
 
-<ul>
-  <li><code>"42"</code> in the path becomes <code>42</code> when the signature says <code>Integer</code>.</li>
-  <li>A body that doesn’t match its type gets a 422 saying exactly what’s wrong, before your method runs.</li>
-  <li>The signature becomes the OpenAPI operation, with every response it can return.</li>
-  <li>Steep checks your handlers like any other Ruby, because that’s all they are.</li>
-</ul>
-
-<p>Signatures are plain <a href="https://github.com/ruby/rbs">RBS</a>. Write them inline with <a href="https://github.com/soutaro/rbs-inline">rbs-inline</a>, or in <code>sig/*.rbs</code> files. Skyward API reads both, from the <code>.rbs</code> files under <code>sig/</code> (or the directory you pass as <code>Skyward.app(signatures:)</code>). <code>skyward serve</code>, <code>skyward routes</code> and <code>skyward openapi</code> regenerate <code>sig/generated</code> from your inline annotations first, so you never run rbs-inline yourself. There’s no schema DSL to learn and nothing to keep in sync: <strong>the type you write for Steep is the API contract.</strong></p>
-
-<p>A file whose signatures name Skyward API’s types starts with <code># @rbs use Skyward::API::*</code>, so they can write <code>Responses::NotFound</code>, <code>Responses::Created[Todo]</code> and <code>Request</code>: RBS doesn’t look names up through the superclass, so without the line even an API class’s signatures would need <code>Skyward::API::Responses::NotFound</code>. The line reaches only signatures, so Ruby code writes the full name, and so does a <code>#:</code> after an expression, which Steep also reads as Ruby.</p>
+<p>A file whose signatures name Skyward API’s types starts with <code># @rbs use Skyward::API::*</code>, so they can write <code>Responses::NotFound</code>, <code>Responses::Created[Todo]</code> and <code>Request</code>. The line reaches only signatures: Ruby code, and a <code>#:</code> after an expression, write the full name (<code>Skyward::API::Responses::NotFound</code>).</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
@@ -693,7 +587,7 @@
 </code></pre></div>  </div>
 </div>
 
-<p><code>body:</code> is now a real <code>NewTodo</code>, not a <code>Hash</code>. <code>id:</code> is an <code>Integer</code>. The union return type <code>Todo | Responses::NotFound</code> tells the docs this endpoint can answer with a 200 or a 404.</p>
+<p>A response has only the fields its type declares.</p>
 
 <h3 id="how-types-map">How types map</h3>
 
@@ -795,8 +689,6 @@
 </span></code></pre></div>  </div>
 </div>
 
-<p>Mixing typed and untyped is fine. An endpoint without a signature behaves exactly as described in <a href="#inputs">Inputs</a> and shows up in the docs with untyped parameters.</p>
-
 <hr />
 
 <h2 id="openapi-docs">OpenAPI docs</h2>
@@ -827,19 +719,14 @@
   </tbody>
 </table>
 
-<p>Skyward API builds the document from:</p>
+<p>To generate a client, write the document to a file:</p>
 
-<ul>
-  <li><strong>Routes</strong>, which become paths and operations.</li>
-  <li><strong>Signatures</strong>, which become parameters, request bodies, and one response per status of the return type’s members, with the content of each media type, <code>oneOf</code> the schemas that share one. <code>Responses::Events[T]</code> becomes a <code>text/event-stream</code> whose schema is one event’s <code>T</code>, since OpenAPI 3.1 has no way to say there are many, and <code>Responses::Bytes</code> becomes <code>*/*</code>. A <code>Skyward::API::rack</code> member becomes a <code>default</code> response with no schema, because its status and content are known only at runtime.</li>
-  <li><strong>The documentation you write in Ruby</strong>, shown below.</li>
-  <li><strong>Classes with typed readers</strong>, such as <code>Data</code> classes or Skyward ORM records, which become reusable components.</li>
-  <li><strong>Providers and hooks</strong>, whose responses are added to every endpoint that asks for the provider or that the hook runs before.</li>
-</ul>
+<div class="code-block" data-language="sh">
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>skyward openapi <span class="o">&gt;</span> openapi.json
+</code></pre></div>  </div>
+</div>
 
 <h3 id="documenting-your-api">Documenting your API</h3>
-
-<p>Documentation is plain Ruby values, written where the thing it describes is declared. Every piece is optional.</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">App</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">app</span><span class="p">(</span>
@@ -871,67 +758,15 @@
 </code></pre></div>  </div>
 </div>
 
-<table>
-  <thead>
-    <tr>
-      <th>Where</th>
-      <th>Says</th>
-      <th>Becomes</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code>Skyward.app(title:, version:)</code></td>
-      <td>what the API is</td>
-      <td>the document’s <code>info</code>, and the heading of <code>/docs</code></td>
-    </tr>
-    <tr>
-      <td><code>Skyward.app(description:)</code></td>
-      <td>more about the API</td>
-      <td>the introduction on <code>/docs</code></td>
-    </tr>
-    <tr>
-      <td><code>description "..."</code> in a class</td>
-      <td>what this group of endpoints is for</td>
-      <td>its tag’s description: a section of <code>/docs</code></td>
-    </tr>
-    <tr>
-      <td><code>summary:</code> on a route</td>
-      <td>what the endpoint does, in one line</td>
-      <td>the operation’s summary</td>
-    </tr>
-    <tr>
-      <td><code>description:</code> on a route</td>
-      <td>anything else a caller needs to know</td>
-      <td>the operation’s description</td>
-    </tr>
-  </tbody>
-</table>
-
-<p>A <code>summary:</code> is one line, and Skyward API refuses to boot if it has a line break. A <code>description:</code> is Markdown.</p>
-
-<p>Comments are never read, so they never reach your docs, and changing one can’t change what you publish.</p>
-
-<p>Docs are served only when you pass <code>docs: true</code>, so leave it out to hide them. With it, a route or a static file at <code>/openapi.json</code> or <code>/docs</code> fails boot. The document and the page at <code>/docs</code> are built once, at boot, and the same app always writes the same bytes. The document is your API’s contract with the code that calls it. Skyward API doesn’t write clients: write the document at build time, and generate a client from it with whatever tooling suits that code:</p>
-
-<div class="code-block" data-language="sh">
-  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>skyward openapi <span class="o">&gt;</span> openapi.json
-</code></pre></div>  </div>
-</div>
-
-<p>It needs no database, so CI can run it without one.</p>
-
 <h3 id="names-in-the-document">Names in the document</h3>
-
-<p>A client generated from the document takes its names from it, so every name is one you chose in Ruby, and stays the same until you change it. Skyward API never guesses a name with English rules, such as singularising <code>Statuses</code> into <code>Status</code>.</p>
 
 <ul>
   <li>Each API class is a tag, named by its constant path with <code>::</code> as <code>.</code>, so <code>Admin::TodosAPI</code> is <code>Admin.TodosAPI</code>.</li>
-  <li>Each operation’s ID is its tag and its method, joined by <code>_</code>, such as <code>Admin.TodosAPI_index</code>. Each operation needs its own, so with <code>docs: true</code> Skyward API refuses to boot when two routes name the same method, or one class is mounted twice.</li>
-  <li>Each class with typed readers is a schema under <code>components</code>, named by its constant path the same way, so <code>Statuses::Record</code> is <code>Statuses.Record</code>. <code>Problem</code> is Skyward API’s own, the schema of every problem+json response.</li>
+  <li>Each operation’s ID is its tag and its method, such as <code>Admin.TodosAPI_index</code>. IDs are unique, so with <code>docs: true</code>, route each method once and mount each class once.</li>
+  <li>Each class with typed readers is a schema, named by its constant path the same way, so <code>Statuses::Record</code> is <code>Statuses.Record</code>. <code>Problem</code> is the schema of every problem+json response.</li>
 </ul>
 
-<p>To name a schema yourself, pass <code>schema_names:</code>. It needs no change to the class, so it works for Skyward ORM records and other gems’ classes too:</p>
+<p>To name a schema yourself, pass <code>schema_names:</code>:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="p">.</span><span class="nf">app</span><span class="p">(</span><span class="ss">docs: </span><span class="kp">true</span><span class="p">,</span> <span class="ss">schema_names: </span><span class="p">{</span> <span class="no">Statuses</span><span class="o">::</span><span class="no">Record</span> <span class="o">=&gt;</span> <span class="s1">'Status'</span> <span class="p">})</span> <span class="k">do</span> <span class="o">|</span><span class="n">app</span><span class="o">|</span>
@@ -940,15 +775,9 @@
 </code></pre></div>  </div>
 </div>
 
-<p>A schema name has only letters, digits, <code>.</code>, <code>-</code> and <code>_</code>, as OpenAPI requires, and no two schemas share one, including <code>Problem</code>. Skyward API refuses to boot otherwise.</p>
-
-<p>A class is one schema, wherever it’s used. A nullable field is optional in a request, which can leave it out, and required but nullable in a response, which always writes it, so a class used in both gets the request form.</p>
-
 <h3 id="the-api-reference">The API reference</h3>
 
-<p><code>/docs</code> is a small HTML page, titled with <code>title:</code>, on which <a href="https://github.com/scalar/scalar">Scalar</a> renders the document. The page finds the document by a relative URL, so it still works when the app is mounted under a prefix in a larger Rack app: <code>/api/docs</code> reads <code>/api/openapi.json</code>.</p>
-
-<p>By default the page loads Scalar from the jsDelivr CDN at a pinned version, with a Subresource Integrity hash, so a browser won’t run a copy the CDN has changed. <code>scalar_url:</code> loads it from anywhere else, such as a copy your app serves itself, so <code>/docs</code> works offline, behind a strict Content Security Policy, and when the CDN is down:</p>
+<p><code>/docs</code> renders the document with <a href="https://github.com/scalar/scalar">Scalar</a>, loaded from the jsDelivr CDN. <code>scalar_url:</code> loads it from anywhere else, such as a copy your app serves itself:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># public/scalar.js is dist/browser/standalone.js from the @scalar/api-reference package.</span>
@@ -959,13 +788,9 @@
 </code></pre></div>  </div>
 </div>
 
-<p>A URL you pass gets no integrity hash, because Skyward API can’t know it. A relative one, such as <code>scalar.js</code>, is found beside <code>/docs</code>, like the document. The page has no inline JavaScript, and it turns off Scalar’s default web fonts, so with a copy you serve yourself it makes no request to any other host. A Content Security Policy needs to allow only Scalar’s source in <code>script-src</code>: <code>'self'</code> for your own copy, or <code>https://cdn.jsdelivr.net</code> for the default. The page also needs <code>'self'</code> in <code>connect-src</code>, to fetch the document, and <code>'unsafe-inline'</code> in <code>style-src</code>, because Scalar adds its styles inline.</p>
-
 <hr />
 
 <h2 id="building-an-app">Building an app</h2>
-
-<p><code>Skyward.app</code> is your composition root. It’s where real collaborators are created and passed in, and the only place that knows how the pieces fit.</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># app.rb</span>
@@ -983,68 +808,77 @@
 </code></pre></div>  </div>
 </div>
 
+<table>
+  <thead>
+    <tr>
+      <th>Option</th>
+      <th>Default</th>
+      <th>What it does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>docs:</code></td>
+      <td><code>false</code></td>
+      <td>Serves the <a href="#openapi-docs">OpenAPI docs</a>. <code>title:</code>, <code>version:</code>, <code>description:</code>, <code>schema_names:</code> and <code>scalar_url:</code> set what’s in them.</td>
+    </tr>
+    <tr>
+      <td><code>signatures:</code></td>
+      <td><code>'sig'</code></td>
+      <td>The directory your <code>.rbs</code> files are in.</td>
+    </tr>
+    <tr>
+      <td><code>strict:</code></td>
+      <td><code>false</code></td>
+      <td>Refuses to boot if any endpoint is untyped. <code>SKYWARD_STRICT=1</code> in the environment turns it on too.</td>
+    </tr>
+    <tr>
+      <td><code>max_body_size:</code></td>
+      <td><code>1_048_576</code></td>
+      <td>The largest request body, in bytes. A larger one gets a 413.</td>
+    </tr>
+    <tr>
+      <td><code>logger:</code></td>
+      <td><code>$stdout</code></td>
+      <td>Where the JSON log lines go: one for each request, with its method, path, status, duration and request ID, and one for each exception. Anything with <code>info(String)</code>, or <code>nil</code> for none.</td>
+    </tr>
+    <tr>
+      <td><code>on_error:</code></td>
+      <td><code>nil</code></td>
+      <td>Called with each exception: see <a href="#errors">Errors</a>.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Every response carries an <code>x-request-id</code>: the request’s own <code>X-Request-Id</code>, or a new one.</p>
+
+<h3 id="middleware">Middleware</h3>
+
+<p><code>use</code> takes a class and its arguments, or a block, whose arguments Steep checks:</p>
+
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># config.ru</span>
-<span class="nb">require_relative</span> <span class="s1">'app'</span>
-<span class="n">run</span> <span class="no">App</span>
-</code></pre></div>  </div>
-</div>
-
-<ul>
-  <li><code>mount</code> attaches an API object at a prefix.</li>
-  <li>
-    <p><code>use</code> is ordinary Rack middleware, and takes the same arguments as <code>Rack::Builder#use</code>. It wraps the whole app, in declaration order: the first <code>use</code> is outermost, wherever it sits among the other calls. For middleware that takes arguments, build it in a block instead, so Steep checks them:</p>
-
-    <div class="code-block" data-language="ruby">
-      <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">app</span><span class="p">.</span><span class="nf">use</span> <span class="no">Rack</span><span class="o">::</span><span class="no">Deflater</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">app</span><span class="p">.</span><span class="nf">use</span> <span class="no">Rack</span><span class="o">::</span><span class="no">Deflater</span>
 <span class="n">app</span><span class="p">.</span><span class="nf">use</span> <span class="p">{</span> <span class="o">|</span><span class="n">next_app</span><span class="o">|</span> <span class="no">RateLimit</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="n">next_app</span><span class="p">,</span> <span class="ss">limit: </span><span class="mi">10</span><span class="p">)</span> <span class="p">}</span>
-</code></pre></div>      </div>
-    </div>
-
-    <p>Given a class, Steep checks only that it makes a Rack app, not the arguments, and refuses a class whose signature requires a block.</p>
-  </li>
-  <li>
-    <p><code>static</code> serves files from a directory. Browsers check back for each file on every load, unless <code>cache_control:</code> says how long to keep it. A file whose name changes with its contents, such as a bundler’s hashed output, can be kept for good:</p>
-
-    <div class="code-block" data-language="ruby">
-      <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">app</span><span class="p">.</span><span class="nf">static</span> <span class="s1">'/assets'</span><span class="p">,</span> <span class="ss">from: </span><span class="s1">'public/assets'</span><span class="p">,</span> <span class="ss">cache_control: </span><span class="p">{</span> <span class="ss">public: </span><span class="kp">true</span><span class="p">,</span> <span class="ss">max_age: </span><span class="mi">31_536_000</span><span class="p">,</span> <span class="ss">immutable: </span><span class="kp">true</span> <span class="p">}</span>
-<span class="n">app</span><span class="p">.</span><span class="nf">static</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">from: </span><span class="s1">'public'</span>
-</code></pre></div>      </div>
-    </div>
-
-    <p>The first <code>static</code> that has a file serves it, so declare <code>/assets</code> before a <code>static</code> that covers the same files. For a single-page app, <code>fallback:</code> also answers its own routes, below.</p>
-
-    <p><code>cache_control:</code> takes the header’s directives by their names in snake case: <code>public</code>, <code>private</code>, <code>no_cache</code>, <code>no_store</code>, <code>no_transform</code>, <code>must_revalidate</code>, <code>proxy_revalidate</code> and <code>immutable</code> are <code>true</code> or <code>false</code>, and <code>max_age</code>, <code>s_maxage</code>, <code>stale_while_revalidate</code> and <code>stale_if_error</code> are seconds. One it doesn’t know, or two that contradict each other, such as <code>public</code> and <code>private</code>, fail boot.</p>
-  </li>
-  <li><code>Skyward.app</code> returns a frozen Rack app. Nothing about it changes after boot.</li>
-</ul>
-
-<p>A single-page app routes in the browser, so a reload at <code>/settings</code> asks for a file that doesn’t exist. Name a file in the directory as <code>fallback:</code>, and it answers a page load that no route or file matches:</p>
-
-<div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">app</span><span class="p">.</span><span class="nf">static</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">from: </span><span class="s1">'public'</span><span class="p">,</span> <span class="ss">fallback: </span><span class="s1">'index.html'</span>
 </code></pre></div>  </div>
 </div>
 
-<p>It answers only a request whose <code>accept</code> header names <code>text/html</code>, as a browser’s does when it opens a page. A script, a stylesheet, an image or a <code>fetch</code> doesn’t ask for HTML, so a missing one is still a 404, rather than HTML where the browser expects JSON or JavaScript. The fallback is always <code>no-cache</code>, whatever <code>cache_control:</code> says, so a deploy reaches every route.</p>
+<h3 id="static-files">Static files</h3>
 
-<p>Skyward API doesn’t build CORS, compression or sessions, because Rack already has them. CORS, for example, is <a href="https://github.com/cyu/rack-cors">rack-cors</a> through <code>use</code>, which answers a preflight <code>OPTIONS</code> before it reaches your routes:</p>
+<p>Your routes come first, then each <code>static</code> in order:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">app</span><span class="p">.</span><span class="nf">use</span> <span class="no">Rack</span><span class="o">::</span><span class="no">Cors</span> <span class="k">do</span>
-  <span class="n">allow</span> <span class="k">do</span>
-    <span class="n">origins</span> <span class="s1">'https://todos.example'</span>
-    <span class="n">resource</span> <span class="s1">'*'</span><span class="p">,</span> <span class="ss">headers: :any</span><span class="p">,</span> <span class="ss">methods: </span><span class="sx">%i[get post delete]</span>
-  <span class="k">end</span>
-<span class="k">end</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">app</span><span class="p">.</span><span class="nf">static</span> <span class="s1">'/assets'</span><span class="p">,</span> <span class="ss">from: </span><span class="s1">'public/assets'</span><span class="p">,</span> <span class="ss">cache_control: </span><span class="p">{</span> <span class="ss">public: </span><span class="kp">true</span><span class="p">,</span> <span class="ss">max_age: </span><span class="mi">31_536_000</span><span class="p">,</span> <span class="ss">immutable: </span><span class="kp">true</span> <span class="p">}</span>
+<span class="n">app</span><span class="p">.</span><span class="nf">static</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">from: </span><span class="s1">'public'</span><span class="p">,</span> <span class="ss">fallback: </span><span class="s1">'index.html'</span>
 </code></pre></div>  </div>
 </div>
+
+<p><code>fallback:</code> answers a page load no route or file matches, and only requests that accept <code>text/html</code>.</p>
 
 <hr />
 
 <h2 id="providers">Providers</h2>
 
-<p>Some inputs don’t come from the request directly. The current user is one. Register a provider, and any endpoint that asks for that keyword gets its value:</p>
+<p>Register a provider, and any endpoint that asks for that keyword gets its value:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
@@ -1063,7 +897,6 @@
   <span class="k">def</span> <span class="nf">call</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
     <span class="vi">@sessions</span><span class="p">.</span><span class="nf">user_for</span><span class="p">(</span><span class="n">request</span><span class="p">.</span><span class="nf">cookies</span><span class="p">[</span><span class="s1">'__Host-session'</span><span class="p">])</span> <span class="o">||</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">unauthorized</span><span class="p">(</span><span class="s1">'Sign in first'</span><span class="p">)</span>
   <span class="k">end</span>
-
 <span class="k">end</span>
 
 <span class="no">App</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">app</span> <span class="k">do</span> <span class="o">|</span><span class="n">app</span><span class="o">|</span>
@@ -1085,17 +918,15 @@
 </div>
 
 <ul>
-  <li>A provider is anything that responds to <code>call(request)</code>, such as an object, a lambda or a method. Pass an instance of a class: a module with <code>extend self</code>, or a class with <code>def self.call</code>, has no signature Skyward API can read, so boot refuses it.</li>
-  <li>If a provider returns a response (like <code>Skyward::API::Responses::Unauthorized</code>), the request stops there and your method never runs. Authentication is just a provider.</li>
-  <li>Because the provider has a signature, Skyward API knows that every endpoint asking for <code>current_user:</code> can respond with a 401, and documents it.</li>
-  <li>Provided values never appear as query parameters.</li>
+  <li>A provider is anything that responds to <code>call(request)</code>: an instance of a class, a lambda or a method.</li>
+  <li><code>Skyward.unauthorized</code>, <code>Skyward.forbidden</code>, <code>Skyward.bad_request</code> and <code>Skyward.redirect</code> build a response outside an API class.</li>
 </ul>
 
 <hr />
 
 <h2 id="hooks">Hooks</h2>
 
-<p>A hook is a method that runs before an API class’s endpoints, for all of them or for one. Declare it with <code>before</code>, above the routes:</p>
+<p>A hook runs before an API class’s endpoints, for all of them or for one:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
@@ -1127,73 +958,20 @@
 </div>
 
 <ul>
-  <li>Without <code>only:</code>, a hook runs before every endpoint in the class, so one you add later can’t be public by accident. A public endpoint goes in an API of its own.</li>
-  <li><code>only:</code> names one endpoint by its method, as a route’s <code>to:</code> does. One that no route names fails at boot, since a typo would leave that endpoint unguarded. For two endpoints, declare the hook twice.</li>
-  <li>Return a response value, such as <code>forbidden(detail)</code>, and the request stops there. Return <code>nil</code> and it carries on. Anything else is a 500, so a hook that returns <code>false</code> by mistake never lets a request through.</li>
-  <li>Hooks run in the order they’re declared, before the endpoint’s own providers run, the body is read or any input is checked.</li>
-  <li>A hook asks for provided values and <code>request:</code> with keywords, as an endpoint does. It can’t ask for a path parameter, a query parameter or <code>body:</code>, because nothing has checked them yet. A provider that several hooks and the endpoint ask for runs once.</li>
-  <li>Its signature is checked at boot, and the responses it can return, and those of the providers it asks for, are documented on every endpoint it runs before.</li>
-  <li>It’s an ordinary method, and can be private.</li>
+  <li><code>only:</code> takes one endpoint. For two, declare the hook twice.</li>
+  <li>Return a response or <code>nil</code>. Anything else is a 500.</li>
+  <li>A hook’s keywords are provided values and <code>request:</code> only.</li>
 </ul>
-
-<p>A subclass runs its parent’s hooks before its own. To share a hook between classes with no parent in common, put its method in a module, and declare it in each class that includes the module:</p>
-
-<div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
-
-<span class="c1"># </span><span class="cs">@rbs</span> <span class="n">module</span>-<span class="kt">self</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
-<span class="k">module</span> <span class="nn">Membership</span>
-  <span class="kp">private</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">current_user</span><span class="p">:</span> <span class="no">User</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Forbidden</span><span class="o">?</span>
-  <span class="k">def</span> <span class="nf">require_member</span><span class="p">(</span><span class="n">current_user</span><span class="p">:)</span>
-    <span class="n">forbidden</span><span class="p">(</span><span class="s1">'Members only'</span><span class="p">)</span> <span class="k">unless</span> <span class="n">current_user</span><span class="p">.</span><span class="nf">member?</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-
-<span class="k">class</span> <span class="nc">ProjectsAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
-  <span class="kp">include</span> <span class="no">Membership</span>
-
-  <span class="n">before</span> <span class="ss">:require_member</span>
-<span class="k">end</span>
-</code></pre></div>  </div>
-</div>
 
 <hr />
 
 <h2 id="errors">Errors</h2>
 
-<p>Skyward API checks your app at boot, so mistakes show up when you start it, not at 3am:</p>
+<p>Returning a value that doesn’t fit the endpoint’s return type raises <code>Skyward::API::ReturnTypeError</code>.</p>
 
-<div class="code-block">
-  <pre><code>Skyward::Core::BootError: TodosAPI#show (GET /todos/:id)
-  The route has a path parameter :id, but the method has no `id:` keyword. Add `id:` to the method, or rename the path parameter.
+<p>When <code>RACK_ENV</code> (or <code>APP_ENV</code> without it) is <code>development</code>, a 500 includes the exception and its backtrace.</p>
 
-    app/todos_api.rb:12
-    get '/:id', to: :show
-    ...
-    def show(todo_id:)
-             ^^^^^^^^
-  Did you mean `def show(id:)`?
-</code></pre>
-</div>
-
-<p>Boot also catches a route that names a method the class doesn’t have, a route that shadows another, a hook whose method or <code>only:</code> doesn’t exist, an unknown type in a signature, and a signature whose keywords differ from the method’s. With <code>strict: true</code>, it also catches every untyped endpoint: one that has no signature at all, or whose signature types a keyword or the return as <code>untyped</code>.</p>
-
-<p>When your code raises at runtime, Skyward API responds with a 500 problem+json that carries the request ID and logs the exception. In development, the response also includes the backtrace. A <a href="#streaming">stream</a> has already sent its status, so there the exception is logged and the response is cut short.</p>
-
-<div class="code-block" data-language="json">
-  <div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="w">
-  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"about:blank"</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Internal Server Error"</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">500</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"request_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5f0c6e1a-7a4e-4a43-9a8e-2f1d3c4b5a69"</span><span class="w">
-</span><span class="p">}</span><span class="w">
-</span></code></pre></div>  </div>
-</div>
-
-<p>To send exceptions to Sentry or a similar service, pass <code>on_error:</code>. It’s called once per exception, after it’s logged, with the exception and the Rack env, and takes anything that responds to <code>call(exception, env)</code>:</p>
+<p>To send exceptions to Sentry or a similar service, pass <code>on_error:</code>, anything that responds to <code>call(exception, env)</code>:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">report</span> <span class="o">=</span> <span class="o">-&gt;</span><span class="p">(</span><span class="n">exception</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span> <span class="p">{</span> <span class="no">Sentry</span><span class="p">.</span><span class="nf">capture_exception</span><span class="p">(</span><span class="n">exception</span><span class="p">,</span> <span class="ss">tags: </span><span class="p">{</span> <span class="ss">request_id: </span><span class="n">env</span><span class="p">[</span><span class="s1">'skyward.request_id'</span><span class="p">]</span> <span class="p">})</span> <span class="p">}</span>
@@ -1204,15 +982,11 @@
 </code></pre></div>  </div>
 </div>
 
-<p>If the hook raises, that’s logged too, and the client still gets the original 500. A returned error like <code>not_found</code> is a response, not an exception, so it’s never reported.</p>
-
-<p>The app is in development when <code>RACK_ENV</code>, or <code>APP_ENV</code> if <code>RACK_ENV</code> isn’t set, is <code>development</code>, as <code>skyward serve</code> sets it. Anything else, including neither being set, is production.</p>
-
 <hr />
 
 <h2 id="testing">Testing</h2>
 
-<p>Endpoints are methods on plain objects, so the fastest test is a method call:</p>
+<p>Call the method:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">describe</span> <span class="no">TodosAPI</span> <span class="k">do</span>
@@ -1225,9 +999,7 @@
 </code></pre></div>  </div>
 </div>
 
-<p>There’s no server or Rack in that test. The fake goes in through <code>initialize</code>.</p>
-
-<p>When you want the whole stack, including routing, coercion, providers and middleware, use the test client:</p>
+<p>Or test the whole stack with the test client:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">describe</span> <span class="s1">'POST /todos'</span> <span class="k">do</span>
@@ -1243,33 +1015,13 @@
 </code></pre></div>  </div>
 </div>
 
-<p><code>Skyward::API::Test.client</code> works with Minitest and RSpec, and with any Rack app. It reads a <a href="#streaming">stream</a> to its end, so give the test a source that ends, such as a queue it has already filled and closed.</p>
-
-<hr />
-
-<h2 id="production">Production</h2>
-
-<p>Without any configuration, you get:</p>
-
-<ul>
-  <li><strong>Work done at boot.</strong> Routes are compiled into a single matcher, and signatures are compiled into coercers and validators, all at boot. API objects are created once. A request is a route lookup, a coercion and a method call.</li>
-  <li><strong>Bounded request bodies.</strong> A body is read only for an endpoint that takes <code>body:</code>, and only up to <code>Skyward.app(max_body_size:)</code> bytes, 1 MiB (<code>1_048_576</code>) by default. A larger <code>Content-Length</code>, or a body that runs past the limit, answers 413 without reading the rest, and a body whose <code>Content-Type</code> isn’t <code>application/json</code> or <code>*+json</code> answers 415.</li>
-  <li><strong>Bounded error lists.</strong> A 422 lists at most 1,000 problems, and coercion stops once it has found them. Each message writes its expected type in at most 200 characters, worked out at boot, so a small body can’t produce a large response.</li>
-  <li><strong>Bounded coercion.</strong> A union’s members only find whether a value fits, without writing errors, and a union nested in several members coerces each value once, so overlapping members don’t multiply the cost of coercing a body by the type’s depth.</li>
-  <li><strong>Request IDs.</strong> Skyward API honours an incoming <code>X-Request-Id</code>, generates one when it’s missing, and returns it on every response.</li>
-  <li><strong>Structured logs.</strong> Every request logs one JSON line with its method, path, status, duration and request ID, to standard output. Pass <code>Skyward.app(logger: ...)</code> to send it elsewhere: any object with <code>info(String)</code> will do, such as a stdlib <code>Logger</code> whose formatter writes the message alone, so each line stays one JSON object. <code>logger: nil</code> turns logging off.</li>
-  <li><strong>Safe errors.</strong> In production, a 500 never leaks a backtrace or an exception’s message.</li>
-  <li><strong>Strict mode.</strong> Use <code>Skyward.app(strict: true)</code> and the app refuses to boot if any endpoint is untyped. <code>SKYWARD_STRICT=1</code> in the environment turns it on whatever <code>strict:</code> says, which is how <code>skyward check</code> boots the app.</li>
-  <li><strong>YJIT-friendly.</strong> Hot paths are plain method calls with stable object shapes, with no <code>instance_exec</code> and no <code>method_missing</code>.</li>
-</ul>
-
-<p>Skyward API doesn’t manage processes. Run it under Falcon or Puma like any Rack app.</p>
+<p>It also takes <code>headers:</code> and <code>cookies:</code>. It reads a <a href="#streaming">stream</a> to its end, so give the test a source that ends, such as a queue it has already filled and closed.</p>
 
 <hr />
 
 <h2 id="cli">CLI</h2>
 
-<p>Skyward API and Skyward ORM share one <code>skyward</code> command. Each adds its own commands to it.</p>
+<p><code>skyward serve</code> runs <code>config.ru</code>, and the others load <code>app.rb</code>, which assigns <code>App = Skyward.app { ... }</code>.</p>
 
 <table>
   <thead>
@@ -1281,7 +1033,7 @@
   <tbody>
     <tr>
       <td><code>skyward serve</code></td>
-      <td>runs the app in development and reloads on file changes</td>
+      <td>runs the app in development, on <code>PORT</code> (default 9292), and reloads it when a file changes</td>
     </tr>
     <tr>
       <td><code>skyward routes</code></td>
@@ -1293,7 +1045,7 @@
     </tr>
     <tr>
       <td><code>skyward check</code></td>
-      <td>boots the app in strict mode, runs Steep, and checks the generated signatures are current</td>
+      <td>checks the generated signatures are current, boots the app in strict mode and runs Steep</td>
     </tr>
   </tbody>
 </table>
@@ -1308,102 +1060,9 @@ DELETE  /todos/:id           TodosAPI#destroy   (id: Integer) -&gt; (Responses::
 </code></pre>
 </div>
 
-<p>The executable comes with Skyward Core, which every Skyward gem depends on. It finds each gem’s <code>lib/skyward/&lt;gem&gt;/commands.rb</code> with <code>Gem.find_files</code> and loads it, and that file registers the gem’s commands:</p>
+<p>If your app has a Zeitwerk loader, call <code>loader.enable_reloading</code> on it in development, so <code>skyward serve</code> can reload it.</p>
 
-<div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="o">::</span><span class="no">Core</span><span class="o">::</span><span class="no">CLI</span><span class="p">.</span><span class="nf">register</span><span class="p">(</span><span class="s1">'routes'</span><span class="p">,</span> <span class="s1">'List every route and the method that serves it'</span><span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">args</span><span class="o">|</span>
-  <span class="c1"># ...</span>
-<span class="k">end</span>
-</code></pre></div>  </div>
-</div>
-
-<p>Skyward API’s commands run in your app’s directory. <code>skyward serve</code> runs <code>config.ru</code>, and the others load <code>app.rb</code>, which assigns <code>App = Skyward.app { ... }</code>. Those need no database: under them, Skyward ORM’s <code>Skyward.connect</code> opens no connection until something queries.</p>
-
-<h3 id="skyward-check-in-ci"><code>skyward check</code> in CI</h3>
-
-<p>Run <code>skyward check</code> as a required CI step in every Skyward app. Skyward API reads the signatures you deployed at every boot, and <code>rbs</code> stays one of its runtime dependencies in 1.0, as <a href="/guides/core/#what-it-owns">Skyward Core</a> explains, so a deploy with stale signatures quietly validates requests against the old contract. <code>check</code> is what catches it. It checks three things, in order, and checks all three even after one fails, then exits 1 if any failed:</p>
-
-<ol>
-  <li><strong>Signatures.</strong> It runs rbs-inline over the app’s Ruby, outside <code>test/</code>, <code>spec/</code>, <code>vendor/</code>, <code>tmp/</code> and hidden directories, and fails if the result differs from <code>sig/generated</code>, listing the files that differ and the command that regenerates them.</li>
-  <li><strong>Strict boot.</strong> It loads <code>app.rb</code> with <code>SKYWARD_STRICT=1</code>, so an untyped endpoint, or any other boot error, fails it. <code>Skyward.connect</code> opens no connection there, so it doesn’t compare your table classes with the schema: <code>skyward migrate</code> does, and so does <code>Skyward.migrate</code> in your tests.</li>
-  <li><strong>Steep.</strong> It runs <code>steep check</code> with the app’s <code>Steepfile</code>, and passes its output through.</li>
-</ol>
-
-<p>It needs rbs-inline and Steep in the app’s bundle, and a <code>Steepfile</code>:</p>
-
-<div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># Gemfile</span>
-<span class="n">group</span> <span class="ss">:development</span><span class="p">,</span> <span class="ss">:test</span> <span class="k">do</span>
-  <span class="n">gem</span> <span class="s1">'rbs-inline'</span><span class="p">,</span> <span class="ss">require: </span><span class="kp">false</span>
-  <span class="n">gem</span> <span class="s1">'steep'</span><span class="p">,</span> <span class="ss">require: </span><span class="kp">false</span>
-<span class="k">end</span>
-</code></pre></div>  </div>
-</div>
-
-<div class="code-block">
-  <pre><code>$ bundle exec skyward check
-Signatures: passed
-Strict boot: passed
-Steep: passed
-# Type checking files:
-...
-No type error detected.
-</code></pre>
-</div>
-
-<hr />
-
-<h2 id="coming-from-other-frameworks">Coming from other frameworks</h2>
-
-<ul>
-  <li><strong>Sinatra.</strong> The routes will look familiar. The handler is a named method instead of a block, so you can call it, test it and type it.</li>
-  <li><strong>Rails.</strong> There’s no controller instance per request and no <code>params</code> hash. Inputs arrive as arguments, and dependencies through <code>initialize</code>.</li>
-  <li><strong>FastAPI.</strong> Same idea: the function signature is the API contract. Here it’s Ruby, with RBS for the type hints.</li>
-  <li><strong>Grape.</strong> You get the docs without the DSL.</li>
-</ul>
-
-<hr />
-
-<h2 id="design-principles">Design principles</h2>
-
-<ol>
-  <li><strong>Plain Ruby.</strong> An endpoint is a method on a class you wrote, with keyword arguments in and a value out.</li>
-  <li><strong>Optional types.</strong> Nothing requires a signature. Each one you add gets you coercion, validation, docs and type checking for that endpoint.</li>
-  <li><strong>One contract.</strong> The signature is the schema, so nothing is written twice.</li>
-  <li><strong>Responses are values.</strong> You return what happened. Nothing is raised for an ordinary outcome like a 404.</li>
-  <li><strong>Dependencies are passed in.</strong> Collaborators arrive through <code>initialize</code>, and per-request values through providers. Nothing reaches for globals.</li>
-  <li><strong>Boot does the work.</strong> Mistakes stop the app from booting, and routes and types are compiled once, at boot, instead of on every request.</li>
-</ol>
-
-<hr />
-
-<h2 id="status">Status</h2>
-
-<p>This README is the spec, and this section lists each part of it that’s built, as it lands. Anything it describes that isn’t listed here isn’t built yet.</p>
-
-<ul>
-  <li><strong>Route declarations.</strong> An API class subclasses <code>Skyward::API</code> and lists its routes with <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code> and <code>delete</code>, each with an optional <code>summary:</code> and <code>description:</code>, describes itself with <code>description</code>, and names methods to run first with <code>before</code>, as Hooks below describes. A subclass starts with its parent’s routes and hooks. A path that doesn’t start with <code>/</code>, a path parameter that isn’t a valid keyword name or appears twice, a <code>to:</code> that isn’t a Symbol, or a hook whose name or <code>only:</code> isn’t one raises <code>ArgumentError</code> where it’s declared. The rest is checked at boot, below.</li>
-  <li><strong>Building an app.</strong> <code>Skyward.app</code> yields a builder and returns a frozen Rack app, and the builder is frozen once the block returns. <code>mount</code> attaches an API object at a prefix (<code>at:</code>, <code>/</code> by default), and raises <code>Skyward::Core::BootError</code> given anything but a <code>Skyward::API</code> instance. One object can be mounted at several prefixes. A request matches a route when its method and whole path match, trailing slash included, with each path parameter matching one non-empty segment, percent-decoded. Routes are compiled into one matcher at boot, and when several routes match a request, the first in mount order, then declaration order, answers. The method is called with its inputs, below, and its return value is answered by its return type, as Responses below describes. A request whose path no route matches gets a 404 problem+json.</li>
-  <li><strong>Checks at boot.</strong> <code>Skyward.app</code> loads the RBS signatures under <code>signatures:</code> (<code>"sig"</code> by default, relative to the current directory) along with Skyward API’s own, so an app’s signatures can subclass <code>Skyward::API</code>. It refuses to boot with a <code>Skyward::Core::BootError</code> on the first problem it finds, and the message starts with the route’s label, such as <code>TodosAPI#show (GET /todos/:id)</code>, or a hook’s, as Hooks below describes, then says what’s wrong and how to fix it. It refuses a <code>summary:</code> with a line break; a route that an earlier one with the same verb, in any mount, matches every path of, as <code>/todos/:id</code> does <code>/todos/new</code>; a method that isn’t public, or that takes positional arguments or <code>**rest</code>; a signature whose keywords differ from the method’s, in name or in being required, which means it’s stale; a path parameter with no keyword of its name; a path parameter whose name is provided; a <code>request:</code> keyword typed as anything but <code>Skyward::API::Request</code>; a provided keyword whose type isn’t its provider’s value, as Providers below describes; a type that can’t be read; and a path or query keyword typed as a record, a hash, a class, or an array in a path or inside an array. Each endpoint keeps its method type as its signature file writes it, or for an untyped endpoint, below, as rbs-inline would, and its keywords, with each one’s name, its source (the path for a path parameter, the body for <code>body:</code>, the request for <code>request:</code>, and otherwise the query string), whether it’s required and its type, keeps the provider of each provided keyword apart from them, in keyword order, and keeps the members of its return type, reading <code>Skyward::API::Responses::Created[T]</code> with the type of its value, <code>Skyward::API::Responses::Events[T]</code> with the type of its events, the other response values by their class, and <code>Skyward::API::rack</code>, or the tuple it names, whose headers may also be <code>Hash[String, String]</code>, as a Rack triple, and refusing a <code>Skyward::API::Responses::Created</code> or <code>Skyward::API::Responses::Events</code> without one. A class or method with no signature, including when there’s no <code>signatures:</code> directory at all, is an untyped endpoint: each keyword is <code>untyped</code>, required as the method requires it, and so is its return type, which is what rbs-inline writes for a method with no annotations. <code>request:</code> may be typed <code>untyped</code> too, and is still the request. With <code>Skyward.app(strict: true)</code>, or with <code>SKYWARD_STRICT=1</code> in the environment whatever <code>strict:</code> says, once the other checks pass, boot refuses every untyped endpoint, not just the first, each starting with its label: one with no signature, or one whose signature types a keyword or a member of its return type as <code>untyped</code>, naming which. <code>untyped</code> inside a type, as in <code>Array[untyped]</code>, isn’t refused, and nor is <code>request:</code>. Every line of the problem is indented two spaces, and below it a refusal shows an excerpt of the code at fault, indented four, as Skyward Core renders it, and then a hint, indented two. <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code> and <code>before</code> record the file and line they’re called from, and the route’s line has carets under <code>summary:</code>’s value for a line break, under the path of both routes for a shadowed one, and under <code>to:</code>’s value for a method that isn’t public. The <code>def</code> has carets under its parameters for positional arguments or <code>**rest</code>, under the keyword for a <code>request:</code>, provided, path or query keyword’s type or a type that can’t be read, and under its name for a return type that can’t be read. A path parameter that’s provided shows the route with carets under the parameter, then the <code>def</code> with carets under the keyword. A path parameter with no keyword shows the route, then the <code>def</code>, and the hint <code>Did you mean `def show(id:)`?</code>, the <code>def</code> line’s parameters with the keyword it means renamed: of the keywords the query string would carry, the closest by Ruby’s <code>DidYouMean</code>, or else the only one that ends in <code>_&lt;parameter&gt;</code> or that the parameter ends in <code>_&lt;keyword&gt;</code>, as <code>todo_id:</code> for <code>/:id</code>. The carets go under that keyword, or under the parameters when none is meant, and there’s a hint only when the parameter list is written whole on the <code>def</code> line. A method that isn’t public gets <code>index is private. Move it above `private`.</code> when the class has a private or protected method of that name, or else <code>Did you mean to: :index?</code> naming the closest of the class’s own public methods, and a type that can’t be read gets Skyward Core’s <code>Did you mean</code> for a misspelt class name. An RBS error reading the signature shows Skyward Core’s excerpt of the RBS and its suggestion. A stale signature, and <code>strict: true</code>’s refusals, have no excerpt, and a route or method in a file that can’t be read, as from <code>eval</code>, gets no excerpt, and no <code>def</code> hint.</li>
-  <li><strong>Inputs.</strong> Each endpoint’s keywords are compiled into coercers at boot, and filled on each request before the method runs: a path parameter from the path, <code>body:</code> from the JSON body, <code>request:</code> with the request, below, a provided keyword from its provider, below, and any other keyword from the query string, each but <code>request:</code> and a provided keyword coerced to its type. In a path or query, <code>Integer</code> matches <code>-?\d+</code>, <code>Float</code> is parsed with <code>Float()</code> and must be finite, and <code>bool</code> takes <code>true</code>, <code>false</code>, <code>1</code> and <code>0</code>. In a body, a number or boolean must already be one, and an Integer is accepted as a Float. <code>Date</code> is <code>YYYY-MM-DD</code> and must exist, and <code>Time</code> is ISO 8601 with <code>T</code>, seconds, an optional fraction and <code>Z</code> or <code>±HH:MM</code>. <code>BigDecimal</code> takes a String of an optional <code>-</code>, digits, and an optional <code>.</code> and digits (<code>"12.50"</code>, <code>"-3"</code>, <code>"0.001"</code>), the same in a path, a query and a body, and gives <code>BigDecimal(raw)</code>. Anything else doesn’t fit, an exponent, <code>NaN</code> and an empty string included, and so doesn’t a JSON number, which is parsed as a <code>Float</code> and may have lost digits: <code>expected BigDecimal (a decimal string, such as "12.50"), got 12.5</code>. A symbol union takes a symbol’s name and gives the Symbol, and a union takes its first member that fits, in declared order. <code>Array[T]</code> in a query comes from repeated keys, one value is a one-item array, and <code>tag[]</code> is a different key; an <code>untyped</code> keyword takes the last value of a key given more than once, and any other keyword given more than once doesn’t fit. A record becomes a Hash with Symbol keys, and a class with typed readers is built with <code>new(**fields)</code>, both ignoring undeclared keys. <code>Hash[String, T]</code> takes a JSON object, empty or not, and coerces each value by <code>T</code>, keeping its key a String. An <code>untyped</code> path or query value is its String. Each value of a <code>Hash[String, untyped]</code> or <code>Hash[String, untyped?]</code> is the JSON as it’s parsed, with String keys at every level. Any other <code>untyped</code> part of a body, such as an untyped endpoint’s <code>body:</code>, an <code>untyped</code> field or an item of <code>Array[untyped]</code>, is the JSON as it’s parsed, with Symbol keys at every level. An empty query value is a value, so <code>?limit=</code> doesn’t fit <code>Integer</code>. A missing required keyword or field is <code>nil</code> when it’s nullable, and otherwise <code>is required</code>. An absent optional keyword isn’t passed, so Ruby’s default applies, and an absent optional record field is left out. A request that doesn’t fit answers a 422 problem+json titled <code>Unprocessable Content</code>, whose <code>errors</code> list every problem, up to the first 1,000, after which coercion stops, each with where it is (<code>path.id</code>, <code>query.limit</code>, <code>body.priority</code>, <code>body.tags[1]</code>, <code>body.scores["alice"]</code>, with a hash’s key JSON-quoted so a dot or bracket in it is unambiguous, and a key longer than 200 characters cut to 200, ending <code>…</code>) and a message, such as <code>expected :low | :normal | :high, got "urgent"</code>, whose expected type, when longer than 200 characters, is cut to 200, ending <code>…</code>. A query string with unescaped bytes outside ASCII is a 422 at <code>query</code>, and a body that isn’t JSON, or isn’t UTF-8, is a 422 at <code>body</code>. The body is read only for an endpoint with <code>body:</code>, as <a href="#production">Production</a> describes, and a missing or empty one is absent.</li>
-  <li><strong>The request.</strong> An endpoint that takes <code>request:</code> is passed a frozen <code>Skyward::API::Request</code>, built from the Rack env once on each request, only for an endpoint that takes it or a provided keyword, or that has a hook, and passed even when the keyword has a default. It wraps the env rather than subclassing <code>Rack::Request</code>, because Skyward API doesn’t depend on Rack. <code>headers</code> is a frozen Hash of every <code>HTTP_</code> variable in the env, named in lowercase with dashes (<code>request.headers["authorization"]</code>), along with <code>content-type</code> and <code>content-length</code>. <code>cookies</code> is a frozen Hash read from the <code>cookie</code> header, each value percent-decoded with a <code>+</code> left as it is, and the first of two cookies with one name wins. <code>ip</code> is the client’s address as Rack finds it: the remote address, unless it’s a trusted proxy (a loopback or private address, <code>localhost</code> or a Unix socket), and otherwise the last <code>X-Forwarded-For</code> address that isn’t one, or the first when every one is, or the remote address when there’s no <code>X-Forwarded-For</code>, or <code>nil</code> with neither. The <code>Forwarded</code> header isn’t read. <code>request_id</code> is the request’s ID, and <code>env</code> is the env itself.</li>
-  <li><strong>Providers.</strong> The builder’s <code>provide(name, provider)</code> registers anything that responds to <code>call(request)</code>, such as an object, a lambda or a <code>Method</code>, under a Symbol name, and raises <code>Skyward::Core::BootError</code> for a name that’s already provided, or for <code>body</code> or <code>request</code>, which Skyward API fills itself. A keyword with a provided name is filled by its provider, never from the query string, and passed even when it has a default. On each request, once a route matches, each provider the endpoint or one of its hooks asks for runs once, the endpoint’s own in keyword order, with the request, the same <code>Skyward::API::Request</code> that <code>request:</code> gets, before the body is read or any input is coerced, so a caller a provider turns away gets its response rather than a 422 that shows the inputs’ shape. When a provider returns a response value (<code>Skyward::API::Responses::NoContent</code>, <code>Skyward::API::Responses::BadRequest</code>, <code>Skyward::API::Responses::Unauthorized</code>, <code>Skyward::API::Responses::Forbidden</code>, <code>Skyward::API::Responses::NotFound</code>, <code>Skyward::API::Responses::Conflict</code>, <code>Skyward::API::Responses::Unprocessable</code> or <code>Skyward::API::Responses::Redirect</code>), no later provider or hook runs, the method never runs, and the value is answered as Responses below describes, written by the provider’s return type, or by its own status for a provider with no signature; anything else it returns, <code>nil</code>, a <code>Skyward::API::Responses::Created</code>, a <code>Skyward::API::Responses::Events</code> and a <code>Skyward::API::Responses::Bytes</code> included, is the keyword’s value. At boot, Skyward API reads the provider’s signature: the <code>call</code> of its class, which may be inherited, or a <code>Method</code>’s own name, in either case read from the module that defines it. A provider whose <code>call</code> is defined on a single object, such as a module with <code>extend self</code> or a class with <code>def self.call</code>, has no signature Skyward API can read, so boot refuses it: provide an instance of a class. The response values in its return type are added to the document’s responses of every endpoint that asks for its name, or has a hook that does, and the rest of the return type’s members must be exactly the keyword’s type’s members, compared as RBS types in any order, with a <code>T?</code> as <code>T</code> and <code>nil</code>, so several members are compared as their union, and a return type of only response values matches no keyword; boot refuses a keyword that doesn’t match. A provider with no signature, or whose <code>call</code> returns <code>untyped</code>, as a lambda’s does, adds no responses and its value isn’t checked. A provider that raises is answered with a 500, as Errors below describes, and so is a typed provider’s response value that its return type doesn’t list, which raises <code>Skyward::API::ReturnTypeError</code> naming the provider. A keyword typed <code>untyped</code>, nullable or not, as each of an untyped endpoint’s keywords is, takes any provider’s value unchecked, since untyped code isn’t checked anywhere else, and is still filled by its provider, never from the query string, with the provider’s responses still added to the endpoint’s. With <code>strict: true</code>, a signature that types a provided keyword as <code>untyped</code>, nullable or not, is refused like one that types any other keyword so, but a provider with no signature, or whose <code>call</code> returns <code>untyped</code>, doesn’t make the endpoints that ask for it untyped, since <code>strict:</code> refuses untyped endpoints, not providers.</li>
-  <li><strong>Hooks.</strong> <code>before(name, only: nil)</code> in an API class names a method, public or not, its own or inherited or from a module, to run before every endpoint in the class, or before the one whose method <code>only:</code> names, on every route to it. A subclass runs its parent’s hooks, those declared after it included, before its own. On each request, once a route matches, the endpoint’s hooks run in the order they’re declared, each after the providers it asks for, then the endpoint’s own providers run, and only then is the body read and any input coerced. Each provider runs once, however many of them ask for it. A hook that returns <code>nil</code> carries on. When it returns one of the response values a provider can stop a request with, above, nothing later runs, and the value is answered as Responses below describes. Anything else raises <code>Skyward::API::ReturnTypeError</code> naming the hook’s class and method, answered with a 500 as Errors below describes, as does a response value that its return type doesn’t list. An exception from a hook is a 500 too. At boot, once every provider is read, each mount’s hooks are checked before its routes, and the message starts with the class and the hook, such as <code>ProjectsAPI before :require_member</code>. Boot refuses a method the class doesn’t have, an <code>only:</code> that no route’s <code>to:</code> names, a method that takes positional arguments or <code>**rest</code>, a stale signature, a keyword that’s neither provided nor <code>request:</code>, even one with a default, a provided keyword or <code>request:</code> typed as an endpoint’s couldn’t be, and a return type with a member other than those response values and <code>nil</code>. The carets go under the name or <code>only:</code>’s value in the declaration, or in the <code>def</code> under the parameters, the keyword or the method’s name, and the hint names the closest method, routed method or provided name. A hook with no signature, or whose return type is <code>untyped</code>, may return any of those response values, and adds none to the document. <code>strict:</code> doesn’t refuse one, since it refuses untyped endpoints, not hooks. A <code>HEAD</code> request runs the GET route’s hooks, and no hook runs for a request that no route answers, such as an <code>OPTIONS</code>, a 404 or a static file.</li>
-  <li><strong>Responses.</strong> An API’s instances have private helpers that return frozen response values, each taking <code>headers:</code>, a <code>Skyward::API::headers</code>, which is <code>Hash[String, String | Array[String]]</code>: <code>created(value)</code> returns a <code>Skyward::API::Responses::Created[T]</code>, <code>no_content</code> a <code>Skyward::API::Responses::NoContent</code>, <code>bad_request(detail)</code> a <code>Skyward::API::Responses::BadRequest</code>, <code>unauthorized(detail)</code> a <code>Skyward::API::Responses::Unauthorized</code>, <code>forbidden(detail)</code> a <code>Skyward::API::Responses::Forbidden</code>, <code>not_found(detail = nil)</code> a <code>Skyward::API::Responses::NotFound</code>, <code>conflict(detail)</code> a <code>Skyward::API::Responses::Conflict</code>, <code>unprocessable(detail)</code> a <code>Skyward::API::Responses::Unprocessable</code> and <code>redirect(to, status: 303)</code> a <code>Skyward::API::Responses::Redirect</code>. <code>bad_request</code>, <code>unauthorized</code>, <code>forbidden</code> and <code>redirect</code> are also public module functions on <code>Skyward</code>, such as <code>Skyward.unauthorized("Sign in first")</code>, for code outside an API class. <code>redirect</code> raises <code>ArgumentError</code> for a <code>status:</code> other than 301, 302, 303, 307 or 308, or a <code>to</code> with a line break. Another private helper, <code>cookie(name, value, max_age: nil, expires: nil, domain: nil, path: "/", secure: true, http_only: true, same_site: :strict, partitioned: false)</code>, returns a <code>set-cookie</code> header’s value as a String, with the value percent-encoded, <code>Domain</code>, <code>Max-Age</code> and <code>Expires</code>, a <code>Time</code> written in GMT, when they’re given, <code>Path</code> always, <code>Secure</code>, <code>HttpOnly</code> and <code>Partitioned</code> when they’re <code>true</code>, and <code>SameSite</code> as <code>Strict</code>, <code>Lax</code> or <code>None</code>. It raises <code>ArgumentError</code> for a name that isn’t an RFC 9110 token, a <code>domain:</code> with anything but ASCII letters, digits, dots and hyphens, a <code>path:</code> that doesn’t start with <code>/</code> or has a <code>;</code> or anything but printable ASCII, or a <code>same_site:</code> other than <code>:strict</code>, <code>:lax</code> or <code>:none</code>. It doesn’t check that the attributes agree with each other or with the name’s prefix. At boot, each endpoint compiles a serializer for every member of its return type, and a returned value goes to the first member it fits: by class for a class with typed readers and for a response value, and by shape otherwise. A class with typed readers is written by calling each reader it declares, never <code>to_h</code>, and a record is read from a Hash by its declared keys, leaving out an optional key that’s absent, so nothing undeclared is ever written. Integers, Floats, Strings and booleans are written as JSON, an enum’s Symbol as its name, a <code>Date</code> as <code>YYYY-MM-DD</code>, a <code>Time</code> in UTC as ISO 8601 with six fractional digits (<code>2026-10-18T09:30:00.123456Z</code>), a <code>BigDecimal</code> as a String of its digits with <code>to_s("F")</code>, which never uses an exponent and keeps no scale (<code>"12.5"</code> for <code>BigDecimal("12.50")</code>, <code>"100.0"</code>, <code>"-0.001"</code>), and <code>nil</code> only where the type is nullable. JSON has no <code>Infinity</code> or <code>NaN</code>, so <code>Float</code> fits only a finite Float, and <code>BigDecimal</code> only a finite BigDecimal. A <code>Hash[String, T]</code> writes each value as <code>T</code>, so a value’s undeclared fields are dropped too, and String or Symbol keys as strings; a Hash with any other key doesn’t fit it. A plain value answers 200 with <code>content-type: application/json</code>; <code>Skyward::API::Responses::Created[T]</code> answers 201 with its value written as <code>T</code>; <code>Skyward::API::Responses::NoContent</code> answers 204 with no body; <code>Skyward::API::Responses::BadRequest</code>, <code>Skyward::API::Responses::Unauthorized</code>, <code>Skyward::API::Responses::Forbidden</code>, <code>Skyward::API::Responses::NotFound</code>, <code>Skyward::API::Responses::Conflict</code> and <code>Skyward::API::Responses::Unprocessable</code> answer 400, 401, 403, 404, 409 and 422 with RFC 9457 <code>application/problem+json</code>, whose <code>detail</code> appears only when given; and <code>Skyward::API::Responses::Redirect</code> answers its status with a <code>location</code> header and no body. A response value’s <code>headers:</code> are added to its response, an Array of values as it is, for the server to send as one header each, and Skyward adds no <code>WWW-Authenticate</code> to a 401, so pass it in <code>headers:</code>. A part typed <code>untyped</code> is written as untyped code’s is: scalars as themselves, Symbols as their names, dates, times and BigDecimals as above, Hashes and Arrays item by item, and anything else through <code>to_h</code>; a return type of <code>untyped</code> also answers each response value with its own status. A value, or any part of it, that doesn’t fit its type raises <code>Skyward::API::ReturnTypeError</code> before anything is written, except an event’s data, which is checked as it’s pushed, as Streaming below describes, naming the endpoint’s label, what came back (a scalar’s value, or else only its class) and where, and the type it should have been, so it’s answered with a 500 as Errors below describes. Skyward API’s signatures declare <code>Skyward::API::rack</code> as <code>[Integer, Hash[String, String | Array[String]], untyped]</code>, and a member typed with it, or with that tuple written out, whose headers may also be <code>Hash[String, String]</code>, takes an Array of an Integer, a Hash and a body, and sends it as given, without checking or rewriting any of it, so a body that streams through <code>each</code> or <code>call</code> works. An <code>Array[T]</code> member is always JSON, even for three items. The request ID is still added to a triple, and <code>HEAD</code> drops its body, closing it when it responds to <code>close</code>. An untyped endpoint’s return type is <code>untyped</code>, so it’s answered the same way. Where a return type, or a member of one, is <code>untyped</code>, an <code>Array</code> of exactly three items, an <code>Integer</code> from 100 to 599, a <code>Hash</code>, and a body that responds to <code>each</code> or <code>call</code>, is sent as given, as a typed triple is, and anything else as above, so <code>[200, {}, "hi"]</code> is a JSON array. <code>untyped</code> inside a type, as in <code>Array[untyped]</code>, never sends a triple.</li>
-  <li><strong>Streaming.</strong> An API’s instances also have the private helpers <code>stream_events</code>, which returns a <code>Skyward::API::Responses::Events[T]</code>, and <code>stream_bytes(content_type)</code>, which returns a <code>Skyward::API::Responses::Bytes</code>, each frozen, with its <code>headers:</code> and its block. Both answer 200, before the block runs, with a body that responds only to <code>call</code>, as Rack 3 defines one. An <code>Events</code> sends <code>content-type: text/event-stream</code>, <code>cache-control: no-store, no-transform</code> and <code>x-accel-buffering: no</code>, and a <code>Bytes</code> its content type and <code>cache-control: no-transform</code>, and <code>headers:</code> are added to them, replacing any of the same name. The server then calls the body, on the request’s own thread or fiber, and the block is given a <code>Skyward::API::EventStream[T]</code> or a <code>Skyward::API::ByteStream</code>. <code>push(data, event: nil, id: nil)</code> writes an <code>id:</code> line and an <code>event:</code> line when they’re given, then <code>data</code> as <code>T</code> is written in a response, as JSON on one <code>data:</code> line, and raises <code>ArgumentError</code> for an <code>event:</code> or <code>id:</code> with a line break or a null. Data that doesn’t fit <code>T</code> raises <code>Skyward::API::ReturnTypeError</code>, naming where in the <code>event</code> it is. <code>ping</code> writes a comment, <code>:</code>. <code>write(chunk)</code> writes a String, and raises <code>ArgumentError</code> for anything else. Each is flushed as it’s written, and raises <code>Skyward::API::DisconnectedError</code> when the server’s stream raises any <code>StandardError</code>, as it does once the client has gone. The response ends when the block returns, or lets a <code>DisconnectedError</code> through, which is neither logged nor reported. Any other <code>StandardError</code> from the block is logged and handed to <code>on_error:</code>, as Errors below describes, with the env of the request, and the server’s stream is closed with it when its <code>close</code> takes an error, as Falcon’s does, so the client sees an incomplete response. Skyward starts no thread or fiber and sends no <code>ping</code> of its own. <code>HEAD</code> answers the same headers and never runs the block. A return type of <code>untyped</code> answers both, with each event’s data written as untyped, and a value whose type has two <code>Events</code> members is written by the first.</li>
-  <li><strong>OpenAPI document.</strong> With <code>Skyward.app(docs: true)</code>, the app builds its OpenAPI 3.1 document once, at boot, and answers GET and HEAD at <code>/openapi.json</code> with it as <code>application/json</code>, before any route or static file. The same app always writes the same bytes. Its <code>info</code> has <code>Skyward.app</code>’s <code>title:</code> (<code>"API"</code> by default), <code>version:</code> (<code>"0.1.0"</code> by default) and, when given, <code>description:</code>. Each API class is a tag, in mount order, with its <code>description</code>, and each route is an operation under its path, with each path parameter as <code>{name}</code>, tagged with its class, with its <code>summary:</code> and <code>description:</code> when given and the operation ID <code>&lt;Tag&gt;_&lt;method&gt;</code>; a tag is the class’s constant path with <code>::</code> as <code>.</code>. A path keyword is a required parameter, and a query keyword is a parameter, required when the method requires it and it isn’t nullable, whose schema leaves out <code>null</code>. <code>body:</code> is an <code>application/json</code> request body, required on the same terms. Each member of the return type is a response: a plain type a 200 <code>application/json</code>, <code>Skyward::API::Responses::Created[T]</code> a 201 of <code>T</code>, <code>Skyward::API::Responses::Events[T]</code> a 200 <code>text/event-stream</code> of <code>T</code>, <code>Skyward::API::Responses::Bytes</code> a 200 <code>*/*</code> with no schema, <code>Skyward::API::Responses::NoContent</code> a 204, each problem its status with the <code>Problem</code> schema as <code>application/problem+json</code>, <code>Skyward::API::Responses::Redirect</code> a <code>3XX</code> with a <code>location</code> header, and <code>Skyward::API::rack</code> a <code>default</code> with no schema. The response values of each provider the endpoint asks for, of each hook that runs before it and of each provider those hooks ask for are its responses too. Members with the same status are one response, with the content of each media type, <code>oneOf</code> the schemas of those that share one. <code>request:</code> and a provided keyword aren’t part of the HTTP contract, so neither is a parameter, schema or component, or counts as an input. An endpoint with other keywords also lists 422, and one with <code>body:</code> 413 and 415, and the responses are ordered by status. <code>Integer</code>, <code>Float</code>, <code>String</code> and <code>bool</code> are <code>integer</code>, <code>number</code>, <code>string</code> and <code>boolean</code>, <code>Date</code>, <code>Time</code> and <code>BigDecimal</code> are strings of format <code>date</code>, <code>date-time</code> and <code>decimal</code>, <code>untyped</code> is any value, a literal is a <code>const</code>, an enum is a string <code>enum</code>, <code>Array[T]</code> is an <code>array</code> of <code>T</code>, <code>Hash[String, T]</code> is an <code>object</code> whose <code>additionalProperties</code> is <code>T</code>’s schema, so <code>{}</code> for <code>untyped</code>, a record is an inline <code>object</code> with <code>required</code> naming its required keys, a union is <code>oneOf</code> its members, and a nullable type adds <code>null</code> to its <code>type</code>, except that a nullable enum, literal, union, class or <code>untyped</code> is <code>anyOf</code> it and <code>null</code>. A class with typed readers is a <code>$ref</code> to an <code>object</code> component named by its constant path with <code>::</code> as <code>.</code>, or by <code>Skyward.app(schema_names:)</code>. A nullable field is required in a response but not in a request, and a class reached from any keyword gets the request form. The components are ordered by name, and always include <code>Problem</code>, with <code>type</code>, <code>title</code> and <code>status</code> required and an optional <code>detail</code> and <code>errors</code>. With <code>docs: true</code>, boot refuses a route whose path is <code>/openapi.json</code>, a static file there, two operations with the same ID (which two routes to one method, or a class mounted twice, have), a schema name with anything but letters, digits, <code>.</code>, <code>-</code> and <code>_</code>, and two types with the same schema name, including <code>Problem</code>. An <code>untyped</code> path or query keyword is a <code>string</code>, since that’s all either carries, and an untyped endpoint’s body and 200 response are any value, <code>{}</code>.</li>
-  <li><strong>API reference.</strong> With <code>docs: true</code>, the app also answers GET and HEAD at <code>/docs</code>, before any route or static file, with an HTML page built once, at boot, as <code>text/html; charset=utf-8</code>. Its title is <code>Skyward.app</code>’s <code>title:</code>, HTML-escaped. It points Scalar at the document by the relative URL <code>openapi.json</code>, so it works under a prefix, and loads Scalar from jsDelivr, as <code>@scalar/api-reference</code> 1.75.1’s <code>dist/browser/standalone.js</code> with its <code>sha384</code> integrity hash and <code>crossorigin="anonymous"</code>, or else from <code>Skyward.app(scalar_url:)</code>, HTML-escaped, with no hash. It has no inline JavaScript: Scalar is configured through <code>data-url</code> and <code>data-configuration</code>, which turns off its default fonts. Another method at <code>/docs</code> is answered as if there were no page, and <code>/docs/</code> isn’t served. With <code>docs: true</code>, boot refuses a route whose path is <code>/docs</code>, and a static file there.</li>
-  <li><strong>Request IDs.</strong> The app <code>Skyward.app</code> returns gives every request an ID: an incoming <code>X-Request-Id</code> of 1 to 200 visible ASCII characters with no spaces, or else a random UUID from <code>SecureRandom</code>. The ID is stored in the Rack env as <code>skyward.request_id</code> before anything else runs, and every response carries it as <code>x-request-id</code>, replacing one the app set.</li>
-  <li><strong>HTTP’s own answers.</strong> A path that matches routes only under other methods gets a 405 problem+json with an <code>allow</code> header listing the methods of every route matching it, in the order <code>GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS</code>, with <code>HEAD</code> wherever there’s <code>GET</code> and always <code>OPTIONS</code>. <code>HEAD</code> runs the GET route and answers its status and headers with an empty body. <code>OPTIONS</code> on a routed path answers 204 with <code>allow</code>, and on any other path 404.</li>
-  <li><strong><code>skyward serve</code>.</strong> Skyward API registers it with the <code>skyward</code> command. It runs the current directory’s <code>config.ru</code>, needing no <code>app.rb</code>, under one Falcon process bound to <code>localhost</code>, on <code>PORT</code> (9292 by default), with <code>RACK_ENV=development</code> unless it’s already set. It writes no files but <code>sig/generated</code>. With no <code>config.ru</code>, or no Falcon in the bundle <code>skyward</code> runs in, it exits 1 saying what to do. Under <code>bundle exec</code> that’s the app’s bundle; run bare, <code>skyward</code> sees every installed gem. It reloads the app when a <code>.rb</code>, <code>.rbs</code> or <code>config.ru</code> file under the directory is added, changed or removed, outside <code>tmp/</code>, <code>log/</code>, <code>vendor/</code>, <code>node_modules/</code> and hidden directories such as <code>.git/</code> and <code>.bundle/</code>, polling modification times at most once every half second. The first request after a change clears the routes, hooks and description of every API class defined in those files, drops those files from <code>$LOADED_FEATURES</code> so their <code>require</code>s run again, unloads and unregisters each Zeitwerk loader that manages only directories there (so <code>config.ru</code> can set it up again), reloads any other Zeitwerk loader with reloading enabled, and builds a new app from <code>config.ru</code>. When it starts, it first regenerates <code>sig/generated</code> with <code>Skyward::Core::Signatures::Inline.generate</code>, using the rbs-inline in that bundle, so the app loads the types the Ruby has now. Then it polls the same files in the background, at most once every half second, and regenerates <code>sig/generated</code> as soon as it sees a <code>.rb</code> file added, changed or removed, without waiting for a request, so Steep in your editor checks the types you just wrote. The reload still waits for the first request after the change, which regenerates first only if the background hasn’t yet: rbs-inline runs once for the <code>.rb</code> files as they are, and never twice at once. Without rbs-inline in the bundle, it uses <code>sig/generated</code> as it is, runs nothing in the background, and says nothing about it. Regenerating writes only the files whose content changed, so it brings at most one more reload, of <code>.rbs</code> files alone, which doesn’t regenerate. When rbs-inline fails, <code>sig/generated</code> is left as it was. A loader of the app’s own needs reloading enabled: Zeitwerk can’t unload one without it, or enable it after setup, so the reload fails saying to call <code>loader.enable_reloading</code> in development and restart. One reload runs at a time and requests wait for it, while a request in flight finishes on the app it started with. A load that raises, at boot or on a reload, including a <code>Skyward::Core::BootError</code> or a <code>SyntaxError</code>, answers every request until the next change retries it with the development 500 described under Errors: <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code> and <code>backtrace</code>, and an empty body for <code>HEAD</code>. So does rbs-inline failing, as a <code>Skyward::Core::BootError</code> that carries its output, with an empty <code>backtrace</code>. It has no <code>request_id</code>, because the app that assigns request IDs is the one that failed to load, and nothing is logged. Only <code>skyward serve</code> reloads.</li>
-  <li><strong><code>skyward routes</code> and <code>skyward openapi</code>.</strong> Skyward API registers them with the <code>skyward</code> command too. Each loads the current directory’s <code>app.rb</code>, which must assign <code>App = Skyward.app { ... }</code>, after regenerating <code>sig/generated</code> as <code>skyward serve</code> does, or using it as it is without rbs-inline in the bundle. When rbs-inline fails, it exits 1 with rbs-inline’s output, without loading <code>app.rb</code>. With no <code>app.rb</code>, or no <code>App</code> that’s a Skyward app, it exits 1 naming the file and what it must assign, and a <code>Skyward::Core::BootError</code> exits 1 with its message and no backtrace. Both load it inside <code>Skyward::Core::CLI::BOOT.without_database { ... }</code>, so <code>Skyward.connect</code> opens no connection. <code>skyward routes</code> prints a line per endpoint, in mount order and then declaration order: its verb, full path, <code>Class#method</code> and its method type as the signature file writes it, with a type wrapped over several lines put on one, or for an untyped endpoint as <code>(id: untyped, ?done: untyped) -&gt; untyped</code>. Each column but the last is as wide as its widest entry, then two spaces. An app with no routes prints nothing. <code>skyward openapi</code> writes the document the OpenAPI document bullet above describes, as pretty JSON with a trailing newline, whether or not the app passed <code>docs: true</code>, so the same app always writes the same bytes. Without <code>docs: true</code>, a route or static file at <code>/openapi.json</code> or <code>/docs</code> doesn’t stop it, but the document’s other problems exit 1 with their message.</li>
-  <li><strong><code>skyward check</code>.</strong> Skyward API registers it with the <code>skyward</code> command. It checks the current directory’s app three ways, in this order, writing <code>Signatures:</code>, <code>Strict boot:</code> or <code>Steep:</code> and then <code>passed</code> or <code>failed</code> as each finishes, followed by what it found, and runs every check even after one fails, then exits 1 if any failed and 0 otherwise. rbs-inline, the boot and Steep each run in a Ruby of their own, in the app’s directory, with the gems of the bundle <code>skyward</code> runs in, as <code>skyward serve</code> describes, and nothing is written to the directory. <strong>Signatures</strong> runs rbs-inline, in its default opt-in mode, which reads only files marked <code># rbs_inline: enabled</code>, over every <code>.rb</code> file in the directory outside <code>test/</code>, <code>spec/</code>, <code>vendor/</code>, <code>tmp/</code> and hidden directories, into a temporary directory. It fails when there’s no <code>sig/generated</code>, or when the result differs from it, listing each file under <code>sig/generated</code> that’s missing, out of date or not generated from any file, and either way gives the rbs-inline command that regenerates <code>sig/generated</code>. It also fails when rbs-inline does, with its output. <strong>Strict boot</strong> loads <code>app.rb</code> as <code>skyward routes</code> does, without a database and without regenerating <code>sig/generated</code>, with <code>SKYWARD_STRICT=1</code> in the environment, and fails where <code>skyward routes</code> would exit 1, with the same message, or on any other error, with its backtrace. It shows the boot’s output even when it passes. <strong>Steep</strong> runs <code>steep check --no-daemon</code> with the app’s <code>Steepfile</code>, and passes or fails as Steep does, with its output. Without rbs-inline or Steep in the bundle, or without a <code>Steepfile</code>, that check fails saying what to add.</li>
-  <li><strong>The test client.</strong> <code>Skyward::API::Test.client(app)</code> drives any object with <code>call(env)</code> in-process, with no server, and never loads Minitest or RSpec. Its <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code>, <code>head</code> and <code>options</code> each take a path, which may include a query string. <code>json:</code> sends a JSON body with <code>content-type: application/json</code>, and without it no body is sent. <code>headers:</code> sends request headers by their HTTP names, and <code>cookies:</code> sends a Hash as a <code>cookie</code> header. Each returns a frozen response with <code>status</code>, <code>headers</code> as the app returned them, <code>body</code> as text, and <code>json</code>, the body parsed with Symbol keys when the content type is JSON or <code>+json</code> and the body isn’t empty, and <code>nil</code> otherwise. The client reads the whole body, through <code>each</code>, or else through <code>call</code> with a stream that collects what’s written, and closes it when it responds to <code>close</code>.</li>
-  <li><strong>Middleware.</strong> <code>use</code> adds Rack middleware, with the same arguments as <code>Rack::Builder#use</code>, so CORS comes from rack-cors. Given no class, its block takes the next app and returns the middleware around it, and with neither, it raises <code>Skyward::Core::BootError</code>. Middleware wraps the routes in declaration order, the first <code>use</code> outermost, wherever it sits relative to <code>mount</code>. Request IDs and request logs sit outside it, so a response from middleware still carries an ID and is logged. The stack is built once, at boot, and the app stays frozen, though the middleware objects themselves aren’t frozen. Error handling sits outside it too, so an exception from middleware is still answered with a 500.</li>
-  <li><strong>Request logs.</strong> Unless <code>Skyward.app</code> is given <code>logger: nil</code>, every request logs one JSON object on one line, whatever answered it, including a 404 or a 500: <code>time</code> (when the request arrived, ISO 8601 in UTC to the millisecond), <code>method</code>, <code>path</code> (Rack’s <code>SCRIPT_NAME</code> and <code>PATH_INFO</code>, so never the query string), <code>status</code>, <code>duration_ms</code> (until the app returns its response, to two decimal places) and <code>request_id</code>. It writes to <code>$stdout</code>, or calls <code>info</code> on the <code>logger:</code> it’s given.</li>
-  <li><strong>Errors.</strong> A <code>StandardError</code> raised inside the app, from an endpoint, serializing its return value, or middleware, is caught just inside the request log, so the request still logs with status 500 and the ID. Other exceptions, like <code>Interrupt</code>, aren’t caught. The response is a 500 <code>application/problem+json</code> with <code>type</code>, <code>title</code>, <code>status</code> and <code>request_id</code>, and an empty body for <code>HEAD</code>. The exception is logged first, as one JSON line through the <code>logger:</code> with <code>level</code> (<code>"error"</code>), <code>request_id</code>, <code>class</code>, <code>message</code> and <code>backtrace</code>, unless <code>logger: nil</code>. Then it’s handed to <code>Skyward.app(on_error:)</code>, anything with <code>call(exception, env)</code>; if that raises, its exception is logged the same way and the client still gets the original 500. An exception from a stream’s block is logged and handed over the same way, after the request’s own log line, but its response has already been sent, as Streaming above describes. In development, when <code>RACK_ENV</code>, or else <code>APP_ENV</code>, is <code>development</code>, the body adds <code>detail</code> (the exception’s class and message) and <code>backtrace</code> (an array of lines). Under <code>skyward serve</code>, an app that fails to load or reload answers this development 500 too, without a <code>request_id</code>, as the <code>skyward serve</code> bullet above says.</li>
-  <li><strong>Static files.</strong> <code>static</code> serves a directory’s files under a URL prefix, for GET and HEAD, inside the middleware. Its <code>from:</code> is resolved against the current directory at boot, and a directory that doesn’t exist raises <code>Skyward::Core::BootError</code>. A matching route takes precedence over a file, and several <code>static</code> calls are tried in order until one has the file. A path routed only under other methods still serves its file to GET and HEAD, and answers the rest with the 405. The prefix itself, or any path ending in <code>/</code>, serves that directory’s <code>index.html</code>. A missing file, a directory without a trailing slash, or a path with a <code>..</code> segment, escaped or not, is answered as if there were no <code>static</code>: a 404, or a 405 on a path routed under other methods. With <code>fallback:</code>, a path relative to <code>from:</code>, a GET or HEAD under the prefix that no route and no <code>static</code>’s file answers gets that file instead, with a 200 and always <code>cache-control: no-cache</code>, even on a path routed under other methods. It answers only a request whose <code>accept</code> lists <code>text/html</code> itself, in any case and with any parameters but a weight of 0: <code>*/*</code>, <code>text/*</code> or no <code>accept</code> is answered as if there were no fallback. The first <code>static</code> with a <code>fallback:</code> whose prefix covers the path answers it, and a <code>fallback:</code> that isn’t a file raises <code>Skyward::Core::BootError</code>. A file carries a <code>content-type</code> from its extension (<code>application/octet-stream</code> when unknown), its <code>content-length</code>, <code>last-modified</code>, an <code>etag</code> built from its modification time in nanoseconds and its size, and <code>cache-control: no-cache</code>, or the directives in <code>cache_control:</code>, in the order given, and <code>HEAD</code> answers them with no body. <code>cache_control:</code> is a Hash of RFC 9111’s response directives, <code>immutable</code>, <code>stale_while_revalidate</code> and <code>stale_if_error</code>, without <code>must-understand</code>, which matters only for statuses <code>static</code> never sends. A flag is <code>true</code>, or <code>false</code> to leave it out, and the rest are whole seconds, 0 or more. These raise <code>Skyward::Core::BootError</code>: an unknown directive, any other value, no directives, <code>private</code> with <code>public</code> or <code>s_maxage</code>, <code>no_store</code> with <code>public</code>, <code>immutable</code> or any seconds, <code>no_cache</code> with <code>immutable</code> or any seconds, and <code>must_revalidate</code> with <code>stale_while_revalidate</code> or <code>stale_if_error</code>. Seconds of 0 contradict nothing. A matching <code>If-None-Match</code>, or an <code>If-Modified-Since</code> no earlier than the modification time, answers 304 with no body.</li>
-</ul>
+<p>Run <code>skyward check</code> in CI. It needs rbs-inline and Steep in the app’s bundle, and a <code>Steepfile</code>.</p>
 
         </article>
         <nav class="pager" aria-label="Previous and next">
@@ -1415,7 +1074,6 @@ No type error detected.
       <nav class="toc" aria-label="On this page">
         <p class="cap">On this page</p>
         <ul class="plain-list">
-  <li><a href="#contents">Contents</a></li>
   <li><a href="#install">Install</a></li>
   <li><a href="#endpoints">Endpoints</a></li>
   <li><a href="#inputs">Inputs</a></li>
@@ -1427,11 +1085,7 @@ No type error detected.
   <li><a href="#hooks">Hooks</a></li>
   <li><a href="#errors">Errors</a></li>
   <li><a href="#testing">Testing</a></li>
-  <li><a href="#production">Production</a></li>
   <li><a href="#cli">CLI</a></li>
-  <li><a href="#coming-from-other-frameworks">Coming from other frameworks</a></li>
-  <li><a href="#design-principles">Design principles</a></li>
-  <li><a href="#status">Status</a></li>
 </ul>
       </nav>
     </div>

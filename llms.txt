@@ -11,7 +11,6 @@
 - [Skyward API](https://skyward.bottrall.dev/guides/api.md): Endpoints, inputs, responses, types, the OpenAPI document, providers, errors, testing and the skyward commands for an API
 - [Skyward ORM](https://skyward.bottrall.dev/guides/orm.md): Tables, migrations, queries, writes, transactions, types, testing and the skyward commands for a database
 - [Skyward](https://skyward.bottrall.dev/guides/skyward.md): Installs Skyward API and Skyward ORM, and adds skyward new and the app it writes
-- [Skyward Core](https://skyward.bottrall.dev/guides/core.md): The namespace, the skyward command and RBS loading the other gems share
 
 ## Examples
 
