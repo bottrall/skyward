@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.0](https://github.com/bottrall/skyward/compare/v0.8.0...v0.9.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **orm:** connecting to a SQLite file switches it to WAL mode. Back it up with VACUUM INTO rather than by copying the file, which can miss recent writes, and keep it on a local disk. Skyward.transaction on SQLite takes the write lock from its start, even if it only reads.
+
+### Bug Fixes
+
+* **orm:** let concurrent SQLite transactions wait, not fail ([#358](https://github.com/bottrall/skyward/issues/358)) ([a4a391f](https://github.com/bottrall/skyward/commit/a4a391f1bb15fbe7e9e416b2d2261c3a8e76105e))
+
+
+### Documentation
+
+* keep the READMEs and guides to what an app needs ([#342](https://github.com/bottrall/skyward/issues/342)) ([0a567c9](https://github.com/bottrall/skyward/commit/0a567c9e383783d689abd8d91caca62542a83949))
+
 ## [0.8.0](https://github.com/bottrall/skyward/compare/v0.7.0...v0.8.0) (2026-12-27)
 
 
