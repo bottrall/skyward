@@ -56,8 +56,6 @@ module Skyward::ORM::Tables::Sources
   # @rbs return: String
   def join(problems) = problems.join(problems.any? { |problem| problem.include?("\n") } ? "\n\n" : "\n")
 
-  private
-
   # @rbs name: String
   # @rbs return: bool
   def temporary?(name) = name.start_with?('#<')
