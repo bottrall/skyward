@@ -65,12 +65,19 @@ module Skyward::Core::Signatures::Declared
   # @rbs fields: Array[Skyward::Core::Types::Field]
   # @rbs return: Array[String]
   def data_methods(fields)
+    names = fields.map(&:name)
+    members = "[ #{names.map(&:inspect).join(', ')} ]"
+    replaceable = {
+      with: "def with: (#{changes(fields)}) -> self",
+      to_h: record(fields),
+      members: "def members: () -> #{members}"
+    }
     [
       "type partial = { #{changes(fields)} }",
       "def self.new: (#{keywords(fields)}) -> instance",
       'def self.partial: () -> ::Skyward::Core::Types::Partial',
-      "def with: (#{changes(fields)}) -> self",
-      record(fields)
+      "def self.members: () -> #{members}",
+      *replaceable.except(*names).values
     ]
   end
 

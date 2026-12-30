@@ -9,8 +9,10 @@ class WritesFixtures::Id < ::Data
   type partial = { ?id: ::Integer }
   def self.new: (id: ::Integer) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :id ]
   def with: (?id: ::Integer) -> self
   def to_h: () -> { id: ::Integer }
+  def members: () -> [ :id ]
 end
 
 class WritesFixtures::Todo < ::Skyward::ORM::Record

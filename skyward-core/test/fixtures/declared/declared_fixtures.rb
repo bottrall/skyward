@@ -18,6 +18,12 @@ module DeclaredFixtures
     end
   end
 
+  Team = Skyward.data do
+    field :members, [:string], description: "Who's in it."
+    field :with, :string, description: 'Who it works with.'
+    field :to_h, :string, description: "What it's called for short."
+  end
+
   class Table
     extend Skyward::Core::Types::Shape
 
