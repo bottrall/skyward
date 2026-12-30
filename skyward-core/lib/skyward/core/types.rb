@@ -43,7 +43,7 @@ module Skyward::Core::Types
   Field = Data.define(
     :name, #: Symbol
     :type, #: t
-    :description, #: String
+    :description, #: String?
     :default, #: untyped
     :length, #: Range[Integer?]?
     :range, #: Range[Integer?]?

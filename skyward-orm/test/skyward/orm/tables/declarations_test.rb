@@ -204,6 +204,12 @@ describe Skyward::ORM::Tables::Declarations do
       )
     end
 
+    it "adds a column that isn't given a description" do
+      field(:id, :integer)
+
+      assert_equal [nil], table.fields.map(&:description)
+    end
+
     it 'adds a foreign key, with no on_delete: unless one is given' do
       field(:list_id, :integer, description: 'Its list.', references: TablesFixtures::List)
       schema = field(

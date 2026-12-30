@@ -85,13 +85,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         class Todo < Skyward::ORM::Record
           table :todos
 
-          field :id, :integer, description: 'TODO'
-          field :list_id, :integer, description: 'TODO', references: MigrationsFixtures::List, on_delete: :cascade
-          field :title, :string, description: 'TODO'
-          field :priority, enum(:low, :normal, :high), description: 'TODO', default: :normal
-          field :due_on, nullable(:date), description: 'TODO'
-          field :done, :boolean, description: 'TODO', default: false
-          field :created_at, :time, description: 'TODO', default: Skyward.sql('now()')
+          field :id, :integer
+          field :list_id, :integer, references: MigrationsFixtures::List, on_delete: :cascade
+          field :title, :string
+          field :priority, enum(:low, :normal, :high), default: :normal
+          field :due_on, nullable(:date)
+          field :done, :boolean, default: false
+          field :created_at, :time, default: Skyward.sql('now()')
 
           check :title, Skyward.sql('((length(title) >= 1) AND (length(title) <= 200))')
           index :list_id, :done
@@ -226,7 +226,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       ]
 
       expected = %w[a b].map do |name|
-        "  field :#{name}, :integer, description: 'TODO', references: MigrationsFixtures::List"
+        "  field :#{name}, :integer, references: MigrationsFixtures::List"
       end
 
       assert_equal expected.join("\n"),
@@ -248,7 +248,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       end
 
       expected = %w[restrict set_null set_default].map do |action|
-        "  field :a, :integer, description: 'TODO', references: MigrationsFixtures::List, on_delete: :#{action}"
+        "  field :a, :integer, references: MigrationsFixtures::List, on_delete: :#{action}"
       end
 
       assert_equal expected, declared
@@ -258,7 +258,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       reference = constraint('todos_a_fkey', :foreign_key, [:a], 'FOREIGN KEY (a) REFERENCES lists', references: :lists)
 
       assert_equal "  # lists has no class yet. Scaffold it too: skyward scaffold lists\n  " \
-                   "field :a, :integer, description: 'TODO', references: List",
+                   'field :a, :integer, references: List',
                    fields([column(:a, 'bigint')], constraints: [reference])
     end
 
@@ -271,8 +271,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         references: :todos
       )
 
-      assert_equal "  field :a, :integer, description: 'TODO', references: Todo",
-                   fields([column(:a, 'bigint')], constraints: [reference])
+      assert_equal '  field :a, :integer, references: Todo', fields([column(:a, 'bigint')], constraints: [reference])
     end
 
     it 'declares a unique constraint, and a unique index as one, saying skyward migration will keep it too' do
@@ -317,20 +316,19 @@ describe Skyward::ORM::CLI::Scaffold::Source do
         field(
           :value,
           :string,
-          description: 'TODO',
-          default: '#{'a' * 80}'
+          default: '#{'a' * 100}'
         )
       RUBY
 
-      assert_equal expected.gsub(/^/, '  '), fields([column(:value, 'text', default: "'#{'a' * 80}'")])
+      assert_equal expected.gsub(/^/, '  '), fields([column(:value, 'text', default: "'#{'a' * 100}'")])
     end
 
     it 'comments on each type the database has no column type for' do
       expected = <<~RUBY.chomp
         # total is inet, which has no column type, so it's untyped.
-        field :total, :untyped, description: 'TODO'
+        field :total, :untyped
         # meta is inet, which has no column type, so it's untyped.
-        field :meta, :untyped, description: 'TODO'
+        field :meta, :untyped
       RUBY
 
       assert_equal expected.gsub(/^/, '  '), fields([column(:total, 'inet'), column(:meta, 'inet', nullable: true)])
@@ -339,10 +337,10 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     it 'says a column SQLite declares with no type has none, and comments every line of a type that spans several' do
       expected = <<~RUBY.chomp
         # x has no SQL type, so it's untyped.
-        field :x, :untyped, description: 'TODO'
+        field :x, :untyped
         # y is FOO(
         # 1), which has no column type, so it's untyped.
-        field :y, :untyped, description: 'TODO'
+        field :y, :untyped
       RUBY
 
       assert_equal expected.gsub(/^/, '  '), fields([column(:x, ''), column(:y, "FOO(\n1)")], adapter: sqlite)
@@ -351,9 +349,9 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     it 'types each column the adapter reads, nullable or not' do
       columns = [column(:a, 'BOOLEAN', nullable: true), column(:b, 'DATE'), column(:c, 'DATETIME(6)', nullable: true)]
       expected = <<~RUBY.chomp
-        field :a, nullable(:boolean), description: 'TODO'
-        field :b, :date, description: 'TODO'
-        field :c, nullable(:time), description: 'TODO'
+        field :a, nullable(:boolean)
+        field :b, :date
+        field :c, nullable(:time)
       RUBY
 
       assert_equal expected.gsub(/^/, '  '), fields(columns, adapter: sqlite)
@@ -369,14 +367,13 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     end
 
     it 'types a nullable PostgreSQL array as a nullable list' do
-      assert_equal "  field :tags, nullable([:string]), description: 'TODO'",
-                   fields([column(:tags, 'text[]', nullable: true)])
+      assert_equal '  field :tags, nullable([:string])', fields([column(:tags, 'text[]', nullable: true)])
     end
 
     it "leaves a PostgreSQL array untyped when a list can't hold its elements' type" do
       expected = <<~RUBY.chomp
         # keys is bytea[], which has no column type, so it's untyped.
-        field :keys, :untyped, description: 'TODO'
+        field :keys, :untyped
       RUBY
 
       assert_equal expected.gsub(/^/, '  '), fields([column(:keys, 'bytea[]')])
@@ -387,7 +384,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       columns = [column(:status, 'TEXT', nullable: true)]
       constraints = [constraint(nil, :check, [:status], "CHECK (status IN ('to do', 'it''s done'))")]
 
-      assert_equal ['', %(  field :status, nullable(enum(:'to do', :"it's done")), description: 'TODO'), ''],
+      assert_equal ['', %(  field :status, nullable(enum(:'to do', :"it's done"))), ''],
                    sections(columns, adapter: sqlite, constraints:)
     end
 
@@ -395,8 +392,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       check = "CHECK (((kind)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[])))"
       constraints = [constraint('todos_kind_check', :check, [:kind], check)]
 
-      assert_equal "  field :kind, enum(:a, :b), description: 'TODO'",
-                   fields([column(:kind, 'character varying(10)')], constraints:)
+      assert_equal '  field :kind, enum(:a, :b)', fields([column(:kind, 'character varying(10)')], constraints:)
     end
 
     it "keeps as a check one that lists more than strings, or is on a column that isn't text" do
@@ -414,7 +410,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
     end
 
     it "writes a generated column's expression as its default, so insert doesn't need it" do
-      assert_equal "  field :slug, :string, description: 'TODO', default: Skyward.sql('lower(title)')",
+      assert_equal "  field :slug, :string, default: Skyward.sql('lower(title)')",
                    fields([column(:slug, 'text', generated: 'lower(title)')]).lines.last
     end
 

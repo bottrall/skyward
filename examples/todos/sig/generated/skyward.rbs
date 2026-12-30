@@ -17,8 +17,10 @@ class HealthAPI::Health < ::Data
   type partial = { ?status: :ok }
   def self.new: (status: :ok) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :status ]
   def with: (?status: :ok) -> self
   def to_h: () -> { status: :ok }
+  def members: () -> [ :status ]
 end
 
 class Lists::Record < ::Skyward::ORM::Record
@@ -94,8 +96,10 @@ class Todos::API::Filters < ::Data
   type partial = { ?done: bool?, ?limit: ::Integer }
   def self.new: (?done: bool?, ?limit: ::Integer) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :done, :limit ]
   def with: (?done: bool?, ?limit: ::Integer) -> self
   def to_h: () -> { done: bool?, limit: ::Integer }
+  def members: () -> [ :done, :limit ]
 end
 
 class Todos::API::NewTodo < ::Data
@@ -110,8 +114,10 @@ class Todos::API::NewTodo < ::Data
   type partial = { ?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, ?list_id: ::Integer? }
   def self.new: (title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, ?list_id: ::Integer?) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :title, :priority, :due_on, :list_id ]
   def with: (?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, ?list_id: ::Integer?) -> self
   def to_h: () -> { title: ::String, priority: :low | :normal | :high, due_on: ::Date?, list_id: ::Integer? }
+  def members: () -> [ :title, :priority, :due_on, :list_id ]
 end
 
 class Todos::Record < ::Skyward::ORM::Record

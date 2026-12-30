@@ -49,7 +49,7 @@ module Skyward::ORM::Tables::Declarations
 
   # @rbs name: Symbol
   # @rbs type: Skyward::Core::Types::spec
-  # @rbs description: String
+  # @rbs description: String?
   # @rbs default: untyped
   # @rbs length: Range[Integer?]?
   # @rbs range: Range[Integer?]?
@@ -60,7 +60,7 @@ module Skyward::ORM::Tables::Declarations
   def field(
     name,
     type,
-    description:,
+    description: nil,
     default: nil,
     length: nil,
     range: nil,

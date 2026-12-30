@@ -157,7 +157,7 @@ end
 
 | Option         | What it does                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------- |
-| `description:` | Says what the field is, in the docs. It's required.                                             |
+| `description:` | Says what the field is, in the docs.                                                            |
 | `default:`     | Its value when it's left out.                                                                   |
 | `length:`      | Limits a string's characters, `:bytes`' bytes or a list's items, such as `1..200` or `..10`.    |
 | `range:`       | Limits a number.                                                                                |

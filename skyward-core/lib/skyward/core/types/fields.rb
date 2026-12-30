@@ -19,12 +19,12 @@ module Skyward::Core::Types::Fields
   # @rbs range: untyped
   # @rbs example: untyped
   # @rbs return: Skyward::Core::Types::Field
-  def build(name, spec, description:, default: nil, length: nil, range: nil, example: nil)
+  def build(name, spec, description: nil, default: nil, length: nil, range: nil, example: nil)
     unless name.is_a?(Symbol) && NAME.match?(name)
       raise Skyward::Core::Types::Invalid, "a field's name must be a Symbol, such as :title"
     end
     raise Skyward::Core::Types::Invalid, 'Ruby keeps that name for itself' if KEPT_BY_RUBY.match?(name)
-    unless description.is_a?(String) && !description.strip.empty?
+    unless description.nil? || (description.is_a?(String) && !description.strip.empty?)
       raise Skyward::Core::Types::Invalid, "description: must say what the field is, not #{description.inspect}"
     end
 

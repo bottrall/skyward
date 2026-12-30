@@ -199,7 +199,7 @@ describe 'skyward/orm/commands.rb' do
           SQL
           skyward('migrate', chdir: directory)
           replace_todo(directory)
-          types = File.read(File.join(directory, 'app/todo.rb')).scan(/^  field :\w+, (.*?), description:/).flatten
+          types = File.read(File.join(directory, 'app/todo.rb')).scan(/^  field :\w+, (.*?)(?:, default: .*)?$/).flatten
 
           assert_equal [[':integer', ':json', *['nullable(:json)'] * 2], nothing],
                        [types, skyward('migration', 'again', chdir: directory)]

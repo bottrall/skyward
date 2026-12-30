@@ -18,6 +18,12 @@ describe Skyward::Core::Types::DataBuilder do
       assert_equal todo.fields.take(1), builder.fields
     end
 
+    it "adds a field that isn't given a description" do
+      builder.field(:title, :string)
+
+      assert_equal [nil], builder.fields.map(&:description)
+    end
+
     it "names the field in what's wrong with it" do
       assert_raises_with_message(
         ArgumentError,

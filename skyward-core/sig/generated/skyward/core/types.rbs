@@ -89,7 +89,7 @@ module Skyward::Core::Types
 
     attr_reader type(): t
 
-    attr_reader description(): String
+    attr_reader description(): String?
 
     attr_reader default(): untyped
 
@@ -99,8 +99,8 @@ module Skyward::Core::Types
 
     attr_reader example(): untyped
 
-    def self.new: (Symbol name, t type, String description, untyped default, Range[Integer?]? length, Range[Integer?]? range, untyped example) -> instance
-                | (name: Symbol, type: t, description: String, default: untyped, length: Range[Integer?]?, range: Range[Integer?]?, example: untyped) -> instance
+    def self.new: (Symbol name, t type, String? description, untyped default, Range[Integer?]? length, Range[Integer?]? range, untyped example) -> instance
+                | (name: Symbol, type: t, description: String?, default: untyped, length: Range[Integer?]?, range: Range[Integer?]?, example: untyped) -> instance
 
     def self.members: () -> [ :name, :type, :description, :default, :length, :range, :example ]
 

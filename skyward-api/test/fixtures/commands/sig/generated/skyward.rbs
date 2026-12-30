@@ -15,8 +15,10 @@ class TodosAPI::Filters < ::Data
   type partial = { ?done: bool?, ?limit: ::Integer }
   def self.new: (?done: bool?, ?limit: ::Integer) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :done, :limit ]
   def with: (?done: bool?, ?limit: ::Integer) -> self
   def to_h: () -> { done: bool?, limit: ::Integer }
+  def members: () -> [ :done, :limit ]
 end
 
 class TodosAPI::NewTodo < ::Data
@@ -30,8 +32,10 @@ class TodosAPI::NewTodo < ::Data
   type partial = { ?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date? }
   def self.new: (title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :title, :priority, :due_on ]
   def with: (?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?) -> self
   def to_h: () -> { title: ::String, priority: :low | :normal | :high, due_on: ::Date? }
+  def members: () -> [ :title, :priority, :due_on ]
 end
 
 class TodosAPI::Todo < ::Data
@@ -47,8 +51,10 @@ class TodosAPI::Todo < ::Data
   type partial = { ?id: ::Integer, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, ?done: bool }
   def self.new: (id: ::Integer, title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, done: bool) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :id, :title, :priority, :due_on, :done ]
   def with: (?id: ::Integer, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, ?done: bool) -> self
   def to_h: () -> { id: ::Integer, title: ::String, priority: :low | :normal | :high, due_on: ::Date?, done: bool }
+  def members: () -> [ :id, :title, :priority, :due_on, :done ]
 end
 
 class Skyward::Core::Types::DataBuilder

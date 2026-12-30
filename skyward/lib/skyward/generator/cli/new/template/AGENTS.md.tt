@@ -31,7 +31,7 @@ A JSON API built with Skyward: [Skyward API](https://github.com/bottrall/skyward
 
 ## Types
 
-- Every field is defined once, with `field :name, type, description:`: a table's columns in its table class, and any other data, such as a request body, in a `Skyward.data` class. `pick Todos::Record, :title` reuses a table's fields there.
+- Every field is defined once, with `field :name, type`: a table's columns in its table class, and any other data, such as a request body, in a `Skyward.data` class. Give a field that an endpoint takes or returns a `description:`, which the OpenAPI document shows. `pick Todos::Record, :title` reuses a table's fields there.
 - Types are Symbols (`:string`, `:integer`, `:date`), `enum(:low, :high)`, `nullable(:string)`, `[:string]` for a list, or a table or `Skyward.data` class.
 - Everything else, such as a service or a provider, is typed with rbs-inline comments: one `# @rbs name: Type` per parameter and a `# @rbs return: Type`. A file with them starts with `# rbs_inline: enabled`.
 - `sig/generated` is generated from both, so never edit it. `skyward serve` keeps it current, `bundle exec skyward signatures` regenerates it, and `bin/ci` fails when it's out of date. Hand-written signatures, such as interfaces, go in `sig/manual`.
