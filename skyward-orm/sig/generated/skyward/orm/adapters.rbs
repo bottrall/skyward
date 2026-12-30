@@ -17,6 +17,11 @@ module Skyward::ORM::Adapters
   # @rbs return: untyped
   def decode: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::Column column, untyped value) -> untyped
 
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs value: String
+  # @rbs return: String
+  def listed: (Skyward::ORM::Tables::Column column, String value) -> String
+
   # @rbs decimal: BigDecimal
   # @rbs return: String
   def decimal_text: (BigDecimal decimal) -> String

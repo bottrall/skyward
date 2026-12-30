@@ -75,6 +75,43 @@ describe Skyward::ORM::Adapters do
     end
   end
 
+  describe '.listed' do
+    define_method(:read) do |union, value|
+      source = "->(value) { #{adapters.listed(TestDatabase.column(:enum, union:), 'value')} }"
+      TablesFixtures::Todo.instance_eval(source, __FILE__, __LINE__).call(value)
+    end
+
+    it 'refuses a value the enum lists none of, naming the row class, the column and the value' do
+      assert_raises_with_message(
+        TypeError,
+        'TablesFixtures::Todo.value is :low | :high, but the database holds "urgent"'
+      ) { read(%i[low high], 'urgent') }
+    end
+
+    it 'refuses a value of another kind than the enum lists' do
+      assert_raises_with_message(
+        TypeError,
+        'TablesFixtures::Todo.value is 12 | 24, but the database holds "12"'
+      ) { read([12, 24], '12') }
+    end
+
+    it 'reads the Symbol, String or Integer the enum lists' do
+      assert_equal [:high, 'large', 24],
+                   [read(%i[low high], 'high'), read(%w[small large], 'large'), read([12, 24], 24)]
+    end
+
+    it 'reads a whole Float, as JSON can hold, as the Integer the enum lists' do
+      assert_same 12, read([12, 24], 12.0)
+    end
+
+    it 'reads values that need quoting, frozen' do
+      values = ["it's", 'say "hi"', "\#{x}", 'back\\slash', 'ü']
+      read = values.map { |value| read(values, value) }
+
+      assert_equal [values, true], [read, read.all?(&:frozen?)]
+    end
+  end
+
   describe '.decimal_text' do
     it 'writes the digits without the exponent BigDecimal#to_s writes, so both adapters bind the same text' do
       assert_equal(%w[1.5 2.0 -0.0000001], %w[1.5 2 -1e-7].map { |text| adapters.decimal_text(BigDecimal(text)) })

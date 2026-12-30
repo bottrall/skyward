@@ -36,34 +36,10 @@ describe Skyward::ORM::Migrations::Definitions do
         constraint('members_handle_check', :check, [:handle], 'CHECK (length("handle") >= 3)'),
         constraint('members_handle_check1', :check, [:handle], 'CHECK (handle = lower(handle))'),
         constraint('members_nickname_check', :check, [:nickname], 'CHECK (length("nickname") <= 20)'),
-        constraint('members_role_check', :check, [:role], %(CHECK ("role" IN ('admin', 'member')))),
         constraint('members_list_id_handle_key', :unique, %i[list_id handle], 'UNIQUE ("list_id", "handle")')
       ]
 
       assert_equal expected, definitions.constraints(fixtures::Member, fixtures::Member.schema.columns.values)
-    end
-
-    it "checks a string union's column holds one of its strings, quoted" do
-      sized = Class.new(Skyward::ORM::Record) do
-        table :shirts
-        field :size, :untyped, description: 'The size.'
-      end
-      size = Skyward::ORM::Tables::Column.new(
-        name: :size, type: :string_enum, nullable: false, union: ['small', "men's"], element: nil
-      )
-
-      assert_equal [constraint('shirts_size_check', :check, [:size], %(CHECK ("size" IN ('small', 'men''s'))))],
-                   definitions.constraints(sized, [size])
-    end
-
-    it "checks an integer union's column holds one of its Integers, unquoted" do
-      termed = Class.new(Skyward::ORM::Record) do
-        table :terms
-        field :payments, enum(12, 24), description: 'The payments a year.'
-      end
-
-      assert_equal [constraint('terms_payments_check', :check, [:payments], 'CHECK ("payments" IN (12, 24))')],
-                   definitions.constraints(termed, termed.schema.columns.values)
     end
 
     it 'writes a length with both bounds as BETWEEN' do

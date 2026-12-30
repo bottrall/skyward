@@ -55,10 +55,9 @@ module Skyward::ORM::Migrations::Summary
   # @rbs return: String
   def counts(change)
     schema = change.klass.schema
-    unions = change.columns.count { |column| Skyward::ORM::Tables::Columns::UNIONS.include?(column.type) }
     declared = [
       [schema.references.size, 'reference', 'references'],
-      [schema.checks.size + unions, 'check', 'checks'],
+      [schema.checks.size, 'check', 'checks'],
       [schema.uniques.size, 'unique', 'uniques'],
       [schema.indexes.size, 'index', 'indexes']
     ] #: Array[[Integer, String, String]]

@@ -298,9 +298,9 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: String
   def decoding(column, value)
     element = column.element
-    return scalar(column.type, value) unless element
+    return scalar(column, value) unless element
 
-    decoded = scalar(element, 'item')
+    decoded = scalar(column.with(type: element, element: nil), 'item')
     "::PG::TextDecoder::Array.new.decode(#{value}).map { |item| item.nil? ? nil : (#{decoded}).freeze }.freeze"
   end
 
@@ -386,18 +386,19 @@ module Skyward::ORM::Adapters::PostgreSQL
     accepted.nil? || accepted.include?(sql_type.sub(LENGTH_OR_PRECISION, ''))
   end
 
-  # @rbs type: Skyward::ORM::Tables::column_type
+  # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: String
   # @rbs return: String
-  def scalar(type, value)
-    case type
-    when :integer, :int32, :int16, :integer_enum then "Integer(#{value}, 10)"
+  def scalar(column, value)
+    case column.type
+    when :integer, :int32, :int16 then "Integer(#{value}, 10)"
     when :float then "::Skyward::ORM::Adapters::PostgreSQL::SPECIAL_FLOATS.fetch(#{value}) { Float(#{value}) }"
     when :decimal then "BigDecimal(#{value})"
     when :boolean then "#{value} == ::Skyward::ORM::Adapters::PostgreSQL::TRUE_TEXT"
     when :date then "::Date.iso8601(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\").getutc"
-    when :enum then "::String.try_convert(#{value})&.to_sym"
+    when :enum, :string_enum then Skyward::ORM::Adapters.listed(column, value)
+    when :integer_enum then Skyward::ORM::Adapters.listed(column, "Integer(#{value}, 10)")
     when :bytes then "::PG::TextDecoder::Bytea.new.decode(#{value}).freeze"
     when :json then "::JSON.parse(#{value}, freeze: true)"
     else "#{value}.freeze"

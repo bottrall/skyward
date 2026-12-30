@@ -52,7 +52,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   def text(table, tables, adapter, classes)
     checks = table.constraints.select { |constraint| constraint.kind == :check }
     unions = table.columns.to_h { |column| [column.name, symbol_union(column, checks, adapter)] }.compact
-    typed_columns = table.columns.to_h { |column| [column, typed_column(column, unions[column.name]&.last, adapter)] }
+    typed_columns = table.columns.to_h { |column| [column, typed_column(column, unions[column.name], adapter)] }
     references, unreferenced = table.constraints.select { |constraint| constraint.kind == :foreign_key }
                                     .partition { |constraint| declarable_reference?(constraint, tables) }
     defaults = typed_columns.filter_map { |found, column| default(found, column.type, adapter) }
@@ -61,7 +61,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     key = primary_key(table).fetch(0)
     column_checks, other_checks = checks.partition { |check| check.columns.one? }
     plain_indexes, other_indexes = table.indexes.partition { |index| plain?(index) }
-    others = declarations(table, column_checks - unions.values.map(&:first), plain_indexes)
+    others = declarations(table, column_checks, plain_indexes)
     [
       "class #{class_name(table.name)} < Skyward::ORM::Record\n",
       "  table #{literal(table.name)}\n",
@@ -188,7 +188,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs column: Skyward::ORM::Catalog::Column
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs return: [Skyward::ORM::Catalog::Constraint, Array[Symbol]]?
+  # @rbs return: Array[Symbol]?
   def symbol_union(column, checks, adapter)
     return unless adapter.column_type(column.type) == :string && adapter.compatible?(ENUM, column.type)
 
@@ -198,10 +198,7 @@ module Skyward::ORM::CLI::Scaffold::Source
       check.columns == [column.name] && rule.match?(QUOTED) &&
         LIST_OPERATORS.any? { |operator| residue == "#{column.name.upcase}#{operator}" }
     end
-    return unless found
-
-    symbols = rule(found).scan(QUOTED).map { |(value)| value.to_s.gsub("''", "'").to_sym }
-    [found, symbols]
+    rule(found).scan(QUOTED).map { |(value)| value.to_s.gsub("''", "'").to_sym } if found
   end
 
   # @rbs column: Skyward::ORM::Catalog::Column

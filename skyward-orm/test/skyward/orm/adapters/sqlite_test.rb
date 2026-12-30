@@ -484,16 +484,17 @@ describe Skyward::ORM::Adapters::SQLite do
     end
 
     it 'decodes the value any expression names, as decode does, for every column type' do
+      unions = { enum: %i[high mon fri], integer_enum: [12, 24] }
       stored = {
         integer: 42, integer_enum: 12, int32: 7, int16: -3, float: 1.5,
         decimal: '12345678901234567890.123456789', string: 'Milk',
         uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: "\xFF\x00".b, boolean: 1, date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
-      }.map { |type, value| [TestDatabase.column(type), value] }
+      }.map { |type, value| [TestDatabase.column(type, union: unions.fetch(type, [])), value] }
       items = {
         integer: '[1,2]', float: '[2,1.5]', decimal: '["1.5"]', string: '["a",""]', boolean: '[true,false]',
         date: '["2026-10-18"]', time: '["2026-10-18 09:30:00.000000"]', enum: '["mon",null]'
-      }.map { |element, value| [TestDatabase.column(:array, element:), value] }
+      }.map { |element, value| [TestDatabase.column(:array, element:, union: unions.fetch(element, [])), value] }
       values = stored + items
 
       assert_equal(
@@ -535,8 +536,18 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal Time.utc(2026, 10, 18, 9, 30), sqlite.decode(TestDatabase.column(:time), '2026-10-18 09:30:00')
     end
 
-    it 'reads a symbol' do
-      assert_equal :high, sqlite.decode(TestDatabase.column(:enum), 'high')
+    it "refuses a value an enum of each kind doesn't list" do
+      [[:enum, %i[low], 'high'], [:string_enum, %w[low], 'high'],
+       [:integer_enum, [12], 13]].each do |type, union, value|
+        assert_raises(TypeError) { sqlite.decode(TestDatabase.column(type, union:), value) }
+      end
+    end
+
+    it 'reads the Symbol, String or Integer an enum lists' do
+      read = [[:enum, %i[low high], 'high'], [:string_enum, %w[low high], 'high'], [:integer_enum, [12, 24], 24]]
+             .map { |type, union, value| sqlite.decode(TestDatabase.column(type, union:), value) }
+
+      assert_equal [:high, 'high', 24], read
     end
 
     it "reads a decimal's text as a BigDecimal, with every digit" do
@@ -625,8 +636,20 @@ describe Skyward::ORM::Adapters::SQLite do
       assert_equal [[2.0, 1.5], [Float, Float]], [read, read.map(&:class)]
     end
 
-    it "reads an item of an Array of Symbol that isn't a String as nil" do
-      assert_equal [:mon, nil, nil], sqlite.decode(TestDatabase.column(:array, element: :enum), '["mon",null,5]')
+    it "refuses an item an enum of each kind doesn't list" do
+      lists = [[:enum, %i[mon], '["sat"]'], [:string_enum, %w[mon], '["sat"]'], [:integer_enum, [12], '[13]']]
+
+      lists.each do |element, union, stored|
+        assert_raises(TypeError) { sqlite.decode(TestDatabase.column(:array, element:, union:), stored) }
+      end
+    end
+
+    it 'reads a null item of an Array of each kind of enum as nil' do
+      lists = [[:enum, [:mon]], [:string_enum, ['mon']], [:integer_enum, [12]]].map do |element, union|
+        sqlite.decode(TestDatabase.column(:array, element:, union:), JSON.generate([*union, nil]))
+      end
+
+      assert_equal [[:mon, nil], ['mon', nil], [12, nil]], lists
     end
 
     it 'reads back what was written to an array of each element type' do
@@ -649,7 +672,7 @@ describe Skyward::ORM::Adapters::SQLite do
         written.values.map { |items| sqlite.encode_array(items) }
       )
       read = connection.execute('SELECT * FROM arrays').fetch(0).zip(written.keys).to_h do |value, element|
-        [element, sqlite.decode(TestDatabase.column(:array, element:), value)]
+        [element, sqlite.decode(TestDatabase.column(:array, element:, union: written.fetch(element)), value)]
       end
 
       assert_equal written, read

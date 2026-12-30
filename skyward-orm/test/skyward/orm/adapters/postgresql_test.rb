@@ -473,17 +473,18 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it 'decodes the value any expression names, as decode does, for every column type' do
+      unions = { enum: %i[high mon fri], integer_enum: [12, 24] }
       texts = {
         integer: '42', integer_enum: '12', int32: '7', int16: '-3', float: '1.5',
         decimal: '12345678901234567890.123456789',
         string: 'Milk', uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: '\\xff00', boolean: 't',
         date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
-      }.map { |type, text| [TestDatabase.column(type), text] }
+      }.map { |type, text| [TestDatabase.column(type, union: unions.fetch(type, [])), text] }
       items = {
         integer: '{1,NULL}', float: '{Infinity,1.5}', decimal: '{1.5}', string: '{"a,b",NULL}', boolean: '{t,f}',
         date: '{2026-10-18}', time: '{"2026-10-18 09:30:00"}', enum: '{mon,fri}'
-      }.map { |element, text| [TestDatabase.column(:array, element:), text] }
+      }.map { |element, text| [TestDatabase.column(:array, element:, union: unions.fetch(element, [])), text] }
       values = texts + items
 
       assert_equal(
@@ -538,8 +539,24 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       assert_equal Time.utc(2026, 10, 18, 9, 30), postgresql.decode(TestDatabase.column(:time), '2026-10-18 09:30:00')
     end
 
-    it 'reads a symbol' do
-      assert_equal :high, postgresql.decode(TestDatabase.column(:enum), 'high')
+    it "refuses text an enum of Symbols or Strings doesn't list" do
+      [[:enum, %i[low high]], [:string_enum, %w[low high]]].each do |type, union|
+        assert_raises(TypeError) { postgresql.decode(TestDatabase.column(type, union:), 'urgent') }
+      end
+    end
+
+    it "refuses an integer an enum doesn't list, showing it as an Integer" do
+      assert_raises_with_message(
+        TypeError,
+        'Skyward::ORM::Adapters.value is 12 | 24, but the database holds 13'
+      ) { postgresql.decode(TestDatabase.column(:integer_enum, union: [12, 24]), '13') }
+    end
+
+    it 'reads the Symbol, String or Integer an enum lists' do
+      read = [[:enum, %i[low high], 'high'], [:string_enum, %w[low high], 'high'], [:integer_enum, [12, 24], '24']]
+             .map { |type, union, text| postgresql.decode(TestDatabase.column(type, union:), text) }
+
+      assert_equal [:high, 'high', 24], read
     end
 
     it "reads a numeric's text as a BigDecimal, with every digit" do
@@ -572,7 +589,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       )
       types = %i[time time date boolean enum]
       read = connection.execute('SELECT * FROM values').fetch(0).zip(types).map do |value, type|
-        postgresql.decode(TestDatabase.column(type), value)
+        postgresql.decode(TestDatabase.column(type, union: %i[high]), value)
       end
 
       assert_equal [time.floor(6), time.floor(6), *written.drop(2)], read
@@ -621,12 +638,16 @@ describe Skyward::ORM::Adapters::PostgreSQL do
                    [read, read.frozen?, read.map(&:frozen?)]
     end
 
-    it 'reads a NULL item of an Array of Symbol as nil' do
-      assert_equal [:mon, nil], postgresql.decode(TestDatabase.column(:array, element: :enum), '{mon,NULL}')
+    it "refuses an item an enum doesn't list, such as an Array" do
+      weekdays = TestDatabase.column(:array, element: :enum, union: %i[mon fri])
+
+      %w[{mon,sat} {{mon}}].each { |text| assert_raises(TypeError) { postgresql.decode(weekdays, text) } }
     end
 
-    it 'reads an Array item of an Array of Symbol, which names no Symbol, as nil' do
-      assert_equal [nil], postgresql.decode(TestDatabase.column(:array, element: :enum), '{{mon}}')
+    it 'reads a NULL item of an Array of Symbol as nil' do
+      weekdays = TestDatabase.column(:array, element: :enum, union: %i[mon fri])
+
+      assert_equal [:mon, nil], postgresql.decode(weekdays, '{mon,NULL}')
     end
 
     it 'reads a NULL item of an Array of bool, which only other SQL writes, as nil, not false' do
@@ -655,7 +676,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         written.values.map { |items| postgresql.encode_array(items) }
       )
       read = connection.execute('SELECT * FROM arrays').fetch(0).zip(written.keys).to_h do |value, element|
-        [element, postgresql.decode(TestDatabase.column(:array, element:), value)]
+        [element, postgresql.decode(TestDatabase.column(:array, element:, union: written.fetch(element)), value)]
       end
 
       assert_equal written, read

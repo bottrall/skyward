@@ -101,7 +101,7 @@ Change the class, and Skyward ORM writes the SQL that changes the database to ma
 ```
 $ skyward migration create_todos
 Todo has no table yet:
-  + todos  7 columns, 1 reference, 2 checks, 1 index
+  + todos  7 columns, 1 reference, 1 check, 1 index
 Wrote db/migrate/20261018093000_create_todos.sql. Review it, then run `skyward migrate`.
 ```
 
@@ -111,7 +111,7 @@ CREATE TABLE "todos" (
   "id"          bigint GENERATED ALWAYS AS IDENTITY CONSTRAINT "todos_pkey" PRIMARY KEY,
   "list_id"     bigint      NOT NULL CONSTRAINT "todos_list_id_fkey" REFERENCES "lists" ON DELETE CASCADE,
   "title"       text        NOT NULL CONSTRAINT "todos_title_check" CHECK (length("title") BETWEEN 1 AND 200),
-  "priority"    text        NOT NULL DEFAULT 'normal' CONSTRAINT "todos_priority_check" CHECK ("priority" IN ('low', 'normal', 'high')),
+  "priority"    text        NOT NULL DEFAULT 'normal',
   "due_on"      date,
   "done"        boolean     NOT NULL DEFAULT false,
   "created_at"  timestamptz NOT NULL DEFAULT now()
@@ -487,9 +487,9 @@ end
 | `:boolean`                       | `true` or `false`      | `boolean`                  |                               | `INTEGER` (0/1)        |
 | `:date`                          | `Date`                 | `date`                     |                               | `TEXT` (ISO 8601)      |
 | `:time`                          | `Time`                 | `timestamptz`              | `timestamp`                   | `TEXT` (ISO 8601)      |
-| `enum(:low, :high)`              | a Symbol               | `text` with a check        | `varchar`                     | `TEXT` with a check    |
-| `enum('low', 'high')`            | a String               | `text` with a check        | `varchar`                     | `TEXT` with a check    |
-| `enum(12, 24)`                   | an `Integer`           | `bigint` with a check      | `integer`, `smallint`         | `INTEGER` with a check |
+| `enum(:low, :high)`              | a Symbol               | `text`                     | `varchar`                     | `TEXT`                 |
+| `enum('low', 'high')`            | a String               | `text`                     | `varchar`                     | `TEXT`                 |
+| `enum(12, 24)`                   | an `Integer`           | `bigint`                   | `integer`, `smallint`         | `INTEGER`              |
 | `nullable(:string)`              | the value or `nil`     | a nullable column          |                               | a nullable column      |
 | `:json`                          | `Hash`                 | `jsonb`                    | `json`                        | `TEXT` (JSON)          |
 | `[:string]`                      | `Array`                | `text[]`                   | a compatible type, with `[]`  | `TEXT` (JSON)          |
@@ -498,6 +498,23 @@ end
 Edit a migration's column to a compatible type and Skyward ORM keeps it. On SQLite, a compatible type is any with the same affinity, such as `varchar(255)` for `TEXT`, or `BOOLEAN`, `DATE` and `DATETIME` for `:boolean`, `:date` and `:time`.
 
 A `:time` is stored to the microsecond.
+
+### Enums
+
+Skyward ORM checks an `enum`'s values itself, not with a constraint, so changing them needs no schema migration. Writing any other value raises `ArgumentError`, and reading one, which only other SQL or an older version of your app can have stored, raises `TypeError`:
+
+```
+Todo.priority is :low | :normal | :high, but the database holds "urgent"
+```
+
+- **To add a value** while an older version of your app is still running, deploy the new `enum` before anything writes the value, because the older version can't read it.
+- **To remove or rename a value**, first change the rows that hold it, in a [migration](#migrations) you write with `--empty`.
+
+To have the database refuse other values too, declare a `check`. Changing the values then needs a migration:
+
+```ruby
+check :priority, Skyward.sql("priority IN ('low', 'normal', 'high')")
+```
 
 ### JSON
 
@@ -578,4 +595,4 @@ These load your app's `boot.rb`, which loads your table classes and calls `Skywa
 | `skyward status`                       | lists migrations, and any differences between your classes and the database, and exits 1 if anything needs doing |
 | `skyward scaffold todos`               | prints a table class for an existing table                                    |
 
-`scaffold` doesn't guess from names or data: on SQLite, a boolean kept in an `INTEGER` column is scaffolded as an `:integer`.
+`scaffold` doesn't guess from names or data: on SQLite, a boolean kept in an `INTEGER` column is scaffolded as an `:integer`. A text column with a check that lists its values is scaffolded as an `enum` and that `check`.

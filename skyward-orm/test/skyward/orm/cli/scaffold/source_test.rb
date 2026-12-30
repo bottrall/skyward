@@ -93,6 +93,7 @@ describe Skyward::ORM::CLI::Scaffold::Source do
           field :done, :boolean, default: false
           field :created_at, :time, default: Skyward.sql('now()')
 
+          check :priority, Skyward.sql("(priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text]))")
           check :title, Skyward.sql('((length(title) >= 1) AND (length(title) <= 200))')
           index :list_id, :done
         end
@@ -379,12 +380,12 @@ describe Skyward::ORM::CLI::Scaffold::Source do
       assert_equal expected.gsub(/^/, '  '), fields([column(:keys, 'bytea[]')])
     end
 
-    it 'types a text column with a check that lists only strings as an enum, as SQLite keeps it, and leaves the ' \
-       'check to the type' do
+    it 'types a text column with a check that lists only strings as an enum, as SQLite keeps it, and keeps the check' do
       columns = [column(:status, 'TEXT', nullable: true)]
       constraints = [constraint(nil, :check, [:status], "CHECK (status IN ('to do', 'it''s done'))")]
 
-      assert_equal ['', %(  field :status, nullable(enum(:'to do', :"it's done"))), ''],
+      assert_equal ['', %(  field :status, nullable(enum(:'to do', :"it's done"))),
+                    %(  check :status, Skyward.sql("status IN ('to do', 'it''s done')"))],
                    sections(columns, adapter: sqlite, constraints:)
     end
 
