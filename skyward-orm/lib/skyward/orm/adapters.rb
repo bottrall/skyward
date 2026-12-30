@@ -50,7 +50,8 @@ module Skyward::ORM::Adapters
       stored = member.is_a?(Symbol) ? member.name : member
       "when #{stored.inspect} then (#{member.inspect}).freeze"
     end
-    expected = ".#{column.name} is #{column.union.map(&:inspect).join(' | ')}, but the database holds "
+    type = Skyward::Core::Types.written(Skyward::Core::Types::Enum.new(values: column.union))
+    expected = ".#{column.name} is #{type}, but the database holds "
     "case #{value} #{branches.join(' ')} " \
       "else raise(::TypeError, \"\#{self}\" #{expected.inspect} \"\#{#{value}.inspect}\") end"
   end
