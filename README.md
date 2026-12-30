@@ -25,7 +25,7 @@ You don't write its migration. Skyward compares the class with the database and 
 ```
 $ skyward migration create_todos
 Todo has no table yet:
-  + todos  4 columns, 1 check
+  + todos  4 columns
 Wrote db/migrate/20261110030311_create_todos.sql. Review it, then run `skyward migrate`.
 ```
 

@@ -49,10 +49,10 @@ module Skyward::ORM::Migrations::Definitions
   def unique: (Symbol table, Array[Symbol] columns) -> Skyward::ORM::Catalog::Constraint
 
   # @rbs table: Symbol
-  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs name: Symbol
   # @rbs checks: Array[Skyward::ORM::Tables::Check]
   # @rbs return: Array[Skyward::ORM::Catalog::Constraint]
-  def checks: (Symbol table, Skyward::ORM::Tables::Column column, Array[Skyward::ORM::Tables::Check] checks) -> Array[Skyward::ORM::Catalog::Constraint]
+  def checks: (Symbol table, Symbol name, Array[Skyward::ORM::Tables::Check] checks) -> Array[Skyward::ORM::Catalog::Constraint]
 
   # @rbs table: Symbol
   # @rbs reference: Skyward::ORM::Tables::Reference

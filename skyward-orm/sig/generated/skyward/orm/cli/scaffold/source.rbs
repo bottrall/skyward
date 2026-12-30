@@ -116,8 +116,8 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs column: Skyward::ORM::Catalog::Column
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs return: [Skyward::ORM::Catalog::Constraint, Array[Symbol]]?
-  def symbol_union: (Skyward::ORM::Catalog::Column column, Array[Skyward::ORM::Catalog::Constraint] checks, Skyward::ORM::_Adapter adapter) -> [ Skyward::ORM::Catalog::Constraint, Array[Symbol] ]?
+  # @rbs return: Array[Symbol]?
+  def symbol_union: (Skyward::ORM::Catalog::Column column, Array[Skyward::ORM::Catalog::Constraint] checks, Skyward::ORM::_Adapter adapter) -> Array[Symbol]?
 
   # @rbs column: Skyward::ORM::Catalog::Column
   # @rbs type: Skyward::ORM::Tables::column_type

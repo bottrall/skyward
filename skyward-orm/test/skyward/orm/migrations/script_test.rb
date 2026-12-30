@@ -50,7 +50,7 @@ describe Skyward::ORM::Migrations::Script do
           "id"          INTEGER CONSTRAINT "todos_pkey" PRIMARY KEY,
           "list_id"     INTEGER NOT NULL CONSTRAINT "todos_list_id_fkey" REFERENCES "lists" ON DELETE CASCADE,
           "title"       TEXT    NOT NULL CONSTRAINT "todos_title_check" CHECK (length("title") BETWEEN 1 AND 200),
-          "priority"    TEXT    NOT NULL DEFAULT 'normal' CONSTRAINT "todos_priority_check" CHECK ("priority" IN ('low', 'normal', 'high')),
+          "priority"    TEXT    NOT NULL DEFAULT 'normal',
           "due_on"      TEXT,
           "done"        INTEGER NOT NULL DEFAULT 0,
           "created_at"  TEXT    NOT NULL DEFAULT (CURRENT_TIMESTAMP)
@@ -74,7 +74,7 @@ describe Skyward::ORM::Migrations::Script do
           "nickname"      TEXT    NOT NULL DEFAULT 'it''s me' CONSTRAINT "members_nickname_check" CHECK (length("nickname") <= 20),
           "score"         REAL    NOT NULL DEFAULT 1.5,
           "joined_on"     TEXT    NOT NULL DEFAULT '2026-10-18',
-          "role"          TEXT    CONSTRAINT "members_role_check" CHECK ("role" IN ('admin', 'member')),
+          "role"          TEXT,
           "note"          TEXT,
           CONSTRAINT "members_list_id_handle_key" UNIQUE ("list_id", "handle")
         );
@@ -453,9 +453,15 @@ describe Skyward::ORM::Migrations::Script do
         assert_equal ['todos_title_check', [:title]], [found&.constraint, found&.columns]
       end
 
+      it "finds nothing to change when an enum's values change" do
+        items
+
+        assert_empty diff([changed::Owner, changed::Extended])
+      end
+
       %i[
         Dropped Renamed Added Serialed Stamped Levelled Retyped Noted Encoded EncodedWithoutDefault
-        Required Redefaulted Unchecked Checked Tightened Compared Extended Paired Reindexed Restricted
+        Required Redefaulted Unchecked Checked Tightened Compared Paired Reindexed Restricted
       ].each do |name|
         it "round-trips a class that's #{name}: the table matches it after up, and the table it had after down" do
           items
@@ -484,8 +490,8 @@ describe Skyward::ORM::Migrations::Script do
         migrate(section(changes, :down))
 
         assert_equal [
-          %w[fk_rails_0123456789 index_items_on_code items_pkey items_status_check items_title_check],
-          %w[items_code_key items_owner_id_fkey items_pkey items_status_check items_title_check],
+          %w[fk_rails_0123456789 index_items_on_code items_pkey items_title_check],
+          %w[items_code_key items_owner_id_fkey items_pkey items_title_check],
           [],
           had
         ],
@@ -708,7 +714,7 @@ describe Skyward::ORM::Migrations::Script do
             "owner_id"  INTEGER NOT NULL CONSTRAINT "items_owner_id_fkey" REFERENCES "owners" ON DELETE CASCADE,
             "title"     TEXT    NOT NULL CONSTRAINT "items_title_check" CHECK (length("title") BETWEEN 1 AND 100),
             "code"      TEXT    NOT NULL CONSTRAINT "items_code_key" UNIQUE,
-            "status"    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT "items_status_check" CHECK ("status" IN ('open', 'closed')),
+            "status"    TEXT    NOT NULL DEFAULT 'open',
             "note"      TEXT    NOT NULL,
             "rank"      INTEGER
           );
@@ -729,8 +735,7 @@ describe Skyward::ORM::Migrations::Script do
             CONSTRAINT "items_pkey" PRIMARY KEY ("id"),
             CONSTRAINT "items_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "owners" ON DELETE CASCADE,
             CONSTRAINT "items_title_check" CHECK (length("title") BETWEEN 1 AND 100),
-            CONSTRAINT "items_code_key" UNIQUE ("code"),
-            CONSTRAINT "items_status_check" CHECK ("status" IN ('open', 'closed'))
+            CONSTRAINT "items_code_key" UNIQUE ("code")
           );
           INSERT INTO "items_new" ("id", "owner_id", "title", "code", "status", "note", "rank") SELECT "id", "owner_id", "title", "code", "status", "note", "rank" FROM "items";
           DROP TABLE "items";
@@ -748,7 +753,7 @@ describe Skyward::ORM::Migrations::Script do
             "owner_id"  INTEGER NOT NULL CONSTRAINT "items_owner_id_fkey" REFERENCES "owners" ON DELETE CASCADE,
             "title"     TEXT    NOT NULL CONSTRAINT "items_title_check" CHECK (length("title") BETWEEN 1 AND 100),
             "code"      TEXT    NOT NULL CONSTRAINT "items_code_key" UNIQUE,
-            "status"    TEXT    NOT NULL DEFAULT 'open' CONSTRAINT "items_status_check" CHECK ("status" IN ('open', 'closed')),
+            "status"    TEXT    NOT NULL DEFAULT 'open',
             "remark"    TEXT,
             "rank"      INTEGER
           );

@@ -49,22 +49,12 @@ describe Skyward::ORM::Migrations::Summary do
         MigrationsFixtures::List has no table yet:
           + lists  2 columns
         MigrationsFixtures::Member has no table yet:
-          + members  9 columns, 2 references, 4 checks, 2 uniques
+          + members  9 columns, 2 references, 3 checks, 2 uniques
         #{single} has no table yet:
           + tags  1 column
       TEXT
 
       assert_equal expected, text([create(fixtures::List), create(fixtures::Member), create(single)])
-    end
-
-    it "counts a string union's check" do
-      shirt = Class.new(Skyward::ORM::Record) { table :shirts }
-      size = Skyward::ORM::Tables::Column.new(
-        name: :size, type: :string_enum, nullable: false, union: %w[small large], element: nil
-      )
-
-      assert_equal "#{shirt} has no table yet:\n  + shirts  1 column, 1 check\n",
-                   text([migrations::CreateTable.new(klass: shirt, columns: [size])])
     end
 
     it "lists each column a table needs, as the README's add_notes_to_todos does" do

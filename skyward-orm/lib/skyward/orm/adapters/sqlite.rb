@@ -232,10 +232,10 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: String
   def decoding(column, value)
     element = column.element
-    return scalar(column.type, value) unless element
+    return scalar(column, value) unless element
 
     "(::Array.try_convert(::JSON.parse(#{value})) || raise(::TypeError, \"\#{#{value}} isn't a JSON array\"))" \
-      ".map { |item| (#{item(element, 'item')}).freeze }.freeze"
+      ".map { |item| (#{item(column.with(type: element, element: nil), 'item')}).freeze }.freeze"
   end
 
   # @rbs column: Skyward::ORM::Tables::Column
@@ -338,31 +338,31 @@ module Skyward::ORM::Adapters::SQLite
     Skyward::ORM::Adapters.decimal_text(value)
   end
 
-  # @rbs type: Skyward::ORM::Tables::column_type
+  # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: String
   # @rbs return: String
-  def scalar(type, value)
-    case type
+  def scalar(column, value)
+    case column.type
     when :boolean then "#{value} != 0"
     when :decimal then "BigDecimal(#{value})"
     when :date then "::Date.iso8601(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\")"
-    when :enum then "#{value}.to_sym"
+    when :enum, :string_enum, :integer_enum then Skyward::ORM::Adapters.listed(column, value)
     when :bytes then "#{value}.b.freeze"
     when :json then "::JSON.parse(#{value}, freeze: true)"
     else "#{value}.freeze"
     end
   end
 
-  # @rbs type: Skyward::ORM::Tables::column_type
+  # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: String
   # @rbs return: String
-  def item(type, value)
-    case type
+  def item(column, value)
+    case column.type
     when :boolean then value
     when :float then "Float(#{value})"
-    when :enum then "::String.try_convert(#{value})&.to_sym"
-    else scalar(type, value)
+    when :enum, :string_enum, :integer_enum then "#{value}.nil? ? nil : #{scalar(column, value)}"
+    else scalar(column, value)
     end
   end
 

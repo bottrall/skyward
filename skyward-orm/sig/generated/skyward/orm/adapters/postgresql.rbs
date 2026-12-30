@@ -175,10 +175,10 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: bool
   def accepts?: (Skyward::ORM::Tables::column_type type, String sql_type) -> bool
 
-  # @rbs type: Skyward::ORM::Tables::column_type
+  # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: String
   # @rbs return: String
-  def scalar: (Skyward::ORM::Tables::column_type type, String value) -> String
+  def scalar: (Skyward::ORM::Tables::Column column, String value) -> String
 
   # @rbs rows: Array[Array[untyped]]
   # @rbs return: Array[Skyward::ORM::Catalog::Index]

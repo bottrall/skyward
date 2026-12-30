@@ -42,6 +42,20 @@ module Skyward::ORM::Adapters
     instance_eval(source, __FILE__, __LINE__).call(value)
   end
 
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs value: String
+  # @rbs return: String
+  def listed(column, value)
+    branches = column.union.map do |member|
+      stored = member.is_a?(Symbol) ? member.name : member
+      "when #{stored.inspect} then (#{member.inspect}).freeze"
+    end
+    type = Skyward::Core::Types.written(Skyward::Core::Types::Enum.new(values: column.union))
+    expected = ".#{column.name} is #{type}, but the database holds "
+    "case #{value} #{branches.join(' ')} " \
+      "else raise(::TypeError, \"\#{self}\" #{expected.inspect} \"\#{#{value}.inspect}\") end"
+  end
+
   # @rbs decimal: BigDecimal
   # @rbs return: String
   def decimal_text(decimal) = (decimal.zero? ? BigDecimal(0) : decimal).to_s('F')

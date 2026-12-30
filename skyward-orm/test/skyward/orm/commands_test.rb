@@ -31,7 +31,7 @@ describe 'skyward/orm/commands.rb' do
           List has no table yet:
             + lists  2 columns
           Todo has no table yet:
-            + todos  7 columns, 1 reference, 2 checks, 1 index
+            + todos  7 columns, 1 reference, 1 check, 1 index
           Wrote db/migrate/TIMESTAMP_create_todos.sql. Review it, then run `skyward migrate`.
         TEXT
 
@@ -120,7 +120,7 @@ describe 'skyward/orm/commands.rb' do
             [
               "Migrations:\n  TIMESTAMP_create_todos.sql  pending\n" \
               "List has no table yet:\n  + lists  2 columns\n" \
-              "Todo has no table yet:\n  + todos  7 columns, 1 reference, 2 checks, 1 index\n",
+              "Todo has no table yet:\n  + todos  7 columns, 1 reference, 1 check, 1 index\n",
               1
             ],
             ["Migrations:\n  TIMESTAMP_create_todos.sql  ran\n#{Skyward::ORM::Migrations::Status::CLEAN}", 0]
