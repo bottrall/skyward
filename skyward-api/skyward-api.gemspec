@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.authors = ['Jake Bottrall']
   spec.email = ['jakebottrall@gmail.com']
 
-  spec.summary = 'A small, fast web framework where an endpoint is a method, typed with RBS.'
+  spec.summary = 'A small, fast web framework where an endpoint is a method and the route above it is the API contract.'
   spec.homepage = 'https://github.com/bottrall/skyward'
   spec.license = 'MIT'
   spec.required_ruby_version = '>= 3.3'

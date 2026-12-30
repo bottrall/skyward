@@ -1,0 +1,3 @@
+module Skyward::API::Endpoints::Keywords
+  extend ::Skyward::API::Endpoints::Keywords
+end

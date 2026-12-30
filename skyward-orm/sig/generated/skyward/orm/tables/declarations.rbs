@@ -2,6 +2,10 @@
 
 # @rbs module-self Module
 module Skyward::ORM::Tables::Declarations : Module
+  include Skyward::Core::Types::Words
+
+  include Skyward::Core::Types::Shape
+
   EMPTY: Skyward::ORM::Tables::Schema
 
   ON_DELETE: Array[Skyward::ORM::Tables::on_delete]
@@ -21,40 +25,34 @@ module Skyward::ORM::Tables::Declarations : Module
   # @rbs return: Symbol
   def table_name: () -> Symbol
 
-  # @rbs return: void
-  def clear_declarations: () -> void
-
-  # @rbs *names: interned
-  # @rbs return: Array[Symbol]
-  def attr_reader: (*interned names) -> Array[Symbol]
-
   # @rbs name: Symbol
   # @rbs return: void
   def table: (Symbol name) -> void
 
+  # @rbs name: Symbol
+  # @rbs type: Skyward::Core::Types::spec
+  # @rbs description: String
+  # @rbs default: untyped
+  # @rbs length: Range[Integer?]?
+  # @rbs range: Range[Integer?]?
+  # @rbs example: untyped
+  # @rbs references: singleton(Skyward::ORM::Record)?
+  # @rbs on_delete: Skyward::ORM::Tables::on_delete?
+  # @rbs return: void
+  def field: (Symbol name, Skyward::Core::Types::spec type, description: String, ?default: untyped, ?length: Range[Integer?]?, ?range: Range[Integer?]?, ?example: untyped, ?references: singleton(Skyward::ORM::Record)?, ?on_delete: Skyward::ORM::Tables::on_delete?) -> void
+
   # @rbs column: Symbol
   # @rbs return: void
   def primary_key: (Symbol column) -> void
-
-  # @rbs column: Symbol
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs on_delete: Skyward::ORM::Tables::on_delete?
-  # @rbs return: void
-  def references: (Symbol column, singleton(Skyward::ORM::Record) table, ?on_delete: Skyward::ORM::Tables::on_delete?) -> void
-
-  # @rbs **values: untyped
-  # @rbs return: void
-  def default: (**untyped values) -> void
 
   # @rbs *columns: Symbol
   # @rbs return: void
   def unique: (*Symbol columns) -> void
 
   # @rbs column: Symbol
-  # @rbs sql: Skyward::ORM::Tables::SQL?
-  # @rbs length: Range[Integer?]?
+  # @rbs rule: Skyward::ORM::Tables::SQL
   # @rbs return: void
-  def check: (Symbol column, ?Skyward::ORM::Tables::SQL? sql, ?length: Range[Integer?]?) -> void
+  def check: (Symbol column, Skyward::ORM::Tables::SQL rule) -> void
 
   # @rbs *columns: Symbol
   # @rbs return: void
@@ -71,6 +69,18 @@ module Skyward::ORM::Tables::Declarations : Module
   # @rbs **changes: untyped
   # @rbs return: void
   def declare: (Symbol declaration, Array[Symbol] names, **untyped changes) -> void
+
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs added: Skyward::Core::Types::Field
+  # @rbs default: untyped
+  # @rbs references: singleton(Skyward::ORM::Record)?
+  # @rbs on_delete: Skyward::ORM::Tables::on_delete?
+  # @rbs return: Hash[Symbol, untyped]
+  def field_changes: (Skyward::ORM::Tables::Column column, Skyward::Core::Types::Field added, untyped default, singleton(Skyward::ORM::Record)? references, Skyward::ORM::Tables::on_delete? on_delete) -> Hash[Symbol, untyped]
+
+  # @rbs name: Symbol
+  # @rbs return: void
+  def add_reader: (Symbol name) -> void
 
   # @rbs declaration: Symbol
   # @rbs arguments: Array[untyped]
@@ -91,12 +101,7 @@ module Skyward::ORM::Tables::Declarations : Module
   # @rbs return: String?
   def unreferenceable: (untyped table, untyped on_delete) -> String?
 
-  # @rbs sql: untyped
-  # @rbs length: untyped
-  # @rbs return: Skyward::ORM::Tables::SQL | Skyward::ORM::Tables::Length | String
-  def check_rule: (untyped sql, untyped length) -> (Skyward::ORM::Tables::SQL | Skyward::ORM::Tables::Length | String)
-
-  # @rbs range: untyped
-  # @rbs return: Skyward::ORM::Tables::Length | String
-  def length_rule: (untyped range) -> (Skyward::ORM::Tables::Length | String)
+  # @rbs rule: untyped
+  # @rbs return: String?
+  def unwritten: (untyped rule) -> String?
 end

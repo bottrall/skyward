@@ -2,16 +2,45 @@
 
 # @rbs module-self Class
 module Skyward::API::Endpoints::Declarations : Class
-  PARAMETER_NAME: Regexp
+  include Skyward::Core::Types::Words
+
+  class Contract < Data
+    attr_reader returns(): Skyward::API::Endpoints::returns
+
+    attr_reader query(): Class?
+
+    attr_reader body(): Skyward::Core::Types::spec?
+
+    attr_reader or(): Skyward::API::Endpoints::others?
+
+    attr_reader summary(): String?
+
+    attr_reader description(): String?
+
+    def self.new: (Skyward::API::Endpoints::returns returns, Class? query, Skyward::Core::Types::spec? body, Skyward::API::Endpoints::others? or, String? summary, String? description) -> instance
+                | (returns: Skyward::API::Endpoints::returns, query: Class?, body: Skyward::Core::Types::spec?, or: Skyward::API::Endpoints::others?, summary: String?, description: String?) -> instance
+
+    def self.members: () -> [ :returns, :query, :body, :or, :summary, :description ]
+
+    def members: () -> [ :returns, :query, :body, :or, :summary, :description ]
+  end
 
   @class_description: String?
 
   @hooks: Array[Skyward::API::Endpoints::Hook]?
 
+  @pending: Array[Skyward::API::Endpoints::Route]?
+
   @routes: Array[Skyward::API::Endpoints::Route]?
 
   # @rbs return: Array[Skyward::API::Endpoints::Route]
   def routes: () -> Array[Skyward::API::Endpoints::Route]
+
+  # @rbs return: Array[Skyward::API::Endpoints::Route]
+  def pending_routes: () -> Array[Skyward::API::Endpoints::Route]
+
+  # @rbs return: Array[Skyward::API::Endpoints::Route]
+  def methodless_routes: () -> Array[Skyward::API::Endpoints::Route]
 
   # @rbs return: Array[Skyward::API::Endpoints::Hook]
   def hooks: () -> Array[Skyward::API::Endpoints::Hook]
@@ -23,50 +52,24 @@ module Skyward::API::Endpoints::Declarations : Class
   # @rbs return: void
   def description: (String text) -> void
 
-  # @rbs return: void
-  def clear_declarations: () -> void
-
   # @rbs name: Symbol
   # @rbs only: Symbol?
   # @rbs return: void
   def before: (Symbol name, ?only: Symbol?) -> void
 
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def get: (String path, to: Symbol, ?summary: String?, ?description: String?) -> void
+  # @rbs type: Skyward::Core::Types::spec
+  # @rbs return: Skyward::API::Routing::Router::Created
+  def created: (Skyward::Core::Types::spec type) -> Skyward::API::Routing::Router::Created
 
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def post: (String path, to: Symbol, ?summary: String?, ?description: String?) -> void
-
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def put: (String path, to: Symbol, ?summary: String?, ?description: String?) -> void
-
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def patch: (String path, to: Symbol, ?summary: String?, ?description: String?) -> void
-
-  # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
-  # @rbs return: void
-  def delete: (String path, to: Symbol, ?summary: String?, ?description: String?) -> void
+  # @rbs type: Skyward::Core::Types::spec
+  # @rbs return: Skyward::API::Routing::Router::Events
+  def stream_events: (Skyward::Core::Types::spec type) -> Skyward::API::Routing::Router::Events
 
   private
+
+  # @rbs name: Symbol
+  # @rbs return: void
+  def method_added: (Symbol name) -> void
 
   # @rbs return: Skyward::API::Endpoints::Declarations?
   def parent_declarations: () -> Skyward::API::Endpoints::Declarations?
@@ -78,14 +81,38 @@ module Skyward::API::Endpoints::Declarations : Class
 
   # @rbs verb: Symbol
   # @rbs path: String
-  # @rbs to: Symbol
-  # @rbs summary: String?
-  # @rbs description: String?
+  # @rbs returns: Skyward::API::Endpoints::returns
+  # @rbs **: untyped
   # @rbs return: void
-  def declare: (Symbol verb, String path, Symbol to, String? summary, String? description) -> void
+  def declare: (Symbol verb, String path, returns: Skyward::API::Endpoints::returns, **untyped) -> void
+
+  # @rbs verb: Symbol
+  # @rbs path: untyped
+  # @rbs problem: String
+  # @rbs return: bot
+  def refuse: (Symbol verb, untyped path, String problem) -> bot
+
+  # @rbs query: untyped
+  # @rbs return: Array[Skyward::Core::Types::Field]
+  def fields: (untyped query) -> Array[Skyward::Core::Types::Field]
 
   # @rbs path: untyped
-  # @rbs to: untyped
   # @rbs return: String?
-  def problem_with: (untyped path, untyped to) -> String?
+  def unroutable: (untyped path) -> String?
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: String?
+  def uncarried: (Array[Skyward::Core::Types::Field] fields) -> String?
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs return: Skyward::Core::Types::t
+  def item: (Skyward::Core::Types::t type) -> Skyward::Core::Types::t
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs return: bool
+  def carried?: (Skyward::Core::Types::t type) -> bool
+
+  # @rbs summary: String?
+  # @rbs return: String?
+  def unsummarised: (String? summary) -> String?
 end

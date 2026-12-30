@@ -1,0 +1,15 @@
+# Generated from lib/skyward/core/signatures/declarers.rb with RBS::Inline
+
+class Skyward::Core::Signatures::Declarers
+  @declarers: Array[^() -> Array[Skyward::Core::Signatures::Declaration]]
+
+  # @rbs return: void
+  def initialize: () -> void
+
+  # @rbs declarer: ^() -> Array[Skyward::Core::Signatures::Declaration]
+  # @rbs return: void
+  def add: (^() -> Array[Skyward::Core::Signatures::Declaration] declarer) -> void
+
+  # @rbs return: Array[Skyward::Core::Signatures::Declaration]
+  def declarations: () -> Array[Skyward::Core::Signatures::Declaration]
+end

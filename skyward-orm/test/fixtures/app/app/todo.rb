@@ -2,10 +2,14 @@
 
 class Todo < Skyward::ORM::Record
   table :todos
-  references :list_id, List, on_delete: :cascade
-  default priority: :normal, done: false, created_at: Skyward.sql('CURRENT_TIMESTAMP')
-  check :title, length: 1..200
-  index :list_id, :done
 
-  attr_reader :id, :list_id, :title, :priority, :due_on, :done, :created_at
+  field :id, :integer, description: 'The id.'
+  field :list_id, :integer, description: 'The list it belongs to.', references: List, on_delete: :cascade
+  field :title, :string, description: 'The title.', length: 1..200
+  field :priority, enum(:low, :normal, :high), description: 'The priority.', default: :normal
+  field :due_on, nullable(:date), description: 'The day it is due.'
+  field :done, :boolean, description: 'Whether it is done.', default: false
+  field :created_at, :time, description: 'When it was created.', default: Skyward.sql('CURRENT_TIMESTAMP')
+
+  index :list_id, :done
 end

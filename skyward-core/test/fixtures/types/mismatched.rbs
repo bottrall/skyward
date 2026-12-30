@@ -1,2 +1,0 @@
-class ReaderFixtures::Mismatched < Integer
-end

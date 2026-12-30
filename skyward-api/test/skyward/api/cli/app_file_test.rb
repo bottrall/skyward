@@ -7,7 +7,7 @@ require 'tmpdir'
 describe Skyward::API::CLI::AppFile do
   let(:signatures) { File.expand_path('../../../fixtures/boot/sig', __dir__) }
   let(:app) { %(App = Skyward.app(signatures: #{signatures.inspect}, logger: nil) { |_app| nil }\n) }
-  let(:app_defined_at_each_generate) { [] }
+  let(:app_defined_at_each_refresh) { [] }
 
   after do
     Object.send(:remove_const, :App) if Object.const_defined?(:App)
@@ -23,10 +23,10 @@ describe Skyward::API::CLI::AppFile do
     end
   end
 
-  def generate(failure = nil)
-    lambda do
-      app_defined_at_each_generate << Object.const_defined?(:App)
-      failure
+  def refresh
+    lambda do |&load|
+      app_defined_at_each_refresh << Object.const_defined?(:App)
+      load.call
     end
   end
 
@@ -41,15 +41,15 @@ describe Skyward::API::CLI::AppFile do
     let(:out) { StringIO.new }
     let(:boot) { Skyward::Core::CLI::Boot.new }
 
-    def run_in(directory, generate: self.generate, &output)
-      Skyward::API::CLI::AppFile.run(directory, output: out, kernel:, boot:, generate:, &output)
+    def run_in(directory, refresh: self.refresh, &output)
+      Skyward::API::CLI::AppFile.run(directory, output: out, kernel:, boot:, refresh:, &output)
     end
 
     it "fails with what's wrong when app.rb has no App to load" do
       directory(nil) do |path|
         run_in(path) { 'unused' }
 
-        assert_equal [Skyward::API::CLI::AppFile.load(path, generate), ''], [kernel.aborted, out.string]
+        assert_equal [Skyward::API::CLI::AppFile.load(path, refresh:), ''], [kernel.aborted, out.string]
       end
     end
 
@@ -64,11 +64,11 @@ describe Skyward::API::CLI::AppFile do
     it 'loads app.rb without a database' do
       directory do |path|
         database_at_load = nil
-        note_database = lambda do
+        note_database = lambda do |&load|
           database_at_load = boot.database?
-          nil
+          load.call
         end
-        run_in(path, generate: note_database) { '' }
+        run_in(path, refresh: note_database) { '' }
 
         assert_same false, database_at_load
       end
@@ -93,35 +93,26 @@ describe Skyward::API::CLI::AppFile do
   end
 
   describe '.load' do
-    it 'names the directory and what app.rb must assign when it has no app.rb, regenerating nothing' do
+    it 'names the directory and what app.rb must assign when it has no app.rb, refreshing nothing' do
       directory(nil) do |path|
         assert_equal ["skyward: no app.rb in #{path}. Run skyward where your app's app.rb assigns " \
                       'App = Skyward.app { ... }.', []],
-                     [Skyward::API::CLI::AppFile.load(path, generate), app_defined_at_each_generate]
+                     [Skyward::API::CLI::AppFile.load(path, refresh:), app_defined_at_each_refresh]
       end
     end
 
-    it "returns why sig/generated couldn't be regenerated, without loading app.rb" do
+    it 'loads app.rb inside refresh, and returns its App' do
       directory do |path|
-        failure = "rbs-inline couldn't regenerate sig/generated:\napp.rb: can't read\n"
+        loaded = Skyward::API::CLI::AppFile.load(path, refresh:)
 
-        assert_equal [failure, false],
-                     [Skyward::API::CLI::AppFile.load(path, generate(failure)), Object.const_defined?(:App)]
-      end
-    end
-
-    it 'regenerates sig/generated, then loads app.rb and returns its App' do
-      directory do |path|
-        loaded = Skyward::API::CLI::AppFile.load(path, generate)
-
-        assert_equal [true, [false]], [loaded.equal?(App), app_defined_at_each_generate]
+        assert_equal [true, [false]], [loaded.equal?(App), app_defined_at_each_refresh]
       end
     end
 
     it 'names the file and what it must assign when it assigns no App' do
       directory("Todos = 1\n") do |path|
         assert_equal "skyward: #{path}/app.rb doesn't assign a Skyward app to App. Assign App = Skyward.app { ... }.",
-                     Skyward::API::CLI::AppFile.load(path, generate)
+                     Skyward::API::CLI::AppFile.load(path, refresh:)
       end
     ensure
       Object.send(:remove_const, :Todos) if Object.const_defined?(:Todos)
@@ -130,8 +121,14 @@ describe Skyward::API::CLI::AppFile do
     it "names the file and what it must assign when its App isn't a Skyward app" do
       directory("App = ->(_env) { [200, {}, []] }\n") do |path|
         assert_equal "skyward: #{path}/app.rb doesn't assign a Skyward app to App. Assign App = Skyward.app { ... }.",
-                     Skyward::API::CLI::AppFile.load(path, generate)
+                     Skyward::API::CLI::AppFile.load(path, refresh:)
       end
+    end
+  end
+
+  describe '.assigned' do
+    it 'is nil without an App' do
+      assert_nil Skyward::API::CLI::AppFile.assigned
     end
   end
 end

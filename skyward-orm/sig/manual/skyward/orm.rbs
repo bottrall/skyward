@@ -1,11 +1,4 @@
 module Skyward::ORM
-  # Column types Steep reads as their base type, and Skyward ORM as the SQL
-  # type a column of them stores.
-  type uuid = String
-  type bytes = String
-  type int32 = Integer
-  type int16 = Integer
-
   # Each adapter's connection, Adapters::SQLite::Connection and
   # Adapters::PostgreSQL::Connection, and Connection::Instrumented, which wraps
   # either. prepare: keeps the statement on the connection to run again, unless
@@ -73,8 +66,6 @@ module Skyward::ORM
     def end_migration: () -> String?
   end
 
-  # A class whose rows Skyward.query returns: a Data class, a table class, or
-  # any class built from keyword arguments.
   interface _Row[T]
     def new: (?) -> T
   end

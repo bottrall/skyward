@@ -7,17 +7,13 @@ module Skyward::ORM::CLI::BootFile
 
   # @rbs directory: String
   # @rbs session: Skyward::ORM::Connection::Session
-  # @rbs generate: ^() -> String?
   # @rbs return: Skyward::ORM::Database | String
-  def load(directory, session, generate)
+  def load(directory, session)
     path = File.join(directory, FILE)
     unless File.file?(path)
       return "skyward: no #{FILE} in #{directory}. Run skyward where your app's #{FILE} loads its table classes " \
              'and calls Skyward.connect.'
     end
-
-    failure = generate.call
-    return failure if failure
 
     require path
     session.database
@@ -26,11 +22,10 @@ module Skyward::ORM::CLI::BootFile
   # @rbs directory: String
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs kernel: singleton(Kernel)
-  # @rbs generate: ^() -> String?
   # @rbs &: (Skyward::ORM::Database) -> void
   # @rbs return: void
-  def boot(directory, session, kernel, generate, &)
-    database = session.without_check { load(directory, session, generate) }
+  def boot(directory, session, kernel, &)
+    database = session.without_check { load(directory, session) }
     case database
     when String then kernel.abort(database)
     else yield database

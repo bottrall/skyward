@@ -8,7 +8,7 @@ require 'tmpdir'
 describe Skyward::ORM::CLI::Migrate do
   note_connect_would_refuse = Class.new(Skyward::ORM::Record) do
     table :notes
-    attr_reader :id
+    field :id, :untyped, description: 'The id.'
   end
   create_notes = { '20261001000000_create_notes.sql' => "CREATE TABLE notes (id INTEGER);\n" }
 
@@ -26,10 +26,7 @@ describe Skyward::ORM::CLI::Migrate do
   def app(migrations = {})
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)
-      File.write(
-        File.join(directory, 'boot.rb'),
-        "Skyward.connect(#{empty.url.inspect}, signatures: #{File.join(directory, 'sig').inspect})\n"
-      )
+      File.write(File.join(directory, 'boot.rb'), "Skyward.connect(#{empty.url.inspect})\n")
       FileUtils.mkdir_p(File.join(directory, 'db/migrate'))
       migrations.each { |file, sql| File.write(File.join(directory, 'db/migrate', file), sql) }
       yield directory
@@ -38,26 +35,17 @@ describe Skyward::ORM::CLI::Migrate do
     end
   end
 
-  def run_in(directory, discover: -> { [] }, generate: -> {})
+  def run_in(directory, discover: -> { [] })
     Skyward::ORM::CLI::Migrate.run(
       directory:,
       output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
-      discover:,
-      generate:
+      discover:
     )
   end
 
   describe '.run' do
-    it "fails with why sig/generated couldn't be regenerated, before it migrates" do
-      app(create_notes) do |directory|
-        run_in(directory, generate: -> { "rbs-inline couldn't regenerate sig/generated:\n" })
-
-        assert_equal ["rbs-inline couldn't regenerate sig/generated:\n", ''], [kernel.aborted, out.string]
-      end
-    end
-
     it 'checks the classes it finds against the tables it made' do
       app(create_notes) do |directory|
         run_in(directory, discover: -> { [note_connect_would_refuse] })

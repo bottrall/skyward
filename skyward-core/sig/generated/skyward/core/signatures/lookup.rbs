@@ -1,0 +1,42 @@
+# Generated from lib/skyward/core/signatures/lookup.rb with RBS::Inline
+
+class Skyward::Core::Signatures::Lookup
+  @directory: String
+
+  @load: ^(String) -> RBS::DefinitionBuilder
+
+  @builder: RBS::DefinitionBuilder?
+
+  # @rbs directory: String
+  # @rbs load: ^(String) -> RBS::DefinitionBuilder
+  # @rbs return: void
+  def initialize: (String directory, ?load: ^(String) -> RBS::DefinitionBuilder) -> void
+
+  # @rbs owner: Module
+  # @rbs name: Symbol
+  # @rbs return: RBS::Types::function?
+  def function: (Module owner, Symbol name) -> RBS::Types::function?
+
+  private
+
+  # @rbs methods: Hash[Symbol, RBS::DefinitionBuilder::MethodBuilder::Methods::Definition]
+  # @rbs name: Symbol
+  # @rbs return: RBS::Types::function?
+  def declared: (Hash[Symbol, RBS::DefinitionBuilder::MethodBuilder::Methods::Definition] methods, Symbol name) -> RBS::Types::function?
+
+  # @rbs type: RBS::Types::t
+  # @rbs builder: RBS::DefinitionBuilder
+  # @rbs seen: Array[RBS::TypeName]
+  # @rbs return: RBS::Types::t
+  def expanded: (RBS::Types::t type, RBS::DefinitionBuilder builder, Array[RBS::TypeName] seen) -> RBS::Types::t
+
+  # @rbs type_name: RBS::TypeName
+  # @rbs owner: Module
+  # @rbs return: RBS::TypeName
+  def rooted: (RBS::TypeName type_name, Module owner) -> RBS::TypeName
+
+  # @rbs type_name: RBS::TypeName
+  # @rbs owner: Module
+  # @rbs return: RBS::TypeName
+  def constant: (RBS::TypeName type_name, Module owner) -> RBS::TypeName
+end

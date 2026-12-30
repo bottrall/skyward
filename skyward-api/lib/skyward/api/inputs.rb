@@ -25,16 +25,18 @@ class Skyward::API::Inputs
   # @rbs @max_body_size: Integer
 
   # @rbs keywords: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs request: bool
   # @rbs providers: Array[Skyward::API::Routing::Router::Provider]
   # @rbs hooks: Array[Skyward::API::Routing::Router::Hook]
   # @rbs max_body_size: Integer
   # @rbs return: void
-  def initialize(keywords, providers:, hooks:, max_body_size:)
-    requested, coerced = keywords.partition { |keyword| keyword.source == :request }
-    @keywords = coerced.map { |keyword| [keyword, Coercer.compile(keyword.type, strings: keyword.source != :body)] }
+  def initialize(keywords, request:, providers:, hooks:, max_body_size:)
+    @keywords = keywords.map do |keyword|
+      [keyword, Coercer.compile(keyword.type, strings: keyword.source != :body, field: keyword.field)]
+    end
     @steps = (hooks.flat_map { |hook| [*hook.providers, hook] } + providers).uniq
-    @given = (providers + requested).map(&:name)
-    @body = coerced.any? { |keyword| keyword.source == :body }
+    @given = request ? [*providers.map(&:name), :request] : providers.map(&:name)
+    @body = keywords.any? { |keyword| keyword.source == :body }
     @max_body_size = max_body_size
     freeze
   end
@@ -68,7 +70,7 @@ class Skyward::API::Inputs
       answer.nil? ? run(rest, values) : step.serializer.call(answer)
     else
       value = step.callable.call(values.fetch(:request))
-      if Skyward::API::Serializer::RESPONSES.any? { |klass| value.is_a?(klass) }
+      if Skyward::API::Endpoints::Answers.response?(value)
         step.serializer.call(value)
       else
         run(rest, { **values, step.name => value })
@@ -82,7 +84,7 @@ class Skyward::API::Inputs
   # @rbs given: Hash[Symbol, untyped]
   # @rbs return: Coercer::result
   def arguments(params, query, body, given)
-    coerced = @keywords.filter_map { |keyword, coercer| argument(keyword, coercer, params, query, body) }
+    coerced = @keywords.map { |keyword, coercer| argument(keyword, coercer, params, query, body) }
     results = coerced + given.map { |name, value| [name, Coercer::Ok.new(value:)] }
     combined = Coercer.combine(results.to_h)
     case combined
@@ -97,7 +99,7 @@ class Skyward::API::Inputs
   # @rbs params: Hash[Symbol, String]
   # @rbs query: Hash[String, String | Array[String]] | Coercer::Invalid
   # @rbs body: Coercer::result?
-  # @rbs return: [Symbol, Coercer::result]?
+  # @rbs return: [Symbol, Coercer::result]
   def argument(keyword, coercer, params, query, body)
     name = keyword.name
     at = keyword.source == :body ? 'body' : "#{keyword.source}.#{name}"
@@ -111,9 +113,9 @@ class Skyward::API::Inputs
       case raw
       when Coercer::Ok then coercer.call(raw.value, at)
       when Coercer::Invalid then raw
-      else Coercer.absent(keyword.type, keyword.required, at)
+      else Coercer.absent(keyword.type, keyword.field&.default, at)
       end
-    [name, result] if result
+    [name, result]
   end
 
   # @rbs query: Hash[String, String | Array[String]] | Coercer::Invalid

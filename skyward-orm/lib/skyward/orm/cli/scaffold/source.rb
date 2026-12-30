@@ -31,9 +31,12 @@ module Skyward::ORM::CLI::Scaffold::Source
   REFERENCED_COLUMNS = /\bREFERENCES\s+(?:"(?:[^"]|"")*"|[^\s(]+)\s*(?:\(([^)]*)\))?/i #: Regexp
 
   DROPPED = "  # `skyward migration` will drop these defaults, since no value of the column's type reads as them:\n" #: String
+  REPEATED = "  # `skyward migration` will drop these, since a field references one table:\n" #: String
   KEPT = "  # `skyward migration` will keep these as they are, since a table class can't declare them:\n" #: String
   REWRITTEN = '`skyward migration` will rewrite these defaults once, as the values below, since SQLite keeps each ' \
               'as it was written: ' #: String
+
+  WIDTH = 120 #: Integer
 
   Default = Data.define(
     :column, #: Skyward::ORM::Catalog::Column
@@ -50,15 +53,30 @@ module Skyward::ORM::CLI::Scaffold::Source
     checks = table.constraints.select { |constraint| constraint.kind == :check }
     unions = table.columns.to_h { |column| [column.name, symbol_union(column, checks, adapter)] }.compact
     typed_columns = table.columns.to_h { |column| [column, typed_column(column, unions[column.name]&.last, adapter)] }
-    refined = typed_columns.values.map(&:type).intersect?(Skyward::ORM::Tables::ColumnTypes::REFINEMENTS.values)
+    references, unreferenced = table.constraints.select { |constraint| constraint.kind == :foreign_key }
+                                    .partition { |constraint| declarable_reference?(constraint, tables) }
+    defaults = typed_columns.filter_map { |found, column| default(found, column.type, adapter) }
+    declared, unread = defaults.partition(&:ruby)
+    parents = references.uniq { |reference| reference.columns.fetch(0) }
+    key = primary_key(table).fetch(0)
+    column_checks, other_checks = checks.partition { |check| check.columns.one? }
+    plain_indexes, other_indexes = table.indexes.partition { |index| plain?(index) }
+    others = declarations(table, column_checks - unions.values.map(&:first), plain_indexes)
     [
-      "# rbs_inline: enabled\n",
-      ("# @rbs use Skyward::ORM::*\n" if refined),
-      "\nclass #{class_name(table.name)} < Skyward::ORM::Record\n",
+      "class #{class_name(table.name)} < Skyward::ORM::Record\n",
       "  table #{literal(table.name)}\n",
-      *declarations(table, tables, adapter, classes, checks - unions.values.map(&:first), typed_columns),
-      "\n  # @dynamic #{table.columns.map(&:name).join(', ')}\n",
-      *readers(typed_columns),
+      ("  primary_key #{literal(key)}\n" unless key == :id),
+      *listed(DROPPED, unread.map(&:column)),
+      *listed(REPEATED, references - parents),
+      *listed(KEPT, unreferenced + other_checks + other_indexes),
+      rewritten(declared),
+      "\n",
+      *typed_columns.flat_map do |found, column|
+        reference = parents.find { |parent| parent.columns == [found.name] }
+        assigned = declared.find { |default| default.column == found }
+        field(table.name, column, found.type, assigned, reference, classes)
+      end,
+      *(["\n", *others] unless others.empty?),
       "end\n"
     ].compact.join
   end
@@ -88,50 +106,37 @@ module Skyward::ORM::CLI::Scaffold::Source
     type = adapter.column_type(column.type)
     return untyped.with(type:) if type
 
-    arrays = Skyward::ORM::Tables::ColumnTypes::ELEMENTS.map { |element| untyped.with(type: :array, element:) }
+    arrays = Skyward::ORM::Tables::Columns::ELEMENTS.map { |element| untyped.with(type: :array, element:) }
     arrays.find { |array| adapter.compatible?(array, column.type) } || untyped
   end
 
   # @rbs table: Skyward::ORM::Catalog::Table
-  # @rbs tables: Array[Skyward::ORM::Catalog::Table]
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs checks: Array[Skyward::ORM::Catalog::Constraint]
-  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
+  # @rbs plain_indexes: Array[Skyward::ORM::Catalog::Index]
   # @rbs return: Array[String]
-  def declarations(table, tables, adapter, classes, checks, typed_columns)
-    key = primary_key(table).fetch(0)
-    references, unreferenced = table.constraints.select { |constraint| constraint.kind == :foreign_key }
-                                    .partition { |constraint| declarable_reference?(constraint, tables) }
-    column_checks, unchecked = checks.partition { |check| check.columns.one? }
-    plain, unindexed = table.indexes.partition { |index| plain?(index) }
-    unique_indexes, indexes = plain.partition(&:unique)
-    defaults = typed_columns.filter_map { |found, column| default(found, column.type, adapter) }
-    declared, unread = defaults.partition(&:ruby)
-    rewritten = declared.reject(&:round_trips).map { |default| default.column.name }
-    assignments = declared.map { |default| "#{default.column.name}: #{default.ruby}" }
-    [
-      *listed(DROPPED, unread.map(&:column)),
-      *listed(KEPT, unreferenced + unchecked + unindexed),
-      ("  primary_key #{literal(key)}\n" unless key == :id),
-      *references.flat_map { |reference| reference(table.name, reference, classes) },
-      (comment("#{REWRITTEN}#{rewritten.join(', ')}") unless rewritten.empty?),
-      ("  default #{assignments.join(', ')}\n" unless declared.empty?),
-      *table.constraints.filter_map { |constraint| columns('unique', constraint) if constraint.kind == :unique },
-      *unique_indexes.flat_map do |index|
-        [
-          comment(
-            "`skyward migration` will add a unique constraint on the same columns as the index #{index.name}, " \
-            'and keep the index.'
-          ),
-          columns('unique', index)
-        ]
-      end,
-      *column_checks.map do |check|
-        "  check #{literal(check.columns.fetch(0))}, Skyward.sql(#{literal(rule(check))})\n"
-      end,
-      *indexes.map { |index| columns('index', index) }
-    ].compact
+  def declarations(table, checks, plain_indexes)
+    unique_indexes, indexes = plain_indexes.partition(&:unique)
+    uniques = table.constraints.filter_map { |constraint| columns('unique', constraint) if constraint.kind == :unique }
+    rules = checks.map do |check|
+      "  check #{literal(check.columns.fetch(0))}, Skyward.sql(#{literal(rule(check))})\n"
+    end
+    uniques + unique_indexes.flat_map { |index| unique_index(index) } + rules +
+      indexes.map { |index| columns('index', index) }
+  end
+
+  # @rbs index: Skyward::ORM::Catalog::Index
+  # @rbs return: Array[String]
+  def unique_index(index)
+    note = "`skyward migration` will add a unique constraint on the same columns as the index #{index.name}, " \
+           'and keep the index.'
+    [comment(note), columns('unique', index)]
+  end
+
+  # @rbs declared: Array[Default]
+  # @rbs return: String?
+  def rewritten(declared)
+    names = declared.reject(&:round_trips).map { |default| default.column.name }
+    comment("#{REWRITTEN}#{names.join(', ')}") unless names.empty?
   end
 
   # @rbs heading: String
@@ -143,20 +148,42 @@ module Skyward::ORM::CLI::Scaffold::Source
     [heading, *undeclared.map { |undeclarable| comment(definition(undeclarable), '  #   ') }]
   end
 
-  # @rbs typed_columns: Hash[Skyward::ORM::Catalog::Column, Skyward::ORM::Tables::Column]
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs return: String
+  def type(column)
+    written = case column.type
+              when :enum then "enum(#{column.union.map { |symbol| literal(symbol) }.join(', ')})"
+              when :array then "[#{column.element.inspect}]"
+              else column.type.inspect
+              end
+    column.nullable && column.type != :untyped ? "nullable(#{written})" : written
+  end
+
+  # @rbs table: Symbol
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs sql_type: String
+  # @rbs default: Default?
+  # @rbs reference: Skyward::ORM::Catalog::Constraint?
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
   # @rbs return: Array[String]
-  def readers(typed_columns)
-    width = typed_columns.each_value.map { |column| column.name.length }.max.to_i
-    typed_columns.flat_map do |found, column|
-      name = column.name
-      untyped = if found.type.empty? then "#{name} has no SQL type, so it's untyped."
-                else "#{name} is #{found.type}, which has no column type, so it's untyped."
-                end
-      [
-        (comment(untyped) if column.type == :untyped),
-        "  attr_reader :#{name.name.ljust(width)}  #: #{Skyward::ORM::Tables::Values.written(column, 'untyped')}\n"
-      ].compact
-    end
+  def field(table, column, sql_type, default, reference, classes)
+    name = column.name
+    untyped = sql_type.empty? ? 'has no SQL type' : "is #{sql_type}, which has no column type"
+    note, references = reference(table, reference, classes) if reference
+    arguments = [
+      literal(name),
+      type(column),
+      "description: 'TODO'",
+      ("default: #{default.ruby}" if default),
+      *references
+    ].compact
+    line = "  field #{arguments.join(', ')}\n"
+    wrapped = "  field(\n#{arguments.map { |argument| "    #{argument}" }.join(",\n")}\n  )\n"
+    [
+      (comment("#{name} #{untyped}, so it's untyped.") if column.type == :untyped),
+      note,
+      line.length > WIDTH + 1 ? wrapped : line
+    ].compact
   end
 
   # @rbs column: Skyward::ORM::Catalog::Column
@@ -183,6 +210,9 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs return: Default?
   def default(column, type, adapter)
+    generated = column.generated
+    return Default.new(column:, ruby: "Skyward.sql(#{literal(generated)})", round_trips: true) if generated
+
     sql = column.default
     return if sql.nil? || sql == Skyward::ORM::Migrations::Diff::NULL
 
@@ -210,7 +240,7 @@ module Skyward::ORM::CLI::Scaffold::Source
     case type
     when :integer, :int32, :int16 then [integer]
     when :float then [integer, float]
-    when :bool then [BOOLS[sql.downcase]]
+    when :boolean then [BOOLS[sql.downcase]]
     when :string, :uuid then [string]
     when :bytes then [bytes(sql, adapter)]
     when :enum then [string&.to_sym]
@@ -288,16 +318,19 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs table: Symbol
   # @rbs constraint: Skyward::ORM::Catalog::Constraint
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
-  # @rbs return: Array[String]
+  # @rbs return: [String?, Array[String]]
   def reference(table, constraint, classes)
     referenced = constraint.references #: Symbol
     owner = classes.find { |klass| klass.table_name == referenced }
     action = constraint.definition[Skyward::ORM::Migrations::Diff::ON_DELETE, 1].to_s.downcase.split.join('_')
-    on_delete = ", on_delete: :#{action}" unless ['', 'no_action'].include?(action)
-    line = "  references #{literal(constraint.columns.fetch(0))}, #{owner || class_name(referenced)}#{on_delete}\n"
-    return [line] if owner || referenced == table
-
-    [comment("#{referenced} has no class yet. Scaffold it too: skyward scaffold #{referenced}"), line]
+    note = "#{referenced} has no class yet. Scaffold it too: skyward scaffold #{referenced}"
+    [
+      (comment(note) unless owner || referenced == table),
+      [
+        "references: #{owner || class_name(referenced)}",
+        ("on_delete: :#{action}" unless ['', 'no_action'].include?(action))
+      ].compact
+    ]
   end
 
   # @rbs index: Skyward::ORM::Catalog::Index

@@ -3,6 +3,6 @@
 module Skyward::ORM::Tables
   Check = Data.define(
     :column, #: Symbol
-    :rule #: SQL | Length
+    :rule #: SQL
   )
 end

@@ -11,18 +11,14 @@ describe Skyward::ORM::Tables::Declarations do
 
   let(:table) { Class.new { extend Skyward::ORM::Tables::Declarations } }
 
-  def refusal(&)
-    assert_raises(ArgumentError, &).message
-  end
-
   it "builds the README's Todo schema" do
     expected = tables::Schema.new(
       table: :todos,
       primary_key: :id,
-      columns: %i[id list_id title priority due_on done created_at],
+      columns: TablesFixtures::Todo.fields.to_h { |field| [field.name, tables::Columns.read(field)] },
       references: [tables::Reference.new(column: :list_id, table: TablesFixtures::List, on_delete: :cascade)],
       defaults: { priority: :normal, done: false, created_at: Skyward.sql('now()') },
-      checks: [tables::Check.new(column: :title, rule: tables::Length.new(min: 1, max: 200))],
+      checks: [tables::Check.new(column: :title, rule: Skyward.sql('length("title") BETWEEN 1 AND 200'))],
       uniques: [],
       indexes: [%i[list_id done]]
     )
@@ -42,21 +38,19 @@ describe Skyward::ORM::Tables::Declarations do
       declared = [
         TablesFixtures::Todo.declared_at(:table, :todos),
         fixture.declared_at(:primary_key, :cdoe),
-        fixture.declared_at(:references, :lsit_id),
-        fixture.declared_at(:default, :dnoe),
         fixture.declared_at(:unique, :emial),
         fixture.declared_at(:check, :titel),
         fixture.declared_at(:index, :due_on),
-        fixture.declared_at(:attr_reader, :email)
+        fixture.declared_at(:field, :email)
       ]
-      snippets = ['table :todos', 'primary_key :cdoe', 'references :lsit_id', 'default dnoe:', 'unique :emial',
-                  'check :titel', 'index :lsit_id', 'attr_reader :code']
+      snippets = ['table :todos', 'primary_key :cdoe', 'unique :emial', 'check :titel', 'index :lsit_id',
+                  'field :email']
 
       assert_equal snippets.map { |snippet| [fixtures, line_of.call(snippet)] }, declared
     end
 
     it 'is nil for a name no declaration names' do
-      assert_nil TablesFixtures::Literal.declared_at(:primary_key, :id)
+      assert_nil TablesFixtures::Keyless.declared_at(:primary_key, :id)
     end
 
     it 'keeps none for an anonymous class' do
@@ -99,93 +93,6 @@ describe Skyward::ORM::Tables::Declarations do
     end
   end
 
-  describe '#clear_declarations' do
-    let(:table) { Class.new(Skyward::ORM::Record) }
-
-    it "clears the schema, so skyward serve can run a reopened class's declarations again" do
-      table.table :todos
-      table.attr_reader :id
-      table.clear_declarations
-
-      assert_same tables::Declarations::EMPTY, table.schema
-    end
-
-    it 'forgets where each name was declared' do
-      table.define_singleton_method(:name) { 'Named' }
-      table.index :done
-      table.clear_declarations
-
-      assert_nil table.declared_at(:index, :done)
-    end
-
-    it "removes the columns' readers, public or private" do
-      table.attr_reader :id, :secret
-      table.send(:private, :secret)
-      table.clear_declarations
-
-      assert_equal [], table.instance_methods(false) + table.private_instance_methods(false)
-    end
-
-    it "leaves the class's other methods" do
-      table.attr_reader :id
-      table.define_method(:label) { 'Todo' }
-      table.clear_declarations
-
-      assert_equal %i[label], table.instance_methods(false)
-    end
-
-    it 'lets a column be declared again' do
-      table.attr_reader :id, :title
-      table.clear_declarations
-      table.attr_reader :id
-
-      assert_equal({ id: 1 }, table.new(id: 1).to_h)
-    end
-  end
-
-  describe '#attr_reader' do
-    it 'defines the readers and returns their names' do
-      assert_equal %i[id title], table.attr_reader(:id, 'title')
-    end
-
-    it 'adds each reader as a column, in order' do
-      table.attr_reader :id
-      table.attr_reader :title, :done
-
-      assert_equal %i[id title done], table.schema.columns
-    end
-
-    it 'refuses a column it already has' do
-      table.attr_reader :id
-      message = refusal { table.attr_reader :title, :id }
-
-      assert_equal "#{table} already has a column id", message
-    end
-
-    it 'refuses a column given twice' do
-      assert_equal("#{table} already has a column id", refusal { table.attr_reader :id, :id })
-    end
-
-    it 'builds rows of the columns so far' do
-      table.attr_reader :id
-      table.attr_reader :title
-      row = table.allocate
-      row.send(:initialize_columns, { id: 1, title: 'Buy milk' })
-
-      assert_equal({ id: 1, title: 'Buy milk' }, row.to_h)
-    end
-
-    it "redefines the rows' methods without a warning" do
-      table.attr_reader :id
-      verbose = $VERBOSE
-      $VERBOSE = true
-
-      assert_silent { table.attr_reader :title }
-    ensure
-      $VERBOSE = verbose
-    end
-  end
-
   describe '#table' do
     it 'names the table' do
       table.table :todos
@@ -194,10 +101,164 @@ describe Skyward::ORM::Tables::Declarations do
     end
 
     it "refuses a name that isn't a Symbol" do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} table \"todos\": the table's name must be a Symbol, such as :todos"
+      ) { table.table 'todos' }
+    end
+  end
+
+  describe '#field' do
+    def field(...)
+      table.field(...)
+      table.schema
+    end
+
+    def refused(&) = assert_raises(ArgumentError, &)
+
+    it 'refuses on_delete: without references:' do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :list_id: on_delete: needs references:"
+      ) { table.field :list_id, :integer, description: 'Its list.', on_delete: :cascade }
+    end
+
+    it 'refuses references: to something that is not a class' do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :list_id: it references :lists, which isn't a table class"
+      ) { table.field :list_id, :integer, description: 'Its list.', references: :lists }
+    end
+
+    it 'refuses references: to a class that is not a table class' do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :list_id: it references String, which isn't a table class"
+      ) { table.field :list_id, :integer, description: 'Its list.', references: String }
+    end
+
+    it "refuses an on_delete: SQL doesn't have" do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :list_id: on_delete: is :destroy, but it can only be " \
+        ':cascade, :restrict, :set_null, :set_default, :no_action or nil'
+      ) do
+        table.field(
+          :list_id,
+          :integer,
+          description: 'Its list.',
+          references: TablesFixtures::List,
+          on_delete: :destroy
+        )
+      end
+    end
+
+    it "refuses what the field's type and options can't be" do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :title: length: must be a Range of Integers, such as 1..200, not 200"
+      ) { table.field :title, :string, description: 'The title.', length: 200 }
+    end
+
+    it 'refuses a type no column has' do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :list: list is TablesFixtures::List, which isn't a column type. " \
+        "#{tables::Columns::COLUMN_TYPES}"
+      ) { table.field :list, TablesFixtures::List, description: 'Its list.' }
+    end
+
+    it 'refuses a length for a list' do
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :tags: length: can't limit a list in a table"
+      ) { table.field :tags, [:string], description: 'Its tags.', length: 1..3 }
+    end
+
+    it 'refuses a column it already has' do
+      table.field :id, :integer, description: 'The id.'
+
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} field :id: it already has a field id. Define each field once"
+      ) { table.field :id, :string, description: 'The id.', default: '' }
+    end
+
+    it 'leaves its schema as it was when it refuses' do
+      table.field :id, :integer, description: 'The id.'
+      schema = table.schema
+      refused { table.field :id, :string, description: 'The id.', default: '' }
+
+      assert_equal schema, table.schema
+    end
+
+    it 'adds each field as a column, in order' do
+      field(:id, :integer, description: 'The id.')
+
       assert_equal(
-        "#{table} table \"todos\": the table's name must be a Symbol, such as :todos",
-        refusal { table.table 'todos' }
+        {
+          id: tables::Column.new(name: :id, type: :integer, nullable: false, union: [], element: nil),
+          title: tables::Column.new(name: :title, type: :string, nullable: true, union: [], element: nil)
+        },
+        field(:title, table.nullable(:string), description: 'The title.').columns
       )
+    end
+
+    it 'adds a foreign key, with no on_delete: unless one is given' do
+      field(:list_id, :integer, description: 'Its list.', references: TablesFixtures::List)
+      schema = field(
+        :owner_id,
+        :integer,
+        description: 'Its owner.',
+        references: TablesFixtures::List,
+        on_delete: :set_null
+      )
+
+      assert_equal(
+        [
+          tables::Reference.new(column: :list_id, table: TablesFixtures::List, on_delete: nil),
+          tables::Reference.new(column: :owner_id, table: TablesFixtures::List, on_delete: :set_null)
+        ],
+        schema.references
+      )
+    end
+
+    it 'keeps each default, a value or SQL' do
+      field(:done, :boolean, description: "Whether it's done.", default: false)
+      schema = field(:created_at, :time, description: 'When.', default: Skyward.sql('now()'))
+
+      assert_equal({ done: false, created_at: Skyward.sql('now()') }, schema.defaults)
+    end
+
+    it 'checks each limit' do
+      field(:title, :string, description: 'The title.', length: 1..200)
+
+      assert_equal(
+        [
+          tables::Check.new(column: :title, rule: Skyward.sql('length("title") BETWEEN 1 AND 200')),
+          tables::Check.new(column: :rank, rule: Skyward.sql('"rank" >= 0'))
+        ],
+        field(:rank, :integer, description: 'The rank.', range: (0..)).checks
+      )
+    end
+
+    it 'builds rows of the fields so far' do
+      field(:id, :integer, description: 'The id.')
+      field(:title, :string, description: 'The title.')
+      row = table.allocate
+      row.send(:initialize_columns, { id: 1, title: 'Buy milk' })
+
+      assert_equal({ id: 1, title: 'Buy milk' }, row.to_h)
+    end
+
+    it "redefines the rows' methods without a warning" do
+      field(:id, :integer, description: 'The id.')
+      verbose = $VERBOSE
+      $VERBOSE = true
+
+      assert_silent { table.field :title, :string, description: 'The title.' }
+    ensure
+      $VERBOSE = verbose
     end
   end
 
@@ -209,61 +270,10 @@ describe Skyward::ORM::Tables::Declarations do
     end
 
     it "refuses a column that isn't a Symbol" do
-      assert_equal(
-        "#{table} primary_key \"uuid\": a column's name must be a Symbol, such as :title",
-        refusal { table.primary_key 'uuid' }
-      )
-    end
-  end
-
-  describe '#references' do
-    it 'adds a foreign key, with no on_delete: unless one is given' do
-      table.references :list_id, TablesFixtures::List
-      table.references :owner_id, TablesFixtures::List, on_delete: :set_null
-
-      assert_equal [
-        tables::Reference.new(column: :list_id, table: TablesFixtures::List, on_delete: nil),
-        tables::Reference.new(column: :owner_id, table: TablesFixtures::List, on_delete: :set_null)
-      ],
-                   table.schema.references
-    end
-
-    it "refuses a column that isn't a Symbol" do
-      assert_equal(
-        "#{table} references \"list_id\": a column's name must be a Symbol, such as :title",
-        refusal { table.references 'list_id', TablesFixtures::List }
-      )
-    end
-
-    it "refuses a class that isn't a table class" do
-      assert_equal(
-        "#{table} references :list_id: it references String, which isn't a table class",
-        refusal { table.references :list_id, String }
-      )
-    end
-
-    it "refuses something that isn't a class" do
-      assert_equal(
-        "#{table} references :list_id: it references :lists, which isn't a table class",
-        refusal { table.references :list_id, :lists }
-      )
-    end
-
-    it "refuses an on_delete: SQL doesn't have" do
-      assert_equal(
-        "#{table} references :list_id: on_delete: is :destroy, but it can only be " \
-        ':cascade, :restrict, :set_null, :set_default, :no_action or nil',
-        refusal { table.references :list_id, TablesFixtures::List, on_delete: :destroy }
-      )
-    end
-  end
-
-  describe '#default' do
-    it 'adds to the defaults declared before' do
-      table.default done: false
-      table.default created_at: Skyward.sql('now()'), done: true
-
-      assert_equal({ done: true, created_at: Skyward.sql('now()') }, table.schema.defaults)
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} primary_key \"uuid\": a column's name must be a Symbol, such as :title"
+      ) { table.primary_key 'uuid' }
     end
   end
 
@@ -276,109 +286,50 @@ describe Skyward::ORM::Tables::Declarations do
     end
 
     it 'refuses no columns' do
-      assert_equal("#{table} unique: it needs at least one column", refusal { table.unique })
+      assert_raises_with_message(ArgumentError, "#{table} unique: it needs at least one column") { table.unique }
     end
 
     it "refuses a column that isn't a Symbol" do
-      assert_equal(
-        "#{table} unique :list_id, \"title\": a column's name must be a Symbol, such as :title",
-        refusal { table.unique :list_id, 'title' }
-      )
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} unique :list_id, \"title\": a column's name must be a Symbol, such as :title"
+      ) { table.unique :list_id, 'title' }
     end
   end
 
   describe '#check' do
-    def rule(...)
-      table.check(...)
-      table.schema.checks.fetch(0).rule
-    end
-
-    it 'adds a check of an SQL expression' do
-      assert_equal Skyward.sql('length(title) > 0'), rule(:title, Skyward.sql('length(title) > 0'))
-    end
-
-    it 'adds a check of a length range' do
-      assert_equal tables::Length.new(min: 1, max: 200), rule(:title, length: 1..200)
-    end
-
-    it 'reads a range that excludes its end as one shorter' do
-      assert_equal tables::Length.new(min: 1, max: 199), rule(:title, length: 1...200)
-    end
-
-    it 'leaves a length with no end unbounded above' do
-      assert_equal tables::Length.new(min: 1, max: nil), rule(:title, length: 1..)
-    end
-
-    it 'leaves an exclusive length with no end unbounded above' do
-      assert_equal tables::Length.new(min: 1, max: nil), rule(:title, length: 1...)
-    end
-
-    it 'leaves a length with no beginning unbounded below' do
-      assert_equal tables::Length.new(min: nil, max: 199), rule(:title, length: ...200)
-    end
-
-    it 'keeps each check, for its column' do
-      table.check :title, length: 1..200
+    it 'adds each check, for its column' do
+      table.check :title, Skyward.sql('length(title) > 0')
       table.check :body, Skyward.sql("body <> ''")
 
-      assert_equal %i[title body], table.schema.checks.map(&:column)
+      assert_equal(
+        [
+          tables::Check.new(column: :title, rule: Skyward.sql('length(title) > 0')),
+          tables::Check.new(column: :body, rule: Skyward.sql("body <> ''"))
+        ],
+        table.schema.checks
+      )
     end
 
     it "refuses a column that isn't a Symbol" do
-      assert_equal(
-        "#{table} check \"title\": a column's name must be a Symbol, such as :title",
-        refusal { table.check 'title', length: 1..200 }
-      )
-    end
-
-    it 'refuses both SQL and a length' do
-      assert_equal(
-        "#{table} check :title: it takes Skyward.sql(\"...\") or length:, not both",
-        refusal { table.check :title, Skyward.sql('length(title) > 0'), length: 1..200 }
-      )
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} check \"title\": a column's name must be a Symbol, such as :title"
+      ) { table.check 'title', Skyward.sql('length(title) > 0') }
     end
 
     it 'refuses a plain String' do
-      assert_equal(
-        "#{table} check :title: write the SQL as Skyward.sql(\"length(title) > 0\"), not a plain String",
-        refusal { table.check :title, 'length(title) > 0' }
-      )
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} check :title: write the SQL as Skyward.sql(\"length(title) > 0\"), not a plain String"
+      ) { table.check :title, 'length(title) > 0' }
     end
 
     it 'refuses anything else in place of SQL' do
-      assert_equal(
-        "#{table} check :title: it takes Skyward.sql(\"...\") or length:, not 200",
-        refusal { table.check :title, 200 }
-      )
-    end
-
-    it 'refuses neither SQL nor a length' do
-      assert_equal("#{table} check :title: it needs Skyward.sql(\"...\") or length:", refusal { table.check :title })
-    end
-
-    it "refuses a length that isn't a Range" do
-      assert_equal(
-        "#{table} check :title: length: must be a Range of Integers, such as 1..200, not 200",
-        refusal { table.check :title, length: 200 }
-      )
-    end
-
-    it 'refuses a range of something other than Integers' do
-      assert_equal(
-        "#{table} check :title: length: must be a Range of Integers, such as 1..200, not \"a\"..\"z\"",
-        refusal { table.check :title, length: 'a'..'z' }
-      )
-    end
-
-    it 'refuses a range with no bounds' do
-      assert_equal(
-        "#{table} check :title: length: nil..nil needs a bound, such as 1..200",
-        refusal { table.check :title, length: nil..nil }
-      )
-    end
-
-    it 'refuses an empty range' do
-      assert_equal("#{table} check :title: length: 1...1 is empty", refusal { table.check :title, length: 1...1 })
+      assert_raises_with_message(
+        ArgumentError,
+        "#{table} check :title: it takes Skyward.sql(\"...\"), not 200"
+      ) { table.check :title, 200 }
     end
   end
 
@@ -390,7 +341,7 @@ describe Skyward::ORM::Tables::Declarations do
     end
 
     it 'refuses no columns' do
-      assert_equal("#{table} index: it needs at least one column", refusal { table.index })
+      assert_raises_with_message(ArgumentError, "#{table} index: it needs at least one column") { table.index }
     end
   end
 end

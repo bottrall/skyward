@@ -16,9 +16,9 @@ bin/bench orm.sqlite     # or with orm.sqlite
 
 | Scenario | Times |
 | --- | --- |
-| `api.get` | `GET /todos/42`, an `id: Integer` from the path, answered with a `Todo` from an in-memory store |
+| `api.get` | `GET /todos/42`, an `id:` from the path, answered with a `Todo` from an in-memory store |
 | `api.list` | `GET /todos`, answered with the store's 100 `Todo`s, so it's mostly the cost of writing a response |
-| `api.post` | `POST /todos`, a JSON body coerced into `body: NewTodo`, answered with `Responses::Created[Todo]` |
+| `api.post` | `POST /todos`, a JSON body coerced into `body: NewTodo`, answered with `created(Todo)` |
 | `api.not_found` | `GET /nope` on the same app, a 404 |
 | `api.routes.first` | a route of the first of ten mounts of a 20-route API, so 200 endpoints |
 | `api.routes.last` | the same route of the last mount |
@@ -54,7 +54,7 @@ It writes the same to `tmp/bench/results.json` and `tmp/bench/results.md`, with 
 
 ## Layout
 
-It's laid out like an example, with its own bundle and signatures. `boot.rb` loads `lib/` with Zeitwerk.
+It's laid out like an example, with its own bundle and signatures. `boot.rb` loads `lib/` with Zeitwerk, and `app.rb` mounts its APIs, for `skyward signatures`.
 
 | Path | Holds |
 | --- | --- |

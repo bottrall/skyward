@@ -2,27 +2,23 @@
 
 # rbs_inline: enabled
 
-# @rbs use Skyward::API::*
-
 class Bench::TodosAPI < Skyward::API
-  get  '/',    to: :list
-  get  '/:id', to: :show
-  post '/',    to: :create
+  Todo = Skyward.data do
+    field :id, :integer, description: "The todo's id."
+    field :title, :string, description: 'What needs doing.'
+    field :done, :boolean, description: "Whether it's been ticked off."
+    field :due_on, nullable(:date), description: 'The day it should be done by.'
+    field :tags, [:string], description: 'What it goes under.'
+  end
 
-  Todo = Data.define(
-    :id,      #: Integer
-    :title,   #: String
-    :done,    #: bool
-    :due_on,  #: Date?
-    :tags     #: Array[String]
-  )
+  NewTodo = Skyward.data do
+    pick Todo, :title, :done, :due_on, :tags
+  end
 
-  NewTodo = Data.define(
-    :title,   #: String
-    :done,    #: bool
-    :due_on,  #: Date?
-    :tags     #: Array[String]
-  )
+  List = Skyward.data do
+    field :total, :integer, description: 'How many todos there are.'
+    field :todos, [Todo], description: 'The todos.'
+  end
 
   # @rbs @todos: Hash[Integer, Todo]
 
@@ -33,18 +29,12 @@ class Bench::TodosAPI < Skyward::API
     @todos = todos
   end
 
-  # @rbs return: { total: Integer, todos: Array[Todo] }
-  def list = { total: @todos.size, todos: @todos.values }
+  get '/', returns: List
+  def list = List.new(total: @todos.size, todos: @todos.values)
 
-  # @rbs id: Integer
-  # @rbs return: Todo | Responses::NotFound
-  def show(id:)
-    @todos[id] || not_found
-  end
+  get '/:id', returns: Todo, or: :not_found
+  def show(id:) = @todos[id.to_i] || not_found
 
-  # @rbs body: NewTodo
-  # @rbs return: Responses::Created[Todo]
-  def create(body:)
-    created Todo.new(id: @todos.size + 1, title: body.title, done: body.done, due_on: body.due_on, tags: body.tags)
-  end
+  post '/', body: NewTodo, returns: created(Todo)
+  def create(body:) = created(Todo.new(id: @todos.size + 1, **body.to_h))
 end

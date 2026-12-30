@@ -135,9 +135,9 @@ module TestDatabase
     Empty.new(url:, adapter:, location:)
   end
 
-  def database(adapter, column_types, tables = nil, &opener)
+  def database(adapter, tables = nil, &opener)
     pool = Skyward::ORM::Connection::Pool.new(1, opener)
-    Skyward::ORM::Database.new(adapter, pool, column_types, tables, check: false)
+    Skyward::ORM::Database.new(adapter, pool, tables, check: false)
   end
 
   private

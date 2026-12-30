@@ -7,11 +7,6 @@ module Skyward::ORM::Tables::Sources
   # @rbs return: Skyward::Core::Diagnostics::Spot?
   def declaration: (singleton(Skyward::ORM::Record) klass, Symbol declaration, Symbol name) -> Skyward::Core::Diagnostics::Spot?
 
-  # @rbs klass: Class
-  # @rbs column: Symbol
-  # @rbs return: Skyward::Core::Diagnostics::Spot?
-  def reader: (Class klass, Symbol column) -> Skyward::Core::Diagnostics::Spot?
-
   # @rbs klass: Module
   # @rbs return: Skyward::Core::Diagnostics::Spot?
   def class_name: (Module klass) -> Skyward::Core::Diagnostics::Spot?

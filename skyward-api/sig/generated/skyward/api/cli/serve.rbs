@@ -19,36 +19,49 @@ module Skyward::API::CLI::Serve
   # @rbs directory: String
   # @rbs build: ^(String config) -> Skyward::API::_RackApp
   # @rbs clock: ^() -> Float
-  # @rbs classes: ^() -> Array[_Declaring]
+  # @rbs classes: ^() -> Array[Class]
   # @rbs drop_features: ^() { (String feature) -> bool } -> void
   # @rbs loaders: ^() -> Array[Zeitwerk::Loader]
-  # @rbs generate: (^() -> String?)?
+  # @rbs refresh: ^() { () -> Skyward::API::_RackApp } -> Skyward::API::_RackApp
   # @rbs every: ^(Float interval) { () -> void } -> void
   # @rbs return: Reloader
-  def reloader: (String directory, build: ^(String config) -> Skyward::API::_RackApp, clock: ^() -> Float, classes: ^() -> Array[_Declaring], drop_features: ^() { (String feature) -> bool } -> void, loaders: ^() -> Array[Zeitwerk::Loader], generate: (^() -> String?)?, every: ^(Float interval) { () -> void } -> void) -> Reloader
+  def reloader: (String directory, build: ^(String config) -> Skyward::API::_RackApp, clock: ^() -> Float, classes: ^() -> Array[Class], drop_features: ^() { (String feature) -> bool } -> void, loaders: ^() -> Array[Zeitwerk::Loader], refresh: ^() { () -> Skyward::API::_RackApp } -> Skyward::API::_RackApp, every: ^(Float interval) { () -> void } -> void) -> Reloader
 
   # @rbs directory: String
   # @rbs return: Hash[String, Time]
   def watch: (String directory) -> Hash[String, Time]
 
   # @rbs directory: String
-  # @rbs classes: Array[_Declaring]
+  # @rbs classes: Array[Class]
   # @rbs drop_features: ^() { (String feature) -> bool } -> void
   # @rbs loaders: Array[Zeitwerk::Loader]
   # @rbs return: void
-  def unload: (String directory, classes: Array[_Declaring], drop_features: ^() { (String feature) -> bool } -> void, loaders: Array[Zeitwerk::Loader]) -> void
+  def unload: (String directory, classes: Array[Class], drop_features: ^() { (String feature) -> bool } -> void, loaders: Array[Zeitwerk::Loader]) -> void
 
   private
 
   # @rbs directory: String
-  # @rbs klass: _Declaring
+  # @rbs klass: Class
   # @rbs return: bool
-  def reloaded_class?: (String directory, _Declaring klass) -> bool
+  def reloaded_class?: (String directory, Class klass) -> bool
+
+  # @rbs path: String
+  # @rbs within: Module
+  # @rbs return: Module?
+  def loaded_namespace: (String path, ?Module within) -> Module?
+
+  # @rbs klass: Class
+  # @rbs return: void
+  def remove: (Class klass) -> void
 
   # @rbs directory: String
   # @rbs path: String
   # @rbs return: bool
   def reloaded?: (String directory, String path) -> bool
+
+  # @rbs path: String
+  # @rbs return: Time?
+  def modified: (String path) -> Time?
 
   # @rbs root: String
   # @rbs return: bool

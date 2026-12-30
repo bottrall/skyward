@@ -1,0 +1,168 @@
+module Bench
+end
+
+class Bench::RoutesAPI < ::Skyward::API
+  def list: () -> ::Array[::Bench::RoutesAPI::Item]
+  def show: (id: ::String) -> ::Bench::RoutesAPI::Item
+  def part: (id: ::String, part_id: ::String) -> ::Bench::RoutesAPI::Part
+  def line: (id: ::String, line_id: ::String) -> ::Bench::RoutesAPI::Line
+end
+
+class Bench::RoutesAPI::Item < ::Data
+  attr_reader id: ::String
+end
+
+class Bench::RoutesAPI::Item < ::Data
+  type partial = { ?id: ::String }
+  def self.new: (id: ::String) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?id: ::String) -> self
+  def to_h: () -> { id: ::String }
+end
+
+class Bench::RoutesAPI::Line < ::Data
+  attr_reader id: ::String
+  attr_reader line_id: ::String
+end
+
+class Bench::RoutesAPI::Line < ::Data
+  type partial = { ?id: ::String, ?line_id: ::String }
+  def self.new: (id: ::String, line_id: ::String) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?id: ::String, ?line_id: ::String) -> self
+  def to_h: () -> { id: ::String, line_id: ::String }
+end
+
+class Bench::RoutesAPI::Part < ::Data
+  attr_reader id: ::String
+  attr_reader part_id: ::String
+end
+
+class Bench::RoutesAPI::Part < ::Data
+  type partial = { ?id: ::String, ?part_id: ::String }
+  def self.new: (id: ::String, part_id: ::String) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?id: ::String, ?part_id: ::String) -> self
+  def to_h: () -> { id: ::String, part_id: ::String }
+end
+
+class Bench::Task < ::Skyward::ORM::Record
+  module Fields
+    attr_reader id: ::Integer
+    attr_reader title: ::String
+    attr_reader done: bool
+    attr_reader due_on: ::Date?
+    attr_reader created_at: ::Time
+    attr_reader score: ::Float
+    def with: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: ::Date?, ?created_at: ::Time, ?score: ::Float) -> ::Bench::Task
+    def to_h: () -> { id: ::Integer, title: ::String, done: bool, due_on: ::Date?, created_at: ::Time, score: ::Float }
+  end
+  include Fields
+  class Query < ::Skyward::ORM::Query[::Bench::Task]
+    def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> self
+    def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> self
+    def or: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> self
+    def order: (*(:id | :title | :done | :due_on | :created_at | :score) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc, ?due_on: :asc | :desc, ?created_at: :asc | :desc, ?score: :asc | :desc) -> self
+    def group: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> self
+    def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> ::Bench::Task?
+    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def update: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> (::Integer | ::Skyward::ORM::Violation)
+    def update!: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> ::Integer
+  end
+  class Rows[R] < ::Skyward::ORM::Projection[R]
+    def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> self
+    def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> self
+    def or: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> self
+    def order: (*(:id | :title | :done | :due_on | :created_at | :score) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc, ?due_on: :asc | :desc, ?created_at: :asc | :desc, ?score: :asc | :desc) -> self
+    def group: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> self
+    def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> R?
+    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def insert: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> (R | ::Skyward::ORM::Violation)
+    def insert!: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> R
+    def on_conflict_do_nothing: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> Insertion[R?, ::Array[R]]
+    def on_conflict_do_update: (*(:id | :title | :done | :due_on | :created_at | :score) columns, set: ::Array[:id | :title | :done | :due_on | :created_at | :score]) -> Insertion[R, ::Array[R]]
+    def update: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> (::Array[R] | ::Skyward::ORM::Violation)
+    def update!: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> ::Array[R]
+  end
+  class Insertion[One, Many] < ::Skyward::ORM::Insertion[One, Many]
+    def insert: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> (One | ::Skyward::ORM::Violation)
+    def insert!: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> One
+  end
+  module Table
+    def all: () -> Query
+    def join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
+    def left_join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
+    def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> Query
+    def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> Query
+    def order: (*(:id | :title | :done | :due_on | :created_at | :score) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc, ?due_on: :asc | :desc, ?created_at: :asc | :desc, ?score: :asc | :desc) -> Query
+    def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> ::Bench::Task?
+    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def insert: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> (::Integer | ::Skyward::ORM::Violation)
+    def insert!: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> ::Integer
+    def on_conflict_do_nothing: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> Insertion[::Integer, ::Integer]
+    def on_conflict_do_update: (*(:id | :title | :done | :due_on | :created_at | :score) columns, set: ::Array[:id | :title | :done | :due_on | :created_at | :score]) -> Insertion[::Integer, ::Integer]
+  end
+  extend Table
+  def self.new: (id: ::Integer, title: ::String, done: bool, due_on: ::Date?, created_at: ::Time, score: ::Float) -> instance
+end
+
+class Bench::TodosAPI < ::Skyward::API
+  def list: () -> ::Bench::TodosAPI::List
+  def show: (id: ::String) -> (::Bench::TodosAPI::Todo | ::Skyward::API::Responses::NotFound)
+  def create: (body: ::Bench::TodosAPI::NewTodo) -> ::Skyward::API::Responses::Created[::Bench::TodosAPI::Todo]
+end
+
+class Bench::TodosAPI::List < ::Data
+  attr_reader total: ::Integer
+  attr_reader todos: ::Array[::Bench::TodosAPI::Todo]
+end
+
+class Bench::TodosAPI::List < ::Data
+  type partial = { ?total: ::Integer, ?todos: ::Array[::Bench::TodosAPI::Todo] }
+  def self.new: (total: ::Integer, todos: ::Array[::Bench::TodosAPI::Todo]) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?total: ::Integer, ?todos: ::Array[::Bench::TodosAPI::Todo]) -> self
+  def to_h: () -> { total: ::Integer, todos: ::Array[::Bench::TodosAPI::Todo] }
+end
+
+class Bench::TodosAPI::NewTodo < ::Data
+  attr_reader title: ::String
+  attr_reader done: bool
+  attr_reader due_on: ::Date?
+  attr_reader tags: ::Array[::String]
+end
+
+class Bench::TodosAPI::NewTodo < ::Data
+  type partial = { ?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String] }
+  def self.new: (title: ::String, done: bool, ?due_on: ::Date?, tags: ::Array[::String]) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String]) -> self
+  def to_h: () -> { title: ::String, done: bool, due_on: ::Date?, tags: ::Array[::String] }
+end
+
+class Bench::TodosAPI::Todo < ::Data
+  attr_reader id: ::Integer
+  attr_reader title: ::String
+  attr_reader done: bool
+  attr_reader due_on: ::Date?
+  attr_reader tags: ::Array[::String]
+end
+
+class Bench::TodosAPI::Todo < ::Data
+  type partial = { ?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String] }
+  def self.new: (id: ::Integer, title: ::String, done: bool, ?due_on: ::Date?, tags: ::Array[::String]) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String]) -> self
+  def to_h: () -> { id: ::Integer, title: ::String, done: bool, due_on: ::Date?, tags: ::Array[::String] }
+end
+
+class Skyward::Core::Types::DataBuilder
+  def pick: (singleton(::Bench::RoutesAPI::Item) source, *(:id) names) -> void
+          | (singleton(::Bench::RoutesAPI::Line) source, *(:id | :line_id) names) -> void
+          | (singleton(::Bench::RoutesAPI::Part) source, *(:id | :part_id) names) -> void
+          | (singleton(::Bench::Task) source, *(:id | :title | :done | :due_on | :created_at | :score) names) -> void
+          | (singleton(::Bench::TodosAPI::List) source, *(:total | :todos) names) -> void
+          | (singleton(::Bench::TodosAPI::NewTodo) source, *(:title | :done | :due_on | :tags) names) -> void
+          | (singleton(::Bench::TodosAPI::Todo) source, *(:id | :title | :done | :due_on | :tags) names) -> void
+          | ...
+end

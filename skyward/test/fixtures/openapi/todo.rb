@@ -3,5 +3,6 @@
 class Todo < Skyward::ORM::Record
   table :todos
 
-  attr_reader :id, :title
+  field :id, :integer, description: "The todo's id."
+  field :title, :string, description: 'What needs doing.'
 end

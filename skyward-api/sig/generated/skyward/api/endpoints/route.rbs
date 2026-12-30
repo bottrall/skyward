@@ -6,7 +6,13 @@ module Skyward::API::Endpoints
 
     attr_reader path(): String
 
-    attr_reader to(): Symbol
+    attr_reader to(): Symbol?
+
+    attr_reader query(): Array[Skyward::Core::Types::Field]
+
+    attr_reader body(): Skyward::Core::Types::t?
+
+    attr_reader returns(): Array[Skyward::API::Routing::Router::returned]
 
     attr_reader summary(): String?
 
@@ -16,11 +22,11 @@ module Skyward::API::Endpoints
 
     attr_reader line(): Integer
 
-    def self.new: (Symbol verb, String path, Symbol to, String? summary, String? description, String file, Integer line) -> instance
-                | (verb: Symbol, path: String, to: Symbol, summary: String?, description: String?, file: String, line: Integer) -> instance
+    def self.new: (Symbol verb, String path, Symbol? to, Array[Skyward::Core::Types::Field] query, Skyward::Core::Types::t? body, Array[Skyward::API::Routing::Router::returned] returns, String? summary, String? description, String file, Integer line) -> instance
+                | (verb: Symbol, path: String, to: Symbol?, query: Array[Skyward::Core::Types::Field], body: Skyward::Core::Types::t?, returns: Array[Skyward::API::Routing::Router::returned], summary: String?, description: String?, file: String, line: Integer) -> instance
 
-    def self.members: () -> [ :verb, :path, :to, :summary, :description, :file, :line ]
+    def self.members: () -> [ :verb, :path, :to, :query, :body, :returns, :summary, :description, :file, :line ]
 
-    def members: () -> [ :verb, :path, :to, :summary, :description, :file, :line ]
+    def members: () -> [ :verb, :path, :to, :query, :body, :returns, :summary, :description, :file, :line ]
   end
 end

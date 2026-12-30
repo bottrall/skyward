@@ -8,17 +8,17 @@ describe Bench::TodosAPI do
 
   describe '#list' do
     it 'answers every todo, and how many there are' do
-      assert_equal({ total: 1, todos: [todo] }, api.list)
+      assert_equal Bench::TodosAPI::List.new(total: 1, todos: [todo]), api.list
     end
   end
 
   describe '#show' do
     it 'answers the todo' do
-      assert_equal todo, api.show(id: 1)
+      assert_equal todo, api.show(id: '1')
     end
 
     it "answers 404 for a todo that doesn't exist" do
-      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: 2)
+      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: '2')
     end
   end
 
@@ -33,7 +33,7 @@ describe Bench::TodosAPI do
     it "keeps nothing it creates, so timing millions of posts doesn't grow the store" do
       api.create(body: Bench::TodosAPI::NewTodo.new(title: 'Buy milk', done: true, due_on: nil, tags: []))
 
-      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: 2)
+      assert_instance_of Skyward::API::Responses::NotFound, api.show(id: '2')
     end
   end
 end

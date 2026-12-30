@@ -5,7 +5,6 @@ module Skyward::ORM::CLI::Rollback
   # @rbs output: _Writer
   # @rbs kernel: singleton(Kernel)
   # @rbs session: Skyward::ORM::Connection::Session
-  # @rbs generate: ^() -> String?
   # @rbs return: void
-  def run: (directory: String, output: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session, generate: ^() -> String?) -> void
+  def run: (directory: String, output: _Writer, kernel: singleton(Kernel), session: Skyward::ORM::Connection::Session) -> void
 end

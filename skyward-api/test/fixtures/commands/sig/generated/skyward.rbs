@@ -1,0 +1,59 @@
+class TodosAPI < ::Skyward::API
+  def index: (done: bool?, limit: ::Integer) -> ::Array[::TodosAPI::Todo]
+  def show: (id: ::String) -> (::TodosAPI::Todo | ::Skyward::API::Responses::NotFound)
+  def create: (body: ::TodosAPI::NewTodo) -> ::Skyward::API::Responses::Created[::TodosAPI::Todo]
+  def update: (id: ::String, body: ::TodosAPI::NewTodo::partial) -> (::TodosAPI::Todo | ::Skyward::API::Responses::NotFound)
+  def destroy: (id: ::String) -> (::Skyward::API::Responses::NoContent | ::Skyward::API::Responses::NotFound)
+end
+
+class TodosAPI::Filters < ::Data
+  attr_reader done: bool?
+  attr_reader limit: ::Integer
+end
+
+class TodosAPI::Filters < ::Data
+  type partial = { ?done: bool?, ?limit: ::Integer }
+  def self.new: (?done: bool?, ?limit: ::Integer) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?done: bool?, ?limit: ::Integer) -> self
+  def to_h: () -> { done: bool?, limit: ::Integer }
+end
+
+class TodosAPI::NewTodo < ::Data
+  type priority = :low | :normal | :high
+  attr_reader title: ::String
+  attr_reader priority: :low | :normal | :high
+  attr_reader due_on: ::Date?
+end
+
+class TodosAPI::NewTodo < ::Data
+  type partial = { ?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date? }
+  def self.new: (title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?) -> self
+  def to_h: () -> { title: ::String, priority: :low | :normal | :high, due_on: ::Date? }
+end
+
+class TodosAPI::Todo < ::Data
+  type priority = :low | :normal | :high
+  attr_reader id: ::Integer
+  attr_reader title: ::String
+  attr_reader priority: :low | :normal | :high
+  attr_reader due_on: ::Date?
+  attr_reader done: bool
+end
+
+class TodosAPI::Todo < ::Data
+  type partial = { ?id: ::Integer, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, ?done: bool }
+  def self.new: (id: ::Integer, title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, done: bool) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?id: ::Integer, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: ::Date?, ?done: bool) -> self
+  def to_h: () -> { id: ::Integer, title: ::String, priority: :low | :normal | :high, due_on: ::Date?, done: bool }
+end
+
+class Skyward::Core::Types::DataBuilder
+  def pick: (singleton(::TodosAPI::Filters) source, *(:done | :limit) names) -> void
+          | (singleton(::TodosAPI::NewTodo) source, *(:title | :priority | :due_on) names) -> void
+          | (singleton(::TodosAPI::Todo) source, *(:id | :title | :priority | :due_on | :done) names) -> void
+          | ...
+end

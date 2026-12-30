@@ -3,18 +3,12 @@
 require 'test_helper'
 
 describe Skyward::ORM::Migrations::Versions do
-  signatures = File.expand_path('../../../fixtures/tables/sig', __dir__)
-  column_types = Skyward::ORM::Tables::ColumnTypes.new(
-    Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures))
-  )
-
   let(:empty) { TestDatabase.empty }
   let(:connection) { empty.connect }
   let(:database) do
     Skyward::ORM::Database.new(
       empty.adapter,
       Skyward::ORM::Connection::Pool.new(1, -> { connection }),
-      column_types,
       empty.adapter.tables(connection),
       check: false
     )
@@ -39,7 +33,6 @@ describe Skyward::ORM::Migrations::Versions do
       preparing = Skyward::ORM::Database.new(
         empty.adapter,
         Skyward::ORM::Connection::Pool.new(1, -> { TestDatabase::Preparing.new(connection:, prepared:) }),
-        column_types,
         empty.adapter.tables(connection),
         check: false
       )

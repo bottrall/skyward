@@ -17,19 +17,19 @@ describe Bench::RoutesAPI do
 
   describe '#show' do
     it 'answers the id' do
-      assert_equal({ id: 42 }, api.show(id: 42))
+      assert_equal Bench::RoutesAPI::Item.new(id: '42'), api.show(id: '42')
     end
   end
 
   describe '#part' do
     it 'answers both ids' do
-      assert_equal({ id: 42, part_id: 7 }, api.part(id: 42, part_id: 7))
+      assert_equal Bench::RoutesAPI::Part.new(id: '42', part_id: '7'), api.part(id: '42', part_id: '7')
     end
   end
 
   describe '#line' do
     it 'answers both ids' do
-      assert_equal({ id: 42, line_id: 7 }, api.line(id: 42, line_id: 7))
+      assert_equal Bench::RoutesAPI::Line.new(id: '42', line_id: '7'), api.line(id: '42', line_id: '7')
     end
   end
 end

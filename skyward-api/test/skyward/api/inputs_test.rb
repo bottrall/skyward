@@ -2,20 +2,24 @@
 
 require 'stringio'
 require 'test_helper'
+require_relative '../../fixtures/endpoints/endpoint_records'
+
+module InputsFixtures
+  Title = Skyward.data do
+    field :title, :string, description: 'What needs doing.'
+  end
+end
 
 describe Skyward::API::Inputs do
+  include EndpointRecords
+
   types = Skyward::Core::Types
 
-  integer = types::Scalar.new(name: :integer)
-  string = types::Scalar.new(name: :string)
-  title = types::Record.new(fields: [types::Field.new(name: :title, type: string, required: true)])
+  integer = types.read(:integer)
+  title = types.read(InputsFixtures::Title)
 
-  def keyword(name, source, type, required: true)
-    Skyward::API::Routing::Router::Keyword.new(name:, source:, required:, type:)
-  end
-
-  def inputs(*keywords, providers: [], hooks: [])
-    Skyward::API::Inputs.new(keywords, providers:, hooks:, max_body_size: 16)
+  def inputs(*keywords, request: false, providers: [], hooks: [])
+    Skyward::API::Inputs.new(keywords, request:, providers:, hooks:, max_body_size: 16)
   end
 
   def provider(name, callable)
@@ -59,34 +63,28 @@ describe Skyward::API::Inputs do
     end
 
     describe 'a path parameter' do
-      let(:id) { inputs(keyword(:id, :path, integer)) }
-
-      it 'comes from the path, parsed' do
-        assert_equal ok({ id: 42 }), id.call(env, { id: '42' })
-      end
-
-      it 'is reported at path. and its name' do
-        assert_equal invalid(['path.id', 'expected Integer, got "x"']), id.call(env, { id: 'x' })
+      it 'comes from the path, as a String' do
+        assert_equal ok({ id: '42' }), inputs(keyword(:id, :path, types.read(:string))).call(env, { id: '42' })
       end
     end
 
     describe 'a query keyword' do
-      let(:limit) { inputs(keyword(:limit, :query, integer)) }
+      let(:limit) { inputs(query(:limit, :integer)) }
 
       it 'comes from the query string, parsed' do
         assert_equal ok({ limit: 50 }), limit.call(env(query: 'limit=50&page=2'), {})
       end
 
       it 'takes an array from repeated keys' do
-        tags = inputs(keyword(:tag, :query, types::ArrayOf.new(type: string)))
+        tags = inputs(query(:tag, [:string]))
 
         assert_equal ok({ tag: ['a b', 'c'] }), tags.call(env(query: 'tag=a+b&tag=c'), {})
       end
 
       it "doesn't take tag[] as tag" do
-        tags = inputs(keyword(:tag, :query, types::ArrayOf.new(type: string), required: false))
+        tags = inputs(query(:tag, [:string], default: []))
 
-        assert_equal ok({}), tags.call(env(query: 'tag[]=a'), {})
+        assert_equal ok({ tag: [] }), tags.call(env(query: 'tag[]=a'), {})
       end
 
       it 'takes an empty value as a value' do
@@ -97,15 +95,24 @@ describe Skyward::API::Inputs do
         assert_equal invalid(['query.limit', 'is required']), limit.call(env, {})
       end
 
-      it "isn't passed when it's optional and absent" do
-        assert_equal ok({}), inputs(keyword(:limit, :query, integer, required: false)).call(env, {})
+      it "is its default when it's absent" do
+        assert_equal ok({ limit: 50 }), inputs(query(:limit, :integer, default: 50)).call(env, {})
+      end
+
+      it "is nil when it's absent and may be null" do
+        assert_equal ok({ limit: nil }), inputs(query(:limit, types::Nullable.new(type: integer))).call(env, {})
+      end
+
+      it "is refused outside its field's limits" do
+        assert_equal invalid(['query.limit', 'expected 1 to 200, got 201']),
+                     inputs(query(:limit, :integer, range: 1..200)).call(env(query: 'limit=201'), {})
       end
 
       it 'refuses once, among other problems, a query with bytes outside ASCII, which URI.decode_www_form raises on' do
-        all = inputs(keyword(:id, :path, integer), keyword(:limit, :query, integer), keyword(:page, :query, integer))
-        expected = invalid(['path.id', 'expected Integer, got "x"'], ['query', 'is not a valid query string'])
+        all = inputs(query(:limit, :integer), query(:page, :integer), keyword(:body, :body, title))
+        expected = invalid(['query', 'is not a valid query string'], ['body', 'is required'])
 
-        assert_equal expected, all.call(env(query: 'limit=é'), { id: 'x' })
+        assert_equal expected, all.call(env(query: 'limit=é'), {})
       end
     end
 
@@ -120,7 +127,7 @@ describe Skyward::API::Inputs do
       end
 
       it 'comes from the JSON body' do
-        assert_equal ok({ body: { title: 'Go' } }), body.call(env(body: '{"title":"Go"}'), {})
+        assert_equal ok({ body: InputsFixtures::Title.new(title: 'Go') }), body.call(env(body: '{"title":"Go"}'), {})
       end
 
       it 'is reported at body.' do
@@ -154,15 +161,16 @@ describe Skyward::API::Inputs do
       end
 
       it 'takes a body exactly at the limit' do
-        assert_equal ok({ body: { title: 'Ship' } }), body.call(env(body: '{"title":"Ship"}'), {})
+        assert_equal ok({ body: InputsFixtures::Title.new(title: 'Ship') }),
+                     body.call(env(body: '{"title":"Ship"}'), {})
       end
 
-      it "is required when there's no body and it has no default" do
+      it "is required when there's no body" do
         assert_equal invalid(['body', 'is required']), body.call(env, {})
       end
 
-      it "isn't passed when there's no body and it's optional" do
-        assert_equal ok({}), inputs(keyword(:body, :body, title, required: false)).call(env, {})
+      it "is nil when there's no body and it may be null" do
+        assert_equal ok({ body: nil }), inputs(keyword(:body, :body, types::Nullable.new(type: title))).call(env, {})
       end
 
       it 'answers a content type other than JSON as unsupported' do
@@ -176,7 +184,7 @@ describe Skyward::API::Inputs do
       it 'takes a content type ending in +json, with parameters' do
         json = env(body: '{"title":"Go"}', type: 'application/merge-patch+json; charset=utf-8')
 
-        assert_equal ok({ body: { title: 'Go' } }), body.call(json, {})
+        assert_equal ok({ body: InputsFixtures::Title.new(title: 'Go') }), body.call(json, {})
       end
 
       it "refuses a body that isn't UTF-8" do
@@ -189,20 +197,11 @@ describe Skyward::API::Inputs do
     end
 
     describe 'request:' do
-      let(:request_type) { Skyward::API::Assembly::Boot::REQUEST_TYPE }
-
       it 'is the request, built from the env and never from the query string' do
         request = env(query: 'request=x').merge('skyward.request_id' => 'abc-123')
-        passed = inputs(keyword(:request, :request, request_type)).call(request, {}).value.fetch(:request)
+        passed = inputs(request: true).call(request, {}).value.fetch(:request)
 
         assert_equal [Skyward::API::Request, request], [passed.class, passed.env]
-      end
-
-      it 'is passed even when it has a default' do
-        request = env.merge('skyward.request_id' => 'abc-123')
-        passed = inputs(keyword(:request, :request, request_type, required: false)).call(request, {})
-
-        assert_equal [:request], passed.value.keys
       end
     end
 
@@ -225,7 +224,7 @@ describe Skyward::API::Inputs do
       end
 
       it 'runs before the body is read or anything is coerced, so a caller it turns away learns nothing of them' do
-        all = inputs(keyword(:limit, :query, integer), keyword(:body, :body, title), providers: [unauthorized])
+        all = inputs(query(:limit, :integer), keyword(:body, :body, title), providers: [unauthorized])
         request = env(query: 'limit=x', body: '{').merge('skyward.request_id' => 'abc-123')
         status, = all.call(request, {})
 
@@ -247,8 +246,7 @@ describe Skyward::API::Inputs do
 
       it 'gets the same request as request:' do
         current_user = provider(:current_user, ->(request) { request })
-        request_type = Skyward::API::Assembly::Boot::REQUEST_TYPE
-        passed = inputs(keyword(:request, :request, request_type), providers: [current_user]).call(requested, {}).value
+        passed = inputs(request: true, providers: [current_user]).call(requested, {}).value
 
         assert_same passed.fetch(:request), passed.fetch(:current_user)
       end
@@ -295,7 +293,7 @@ describe Skyward::API::Inputs do
       end
 
       it "runs before the body is read or anything is coerced, even when the endpoint's inputs don't fit" do
-        all = inputs(keyword(:limit, :query, integer), keyword(:body, :body, title), hooks: [refusing])
+        all = inputs(query(:limit, :integer), keyword(:body, :body, title), hooks: [refusing])
         request = env(query: 'limit=x', body: '{').merge('skyward.request_id' => 'abc-123')
         status, = all.call(request, {})
 
@@ -356,21 +354,16 @@ describe Skyward::API::Inputs do
       end
     end
 
-    it "lists every problem, in the method's order" do
-      all = inputs(keyword(:id, :path, integer), keyword(:limit, :query, integer), keyword(:body, :body, title))
-      expected = invalid(
-        ['path.id', 'expected Integer, got "x"'],
-        ['query.limit', 'is required'],
-        ['body', 'is not valid JSON']
-      )
+    it 'lists every problem, the query first' do
+      all = inputs(query(:limit, :integer), keyword(:body, :body, title))
+      expected = invalid(['query.limit', 'is required'], ['body', 'is not valid JSON'])
 
-      assert_equal expected, all.call(env(body: '{'), { id: 'x' })
+      assert_equal expected, all.call(env(body: '{'), {})
     end
 
     it 'lists no more than MAX_ERRORS problems across keywords' do
       max = Skyward::API::Inputs::Coercer::MAX_ERRORS
-      integers = types::ArrayOf.new(type: integer)
-      all = inputs(keyword(:a, :query, integers), keyword(:b, :query, integers))
+      all = inputs(query(:a, [:integer]), query(:b, [:integer]))
       query = (Array.new(max, 'a=x') + Array.new(max, 'b=x')).join('&')
 
       assert_equal max, all.call(env(query:), {}).errors.size

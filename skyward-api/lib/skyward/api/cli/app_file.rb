@@ -11,11 +11,11 @@ module Skyward::API::CLI::AppFile
   # @rbs output: _Writer
   # @rbs kernel: singleton(Kernel)
   # @rbs boot: Skyward::Core::CLI::Boot
-  # @rbs generate: ^() -> String?
+  # @rbs refresh: ^() { () -> untyped } -> untyped
   # @rbs &: (Skyward::API::Assembly::Application) -> String
   # @rbs return: void
-  def run(directory, output:, kernel:, boot:, generate:, &)
-    app = boot.without_database { load(directory, generate) }
+  def run(directory, output:, kernel:, boot:, refresh:, &)
+    app = boot.without_database { load(directory, refresh:) }
     case app
     when String then kernel.abort(app)
     else output.write(yield app)
@@ -25,21 +25,21 @@ module Skyward::API::CLI::AppFile
   end
 
   # @rbs directory: String
-  # @rbs generate: ^() -> String?
+  # @rbs refresh: ^() { () -> untyped } -> untyped
   # @rbs return: Skyward::API::Assembly::Application | String
-  def load(directory, generate)
+  def load(directory, refresh: ->(&boot) { boot.call })
     path = File.join(directory, FILE)
     unless File.file?(path)
       return "skyward: no #{FILE} in #{directory}. Run skyward where your app's #{FILE} assigns #{ASSIGNMENT}."
     end
 
-    failure = generate.call
-    return failure if failure
+    refresh.call { require path }
+    assigned || "skyward: #{path} doesn't assign a Skyward app to App. Assign #{ASSIGNMENT}."
+  end
 
-    require path
+  # @rbs return: Skyward::API::Assembly::Application?
+  def assigned
     app = Object.const_get(:App) if Object.const_defined?(:App)
-    return app if app.is_a?(Skyward::API::Assembly::Application)
-
-    "skyward: #{path} doesn't assign a Skyward app to App. Assign #{ASSIGNMENT}."
+    app if app.is_a?(Skyward::API::Assembly::Application)
   end
 end

@@ -4,8 +4,7 @@ require 'skyward'
 require_relative 'todo'
 
 class TodosAPI < Skyward::API
-  get '/', to: :index
-
+  get '/', returns: [Todo]
   def index = Todo.where(title: 'Buy milk').to_a
 end
 

@@ -7,10 +7,9 @@ module Skyward::ORM::CLI::Rollback
   # @rbs output: _Writer
   # @rbs kernel: singleton(Kernel)
   # @rbs session: Skyward::ORM::Connection::Session
-  # @rbs generate: ^() -> String?
   # @rbs return: void
-  def run(directory:, output:, kernel:, session:, generate:)
-    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel, generate) do |database|
+  def run(directory:, output:, kernel:, session:)
+    Skyward::ORM::CLI::BootFile.boot(directory, session, kernel) do |database|
       runner = Skyward::ORM::Migrations::Runner
       rolled_back = database.rollback(runner.read(File.join(directory, Skyward::ORM::Migrations::Directory::PATH)))
       case rolled_back

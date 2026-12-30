@@ -34,15 +34,6 @@ module Skyward::Core::Diagnostics::Spots
   # @rbs call: Symbol
   # @rbs key: Symbol
   # @rbs return: Skyward::Core::Diagnostics::Spot?
-  def keyword_key(path, line, call:, key:)
-    arguments(path, line, call) { |found| pair(found, key)&.key&.location }
-  end
-
-  # @rbs path: String
-  # @rbs line: Integer
-  # @rbs call: Symbol
-  # @rbs key: Symbol
-  # @rbs return: Skyward::Core::Diagnostics::Spot?
   def keyword_value(path, line, call:, key:)
     arguments(path, line, call) { |found| pair(found, key)&.value&.location }
   end
@@ -66,20 +57,6 @@ module Skyward::Core::Diagnostics::Spots
   def string(path, line, call:, part:)
     arguments(path, line, call) do |found|
       found.filter_map { |argument| within(argument.content_loc, part) if argument.is_a?(Prism::StringNode) }.first
-    end
-  end
-
-  # @rbs path: String
-  # @rbs line: Integer
-  # @rbs return: Skyward::Core::Diagnostics::Spot?
-  def reader_type(path, line)
-    parse(path) do |result|
-      next unless call(result, line, :attr_reader)
-
-      comment = result.comments.find do |found|
-        found.location.start_line == line && found.location.slice.start_with?('#:')
-      end
-      within(comment.location, comment.location.slice.delete_prefix('#:').strip) if comment
     end
   end
 

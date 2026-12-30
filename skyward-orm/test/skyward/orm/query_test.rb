@@ -4,9 +4,6 @@ require 'test_helper'
 require_relative '../../fixtures/tables/tables_fixtures'
 
 describe Skyward::ORM::Query do
-  reader = Skyward::Core::Types::Reader.new(
-    Skyward::Core::Signatures.load(File.expand_path('../../fixtures/tables/sig', __dir__))
-  )
   todo = TablesFixtures::Todo
   list = TablesFixtures::List
 
@@ -32,7 +29,8 @@ describe Skyward::ORM::Query do
   }
   untyped_draft = Class.new(Skyward::ORM::Record) do
     table :drafts
-    attr_reader :id, :body
+    field :id, :untyped, description: 'The id.'
+    field :body, :untyped, description: 'The body.'
   end
   breaking = {
     unique: [TablesFixtures::List, { name: 'Home' }],
@@ -47,7 +45,7 @@ describe Skyward::ORM::Query do
   let(:check) { false }
   let(:connection) do
     types = empty.adapter
-    integer, date, bool, time = %i[integer date bool time].map { |type| types.sql_type(TestDatabase.column(type)) }
+    integer, date, bool, time = %i[integer date boolean time].map { |type| types.sql_type(TestDatabase.column(type)) }
     empty.connect.tap do |connection|
       connection.execute("CREATE TABLE lists (id #{integer} PRIMARY KEY, name TEXT CONSTRAINT lists_name_key UNIQUE)")
       connection.execute("INSERT INTO lists VALUES (1, 'Home'), (2, 'Work')")
@@ -71,7 +69,6 @@ describe Skyward::ORM::Query do
         Skyward::ORM::Database.new(
           adapter,
           Skyward::ORM::Connection::Pool.new(1, -> { TestDatabase::Recording.new(connection:, sent:) }),
-          Skyward::ORM::Tables::ColumnTypes.new(reader),
           empty.adapter.tables(connection),
           check:
         )
@@ -82,7 +79,7 @@ describe Skyward::ORM::Query do
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
-      attr_reader :id
+      field :id, :untyped, description: 'The id.'
     end
   end
   let(:milk) do
@@ -217,16 +214,21 @@ describe Skyward::ORM::Query do
       webhooks = Skyward::ORM::Query.new(TablesFixtures::Webhook, session)
       sent = traced { webhooks.where(id: 1).update(settings: { 'on' => [true] }, payload: nil) }
 
-      assert_equal [
-        empty.shown(%(UPDATE "webhooks" SET "settings" = ?, "payload" = ? WHERE "id" = ?), [%({"on":[true]}), nil, 1]),
-        [TablesFixtures::Webhook.new(id: 1, settings: { 'on' => [true] }, payload: nil)]
-      ],
-                   [sent.first, webhooks.to_a]
+      assert_equal(
+        [
+          empty.shown(
+            %(UPDATE "webhooks" SET "settings" = ?, "payload" = ? WHERE "id" = ?),
+            [%({"on":[true]}), nil, 1]
+          ),
+          [TablesFixtures::Webhook.new(id: 1, settings: { 'on' => [true] }, payload: nil)]
+        ],
+        [sent.first, webhooks.to_a]
+      )
     end
 
     it 'binds an Array for an Array column as one value, and sets it' do
-      columns = %i[integer float decimal string bool date time].map do |element|
-        "#{element}s #{adapter.sql_type(TestDatabase.column(:array, element:))}"
+      columns = %i[integer float decimal string boolean date time].map do |element|
+        "#{element.to_s.sub('boolean', 'bool')}s #{adapter.sql_type(TestDatabase.column(:array, element:))}"
       end
       strings = adapter.sql_type(TestDatabase.column(:array, element: :string))
       connection.execute(

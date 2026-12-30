@@ -1,0 +1,84 @@
+# Generated from lib/skyward/orm/tables/declared.rb with RBS::Inline
+
+module Skyward::ORM::Tables::Declared
+  VIOLATION: String
+
+  ANY_TABLE: String
+
+  ROW: String
+
+  NUMBERS: Hash[Symbol, String]
+
+  # @rbs classes: Array[singleton(Skyward::ORM::Record)]
+  # @rbs return: Array[Skyward::Core::Signatures::Declaration]
+  def declarations: (Array[singleton(Skyward::ORM::Record)] classes) -> Array[Skyward::Core::Signatures::Declaration]
+
+  private
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: Array[String]
+  def body: (singleton(Skyward::ORM::Record) klass) -> Array[String]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs row: String
+  # @rbs return: Array[String]
+  def table: (singleton(Skyward::ORM::Record) klass, String row) -> Array[String]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs found: String
+  # @rbs return: Array[String]
+  def reads: (singleton(Skyward::ORM::Record) klass, String found) -> Array[String]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs changed: String
+  # @rbs return: Array[String]
+  def updates: (singleton(Skyward::ORM::Record) klass, String changed) -> Array[String]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs one: String
+  # @rbs maybe: String
+  # @rbs many: String
+  # @rbs return: Array[String]
+  def inserts: (singleton(Skyward::ORM::Record) klass, String one, String maybe, String many) -> Array[String]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs one: String
+  # @rbs return: Array[String]
+  def insert: (singleton(Skyward::ORM::Record) klass, String one) -> Array[String]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: String
+  def conditions: (singleton(Skyward::ORM::Record) klass) -> String
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: String
+  def matches: (singleton(Skyward::ORM::Record) klass) -> String
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: String
+  def matched: (singleton(Skyward::ORM::Record) klass, Skyward::Core::Types::Field field) -> String
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: String
+  def written: (singleton(Skyward::ORM::Record) klass, Skyward::Core::Types::Field field) -> String
+
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: String
+  def present: (Skyward::ORM::Tables::Column column, Skyward::Core::Types::Field field) -> String
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: String
+  def orders: (singleton(Skyward::ORM::Record) klass) -> String
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: String
+  def names: (singleton(Skyward::ORM::Record) klass) -> String
+
+  # @rbs header: String
+  # @rbs body: Array[String]
+  # @rbs return: Array[String]
+  def nested: (String header, Array[String] body) -> Array[String]
+end

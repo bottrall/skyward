@@ -29,18 +29,10 @@ class Skyward::API::Serializer
     Skyward::API::Responses::Unprocessable => Problem.new(status: 422, title: 'Unprocessable Content')
   }.freeze #: Hash[Class, Problem]
 
-  RESPONSES = [
-    Skyward::API::Responses::NoContent,
-    *PROBLEMS.keys,
-    Skyward::API::Responses::Redirect
-  ].freeze #: Array[Class]
-
-  UNTYPED = Skyward::Core::Types::Scalar.new(name: :untyped) #: Skyward::Core::Types::Scalar
-
   # @rbs @label: String
   # @rbs @writer: Writers::Writer
 
-  # @rbs returns: Array[Skyward::API::Routing::Router::returned]
+  # @rbs returns: Array[Skyward::API::Routing::Router::returned | Skyward::API::Routing::Router::Nothing]
   # @rbs label: String
   # @rbs return: void
   def initialize(returns, label:)
@@ -63,7 +55,7 @@ class Skyward::API::Serializer
     written
   end
 
-  # @rbs member: Skyward::API::Routing::Router::returned
+  # @rbs member: Skyward::API::Routing::Router::returned | Skyward::API::Routing::Router::Nothing
   # @rbs return: Writers::Writer
   def compile(member)
     case member
@@ -72,23 +64,11 @@ class Skyward::API::Serializer
     when Skyward::API::Routing::Router::Bytes then bytes
     when Skyward::API::Routing::Router::Response then response(member.klass)
     when Skyward::API::Routing::Router::Rack then rack
-    when UNTYPED then untyped
+    when Skyward::API::Routing::Router::Nothing
+      none = :nil?.to_proc #: untyped
+      Writers.unchanged('nil', none)
     else ok(Writers.writer(member))
     end
-  end
-
-  # @rbs return: Writers::Writer
-  def untyped
-    writer = Writers.writer(UNTYPED)
-    responses = [
-      created(writer),
-      events(writer),
-      bytes,
-      *RESPONSES.map { |klass| response(klass) },
-      untyped_rack,
-      ok(writer)
-    ]
-    Writers.union(responses).with(name: 'untyped')
   end
 
   # @rbs writer: Writers::Writer
@@ -149,28 +129,10 @@ class Skyward::API::Serializer
 
   # @rbs return: Writers::Writer
   def rack
-    rack_writer(->(given) { given.is_a?(Array) && given.size == 3 && given[0].is_a?(Integer) && given[1].is_a?(Hash) })
-  end
-
-  # @rbs return: Writers::Writer
-  def untyped_rack
-    rack_writer(->(given) { triple?(given) })
-  end
-
-  # @rbs fits: ^(untyped) -> bool
-  # @rbs return: Writers::Writer
-  def rack_writer(fits)
-    Writers.unchanged('Skyward::API::rack', fits)
-  end
-
-  # @rbs given: untyped
-  # @rbs return: bool
-  def triple?(given)
-    return false unless given.is_a?(Array) && given.size == 3
-
-    status, headers, body = given
-    status.is_a?(Integer) && status.between?(100, 599) && headers.is_a?(Hash) &&
-      (body.respond_to?(:each) || body.respond_to?(:call))
+    Writers.unchanged(
+      'Skyward::API::rack',
+      ->(given) { given.is_a?(Array) && given.size == 3 && given[0].is_a?(Integer) && given[1].is_a?(Hash) }
+    )
   end
 
   # @rbs problem: Problem

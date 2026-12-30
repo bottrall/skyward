@@ -1,18 +1,6 @@
 use Skyward::ORM::*
 
 module WritesFixtures
-  class Todo < Record
-    attr_reader id: Integer
-    attr_reader title: String
-    attr_reader done: bool
-  end
-
-  class Id < Data
-    attr_reader id: Integer
-    def self.new: (Integer id) -> instance
-                | (id: Integer) -> instance
-  end
-
   module Writes
     def insert: () -> (Integer | Violation)
     def insert!: () -> Integer

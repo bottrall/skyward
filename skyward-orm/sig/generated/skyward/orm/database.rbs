@@ -55,20 +55,17 @@ class Skyward::ORM::Database
 
   @tables: Array[Skyward::ORM::Catalog::Table]?
 
-  @column_types: Skyward::ORM::Tables::ColumnTypes
-
   @pool: Skyward::ORM::Connection::Pool
 
   @adapter: Skyward::ORM::_Adapter
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs pool: Skyward::ORM::Connection::Pool
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]?
   # @rbs check: bool
   # @rbs prepared_statements: bool
   # @rbs return: void
-  def initialize: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Connection::Pool pool, Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table]? tables, check: bool, ?prepared_statements: bool) -> void
+  def initialize: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Connection::Pool pool, Array[Skyward::ORM::Catalog::Table]? tables, check: bool, ?prepared_statements: bool) -> void
 
   # @rbs [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
   def connection: [T] () { (Skyward::ORM::_Connection connection) -> T } -> T
@@ -87,9 +84,6 @@ class Skyward::ORM::Database
 
   # @dynamic adapter
   attr_reader adapter: Skyward::ORM::_Adapter
-
-  # @dynamic column_types
-  attr_reader column_types: Skyward::ORM::Tables::ColumnTypes
 
   # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables: () -> Array[Skyward::ORM::Catalog::Table]

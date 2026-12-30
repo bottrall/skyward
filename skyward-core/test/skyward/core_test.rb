@@ -10,8 +10,12 @@ describe Skyward::Core do
   end
 
   it 'registers its own signatures' do
-    builder = Skyward::Core::Signatures.load(File.expand_path('missing', __dir__))
+    builder = Skyward::Core::Signatures::LOADER.load(File.expand_path('missing', __dir__))
 
     assert builder.env.class_decl?(RBS::TypeName.parse('::Skyward::Core::BootError'))
+  end
+
+  it 'gives Skyward the functions apps call on it' do
+    assert_kind_of Skyward::Core::Functions, Skyward
   end
 end

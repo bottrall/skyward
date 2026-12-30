@@ -1,0 +1,8 @@
+module Skyward::API::Endpoints::Declarations : Class
+  def get: (String path, returns: Skyward::API::Endpoints::returns, ?query: Class?, ?body: Skyward::Core::Types::spec?, ?or: Skyward::API::Endpoints::others?, ?summary: String?, ?description: String?) -> void
+
+  alias post get
+  alias put get
+  alias patch get
+  alias delete get
+end

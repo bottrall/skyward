@@ -42,11 +42,10 @@ module Skyward::ORM::Statements
   def do_update: (singleton(Skyward::ORM::Record) table, Array[Symbol] columns, Array[Symbol] set) -> Conflict
 
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs return: Array[untyped]
-  def binds: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::ColumnTypes column_types, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) -> Array[untyped]
+  def binds: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) -> Array[untyped]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs column: Skyward::ORM::Tables::Column
@@ -59,23 +58,16 @@ module Skyward::ORM::Statements
   # @rbs return: void
   def require_columns: (singleton(Skyward::ORM::Record) table, Array[Symbol] columns) -> void
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs conditions: Hash[Symbol, untyped]
   # @rbs return: void
-  def require_conditions: (Skyward::ORM::Tables::ColumnTypes column_types, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] conditions) -> void
+  def require_conditions: (singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] conditions) -> void
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs return: void
-  def require_values: (Skyward::ORM::Tables::ColumnTypes column_types, Array[Skyward::ORM::Catalog::Table] tables, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) -> void
-
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs return: Hash[Symbol, Skyward::ORM::Tables::Column]
-  def by_name: (Skyward::ORM::Tables::ColumnTypes column_types, singleton(Skyward::ORM::Record) table) -> Hash[Symbol, Skyward::ORM::Tables::Column]
+  def require_values: (Array[Skyward::ORM::Catalog::Table] tables, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) -> void
 
   # @rbs row: Class
   # @rbs return: String
@@ -132,27 +124,24 @@ module Skyward::ORM::Statements
   # @rbs return: Array[Symbol]
   def generated: (Array[Skyward::ORM::Catalog::Table] tables, singleton(Skyward::ORM::Record) table) -> Array[Symbol]
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs generated: Array[Symbol]
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs return: String?
-  def unwritable: (Skyward::ORM::Tables::ColumnTypes column_types, Array[Symbol] generated, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) -> String?
+  def unwritable: (Array[Symbol] generated, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) -> String?
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs &: (Skyward::ORM::Tables::Column column, untyped value) -> String?
   # @rbs return: String?
-  def refusal: (Skyward::ORM::Tables::ColumnTypes column_types, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) { (Skyward::ORM::Tables::Column column, untyped value) -> String? } -> String?
+  def refusal: (singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) { (Skyward::ORM::Tables::Column column, untyped value) -> String? } -> String?
 
   # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs given: Array[Symbol]
   # @rbs generated: Array[Symbol]
   # @rbs subject: String
   # @rbs return: void
-  def require_present: (singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Tables::Column] columns, Array[Symbol] given, Array[Symbol] generated, String subject) -> void
+  def require_present: (singleton(Skyward::ORM::Record) table, Array[Symbol] given, Array[Symbol] generated, String subject) -> void
 
   # @rbs subject: String
   # @rbs columns: Array[Symbol]

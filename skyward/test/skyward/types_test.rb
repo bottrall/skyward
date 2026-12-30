@@ -6,8 +6,7 @@ require 'tmpdir'
 require_relative '../fixtures/types/types_fixtures'
 
 describe "Skyward's types" do
-  signatures = File.expand_path('../fixtures/types/sig', __dir__)
-
+  words = Object.new.extend(Skyward::Core::Types::Words)
   let(:directory) { Dir.mktmpdir('skyward-types') }
 
   after { FileUtils.rm_rf(directory) }
@@ -15,12 +14,12 @@ describe "Skyward's types" do
   describe "with the fixture's table" do
     let(:received) { Thread::Queue.new }
     let(:client) do
-      app = Skyward.app(signatures:, logger: nil, docs: true) do |builder|
+      app = Skyward.app(logger: nil, docs: true) do |builder|
         builder.mount TypesFixtures::EverythingAPI.new(received:)
       end
       Skyward::API::Test.client(app)
     end
-    let(:database) { Skyward.connect(TestDatabase.url, signatures:, check: false) }
+    let(:database) { Skyward.connect(TestDatabase.url, check: false) }
 
     before do
       changes = Skyward::ORM::Migrations::Diff.changes([TypesFixtures::Everything], database, ->(*) { false })
@@ -36,9 +35,13 @@ describe "Skyward's types" do
 
       values = {
         count: -42,
+        small: -(2**31),
+        tiny: (2**15) - 1,
         ratio: 0.1,
         amount: more_digits_than_a_float,
         title: 'Ünïcode "quoted" ✓',
+        token: '0193d1a0-7c3e-7b8a-9f00-2b1c3d4e5f60',
+        contents: "\x00\xFF binary".b,
         done: true,
         due_on: Date.new(2028, 2, 29),
         due_at:,
@@ -78,6 +81,8 @@ describe "Skyward's types" do
           nullable_ratio: -2.5e-8,
           nullable_amount: BigDecimal('-0.000000000000000001'),
           nullable_title: '',
+          nullable_token: '00000000-0000-0000-0000-000000000000',
+          nullable_contents: ''.b,
           nullable_done: false,
           nullable_due_on: Date.new(1970, 1, 1),
           nullable_due_at: Time.new(1999, 12, 31, 23, 59, Rational('59.999999'), '-03:00'),
@@ -114,111 +119,39 @@ describe "Skyward's types" do
         end
       end
     end
-
-    describe "the class's OpenAPI component" do
-      schema_by_column_type = {
-        integer: { type: 'integer' },
-        float: { type: 'number' },
-        decimal: { type: 'string', format: 'decimal' },
-        string: { type: 'string' },
-        bool: { type: 'boolean' },
-        date: { type: 'string', format: 'date' },
-        time: { type: 'string', format: 'date-time' },
-        json: { type: 'object', additionalProperties: {} }
-      }
-
-      let(:component) { client.get('/openapi.json').json.dig(:components, :schemas, :'TypesFixtures.Everything') }
-      let(:columns) { database.column_types.columns(TypesFixtures::Everything) }
-
-      it "agrees with the ORM's columns on each name, type, nullability and union" do
-        union = lambda do |column|
-          if [column.type, column.element].include?(:string_enum)
-            { anyOf: column.union.map { |value| { const: value } } }
-          else
-            { type: 'string', enum: column.union.map(&:name) }
-          end
-        end
-        expected = columns.to_h do |column|
-          type = if column.type == :array
-                   { type: 'array', items: schema_by_column_type.fetch(column.element) { union.call(column) } }
-                 else
-                   schema_by_column_type.fetch(column.type) { union.call(column) }
-                 end
-          schema = if !column.nullable then type
-                   elsif column.union.any? && column.type != :array then { anyOf: [type, { type: 'null' }] }
-                   else type.merge(type: [type.fetch(:type), 'null'])
-                   end
-          [column.name, schema]
-        end
-
-        assert_equal expected, component.fetch(:properties)
-      end
-
-      it "requires each column that isn't nullable" do
-        assert_equal columns.reject(&:nullable).map { |column| column.name.name }, component.fetch(:required)
-      end
-    end
   end
 
-  describe 'types only one gem reads' do
-    types_either_readme_maps = [
-      'Integer', 'Float', 'String', 'bool', 'Date', 'Time', ':low | :high',
-      'Integer?', 'Float?', 'String?', 'bool?', 'Date?', 'Time?', '(:low | :high)?',
-      'BigDecimal', 'Hash[String, untyped]', 'Hash[String, Integer]', 'Array[Integer]',
-      '{ id: Integer }', 'TypesFixtures::Item', 'TypesFixtures::Item | TypesFixtures::Tag',
-      '"low" | "high"', '("low" | "high")?', 'Array["low" | "high"]', '"draft"', ':low | "high"', '1'
-    ]
-
-    gems_reading_types_only_one_reads = {
-      'Hash[String, Integer]' => %i[api],
-      '{ id: Integer }' => %i[api],
-      'TypesFixtures::Item' => %i[api],
-      'TypesFixtures::Item | TypesFixtures::Tag' => %i[api],
-      ':low | "high"' => %i[api],
-      '1' => %i[api]
-    }
-
-    def boots?
+  describe 'types only one gem takes' do
+    def takes?
       yield
       true
-    rescue Skyward::Core::BootError
+    rescue ArgumentError
       false
     end
 
-    def gems_reading(type, signatures)
-      FileUtils.mkdir_p(signatures)
-      File.write(File.join(signatures, 'probes.rbs'), <<~RBS)
-        module TypesFixtures
-          class ColumnProbe < ::Skyward::ORM::Record
-            attr_reader value: #{type}
-          end
-
-          class BodyProbe < ::Skyward::API
-            def echo: (body: #{type}) -> (#{type})
-          end
-
-          class Item
-            attr_reader id: Integer
-          end
-
-          class Tag
-            attr_reader name: String
-          end
-        end
-      RBS
-      api = boots? { Skyward.app(signatures:, logger: nil) { |builder| builder.mount TypesFixtures::BodyProbe.new } }
-      orm = boots? do
-        Skyward.connect('sqlite://:memory:', signatures:, check: false).column_types.columns(TypesFixtures::ColumnProbe)
-      end
-      { api:, orm: }.select { |_, reads| reads }.keys
+    def gems_taking(type)
+      api = takes? { Class.new(Skyward::API) { post '/', body: type, returns: type } }
+      orm = takes? { Class.new(Skyward::ORM::Record) { field :value, type, description: 'A value.' } }
+      { api:, orm: }.select { |_, takes| takes }.keys
     end
 
-    it 'are only the ones listed' do
-      read = types_either_readme_maps.each_with_index.to_h do |type, index|
-        [type, gems_reading(type, File.join(directory, index.to_s))]
-      end
+    it 'are unions, data classes and lists of what no column holds, which only the API takes' do
+      only_the_api_takes = [
+        TypesFixtures::Item,
+        TypesFixtures::Item.partial,
+        [TypesFixtures::Item],
+        [words.nullable(:string)],
+        [[:integer]],
+        [:json],
+        [:uuid],
+        words.any_of(:integer, :string)
+      ]
+      both_take = Skyward::Core::Types::CLASSES.keys + [words.enum(:low), [:string], words.nullable([:integer])]
 
-      assert_equal(gems_reading_types_only_one_reads, read.reject { |_, gems| gems == %i[api orm] })
+      assert_equal(
+        [[%i[api]], [%i[api orm]]],
+        [only_the_api_takes, both_take].map { |types| types.map { |type| gems_taking(type) }.uniq }
+      )
     end
   end
 end

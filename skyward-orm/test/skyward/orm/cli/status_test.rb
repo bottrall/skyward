@@ -8,7 +8,6 @@ require_relative '../../../fixtures/migrations/migrations_fixtures'
 
 describe Skyward::ORM::CLI::Status do
   runner = Skyward::ORM::Migrations::Runner
-  signatures = File.expand_path('../../../fixtures/migrations/sig', __dir__)
   noop = { '20261001000000_noop.sql' => "SELECT 1;\n" }
 
   let(:kernel) do
@@ -26,10 +25,7 @@ describe Skyward::ORM::CLI::Status do
   define_method(:app) do |migrations = {}, &block|
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)
-      File.write(
-        File.join(directory, 'boot.rb'),
-        "Skyward.connect(#{empty.url.inspect}, signatures: #{signatures.inspect})\n"
-      )
+      File.write(File.join(directory, 'boot.rb'), "Skyward.connect(#{empty.url.inspect})\n")
       FileUtils.mkdir_p(File.join(directory, 'db/migrate'))
       migrations.each { |file, sql| File.write(File.join(directory, 'db/migrate', file), sql) }
       block.call(directory, empty.connect)
@@ -38,26 +34,17 @@ describe Skyward::ORM::CLI::Status do
     end
   end
 
-  def run_in(directory, classes: [], generate: -> {})
+  def run_in(directory, classes: [])
     Skyward::ORM::CLI::Status.run(
       directory:,
       output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
-      discover: -> { classes },
-      generate:
+      discover: -> { classes }
     )
   end
 
   describe '.run' do
-    it "fails with why sig/generated couldn't be regenerated, before it reports" do
-      app(noop) do |directory|
-        run_in(directory, generate: -> { "rbs-inline couldn't regenerate sig/generated:\n" })
-
-        assert_equal ["rbs-inline couldn't regenerate sig/generated:\n", ''], [kernel.aborted, out.string]
-      end
-    end
-
     it "says everything's up to date, and doesn't exit 1, once every migration has run and every class matches" do
       app(noop) do |directory, connection|
         connection.execute_batch(MigrationsFixtures.create_todos(empty.adapter))

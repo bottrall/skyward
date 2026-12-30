@@ -2,14 +2,13 @@
 
 module Skyward::ORM::Functions
   # @rbs url: String
-  # @rbs signatures: String
   # @rbs pool: Integer
   # @rbs check: bool
   # @rbs default: bool
   # @rbs instrument: Skyward::ORM::_Instrument?
   # @rbs prepared_statements: bool
   # @rbs return: Skyward::ORM::Database
-  def connect: (String url, ?signatures: String, ?pool: Integer, ?check: bool, ?default: bool, ?instrument: Skyward::ORM::_Instrument?, ?prepared_statements: bool) -> Skyward::ORM::Database
+  def connect: (String url, ?pool: Integer, ?check: bool, ?default: bool, ?instrument: Skyward::ORM::_Instrument?, ?prepared_statements: bool) -> Skyward::ORM::Database
 
   # @rbs [T] (Skyward::ORM::Database database) { () -> T } -> T
   def using: [T] (Skyward::ORM::Database database) { () -> T } -> T

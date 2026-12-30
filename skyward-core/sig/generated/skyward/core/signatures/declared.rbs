@@ -1,0 +1,72 @@
+# Generated from lib/skyward/core/signatures/declared.rb with RBS::Inline
+
+module Skyward::Core::Signatures::Declared
+  # @rbs declarations: Array[Skyward::Core::Signatures::Declaration]
+  # @rbs directory: String
+  # @rbs return: String
+  def text: (Array[Skyward::Core::Signatures::Declaration] declarations, String directory) -> String
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: Array[String]
+  def aliases: (Array[Skyward::Core::Types::Field] fields) -> Array[String]
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: Array[String]
+  def readers: (Array[Skyward::Core::Types::Field] fields) -> Array[String]
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs optional: ^(Skyward::Core::Types::Field) -> bool
+  # @rbs return: String
+  def keywords: (Array[Skyward::Core::Types::Field] fields, ?optional: ^(Skyward::Core::Types::Field) -> bool) -> String
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: String
+  def record: (Array[Skyward::Core::Types::Field] fields) -> String
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: String
+  def changes: (Array[Skyward::Core::Types::Field] fields) -> String
+
+  private
+
+  # Steep asks an app's file for every method of a class whose members are all in one declaration, and can't see
+  # the ones Data defines, so a data class has two:
+  # https://github.com/soutaro/steep/blob/v2.1.0/lib/steep/type_construction.rb#L4788
+  # @rbs return: Array[Skyward::Core::Signatures::Declaration]
+  def data_classes: () -> Array[Skyward::Core::Signatures::Declaration]
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs return: Array[String]
+  def data_methods: (Array[Skyward::Core::Types::Field] fields) -> Array[String]
+
+  # @rbs klass: Class
+  # @rbs directory: String
+  # @rbs return: bool
+  def own?: (Class klass, String directory) -> bool
+
+  # @rbs klass: Class
+  # @rbs return: Array[Module]
+  def parents: (Class klass) -> Array[Module]
+
+  # @rbs parent: Module
+  # @rbs return: String
+  def keyword: (Module parent) -> String
+
+  # @rbs keyword: String
+  # @rbs name: String
+  # @rbs body: Array[String]
+  # @rbs return: String
+  def block: (String keyword, String name, Array[String] body) -> String
+
+  # @rbs classes: Array[Class]
+  # @rbs return: Array[String]
+  def picks: (Array[Class] classes) -> Array[String]
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: String?
+  def enum: (Skyward::Core::Types::Field field) -> String?
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: String
+  def written: (Skyward::Core::Types::Field field) -> String
+end

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'bigdecimal'
 require 'securerandom'
 require 'skyward/core'
 require 'zeitwerk'
@@ -23,3 +22,12 @@ class Skyward::API
 end
 
 Skyward.extend(Skyward::API::Functions)
+
+Skyward::Core::Signatures.declare do
+  app = Skyward::API::CLI::AppFile.assigned
+  Skyward::API::Endpoints::Declared.declarations(
+    ObjectSpace.each_object(Skyward::API.singleton_class).to_a - [Skyward::API],
+    endpoints: app&.endpoints || [],
+    providers: app&.providers || {}
+  )
+end

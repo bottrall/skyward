@@ -68,8 +68,7 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs encoded: untyped
   # @rbs return: String
   def value_default(adapter, type, value, encoded)
-    if value.nil? then literal(value)
-    elsif type == :bytes then adapter.bytes_literal(value)
+    if type == :bytes then adapter.bytes_literal(value)
     elsif type == :decimal && value.finite? then adapter.finite_decimal_default(encoded)
     else literal(encoded)
     end
@@ -91,7 +90,6 @@ module Skyward::ORM::Migrations::Definitions
   # @rbs return: String
   def literal(value)
     case value
-    when nil then 'NULL'
     when String then "'#{value.gsub("'", "''")}'"
     when Integer, Float, true, false then value.to_s
     else literal(value.to_s)
@@ -124,34 +122,11 @@ module Skyward::ORM::Migrations::Definitions
   def checks(table, column, checks)
     name = column.name
     values = column.union.map { |value| literal(value) }.join(', ')
-    checked = Skyward::ORM::Tables::ColumnTypes::UNIONS.include?(column.type)
+    checked = Skyward::ORM::Tables::Columns::UNIONS.include?(column.type)
     type_rules = checked ? ["#{quote(name)} IN (#{values})"] : [] #: Array[String]
-    declared_rules = checks.filter_map { |check| rule(name, check.rule) if check.column == name }
+    declared_rules = checks.filter_map { |check| check.rule.expression if check.column == name }
     (type_rules + declared_rules).map.with_index do |rule, index|
       constraint("#{table}_#{name}_check#{index unless index.zero?}", :check, [name], "CHECK (#{rule})")
-    end
-  end
-
-  # @rbs column: Symbol
-  # @rbs rule: Skyward::ORM::Tables::SQL | Skyward::ORM::Tables::Length
-  # @rbs return: String
-  def rule(column, rule)
-    case rule
-    when Skyward::ORM::Tables::SQL then rule.expression
-    else length(column, rule)
-    end
-  end
-
-  # @rbs column: Symbol
-  # @rbs length: Skyward::ORM::Tables::Length
-  # @rbs return: String
-  def length(column, length)
-    min = length.min
-    max = length.max
-    measured = "length(#{quote(column)})"
-    if min && max then "#{measured} BETWEEN #{min} AND #{max}"
-    elsif min then "#{measured} >= #{min}"
-    else "#{measured} <= #{max}"
     end
   end
 

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'json'
 require 'time'
 
 module Skyward::API::Serializer::Writers
@@ -18,23 +17,26 @@ module Skyward::API::Serializer::Writers
     :got #: String
   )
 
-  MEMBER_STEP = ->(name) { ".#{name}" } #: ^(untyped) -> String
-  KEY_STEP = ->(key) { "[#{JSON.generate(key)}]" } #: ^(untyped) -> String
+  ANYTHING = Object.new.freeze #: Object
+
+  RESPONSES = [
+    Skyward::API::Responses::Created,
+    Skyward::API::Responses::Events,
+    Skyward::API::Responses::Bytes,
+    *Skyward::API::Endpoints::Answers::RESPONSES.each_value.map(&:klass)
+  ].freeze #: Array[Class]
 
   # @rbs type: Skyward::Core::Types::t
   # @rbs return: Writer
   def writer(type)
     case type
-    when Skyward::Core::Types::Scalar then scalar(type.name)
-    when Skyward::Core::Types::Literal then literal(type.value)
-    when Skyward::Core::Types::Enum then enum(type.symbols)
-    when Skyward::Core::Types::Nullable then nullable(type.type)
-    when Skyward::Core::Types::ArrayOf then array(writer(type.type))
-    when Skyward::Core::Types::HashOf then hash_of(writer(type.type))
-    when Skyward::Core::Types::Record then record(type.fields)
+    when Skyward::Core::Types::Scalar then scalar(type)
+    when Skyward::Core::Types::Enum then enum(type)
+    when Skyward::Core::Types::Nullable then nullable(type)
+    when Skyward::Core::Types::ArrayOf then array(writer(type.type), Skyward::Core::Types.written(type))
     when Skyward::Core::Types::Named then named(type)
-    when Skyward::Core::Types::Union then union(type.types.map { |member| writer(member) })
-    else writer(type.type)
+    when Skyward::Core::Types::Partial then partial(type)
+    else union(type.types.map { |member| writer(member) })
     end
   end
 
@@ -42,11 +44,12 @@ module Skyward::API::Serializer::Writers
   # @rbs return: Writer
   def union(members)
     name = members.map(&:name).join(' | ')
+    anything, exact = members.partition { |member| member.fits.call(ANYTHING) }
     Writer.new(
       name:,
       fits: ->(value) { members.any? { |member| member.fits.call(value) } },
       write: lambda do |value|
-        fitting = members.select { |candidate| candidate.fits.call(value) }
+        fitting = (exact + anything).select { |candidate| candidate.fits.call(value) }
         fitting.empty? ? misfit(name, value) : first_written(fitting, value)
       end
     )
@@ -86,103 +89,80 @@ module Skyward::API::Serializer::Writers
     written.is_a?(Misfit) ? first_written(rest, value, failed || written) : written
   end
 
-  # @rbs name: Skyward::Core::Types::scalar
+  # @rbs type: Skyward::Core::Types::Scalar
   # @rbs return: Writer
-  def scalar(name)
-    case name
-    when :integer then unchanged('Integer', ->(value) { value.is_a?(Integer) })
-    when :float then unchanged('Float', ->(value) { value.is_a?(Float) && value.finite? })
-    when :string then unchanged('String', ->(value) { value.is_a?(String) })
-    when :bool then unchanged('bool', ->(value) { [true, false].include?(value) })
-    when :date then checked('Date', ->(value) { value.is_a?(Date) }, ->(value) { date(value) })
-    when :time then checked('Time', ->(value) { value.is_a?(Time) }, ->(value) { time(value) })
+  def scalar(type)
+    name = Skyward::Core::Types.written(type)
+    case type.name
+    when :integer, :int32, :int16 then unchanged(name, ->(value) { value.is_a?(Integer) })
+    when :float then unchanged(name, ->(value) { value.is_a?(Float) && value.finite? })
+    when :string, :uuid then unchanged(name, ->(value) { value.is_a?(String) })
+    when :boolean then unchanged(name, ->(value) { [true, false].include?(value) })
+    when :date then checked(name, ->(value) { value.is_a?(Date) }, ->(value) { date(value) })
+    when :time then checked(name, ->(value) { value.is_a?(Time) }, ->(value) { time(value) })
     when :decimal
-      checked('BigDecimal', ->(value) { value.is_a?(BigDecimal) && value.finite? }, ->(value) { decimal(value) })
-    else Writer.new(name: 'untyped', fits: ->(_) { true }, write: ->(value) { untyped(value) })
+      checked(name, ->(value) { value.is_a?(BigDecimal) && value.finite? }, ->(value) { decimal(value) })
+    when :bytes then checked(name, ->(value) { value.is_a?(String) }, ->(value) { [value].pack('m0') })
+    when :json then checked(name, ->(value) { value.is_a?(Hash) }, ->(value) { untyped(value) })
+    else Writer.new(name:, fits: ->(value) { !response?(value) }, write: ->(value) { untyped(value) })
     end
   end
 
-  # @rbs value: Skyward::Core::Types::literal
+  # @rbs value: untyped
+  # @rbs return: bool
+  def response?(value) = RESPONSES.any? { |klass| value.is_a?(klass) }
+
+  # @rbs type: Skyward::Core::Types::Enum
   # @rbs return: Writer
-  def literal(value)
-    unchanged(value.inspect, ->(given) { value.eql?(given) })
+  def enum(type)
+    names = type.values.to_h { |value| [value, value.to_s] } #: Hash[untyped, String]
+    checked(Skyward::Core::Types.written(type), ->(value) { names.key?(value) }, ->(value) { names.fetch(value) })
   end
 
-  # @rbs symbols: Array[Symbol]
-  # @rbs return: Writer
-  def enum(symbols)
-    names = symbols.to_h { |symbol| [symbol, symbol.name] }
-    checked(symbols.map(&:inspect).join(' | '), ->(value) { names.key?(value) }, ->(value) { names.fetch(value) })
-  end
-
-  # @rbs type: Skyward::Core::Types::t
+  # @rbs type: Skyward::Core::Types::Nullable
   # @rbs return: Writer
   def nullable(type)
-    inner = writer(type)
-    grouped = type.is_a?(Skyward::Core::Types::Union) ||
-              (type.is_a?(Skyward::Core::Types::Enum) && type.symbols.size > 1)
+    inner = writer(type.type)
     Writer.new(
-      name: grouped ? "(#{inner.name})?" : "#{inner.name}?",
+      name: Skyward::Core::Types.written(type),
       fits: ->(value) { value.nil? || inner.fits.call(value) },
       write: ->(value) { value.nil? ? nil : inner.write.call(value) }
     )
   end
 
   # @rbs item: Writer
+  # @rbs name: String
   # @rbs return: Writer
-  def array(item)
-    checked("Array[#{item.name}]", ->(value) { value.is_a?(Array) }, ->(value) { items(value, &item.write) })
-  end
-
-  # @rbs value: Writer
-  # @rbs return: Writer
-  def hash_of(value)
-    checked(
-      "Hash[String, #{value.name}]",
-      ->(given) { given.is_a?(Hash) && given.each_key.all? { |key| key.is_a?(String) || key.is_a?(Symbol) } },
-      lambda do |given|
-        object(given.map { |key, entry| [key.to_s, entry] }, KEY_STEP) { |_, entry| value.write.call(entry) }
-      end
-    )
-  end
-
-  # @rbs fields: Array[Skyward::Core::Types::Field]
-  # @rbs return: Writer
-  def record(fields)
-    writers = fields.map { |field| [field.name, writer(field.type)] } #: Array[[Symbol, Writer]]
-    optional = fields.reject(&:required).map(&:name)
-    declared = writers.map { |name, writer| "#{'?' if optional.include?(name)}#{name}: #{writer.name}" }
-    checked(
-      "{ #{declared.join(', ')} }",
-      ->(value) { value.is_a?(Hash) },
-      lambda do |value|
-        expected = writers.select { |name, _| value.key?(name) || !optional.include?(name) }
-        object(expected) { |name, writer| member(value, name, writer) }
-      end
-    )
-  end
-
-  # @rbs hash: Hash[untyped, untyped]
-  # @rbs name: Symbol
-  # @rbs writer: Writer
-  # @rbs return: untyped
-  def member(hash, name, writer)
-    return Misfit.new(at: '', expected: writer.name, got: 'nothing') unless hash.key?(name)
-
-    writer.write.call(hash[name])
+  def array(item, name)
+    checked(name, ->(value) { value.is_a?(Array) }, ->(value) { items(value, &item.write) })
   end
 
   # @rbs type: Skyward::Core::Types::Named
   # @rbs return: Writer
   def named(type)
     klass = type.klass
-    writers = type.fields.map { |field| [field.name, writer(field.type)] } #: Array[[Symbol, Writer]]
+    writers = fields(klass)
     checked(
-      type.name,
+      Skyward::Core::Types.written(type),
       ->(value) { value.is_a?(klass) },
       ->(value) { object(writers) { |name, writer| writer.write.call(value.public_send(name)) } }
     )
   end
+
+  # @rbs type: Skyward::Core::Types::Partial
+  # @rbs return: Writer
+  def partial(type)
+    writers = fields(type.klass)
+    checked(
+      Skyward::Core::Types.written(type),
+      ->(value) { value.is_a?(Hash) },
+      ->(value) { object(writers.slice(*value.keys)) { |name, writer| writer.write.call(value.fetch(name)) } }
+    )
+  end
+
+  # @rbs shape: Skyward::Core::Types::Shape
+  # @rbs return: Hash[Symbol, Writer]
+  def fields(shape) = shape.fields.to_h { |field| [field.name, writer(field.type)] }
 
   # @rbs value: Date
   # @rbs return: String
@@ -221,13 +201,12 @@ module Skyward::API::Serializer::Writers
   end
 
   # @rbs entries: Enumerable[[untyped, untyped]]
-  # @rbs step: ^(untyped) -> String
   # @rbs &: (untyped, untyped) -> untyped
   # @rbs return: untyped
-  def object(entries, step = MEMBER_STEP, &)
+  def object(entries, &)
     entries.to_h do |key, entry|
       written = yield(key, entry)
-      return within(step.call(key), written) if written.is_a?(Misfit)
+      return within(".#{key}", written) if written.is_a?(Misfit)
 
       [key, written]
     end

@@ -118,13 +118,13 @@ describe Skyward::ORM::Adapters::PostgreSQL do
 
   describe '.sql_type' do
     it "maps each column type to the README's PostgreSQL type" do
-      declared = %i[integer float decimal string bool date time enum string_enum uuid bytes int32 int16 json]
+      declared = %i[integer float decimal string boolean date time enum string_enum uuid bytes int32 int16 json]
       types = declared.to_h do |type|
         [type, postgresql.sql_type(TestDatabase.column(type))]
       end
 
       assert_equal(
-        { integer: 'bigint', float: 'double precision', decimal: 'numeric', string: 'text', bool: 'boolean',
+        { integer: 'bigint', float: 'double precision', decimal: 'numeric', string: 'text', boolean: 'boolean',
           date: 'date', time: 'timestamptz', enum: 'text', string_enum: 'text', uuid: 'uuid', bytes: 'bytea',
           int32: 'integer', int16: 'smallint', json: 'jsonb' },
         types
@@ -132,7 +132,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it "writes an Array column as its element's type with []" do
-      types = %i[integer float decimal string bool date time enum string_enum].map do |element|
+      types = %i[integer float decimal string boolean date time enum string_enum].map do |element|
         postgresql.sql_type(TestDatabase.column(:array, element:))
       end
 
@@ -275,7 +275,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         [:float, 'double precision'],
         [:decimal, 'numeric'],
         [:string, 'text'],
-        [:bool, 'boolean'],
+        [:boolean, 'boolean'],
         [:date, 'date'],
         [:time, 'timestamp with time zone'],
         [:enum, 'text'],
@@ -317,7 +317,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it 'refuses any other type' do
-      declared = [[:integer, 'text'], [:float, 'numeric(10,2)'], [:string, 'bytea'], [:bool, 'integer'],
+      declared = [[:integer, 'text'], [:float, 'numeric(10,2)'], [:string, 'bytea'], [:boolean, 'integer'],
                   [:date, 'timestamp with time zone'], [:time, 'date'], [:enum, 'integer'], [:uuid, 'text'],
                   [:bytes, 'text'], [:string_enum, 'citext'],
                   [:int32, 'bigint'], [:int16, 'integer'], [:json, 'text'], [:decimal, 'double precision']]
@@ -337,7 +337,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it "refuses an Array column a type that isn't an array, or an array of one its element doesn't take" do
-      declared = [[:string, 'text'], [:integer, 'text[]'], [:date, 'timestamp with time zone[]'], [:bool, 'jsonb']]
+      declared = [[:string, 'text'], [:integer, 'text[]'], [:date, 'timestamp with time zone[]'], [:boolean, 'jsonb']]
 
       assert(
         declared.none? do |element, sql_type|
@@ -354,7 +354,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
               'timestamp without time zone', 'jsonb', 'json']
 
       assert_equal(
-        %i[integer int32 int16 float float decimal string string string uuid bytes bool date time time json json],
+        %i[integer int32 int16 float float decimal string string string uuid bytes boolean date time time json json],
         read.map { |sql_type| postgresql.column_type(sql_type) }
       )
     end
@@ -470,12 +470,12 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     it 'decodes the value any expression names, as decode does, for every column type' do
       texts = {
         integer: '42', int32: '7', int16: '-3', float: '1.5', decimal: '12345678901234567890.123456789',
-        string: 'Milk', uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: '\\xff00', bool: 't',
+        string: 'Milk', uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: '\\xff00', boolean: 't',
         date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
       }.map { |type, text| [TestDatabase.column(type), text] }
       items = {
-        integer: '{1,NULL}', float: '{Infinity,1.5}', decimal: '{1.5}', string: '{"a,b",NULL}', bool: '{t,f}',
+        integer: '{1,NULL}', float: '{Infinity,1.5}', decimal: '{1.5}', string: '{"a,b",NULL}', boolean: '{t,f}',
         date: '{2026-10-18}', time: '{"2026-10-18 09:30:00"}', enum: '{mon,fri}'
       }.map { |element, text| [TestDatabase.column(:array, element:), text] }
       values = texts + items
@@ -511,11 +511,11 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it 'reads t as true' do
-      assert postgresql.decode(TestDatabase.column(:bool), 't')
+      assert postgresql.decode(TestDatabase.column(:boolean), 't')
     end
 
     it 'reads f as false' do
-      refute postgresql.decode(TestDatabase.column(:bool), 'f')
+      refute postgresql.decode(TestDatabase.column(:boolean), 'f')
     end
 
     it 'reads a date' do
@@ -564,7 +564,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         'INSERT INTO values VALUES ($1, $2, $3, $4, $5)',
         written.map { |value| postgresql.encode(value) }
       )
-      types = %i[time time date bool enum]
+      types = %i[time time date boolean enum]
       read = connection.execute('SELECT * FROM values').fetch(0).zip(types).map do |value, type|
         postgresql.decode(TestDatabase.column(type), value)
       end
@@ -624,7 +624,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it 'reads a NULL item of an Array of bool, which only other SQL writes, as nil, not false' do
-      assert_equal [true, nil], postgresql.decode(TestDatabase.column(:array, element: :bool), '{t,NULL}')
+      assert_equal [true, nil], postgresql.decode(TestDatabase.column(:array, element: :boolean), '{t,NULL}')
     end
 
     it 'reads back what was written to an array of each element type' do
@@ -633,7 +633,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         float: [1.5, -2.5e-8, 1e20],
         decimal: [BigDecimal('12345678901234567890.123456789'), BigDecimal('-0.5')],
         string: ['a,b', 'say "hi"', '{x}', 'back\\slash', 'NULL', '', 'ü'],
-        bool: [true, false],
+        boolean: [true, false],
         date: [Date.new(2028, 2, 29)],
         time: [Time.utc(2026, 10, 18, 9, 30, 123_456/1_000_000r)],
         enum: %i[mon fri],

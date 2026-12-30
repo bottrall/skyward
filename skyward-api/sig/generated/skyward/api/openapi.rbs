@@ -3,7 +3,7 @@
 module Skyward::API::OpenAPI
   type schema = Hash[Symbol, untyped]
 
-  type form = :request | :response
+  type form = :request | :partial | :response
 
   class Answer < Data
     attr_reader status(): String
@@ -31,6 +31,12 @@ module Skyward::API::OpenAPI
   PROBLEM_TYPE: String
 
   SCALARS: Hash[Skyward::Core::Types::scalar, schema]
+
+  BYTES_TYPE: Skyward::Core::Types::Scalar
+
+  DECIMAL_TYPE: Skyward::Core::Types::Scalar
+
+  UNTYPED_TYPE: Skyward::Core::Types::Scalar
 
   NULL: schema
 
@@ -69,10 +75,6 @@ module Skyward::API::OpenAPI
   def document: (Array[Skyward::API::Routing::Router::Endpoint] endpoints, title: String, version: String, description: String?, schema_names: Hash[Class, String]) -> schema
 
   private
-
-  # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
-  # @rbs return: Array[Skyward::API::Routing::Router::Keyword]
-  def described: (Skyward::API::Routing::Router::Endpoint endpoint) -> Array[Skyward::API::Routing::Router::Keyword]
 
   # @rbs endpoint: Skyward::API::Routing::Router::Endpoint
   # @rbs return: Array[Skyward::Core::Types::t]
@@ -175,11 +177,29 @@ module Skyward::API::OpenAPI
   # @rbs return: schema
   def object: (Array[Skyward::Core::Types::Field] fields, form form, Hash[Class, String] names) -> schema
 
-  # @rbs required: bool
-  # @rbs type: Skyward::Core::Types::t
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs form: form
+  # @rbs names: Hash[Class, String]
+  # @rbs return: schema
+  def property: (Skyward::Core::Types::Field field, form form, Hash[Class, String] names) -> schema
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: schema
+  def limits: (Skyward::Core::Types::Field field) -> schema
+
+  # @rbs size: Integer
+  # @rbs return: Integer
+  def base64: (Integer size) -> Integer
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs form: form
+  # @rbs return: schema
+  def values: (Skyward::Core::Types::Field field, form form) -> schema
+
+  # @rbs field: Skyward::Core::Types::Field
   # @rbs form: form
   # @rbs return: bool
-  def required?: (bool required, Skyward::Core::Types::t type, form form) -> bool
+  def required?: (Skyward::Core::Types::Field field, form form) -> bool
 
   # @rbs pattern: Array[String | Symbol]
   # @rbs return: String

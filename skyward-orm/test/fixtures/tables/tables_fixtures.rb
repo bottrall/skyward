@@ -6,17 +6,22 @@ module TablesFixtures
   class List < Skyward::ORM::Record
     table :lists
 
-    attr_reader :id, :name
+    field :id, :integer, description: 'The id.'
+    field :name, :string, description: 'The name.'
   end
 
   class Todo < Skyward::ORM::Record
     table :todos
-    references :list_id, List, on_delete: :cascade
-    default priority: :normal, done: false, created_at: Skyward.sql('now()')
-    check :title, length: 1..200
-    index :list_id, :done
 
-    attr_reader :id, :list_id, :title, :priority, :due_on, :done, :created_at
+    field :id, :integer, description: 'The id.'
+    field :list_id, :integer, description: 'The list it belongs to.', references: List, on_delete: :cascade
+    field :title, :string, description: 'The title.', length: 1..200
+    field :priority, enum(:low, :normal, :high), description: 'The priority.', default: :normal
+    field :due_on, nullable(:date), description: 'The day it is due.'
+    field :done, :boolean, description: 'Whether it is done.', default: false
+    field :created_at, :time, description: 'When it was created.', default: Skyward.sql('now()')
+
+    index :list_id, :done
 
     def overdue?(today = Date.today) = !done && !due_on.nil? && due_on < today
   end
@@ -24,164 +29,115 @@ module TablesFixtures
   class Webhook < Skyward::ORM::Record
     table :webhooks
 
-    attr_reader :id, :settings, :payload
+    field :id, :integer, description: 'The id.'
+    field :settings, :json, description: 'The settings.'
+    field :payload, nullable(:json), description: 'The payload.'
   end
 
   class Searched < Skyward::ORM::Record
     table :searches
 
-    attr_reader :id, :title, :search
+    field :id, :integer, description: 'The id.'
+    field :title, :string, description: 'The title.'
+    field :search, :string, description: 'The search.'
   end
 
   class Product < Skyward::ORM::Record
     table :products
 
-    attr_reader :id, :price, :discount
+    field :id, :integer, description: 'The id.'
+    field :price, :decimal, description: 'The price.'
+    field :discount, nullable(:decimal), description: 'The discount.'
   end
 
   class Arrayed < Skyward::ORM::Record
     table :arrays
 
-    attr_reader :id, :integers, :floats, :decimals, :strings, :bools, :dates, :times, :weekdays, :tags
+    field :id, :integer, description: 'The id.'
+    field :integers, [:integer], description: 'The integers.'
+    field :floats, [:float], description: 'The floats.'
+    field :decimals, [:decimal], description: 'The decimals.'
+    field :strings, [:string], description: 'The strings.'
+    field :bools, [:boolean], description: 'The bools.'
+    field :dates, [:date], description: 'The dates.'
+    field :times, [:time], description: 'The times.'
+    field :weekdays, [enum(:mon, :tue, :wed, :thu, :fri)], description: 'The weekdays.'
+    field :tags, nullable([:string]), description: 'The tags.'
   end
 
   class Typed < Skyward::ORM::Record
-    attr_reader :integer,
-                :float,
-                :string,
-                :bool,
-                :date,
-                :time,
-                :enum,
-                :optional,
-                :or_nil,
-                :aliased,
-                :nullable_enum,
-                :decimal,
-                :nullable_decimal,
-                :json,
-                :nullable_json,
-                :untyped,
-                :unannotated
+    field :integer, :integer, description: 'The integer.'
+    field :float, :float, description: 'The float.'
+    field :string, :string, description: 'The string.'
+    field :bool, :boolean, description: 'The bool.'
+    field :date, :date, description: 'The date.'
+    field :time, :time, description: 'The time.'
+    field :enum, enum(:low, :high), description: 'The enum.'
+    field :optional, nullable(:integer), description: 'The optional.'
+    field :nullable_enum, nullable(enum(:low, :high)), description: 'The nullable enum.'
+    field :decimal, :decimal, description: 'The decimal.'
+    field :json, :json, description: 'The json.'
+    field :untyped, :untyped, description: 'The untyped.'
   end
 
   class Sized < Skyward::ORM::Record
-    attr_reader :size, :nullable_size, :only_size, :sizes
-  end
-
-  class Tuple < Skyward::ORM::Record
-    attr_reader :tags
-  end
-
-  class Holder < Skyward::ORM::Record
-    attr_reader :pair
-  end
-
-  class Nested < Skyward::ORM::Record
-    attr_reader :node
-  end
-
-  class Listed < Skyward::ORM::Record
-    attr_reader :tags
-  end
-
-  class Grid < Skyward::ORM::Record
-    attr_reader :rows
-  end
-
-  class Loose < Skyward::ORM::Record
-    attr_reader :items
-  end
-
-  class Documented < Skyward::ORM::Record
-    attr_reader :documents
-  end
-
-  class Plotted < Skyward::ORM::Record
-    attr_reader :coordinates
-  end
-
-  class Grouped < Skyward::ORM::Record
-    attr_reader :lists
-  end
-
-  class Recorded < Skyward::ORM::Record
-    attr_reader :point
-  end
-
-  class Classed < Skyward::ORM::Record
-    attr_reader :list
-  end
-
-  class Hashed < Skyward::ORM::Record
-    attr_reader :settings
-  end
-
-  class Mixed < Skyward::ORM::Record
-    attr_reader :value
-  end
-
-  class SymbolsAndStrings < Skyward::ORM::Record
-    attr_reader :size
-  end
-
-  class Literal < Skyward::ORM::Record
-    attr_reader :kind
-  end
-
-  class Annotated < Skyward::ORM::Record
-    attr_reader :tags #: Array[String]
-  end
-
-  class Misnamed < Skyward::ORM::Record
-    attr_reader :memo #: Memo
+    field :size, enum('small', 'large'), description: 'The size.'
+    field :nullable_size, nullable(enum('small', 'large')), description: 'The nullable size.'
+    field :sizes, [enum('small', 'large')], description: 'The sizes.'
   end
 
   class Misspelt < Skyward::ORM::Record
     primary_key :cdoe
-    references :lsit_id, List
-    default dnoe: false
-    unique :emial
-    check :titel, length: 1..200
-    index :lsit_id, :due_on
 
-    attr_reader :code, :list_id, :title, :done, :email
+    field :code, :string, description: 'The code.'
+    field :list_id, :integer, description: 'The list it belongs to.'
+    field :title, :string, description: 'The title.'
+    field :email, :string, description: 'The email.'
+
+    unique :emial
+    check :titel, Skyward.sql("title <> ''")
+    index :lsit_id, :due_on
   end
 
   class Keyless < Skyward::ORM::Record
-    attr_reader :ids
-  end
-
-  Pair = Class.new
-  Node = Class.new
-  Memo = Class.new
-
-  class Refined < Skyward::ORM::Record
-    attr_reader :id, :logins, :rank, :invited_by, :avatar
+    field :name, :string, description: 'The name.'
   end
 
   class Upload < Skyward::ORM::Record
     table :uploads
 
-    attr_reader :id, :content, :thumbnail
+    field :id, :integer, description: 'The id.'
+    field :content, :bytes, description: 'The content.'
+    field :thumbnail, nullable(:bytes), description: 'The thumbnail.'
   end
 
-  class Identified < Skyward::ORM::Record
-    attr_reader :ids
+  Overdue = Skyward.data do
+    field :title, :string, description: 'The title.'
+    field :days_late, :integer, description: 'How many days late it is.'
   end
 
-  class Unsigned < Skyward::ORM::Record
-    attr_reader :id
+  Due = Skyward.data do
+    field :title, :string, description: 'The title.'
+    field :due_on, :date, description: 'The day it is due.'
+    field :note, :untyped, description: 'The note.'
   end
 
-  Overdue = Data.define(:title, :days_late)
+  TodoTitle = Skyward.data { pick Todo, :id, :title }
 
-  Due = Data.define(:title, :due_on, :note)
+  TodoWithList = Skyward.data do
+    pick Todo, :id, :title
+    field :list_name, :untyped, description: "The list's name."
+  end
 
-  TodoTitle = Data.define(:id, :title)
-  TodoWithList = Data.define(:id, :title, :list_name)
-  OpenCount = Data.define(:list_id, :open)
+  OpenCount = Skyward.data do
+    pick Todo, :list_id
+    field :open, :untyped, description: 'How many are open.'
+  end
 
-  Labelled = Data.define(:priority)
-  Progress = Data.define(:list_id, :finished)
+  Labelled = Skyward.data { field :priority, :string, description: 'The priority.' }
+
+  Progress = Skyward.data do
+    field :list_id, :untyped, description: 'The list it belongs to.'
+    field :finished, :boolean, description: 'Whether every todo is done.'
+  end
 end

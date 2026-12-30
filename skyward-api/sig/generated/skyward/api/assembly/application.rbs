@@ -8,11 +8,15 @@ class Skyward::API::Assembly::Application
   # @dynamic endpoints
   attr_reader endpoints: Array[Skyward::API::Routing::Router::Endpoint]
 
+  # @dynamic providers
+  attr_reader providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
+
   # @rbs app: Skyward::API::_RackApp
   # @rbs endpoints: Array[Skyward::API::Routing::Router::Endpoint]
+  # @rbs providers: Hash[Symbol, Skyward::API::Routing::Router::Provider]
   # @rbs openapi: ^() -> Skyward::API::OpenAPI::schema
   # @rbs return: void
-  def initialize: (Skyward::API::_RackApp app, endpoints: Array[Skyward::API::Routing::Router::Endpoint], openapi: ^() -> Skyward::API::OpenAPI::schema) -> void
+  def initialize: (Skyward::API::_RackApp app, endpoints: Array[Skyward::API::Routing::Router::Endpoint], providers: Hash[Symbol, Skyward::API::Routing::Router::Provider], openapi: ^() -> Skyward::API::OpenAPI::schema) -> void
 
   # @rbs env: Hash[String, untyped]
   # @rbs return: Skyward::API::rack_response

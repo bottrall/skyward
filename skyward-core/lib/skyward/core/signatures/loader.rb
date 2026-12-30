@@ -23,12 +23,13 @@ class Skyward::Core::Signatures::Loader
   # @rbs directory: String
   # @rbs return: RBS::DefinitionBuilder
   def load(directory)
-    key = [File.expand_path(directory), *@gems].to_h { |root| [root, digest(root)] }
+    files = [own_files(File.expand_path(directory)), *@gems.map { |root| Dir.glob("#{root}/**/*.rbs").sort }].flatten
+    key = files.to_h { |file| [file, Digest::SHA256.file(file).hexdigest] }
     kept = @builder
     return kept.__getobj__ if kept && key == @key && kept.weakref_alive?
 
     loader = RBS::EnvironmentLoader.new
-    [directory, *@gems].each { |path| loader.add(path: Pathname(path)) }
+    files.each { |file| loader.add(path: Pathname(file)) }
     %w[date time bigdecimal].each { |library| loader.add(library:, version: nil) }
     env = RBS::Environment.from_loader(loader).resolve_type_names
     env.validate_type_params
@@ -50,13 +51,11 @@ class Skyward::Core::Signatures::Loader
 
   private
 
-  # @rbs root: String
-  # @rbs return: String
-  def digest(root)
-    Dir.glob('**/*.rbs', base: root).each_with_object(Digest::SHA256.new) do |file, sha|
-      contents = File.binread(File.join(root, file))
-      sha << "#{file}\0#{contents.bytesize}\0" << contents
-    end.hexdigest
+  # @rbs directory: String
+  # @rbs return: Array[String]
+  def own_files(directory)
+    generated = File.basename(Skyward::Core::Signatures::GENERATED)
+    Dir.glob("#{directory}/**/*.rbs") - [File.join(directory, generated, Skyward::Core::Signatures::FILE)]
   end
 
   # @rbs decl: RBS::DuplicatedDeclarationError::declaration

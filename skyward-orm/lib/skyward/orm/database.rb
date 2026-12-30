@@ -20,7 +20,6 @@ class Skyward::ORM::Database
 
   # @rbs @adapter: Skyward::ORM::_Adapter
   # @rbs @pool: Skyward::ORM::Connection::Pool
-  # @rbs @column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs @tables: Array[Skyward::ORM::Catalog::Table]?
   # @rbs @check: bool
   # @rbs @checked: Set[singleton(Skyward::ORM::Record)]
@@ -33,15 +32,13 @@ class Skyward::ORM::Database
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs pool: Skyward::ORM::Connection::Pool
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]?
   # @rbs check: bool
   # @rbs prepared_statements: bool
   # @rbs return: void
-  def initialize(adapter, pool, column_types, tables, check:, prepared_statements: true)
+  def initialize(adapter, pool, tables, check:, prepared_statements: true)
     @adapter = adapter
     @pool = pool
-    @column_types = column_types
     @tables = tables
     @check = check
     @prepared_statements = prepared_statements
@@ -100,9 +97,6 @@ class Skyward::ORM::Database
   # @dynamic adapter
   attr_reader :adapter #: Skyward::ORM::_Adapter
 
-  # @dynamic column_types
-  attr_reader :column_types #: Skyward::ORM::Tables::ColumnTypes
-
   # @rbs return: Array[Skyward::ORM::Catalog::Table]
   def tables = @tables ||= @pool.with { |connection| @adapter.tables(connection) }
 
@@ -128,7 +122,7 @@ class Skyward::ORM::Database
       unchecked = tables.reject { |table| @checked.include?(table) }
       unchecked.each { |table| Skyward::ORM::Tables::Validation.validate(table) }
       mismatches = unchecked.filter_map do |table|
-        SchemaCheck.mismatch(table, @column_types.columns(table), self.tables, @adapter)
+        SchemaCheck.mismatch(table, table.schema.columns.values, self.tables, @adapter)
       end
       raise Skyward::ORM::SchemaMismatch, mismatches.join("\n\n") unless mismatches.empty?
 
@@ -332,8 +326,8 @@ class Skyward::ORM::Database
   # @rbs return: ^(Array[untyped]) -> untyped
   def build(table, row, expressed)
     prepare(table)
-    columns = Skyward::ORM::Statements.by_name(@column_types, table).except(*expressed)
-    members = @column_types.columns(row).map do |member|
+    columns = table.schema.columns.except(*expressed)
+    members = Skyward::ORM::Tables::Columns.of(row).map do |member|
       member.type == :untyped ? columns.fetch(member.name, member) : member
     end
     Decoders.compile(row, members, members.each_index.to_a, @adapter)
@@ -343,7 +337,7 @@ class Skyward::ORM::Database
   # @rbs columns: Array[Symbol]
   # @rbs return: ^(Array[untyped]) -> untyped
   def query_decoder(row, columns)
-    members = @column_types.columns(row)
+    members = Skyward::ORM::Tables::Columns.of(row)
     unmatched(row, columns, members.map(&:name))
     positions = columns.each_with_index.to_h
     Decoders.compile(row, members, members.map { |member| positions.fetch(member.name) }, @adapter)
@@ -373,7 +367,7 @@ class Skyward::ORM::Database
   # @rbs return: void
   def unmatched(row, columns, members)
     extra = columns - members
-    raise ArgumentError, "#{row} has no member for #{extra.join(', ')}, which the SQL returns" if extra.any?
+    raise ArgumentError, "#{row} has no field for #{extra.join(', ')}, which the SQL returns" if extra.any?
 
     missing = members - columns
     raise ArgumentError, "The SQL returns no #{missing.join(', ')} for #{row}" if missing.any?

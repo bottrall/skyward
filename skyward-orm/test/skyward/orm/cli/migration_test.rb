@@ -9,7 +9,6 @@ describe Skyward::ORM::CLI::Migration do
   fixtures = MigrationsFixtures
   migration = Skyward::ORM::CLI::Migration
 
-  let(:signatures) { File.expand_path('../../../fixtures/migrations/sig', __dir__) }
   let(:kernel) do
     Class.new do
       attr_reader :aborted
@@ -23,10 +22,7 @@ describe Skyward::ORM::CLI::Migration do
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)
       empty = TestDatabase.empty
-      File.write(
-        File.join(directory, 'boot.rb'),
-        "Skyward.connect(#{empty.url.inspect}, signatures: #{signatures.inspect})\n"
-      )
+      File.write(File.join(directory, 'boot.rb'), "Skyward.connect(#{empty.url.inspect})\n")
       yield directory, empty.connect
     ensure
       $LOADED_FEATURES.delete(File.join(directory, 'boot.rb'))
@@ -49,8 +45,7 @@ describe Skyward::ORM::CLI::Migration do
     directory,
     *args,
     classes: [MigrationsFixtures::List, MigrationsFixtures::Todo],
-    input: terminal(tty: false),
-    generate: -> {}
+    input: terminal(tty: false)
   )
     Skyward::ORM::CLI::Migration.run(
       args,
@@ -60,8 +55,7 @@ describe Skyward::ORM::CLI::Migration do
       output: out,
       kernel:,
       session: Skyward::ORM::Connection::SESSION,
-      discover: -> { classes },
-      generate:
+      discover: -> { classes }
     )
   end
 
@@ -137,14 +131,13 @@ describe Skyward::ORM::CLI::Migration do
       end
     end
 
-    it 'writes an empty migration, without regenerating or booting an app that has no boot.rb yet, and says where' do
+    it 'writes an empty migration, without booting an app that has no boot.rb yet, and says where' do
       Dir.mktmpdir do |directory|
-        regenerated = []
-        run_in(directory, '--empty', 'backfill_priorities', generate: -> { regenerated << 1 })
+        run_in(directory, '--empty', 'backfill_priorities')
         file = 'db/migrate/20261018093000_backfill_priorities.sql'
 
-        assert_equal ["Wrote #{file}. Add your SQL, then run `skyward migrate`.\n", "\n-- down\n", nil, []],
-                     [out.string, File.read(File.join(directory, file)), kernel.aborted, regenerated]
+        assert_equal ["Wrote #{file}. Add your SQL, then run `skyward migrate`.\n", "\n-- down\n", nil],
+                     [out.string, File.read(File.join(directory, file)), kernel.aborted]
       end
     end
 
@@ -153,15 +146,6 @@ describe Skyward::ORM::CLI::Migration do
         run_in(directory, 'backfill_priorities', '--empty')
 
         assert_equal ['db/migrate/20261018093000_backfill_priorities.sql'], written(directory)
-      end
-    end
-
-    it "fails with why sig/generated couldn't be regenerated, before it compares anything" do
-      app do |directory|
-        run_in(directory, 'create_todos', generate: -> { "rbs-inline couldn't regenerate sig/generated:\n" })
-
-        assert_equal ["rbs-inline couldn't regenerate sig/generated:\n", '', []],
-                     [kernel.aborted, out.string, written(directory)]
       end
     end
 
@@ -205,7 +189,7 @@ describe Skyward::ORM::CLI::Migration do
         shared = Array.new(2) do
           Class.new(Skyward::ORM::Record) do
             table :todos
-            attr_reader :id
+            field :id, :untyped, description: 'The id.'
           end
         end
         run_in(directory, 'create_todos', classes: shared)

@@ -1,0 +1,22 @@
+# Generated from lib/skyward/core/types/data_builder.rb with RBS::Inline
+
+class Skyward::Core::Types::DataBuilder
+  include Skyward::Core::Types::Words
+
+  include Skyward::Core::Types::Shape
+
+  # @rbs name: Symbol
+  # @rbs type: Skyward::Core::Types::spec
+  # @rbs description: String
+  # @rbs default: untyped
+  # @rbs length: Range[Integer?]?
+  # @rbs range: Range[Integer?]?
+  # @rbs example: untyped
+  # @rbs return: void
+  def field: (Symbol name, Skyward::Core::Types::spec type, description: String, ?default: untyped, ?length: Range[Integer?]?, ?range: Range[Integer?]?, ?example: untyped) -> void
+
+  # @rbs source: bot
+  # @rbs *names: Symbol
+  # @rbs return: void
+  def pick: (bot source, *Symbol names) -> void
+end

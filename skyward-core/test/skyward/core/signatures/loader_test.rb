@@ -67,18 +67,6 @@ describe Skyward::Core::Signatures::Loader do
       end
     end
 
-    it "loads again when characters move from the end of a file's contents to the start of the next file's name" do
-      Dir.mktmpdir do |directory|
-        File.write(File.join(directory, 'a.rbs'), 'class A end # b')
-        File.write(File.join(directory, 'c.rbs'), 'class C end')
-        first = loader.load(directory)
-        File.write(File.join(directory, 'a.rbs'), 'class A end # ')
-        File.rename(File.join(directory, 'c.rbs'), File.join(directory, 'bc.rbs'))
-
-        refute_same first, loader.load(directory)
-      end
-    end
-
     it 'loads again once nothing holds the builder it returned' do
       id_from_an_ended_thread = Thread.new { loader.load(app).object_id }.value
       GC.start
@@ -90,6 +78,15 @@ describe Skyward::Core::Signatures::Loader do
       env = loader.load(app).env
 
       assert(%w[::Todo ::NewTodo].all? { |name| env.class_decl?(RBS::TypeName.parse(name)) })
+    end
+
+    it 'leaves out the generated signatures' do
+      Dir.mktmpdir do |directory|
+        FileUtils.mkdir_p(File.join(directory, 'generated'))
+        File.write(File.join(directory, 'generated/skyward.rbs'), 'class Todo end')
+
+        refute loader.load(directory).env.class_decl?(RBS::TypeName.parse('::Todo'))
+      end
     end
 
     it "accepts a directory that doesn't exist" do

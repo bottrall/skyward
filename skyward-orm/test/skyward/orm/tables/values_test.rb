@@ -173,7 +173,7 @@ describe Skyward::ORM::Tables::Values do
       float: ['Float', 1.5, '1.5'],
       decimal: ['BigDecimal', BigDecimal('0.1'), 0.1],
       string: ['String', 'Buy milk', :buy_milk],
-      bool: ['bool', false, 0],
+      boolean: ['bool', false, 0],
       date: ['Date', Date.new(2026, 10, 20), Time.utc(2026, 10, 20)],
       time: ['Time', Time.utc(2026, 10, 18, 9, 30), Date.new(2026, 10, 18)],
       uuid: ['uuid', '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', :id],
@@ -199,7 +199,7 @@ describe Skyward::ORM::Tables::Values do
     end
 
     it 'takes true for a bool column' do
-      assert_nil mismatch(column(:bool), true)
+      assert_nil mismatch(column(:boolean), true)
     end
 
     it 'takes a uuid in upper case' do
@@ -325,7 +325,7 @@ describe Skyward::ORM::Tables::Values do
         float: ['Float', [1.5, -2], '1.5'],
         decimal: ['BigDecimal', [BigDecimal('0.1'), 2, BigDecimal('Infinity')], 0.1],
         string: ['String', ['milk', ''], :milk],
-        bool: ['bool', [true, false], 0],
+        boolean: ['bool', [true, false], 0],
         date: ['Date', [Date.new(2026, 11, 11)], Time.utc(2026, 11, 11)],
         time: ['Time', [Time.utc(2026, 11, 11, 9, 30)], Date.new(2026, 11, 11)]
       }.each do |element, (written, taken, refused)|

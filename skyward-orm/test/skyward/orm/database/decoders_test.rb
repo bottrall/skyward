@@ -3,19 +3,12 @@
 require 'test_helper'
 
 module DecodersFixtures
-  Todo = Data.define(:id, :title)
-  Titled = Data.define(:title)
-  Reserved = Data.define(:end)
-
-  class Keyworded
-    attr_reader :id, :title
-
-    def initialize(id:, title:)
-      @id = id
-      @title = title
-      freeze
-    end
+  Todo = Skyward.data do
+    field :id, :untyped, description: 'The id.'
+    field :title, :untyped, description: 'The title.'
   end
+  Titled = Skyward.data { field :title, :untyped, description: 'The title.' }
+  Reserved = Skyward.data { field :end, :untyped, description: 'The end.' }
 end
 
 describe Skyward::ORM::Database::Decoders do
@@ -62,7 +55,8 @@ describe Skyward::ORM::Database::Decoders do
 
     it "loads a table class's row, without new" do
       table = Class.new(Skyward::ORM::Record) do
-        attr_reader :id, :title
+        field :id, :untyped, description: 'The id.'
+        field :title, :untyped, description: 'The title.'
 
         def self.new(**) = raise(NotImplementedError, "a decoder loads a table class's row")
       end
@@ -72,7 +66,8 @@ describe Skyward::ORM::Database::Decoders do
 
     it 'builds a table class that defines its own initialize with new, so its initialize runs' do
       table = Class.new(Skyward::ORM::Record) do
-        attr_reader :id, :title
+        field :id, :untyped, description: 'The id.'
+        field :title, :untyped, description: 'The title.'
 
         def initialize(**columns)
           super(**columns, title: 'Initialized')
@@ -80,12 +75,6 @@ describe Skyward::ORM::Database::Decoders do
       end
 
       assert_equal 'Initialized', decode(table, [1, 'Milk']).title
-    end
-
-    it "builds a class by its members' keywords" do
-      keyworded = decode(DecodersFixtures::Keyworded, [1, 'Milk'])
-
-      assert_equal [[:integer, 1], [:string, 'Milk']], [keyworded.id, keyworded.title]
     end
 
     it 'names a member called after a Ruby keyword' do

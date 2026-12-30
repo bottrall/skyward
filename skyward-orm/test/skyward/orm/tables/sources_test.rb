@@ -17,33 +17,11 @@ describe Skyward::ORM::Tables::Sources do
 
   describe '.declaration' do
     it 'is nil for a column no declaration names' do
-      assert_nil sources.declaration(TablesFixtures::Literal, :primary_key, :id)
+      assert_nil sources.declaration(TablesFixtures::Keyless, :primary_key, :id)
     end
 
     it 'is under the column a declaration names' do
       assert_equal under('index :lsit_id', ':due_on'), sources.declaration(TablesFixtures::Misspelt, :index, :due_on)
-    end
-
-    it "is under a default's key" do
-      assert_equal under('default dnoe:', 'dnoe:'), sources.declaration(TablesFixtures::Misspelt, :default, :dnoe)
-    end
-  end
-
-  describe '.reader' do
-    it "is nil for a class that isn't a table class" do
-      assert_nil sources.reader(TablesFixtures::Due, :title)
-    end
-
-    it 'is nil for a column no attr_reader declares' do
-      assert_nil sources.reader(Class.new(Skyward::ORM::Record) { attr_reader :id }, :id)
-    end
-
-    it "is under the type in the reader's #: comment" do
-      assert_equal under('attr_reader :tags #:', 'Array[String]'), sources.reader(TablesFixtures::Annotated, :tags)
-    end
-
-    it "is under the column's name when its type is in a hand-written signature" do
-      assert_equal under('attr_reader :point', ':point'), sources.reader(TablesFixtures::Recorded, :point)
     end
   end
 
@@ -76,7 +54,11 @@ describe Skyward::ORM::Tables::Sources do
     end
 
     it 'is nil for a class from Class.new that a constant names' do
-      assert_nil sources.class_name(TablesFixtures::Pair)
+      TablesFixtures.const_set(:Nameless, Class.new)
+
+      assert_nil sources.class_name(TablesFixtures::Nameless)
+    ensure
+      TablesFixtures.send(:remove_const, :Nameless)
     end
   end
 

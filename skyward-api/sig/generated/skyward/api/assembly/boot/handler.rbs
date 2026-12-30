@@ -1,0 +1,66 @@
+# Generated from lib/skyward/api/assembly/boot/handler.rb with RBS::Inline
+
+module Skyward::API::Assembly::Boot::Handler
+  type refused = Skyward::API::Assembly::Boot::Refusals::Refusal?
+
+  UNNAMED: Array[Symbol]
+
+  # @rbs klass: Class
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs provided: Array[Symbol]
+  # @rbs return: refused
+  def problem: (Class klass, Skyward::API::Endpoints::Route route, Array[Skyward::API::Routing::Router::Keyword] inputs, Array[Symbol] provided) -> refused
+
+  # @rbs method: UnboundMethod
+  # @rbs return: refused
+  def positional: (UnboundMethod method) -> refused
+
+  private
+
+  # @rbs klass: Class
+  # @rbs name: Symbol
+  # @rbs return: refused
+  def hidden: (Class klass, Symbol name) -> refused
+
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs return: refused
+  def reserved: (Skyward::API::Endpoints::Route route, Array[Skyward::API::Routing::Router::Keyword] inputs) -> refused
+
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs return: refused
+  def repeated: (Skyward::API::Endpoints::Route route, Array[Skyward::API::Routing::Router::Keyword] inputs) -> refused
+
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs keyword: Skyward::API::Routing::Router::Keyword
+  # @rbs return: Skyward::Core::Diagnostics::Spot?
+  def in_path: (Skyward::API::Endpoints::Route route, Skyward::API::Routing::Router::Keyword keyword) -> Skyward::Core::Diagnostics::Spot?
+
+  # @rbs route: Skyward::API::Endpoints::Route
+  # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs provided: Array[Symbol]
+  # @rbs return: refused
+  def taken_twice: (Skyward::API::Endpoints::Route route, Array[Skyward::API::Routing::Router::Keyword] inputs, Array[Symbol] provided) -> refused
+
+  # @rbs method: UnboundMethod
+  # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs provided: Array[Symbol]
+  # @rbs return: refused
+  def misnamed: (UnboundMethod method, Array[Skyward::API::Routing::Router::Keyword] inputs, Array[Symbol] provided) -> refused
+
+  # @rbs method: UnboundMethod
+  # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs return: refused
+  def untaken: (UnboundMethod method, Array[Skyward::API::Routing::Router::Keyword] inputs) -> refused
+
+  # @rbs method: UnboundMethod
+  # @rbs inputs: Array[Skyward::API::Routing::Router::Keyword]
+  # @rbs return: refused
+  def defaulted: (UnboundMethod method, Array[Skyward::API::Routing::Router::Keyword] inputs) -> refused
+
+  # @rbs keyword: Skyward::API::Routing::Router::Keyword
+  # @rbs return: String
+  def described: (Skyward::API::Routing::Router::Keyword keyword) -> String
+end

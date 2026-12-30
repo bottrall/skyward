@@ -3,5 +3,5 @@
 class DiscoveryFixtures::Note < Skyward::ORM::Record
   table :notes
 
-  attr_reader :id
+  field :id, :integer, description: 'The id.'
 end

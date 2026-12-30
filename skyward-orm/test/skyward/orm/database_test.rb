@@ -4,13 +4,14 @@ require 'test_helper'
 require_relative '../../fixtures/tables/tables_fixtures'
 
 module DatabaseFixtures
-  Done = Data.define(:done)
-  Summary = Data.define(:title, :done)
+  Done = Skyward.data { field :done, :untyped, description: 'The done.' }
+  Summary = Skyward.data do
+    field :title, :untyped, description: 'The title.'
+    field :done, :untyped, description: 'The done.'
+  end
 end
 
 describe Skyward::ORM::Database do
-  signatures = File.expand_path('../../fixtures/tables/sig', __dir__)
-  reader = Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures))
   refused = Skyward::ORM::Violation.new(kind: :check, constraint: nil, columns: [], message: 'refused')
   foreign = 'this transaction belongs to another fiber; return the result to the block, or on PostgreSQL start your own'
 
@@ -84,7 +85,7 @@ describe Skyward::ORM::Database do
     empty.connect.tap do |connection|
       create_lists_with_nullable_name(connection)
       connection.execute("INSERT INTO lists (name) VALUES ('Home')")
-      columns_typed_as_todo = column_types.columns(todo).map do |column|
+      columns_typed_as_todo = todo.schema.columns.values.map do |column|
         "#{column.name} #{empty.adapter.sql_type(column)}#{' NOT NULL' unless column.nullable}"
       end
       connection.execute("CREATE TABLE todos (#{columns_typed_as_todo.join(', ')}, PRIMARY KEY (id))")
@@ -92,20 +93,16 @@ describe Skyward::ORM::Database do
   end
   let(:adapter) { empty.adapter }
   let(:check) { true }
-  let(:column_types) { Skyward::ORM::Tables::ColumnTypes.new(reader) }
   let(:database) do
     Skyward::ORM::Database.new(
       adapter,
       Skyward::ORM::Connection::Pool.new(1, -> { connection }),
-      column_types,
       empty.adapter.tables(connection),
       check:
     )
   end
   let(:unread) do
-    Skyward::ORM::Database.new(
-      adapter, Skyward::ORM::Connection::Pool.new(1, -> { connection }), column_types, nil, check:
-    )
+    Skyward::ORM::Database.new(adapter, Skyward::ORM::Connection::Pool.new(1, -> { connection }), nil, check:)
   end
   let(:two_connections) { pooled(-> { empty.connect }) }
   let(:prepared) { [] }
@@ -118,19 +115,18 @@ describe Skyward::ORM::Database do
 
   def mismatch(table)
     Skyward::ORM::Database::SchemaCheck.mismatch(
-      table, column_types.columns(table), adapter.tables(connection), adapter
+      table, table.schema.columns.values, adapter.tables(connection), adapter
     )
   end
 
   def pooled(opener)
-    Skyward::ORM::Database.new(adapter, Skyward::ORM::Connection::Pool.new(2, opener), column_types, [], check: false)
+    Skyward::ORM::Database.new(adapter, Skyward::ORM::Connection::Pool.new(2, opener), [], check: false)
   end
 
   def recording(prepared_statements: true)
     Skyward::ORM::Database.new(
       adapter,
       Skyward::ORM::Connection::Pool.new(1, -> { TestDatabase::Preparing.new(connection:, prepared:) }),
-      column_types,
       adapter.tables(connection),
       check: false,
       prepared_statements:
@@ -596,9 +592,7 @@ describe Skyward::ORM::Database do
     describe 'when its rollback raises' do
       let(:lost) { faulty.new(connection:, statement: 'ROLLBACK') }
       let(:database) do
-        Skyward::ORM::Database.new(
-          adapter, Skyward::ORM::Connection::Pool.new(1, -> { lost }), column_types, [], check: false
-        )
+        Skyward::ORM::Database.new(adapter, Skyward::ORM::Connection::Pool.new(1, -> { lost }), [], check: false)
       end
 
       before { database.hold }
@@ -630,12 +624,6 @@ describe Skyward::ORM::Database do
   describe '#adapter' do
     it 'is the adapter it connected with' do
       assert_same adapter, database.adapter
-    end
-  end
-
-  describe '#column_types' do
-    it 'reads the column types of the signatures it was given' do
-      assert_equal :enum, database.column_types.columns(todo).fetch(3).type
     end
   end
 
@@ -686,11 +674,11 @@ describe Skyward::ORM::Database do
     it "validates each class's declarations before comparing it" do
       invalid = Class.new(Skyward::ORM::Record) do
         index :done
-        attr_reader :id
+        field :id, :untyped, description: 'The id.'
       end
       assert_raises_with_message(
         Skyward::Core::BootError,
-        "#{invalid} has no column done, which its index names. Add `attr_reader :done`, or fix the name."
+        "#{invalid} has no column done, which its index names. Add `field :done`, or fix the name."
       ) do
         database.check([invalid])
       end
@@ -699,7 +687,7 @@ describe Skyward::ORM::Database do
     it "raises SchemaMismatch with a block for each class that doesn't match" do
       missing = Class.new(Skyward::ORM::Record) do
         table :notes
-        attr_reader :id
+        field :id, :untyped, description: 'The id.'
       end
       assert_raises_with_message(Skyward::ORM::SchemaMismatch, "#{mismatch(list)}\n\n#{mismatch(missing)}") do
         database.check([todo, list, missing])
@@ -783,7 +771,7 @@ describe Skyward::ORM::Database do
     end
 
     it 'builds one for each row class' do
-      summary = Class.new(Skyward::ORM::Record) { attr_reader :done }
+      summary = Class.new(Skyward::ORM::Record) { field :done, :untyped, description: 'The done.' }
 
       refute_same database.decoder(todo, todo, []), database.decoder(todo, summary, [])
     end
@@ -818,7 +806,7 @@ describe Skyward::ORM::Database do
     end
 
     it 'passes through a member its table has no column for' do
-      late = Class.new(Skyward::ORM::Record) { attr_reader :days_late }
+      late = Class.new(Skyward::ORM::Record) { field :days_late, :untyped, description: 'The days late.' }
 
       assert_equal late.new(days_late: 3), database.decoder(todo, late, []).call([3])
     end
@@ -988,7 +976,6 @@ describe Skyward::ORM::Database do
         Skyward::ORM::Database.new(
           adapter,
           Skyward::ORM::Connection::Pool.new(1, -> { TestDatabase::Recording.new(connection:, sent:) }),
-          column_types,
           empty.adapter.tables(connection),
           check:
         )
@@ -1090,10 +1077,10 @@ describe Skyward::ORM::Database do
     let(:overdue) { TablesFixtures::Overdue }
     let(:due) { TablesFixtures::Due }
 
-    it 'refuses a column the row class has no member for, naming it' do
+    it 'refuses a column the row class has no field for, naming it' do
       assert_raises_with_message(
         ArgumentError,
-        'TablesFixtures::Overdue has no member for id, done, which the SQL returns'
+        'TablesFixtures::Overdue has no field for id, done, which the SQL returns'
       ) do
         database.rows(overdue, 'SELECT name AS title, 3 AS days_late, id, 1 AS done FROM lists', [])
       end
@@ -1165,7 +1152,7 @@ describe Skyward::ORM::Database do
     create_notes = runner.parse('20261001000000_create_notes.sql', "CREATE TABLE notes (id INTEGER);\n")
     note = Class.new(Skyward::ORM::Record) do
       table :notes
-      attr_reader :id
+      field :id, :untyped, description: 'The id.'
     end
 
     it 'runs the migrations on a connection it checks out, through its adapter' do
@@ -1196,7 +1183,7 @@ describe Skyward::ORM::Database do
     )
     note = Class.new(Skyward::ORM::Record) do
       table :notes
-      attr_reader :id
+      field :id, :untyped, description: 'The id.'
     end
 
     it 'rolls back on a connection it checks out, through its adapter' do

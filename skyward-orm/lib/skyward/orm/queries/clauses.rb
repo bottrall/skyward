@@ -328,7 +328,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs conditions: Hash[Symbol, untyped]
   # @rbs return: Array[condition]
   def build(sql, values, conditions)
-    Skyward::ORM::Statements.require_conditions(@session.database.column_types, @table, conditions)
+    Skyward::ORM::Statements.require_conditions(@table, conditions)
     [(Fragment.new(sql:, values:) if sql), *conditions.flat_map { |column, value| comparisons(column, value) }].compact
   end
 
@@ -394,11 +394,11 @@ module Skyward::ORM::Queries::Clauses
   # @rbs expressions: Hash[Symbol, String]
   # @rbs return: void
   def require_members(row, expressions)
-    members = Skyward::ORM::Tables::Members.of(row)
+    members = Skyward::ORM::Tables::Columns.names(row)
     unknown = expressions.keys - members
-    raise ArgumentError, "#{row} has no member #{unknown.join(', ')} to take an expression" unless unknown.empty?
+    raise ArgumentError, "#{row} has no field #{unknown.join(', ')} to take an expression" unless unknown.empty?
 
-    unread = members - @table.schema.columns - expressions.keys
+    unread = members - @table.schema.columns.keys - expressions.keys
     return if unread.empty?
 
     raise ArgumentError, "#{@table} has no column #{unread.join(', ')}, so #{row} needs an expression for it"
@@ -410,7 +410,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: [String, Array[untyped]]
   def statement(database, orders, limit)
     selecting(database, [:select, @row, @expressions], orders, limit) do |from|
-      columns = Skyward::ORM::Tables::Members.of(@row).map do |member|
+      columns = Skyward::ORM::Tables::Columns.names(@row).map do |member|
         expression = @expressions.fetch(member, nil)
         expression ? "#{expression} AS #{Skyward::ORM::Statements.quote(member)}" : qualified(member)
       end.join(', ')
@@ -435,7 +435,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs database: Skyward::ORM::Database
   # @rbs return: [Array[condition], Array[untyped]]
   def bound(database)
-    shaped(database.adapter, Skyward::ORM::Statements.by_name(database.column_types, @table), @conditions)
+    shaped(database.adapter, @table.schema.columns, @conditions)
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
@@ -584,7 +584,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: [String, Integer]
   def negation(database, shapes, position)
     sql, count = conjunction(database, shapes, position)
-    nullable = database.column_types.columns(@table).filter_map do |column|
+    nullable = @table.schema.columns.each_value.filter_map do |column|
       column.name if column.nullable || column.type == :untyped
     end
     unknowable = shapes.filter_map do |shape|
@@ -659,10 +659,9 @@ module Skyward::ORM::Queries::Clauses
     raise ArgumentError, "#{@table} update needs a column to set, such as update(done: true)" if values.empty?
 
     database = @session.database
-    column_types = database.column_types
-    Skyward::ORM::Statements.require_values(column_types, database.tables, @table, values)
+    Skyward::ORM::Statements.require_values(database.tables, @table, values)
     columns = values.keys
-    set = Skyward::ORM::Statements.binds(database.adapter, column_types, @table, values)
+    set = Skyward::ORM::Statements.binds(database.adapter, @table, values)
     changing(:update, columns, set, returned_row) do
       assignments = columns.map.with_index(1) do |column, position|
         "#{Skyward::ORM::Statements.quote(column)} = #{database.adapter.placeholder(position)}"

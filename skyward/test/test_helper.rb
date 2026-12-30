@@ -9,8 +9,6 @@ require_relative '../../tooling/test/support/test_order_reporter'
 module TestDatabase
   extend self
 
-  NO_SIGNATURES = File.join(__dir__, 'no-signatures')
-
   CLOSE_OTHER_CONNECTIONS = 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity ' \
                             'WHERE datname = current_database() AND pid <> pg_backend_pid()'
   EMPTY_SCHEMA = ['DROP SCHEMA IF EXISTS public CASCADE', 'CREATE SCHEMA public'].freeze
@@ -32,7 +30,7 @@ module TestDatabase
   end
 
   def emptied(url)
-    Skyward.connect(url, signatures: NO_SIGNATURES, check: false)
+    Skyward.connect(url, check: false)
     [CLOSE_OTHER_CONNECTIONS, *EMPTY_SCHEMA].each { |sql| Skyward.query(sql) }
     url
   end

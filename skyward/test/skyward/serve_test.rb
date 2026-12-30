@@ -9,7 +9,7 @@ describe 'skyward serve' do
   config = <<~RUBY
     require "skyward"
     require_relative "item"
-    run ->(_env) { [200, {}, Item.schema.columns.map(&:to_s)] }
+    run ->(_env) { [200, {}, Item.fields.map { |field| field.name.name }] }
   RUBY
 
   answer_before_and_after_an_edit = <<~RUBY
@@ -37,7 +37,7 @@ describe 'skyward serve' do
   def item(*columns) = <<~RUBY
     class Item < Skyward::ORM::Record
       table :items
-      attr_reader #{columns.map(&:inspect).join(', ')}
+      #{columns.map { |column| "field #{column.inspect}, :integer, description: 'A column.'" }.join("\n  ")}
     end
   RUBY
 

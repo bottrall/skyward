@@ -46,45 +46,35 @@ module Skyward::API::Inputs::Coercer
     (Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z
   /x #: Regexp
 
-  NAMES = {
-    integer: 'Integer',
-    float: 'Float',
-    string: 'String',
-    bool: 'bool',
-    date: 'Date',
-    time: 'Time',
-    decimal: 'BigDecimal',
-    untyped: 'untyped'
-  }.freeze #: Hash[Skyward::Core::Types::scalar, String]
-
   FORMATS = {
     date: 'Date (YYYY-MM-DD)',
     time: 'Time (ISO 8601)',
-    decimal: 'BigDecimal (a decimal string, such as "12.50")'
+    decimal: 'BigDecimal (a decimal string, such as "12.50")',
+    bytes: 'String (base64)',
+    **Skyward::Core::Types::NARROWED
   }.freeze #: Hash[Skyward::Core::Types::scalar, String]
-
-  AS_PARSED = [
-    Skyward::Core::Types::Scalar.new(name: :untyped),
-    Skyward::Core::Types::Nullable.new(type: Skyward::Core::Types::Scalar.new(name: :untyped))
-  ].freeze #: Array[Skyward::Core::Types::t]
 
   # @rbs type: Skyward::Core::Types::t
   # @rbs strings: bool
+  # @rbs field: Skyward::Core::Types::Field?
   # @rbs return: t
-  def compile(type, strings:)
-    coercer, = build(type, strings, false, {})
+  def compile(type, strings:, field: nil)
+    built, = build(type, strings, false, {})
+    coercer = field ? limited(built, field) : built
     ->(raw, at) { coercer.call(raw, at, {}) }
   end
 
   # @rbs type: Skyward::Core::Types::t
-  # @rbs required: bool
+  # @rbs default: untyped
   # @rbs at: String
-  # @rbs return: result?
-  def absent(type, required, at)
-    return unless required
-    return Ok.new(value: nil) if type.is_a?(Skyward::Core::Types::Nullable)
+  # @rbs return: result
+  def absent(type, default, at)
+    return Invalid.new(errors: [Error.new(at:, message: 'is required')]) if Skyward::Core::Types.required?(
+      type,
+      default
+    )
 
-    Invalid.new(errors: [Error.new(at:, message: 'is required')])
+    Ok.new(value: default)
   end
 
   # @rbs results: Hash[Symbol, result]
@@ -109,21 +99,19 @@ module Skyward::API::Inputs::Coercer
     limit = member ? 1 : MAX_ERRORS
     case type
     when Skyward::Core::Types::Scalar then [scalar(parser(type.name, strings), expected), unions]
-    when Skyward::Core::Types::Literal then [literal(type.value, strings, expected), unions]
-    when Skyward::Core::Types::Enum then [enum(type.symbols, expected), unions]
+    when Skyward::Core::Types::Enum then [enum(type.values, expected), unions]
     when Skyward::Core::Types::Nullable then wrap(type.type, strings, member, unions) { |inner| nullable(inner) }
     when Skyward::Core::Types::ArrayOf
       wrap(type.type, strings, member, unions) { |item| array(item, strings, limit, expected) }
-    when Skyward::Core::Types::HashOf
-      return [hash_of(as_parsed, limit, expected), unions] if AS_PARSED.include?(type.type)
-
-      wrap(type.type, strings, member, unions) { |value| hash_of(value, limit, expected) }
-    when Skyward::Core::Types::Record
-      fields(type, strings, member, unions) { |typed| object(typed, limit, expected, &:itself) }
     when Skyward::Core::Types::Named
-      klass = type.klass
-      fields(type, strings, member, unions) { |typed| object(typed, limit, expected) { |values| klass.new(**values) } }
-    when Skyward::Core::Types::Refined then build(type.type, strings, member, unions)
+      klass = type.klass #: untyped
+      fields(klass.fields, strings, member, unions) do |typed|
+        object(typed, limit, expected, partial: false) { |values| klass.new(**values) }
+      end
+    when Skyward::Core::Types::Partial
+      fields(type.klass.fields, strings, member, unions) do |typed|
+        object(typed, limit, expected, partial: true, &:itself)
+      end
     else union_of(type, strings, member, unions, expected)
     end
   end
@@ -139,15 +127,28 @@ module Skyward::API::Inputs::Coercer
     [yield(coercer), built]
   end
 
-  # @rbs type: Skyward::Core::Types::Record | Skyward::Core::Types::Named
+  # @rbs fields: Array[Skyward::Core::Types::Field]
   # @rbs strings: bool
   # @rbs member: bool
   # @rbs unions: unions
   # @rbs &: (Array[[Skyward::Core::Types::Field, coercer]]) -> coercer
   # @rbs return: [coercer, unions]
-  def fields(type, strings, member, unions)
-    coercers, built = build_all(type.fields.map(&:type), strings, member, unions)
-    [yield(type.fields.map.with_index { |field, index| [field, coercers.fetch(index)] }), built]
+  def fields(fields, strings, member, unions)
+    coercers, built = build_all(fields.map(&:type), strings, member, unions)
+    [yield(fields.map.with_index { |field, index| [field, limited(coercers.fetch(index), field)] }), built]
+  end
+
+  # @rbs coercer: coercer
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs return: coercer
+  def limited(coercer, field)
+    return coercer unless field.length || field.range
+
+    lambda do |raw, at, seen|
+      result = coercer.call(raw, at, seen)
+      message = Skyward::Core::Types::Fields.refusal(field, result.value) if result.is_a?(Ok)
+      message ? Invalid.new(errors: [Error.new(at:, message:)]) : result
+    end
   end
 
   # @rbs type: Skyward::Core::Types::Union
@@ -190,30 +191,18 @@ module Skyward::API::Inputs::Coercer
   def parser(name, strings)
     case name
     when :integer then ->(raw) { integer(raw, strings) }
+    when :int32, :int16
+      ->(raw) { integer(raw, strings)&.then { |ok| ok if Skyward::Core::Types.narrowed?(name, ok.value) } }
     when :float then ->(raw) { float(raw, strings) }
-    when :bool then ->(raw) { bool(raw, strings) }
+    when :boolean then ->(raw) { bool(raw, strings) }
     when :string then ->(raw) { Ok.new(value: raw) if raw.is_a?(String) }
     when :date then ->(raw) { date(raw) }
     when :time then ->(raw) { time(raw) }
     when :decimal then ->(raw) { decimal(raw) }
-    else ->(raw) { Ok.new(value: strings ? last(raw) : symbolized(raw)) }
-    end
-  end
-
-  # @rbs raw: String | Array[String]
-  # @rbs return: String?
-  def last(raw) = raw.is_a?(Array) ? raw.last : raw
-
-  # @rbs return: coercer
-  def as_parsed = ->(raw, _at, _seen) { Ok.new(value: raw) }
-
-  # @rbs raw: untyped
-  # @rbs return: untyped
-  def symbolized(raw)
-    case raw
-    when Hash then raw.to_h { |key, value| [key.to_sym, symbolized(value)] }
-    when Array then raw.map { |item| symbolized(item) }
-    else raw
+    when :uuid then ->(raw) { Ok.new(value: raw) if raw.is_a?(String) && Skyward::Core::Types.narrowed?(:uuid, raw) }
+    when :bytes then ->(raw) { bytes(raw) }
+    when :json then ->(raw) { Ok.new(value: raw) if raw.is_a?(Hash) }
+    else ->(raw) { Ok.new(value: strings && raw.is_a?(Array) ? raw.last : raw) }
     end
   end
 
@@ -279,33 +268,22 @@ module Skyward::API::Inputs::Coercer
     Ok.new(value: BigDecimal(raw)) if raw.is_a?(String) && DECIMAL.match?(raw.b)
   end
 
-  # @rbs value: Skyward::Core::Types::literal
-  # @rbs strings: bool
-  # @rbs expected: String?
-  # @rbs return: coercer
-  def literal(value, strings, expected)
-    name =
-      case value
-      when Integer then :integer
-      when String then :string
-      when nil then :untyped
-      else :bool
-      end #: Skyward::Core::Types::scalar
-    parse = parser(name, strings)
-    lambda do |raw, at, _seen|
-      parsed = parse.call(raw)
-      parsed && parsed.value == value ? parsed : mismatch(expected, raw, at)
-    end
+  # @rbs raw: untyped
+  # @rbs return: Ok?
+  def bytes(raw)
+    Ok.new(value: raw.unpack1('m0')) if raw.is_a?(String)
+  rescue ArgumentError
+    nil
   end
 
-  # @rbs symbols: Array[Symbol]
+  # @rbs values: Array[Symbol | String]
   # @rbs expected: String?
   # @rbs return: coercer
-  def enum(symbols, expected)
-    by_name = symbols.to_h { |symbol| [symbol.name, symbol] }
+  def enum(values, expected)
+    by_name = values.to_h { |value| [value.to_s, value] }
     lambda do |raw, at, _seen|
-      symbol = by_name.fetch(raw, nil)
-      symbol ? Ok.new(value: symbol) : mismatch(expected, raw, at)
+      value = by_name.fetch(raw, nil)
+      value ? Ok.new(value:) : mismatch(expected, raw, at)
     end
   end
 
@@ -327,23 +305,7 @@ module Skyward::API::Inputs::Coercer
         end
       next mismatch(expected, raw, at) unless values
 
-      collected(items(values, item, limit, seen) { |index| "#{at}[#{index}]" }, &:itself)
-    end
-  end
-
-  # @rbs value: coercer
-  # @rbs limit: Integer
-  # @rbs expected: String?
-  # @rbs return: coercer
-  def hash_of(value, limit, expected)
-    lambda do |raw, at, seen|
-      next mismatch(expected, raw, at) unless raw.is_a?(Hash)
-
-      keys = raw.keys
-      coerced = items(raw.values, value, limit, seen) do |index|
-        "#{at}[#{JSON.generate(cut(keys.fetch(index)))}]"
-      end
-      collected(coerced) { |values| keys.zip(values).to_h }
+      collected(items(values, item, limit, seen, at))
     end
   end
 
@@ -351,37 +313,37 @@ module Skyward::API::Inputs::Coercer
   # @rbs item: coercer
   # @rbs limit: Integer
   # @rbs seen: seen
-  # @rbs &: (Integer) -> String
+  # @rbs at: String
   # @rbs return: Array[result]
-  def items(values, item, limit, seen)
+  def items(values, item, limit, seen, at)
     none = [[], 0] #: [Array[result], Integer]
     coerced = values.each_with_index.reduce(none) do |state, (value, index)|
       done, count = state
       break state if count >= limit
 
-      result = item.call(value, yield(index), seen)
+      result = item.call(value, "#{at}[#{index}]", seen)
       [done << result, count + errors([result]).size]
     end
     coerced.first
   end
 
   # @rbs results: Array[result]
-  # @rbs &: (Array[untyped]) -> untyped
   # @rbs return: result
   def collected(results)
     errors = errors(results)
     return Invalid.new(errors:) unless errors.empty?
 
     ok = results #: Array[Ok]
-    Ok.new(value: yield(ok.map(&:value)))
+    Ok.new(value: ok.map(&:value))
   end
 
   # @rbs fields: Array[[Skyward::Core::Types::Field, coercer]]
   # @rbs limit: Integer
   # @rbs expected: String?
+  # @rbs partial: bool
   # @rbs &: (Hash[Symbol, untyped]) -> untyped
   # @rbs return: coercer
-  def object(fields, limit, expected, &)
+  def object(fields, limit, expected, partial:, &)
     lambda do |raw, at, seen|
       next mismatch(expected, raw, at) unless raw.is_a?(Hash)
 
@@ -392,13 +354,10 @@ module Skyward::API::Inputs::Coercer
 
         name = field.name.to_s
         found = "#{at}.#{name}"
-        result =
-          raw.key?(name) ? coercer.call(raw.fetch(name), found, seen) : absent(field.type, field.required, found)
-        case result
-        when Ok then [done << [field.name, result], count]
-        when Invalid then [done << [field.name, result], count + result.errors.size]
-        else state
-        end
+        next state if partial && !raw.key?(name)
+
+        result = raw.key?(name) ? coercer.call(raw.fetch(name), found, seen) : absent(field.type, field.default, found)
+        [done << [field.name, result], count + errors([result]).size]
       end
       combined = combine(coerced.first.to_h)
       combined.is_a?(Ok) ? Ok.new(value: yield(combined.value)) : combined
@@ -426,7 +385,11 @@ module Skyward::API::Inputs::Coercer
   # @rbs type: Skyward::Core::Types::t
   # @rbs return: String
   def expectation(type)
-    cut(type.is_a?(Skyward::Core::Types::Scalar) ? FORMATS.fetch(type.name) { written(type) } : written(type))
+    case type
+    when Skyward::Core::Types::Scalar then FORMATS.fetch(type.name) { Skyward::Core::Types.written(type) }
+    when Skyward::Core::Types::Partial then type.klass.to_s
+    else cut(Skyward::Core::Types.written(type))
+    end
   end
 
   # @rbs text: String
@@ -442,32 +405,5 @@ module Skyward::API::Inputs::Coercer
 
     got = JSON.generate(raw.is_a?(String) ? raw.scrub : raw, allow_nan: true, max_nesting: false)
     Invalid.new(errors: [Error.new(at:, message: "expected #{expected}, got #{got}")])
-  end
-
-  # @rbs type: Skyward::Core::Types::t
-  # @rbs return: String
-  def written(type)
-    case type
-    when Skyward::Core::Types::Scalar then NAMES.fetch(type.name)
-    when Skyward::Core::Types::Literal then type.value.inspect
-    when Skyward::Core::Types::Enum then type.symbols.map(&:inspect).join(' | ')
-    when Skyward::Core::Types::Nullable then nullable_written(type.type)
-    when Skyward::Core::Types::ArrayOf then "Array[#{written(type.type)}]"
-    when Skyward::Core::Types::HashOf then "Hash[String, #{written(type.type)}]"
-    when Skyward::Core::Types::Record
-      fields = type.fields.map { |field| "#{'?' unless field.required}#{field.name}: #{written(field.type)}" }
-      "{ #{fields.join(', ')} }"
-    when Skyward::Core::Types::Named then type.name
-    when Skyward::Core::Types::Refined then written(type.type)
-    else type.types.map { |member| written(member) }.join(' | ')
-    end
-  end
-
-  # @rbs type: Skyward::Core::Types::t
-  # @rbs return: String
-  def nullable_written(type)
-    plural = type.is_a?(Skyward::Core::Types::Union) ||
-             (type.is_a?(Skyward::Core::Types::Enum) && type.symbols.size > 1)
-    plural ? "(#{written(type)})?" : "#{written(type)}?"
   end
 end

@@ -14,3 +14,5 @@ loader.setup
 
 dir = __dir__ #: String
 Skyward::Core::Signatures.register(File.expand_path('../../sig', dir))
+
+Skyward.extend(Skyward::Core::Functions)

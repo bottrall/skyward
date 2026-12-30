@@ -1,34 +1,22 @@
 # Generated from lib/skyward/core/signatures/inline.rb with RBS::Inline
 
 module Skyward::Core::Signatures::Inline
-  OUTPUT: String
-
   UNCHECKED: Array[String]
-
-  # @rbs directory: String
-  # @rbs rbs_inline: String?
-  # @rbs capture: Skyward::Core::CLI::Executable::capture
-  # @rbs return: String?
-  def generate: (String directory, rbs_inline: String?, capture: Skyward::Core::CLI::Executable::capture) -> String?
 
   # @rbs directory: String
   # @rbs rbs_inline: String
   # @rbs capture: Skyward::Core::CLI::Executable::capture
-  # @rbs return: Hash[String, String] | String
-  def run: (String directory, rbs_inline: String, capture: Skyward::Core::CLI::Executable::capture) -> (Hash[String, String] | String)
+  # @rbs return: Hash[String, String]
+  def run: (String directory, rbs_inline: String, capture: Skyward::Core::CLI::Executable::capture) -> Hash[String, String]
+
+  # @rbs directory: String
+  # @rbs path: String
+  # @rbs return: bool
+  def source?: (String directory, String path) -> bool
+
+  private
 
   # @rbs directory: String
   # @rbs return: Array[String]
   def sources: (String directory) -> Array[String]
-
-  # @rbs directory: String
-  # @rbs return: Hash[String, String]
-  def rbs_files: (String directory) -> Hash[String, String]
-
-  private
-
-  # @rbs generated: String
-  # @rbs files: Hash[String, String]
-  # @rbs return: void
-  def write: (String generated, Hash[String, String] files) -> void
 end

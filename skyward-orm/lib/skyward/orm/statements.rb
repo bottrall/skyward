@@ -16,11 +16,10 @@ module Skyward::ORM::Statements
   # @rbs return: [String, Array[untyped]]
   def insert(database, table, values, returned_row, conflict: nil)
     adapter = database.adapter
-    column_types = database.column_types
     tables = database.tables
     columns = values.keys
-    require_values(column_types, tables, table, values)
-    require_present(table, column_types.columns(table), columns, generated(tables, table), "#{table}.insert")
+    require_values(tables, table, values)
+    require_present(table, columns, generated(tables, table), "#{table}.insert")
     require_resolvable(columns, conflict, "#{table}.insert") if conflict
     sql = database.cached_sql([:insert, table, columns, returned_row, conflict]) do
       inserted = if columns.empty? then "INSERT INTO #{quote(table.table_name)} DEFAULT VALUES"
@@ -28,7 +27,7 @@ module Skyward::ORM::Statements
                  end
       completed(inserted, conflict, returned_row)
     end
-    [sql, binds(adapter, column_types, table, values)]
+    [sql, binds(adapter, table, values)]
   end
 
   # @rbs database: Skyward::ORM::Database
@@ -39,7 +38,6 @@ module Skyward::ORM::Statements
   # @rbs return: [String, Array[untyped]]
   def insert_all(database, table, rows, returned_row, conflict: nil)
     adapter = database.adapter
-    column_types = database.column_types
     columns = rows.fetch(0).keys
     if columns.empty?
       raise ArgumentError, "#{table}.insert_all row 0 has no columns. Use #{table}.insert for a row of defaults."
@@ -50,12 +48,12 @@ module Skyward::ORM::Statements
     rows.each_with_index do |row, index|
       subject = "#{table}.insert_all row #{index}"
       require_alike(subject, columns, row.keys)
-      refused = unwritable(column_types, generated, table, row)
+      refused = unwritable(generated, table, row)
       raise ArgumentError, "#{subject}: #{refused}" if refused
     end
-    require_present(table, column_types.columns(table), columns, generated, "#{table}.insert_all row 0")
+    require_present(table, columns, generated, "#{table}.insert_all row 0")
     require_resolvable(columns, conflict, "#{table}.insert_all row 0") if conflict
-    named = by_name(column_types, table)
+    named = table.schema.columns
     [
       completed(insertion(adapter, table, columns, rows.size), conflict, returned_row),
       rows.flat_map { |row| columns.map { |column| encode(adapter, named.fetch(column), row.fetch(column)) } }
@@ -86,12 +84,11 @@ module Skyward::ORM::Statements
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs return: Array[untyped]
-  def binds(adapter, column_types, table, values)
-    columns = by_name(column_types, table)
+  def binds(adapter, table, values)
+    columns = table.schema.columns
     values.map { |name, value| encode(adapter, columns.fetch(name), value) }
   end
 
@@ -118,35 +115,28 @@ module Skyward::ORM::Statements
     raise ArgumentError, refused if refused
   end
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs conditions: Hash[Symbol, untyped]
   # @rbs return: void
-  def require_conditions(column_types, table, conditions)
-    refused = refusal(column_types, table, conditions) do |column, value|
+  def require_conditions(table, conditions)
+    refused = refusal(table, conditions) do |column, value|
       Skyward::ORM::Tables::Values.mismatch(table, column, value)
     end
     raise ArgumentError, refused if refused
   end
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs return: void
-  def require_values(column_types, tables, table, values)
-    refused = unwritable(column_types, generated(tables, table), table, values)
+  def require_values(tables, table, values)
+    refused = unwritable(generated(tables, table), table, values)
     raise ArgumentError, refused if refused
   end
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs return: Hash[Symbol, Skyward::ORM::Tables::Column]
-  def by_name(column_types, table) = column_types.columns(table).to_h { |column| [column.name, column] }
-
   # @rbs row: Class
   # @rbs return: String
-  def returning(row) = "RETURNING #{quote_list(Skyward::ORM::Tables::Members.of(row))}"
+  def returning(row) = "RETURNING #{quote_list(Skyward::ORM::Tables::Columns.names(row))}"
 
   # @rbs name: Symbol | String
   # @rbs return: String
@@ -215,7 +205,7 @@ module Skyward::ORM::Statements
   # @rbs columns: Array[Symbol]
   # @rbs return: String?
   def unknown(table, columns)
-    known = table.schema.columns
+    known = table.schema.columns.keys
     name = (columns - known).first #: Symbol?
     return unless name
 
@@ -231,44 +221,40 @@ module Skyward::ORM::Statements
     found ? found.columns.filter_map { |column| column.name if column.generated } : []
   end
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs generated: Array[Symbol]
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs return: String?
-  def unwritable(column_types, generated, table, values)
+  def unwritable(generated, table, values)
     written = (values.keys & generated).first
     return "#{table}.#{written} is generated by the database, so it can't be written" if written
 
-    refusal(column_types, table, values) do |column, value|
+    refusal(table, values) do |column, value|
       Skyward::ORM::Tables::Values.write_mismatch(table, column, value)
     end
   end
 
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs values: Hash[Symbol, untyped]
   # @rbs &: (Skyward::ORM::Tables::Column column, untyped value) -> String?
   # @rbs return: String?
-  def refusal(column_types, table, values)
+  def refusal(table, values)
     refused = unknown(table, values.keys)
     return refused if refused
 
-    columns = by_name(column_types, table)
+    columns = table.schema.columns
     values.filter_map { |name, value| yield(columns.fetch(name), value) }.first
   end
 
   # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs columns: Array[Skyward::ORM::Tables::Column]
   # @rbs given: Array[Symbol]
   # @rbs generated: Array[Symbol]
   # @rbs subject: String
   # @rbs return: void
-  def require_present(table, columns, given, generated, subject)
+  def require_present(table, given, generated, subject)
     schema = table.schema
-    required = columns.reject do |column|
-      column.nullable || column.type == :untyped || column.name == schema.primary_key ||
-        schema.defaults.key?(column.name) || generated.include?(column.name)
+    required = schema.columns.values.reject do |column|
+      Skyward::ORM::Tables::Columns.optional?(schema, column) || generated.include?(column.name)
     end
     missing = required.map(&:name) - given
     return if missing.empty?

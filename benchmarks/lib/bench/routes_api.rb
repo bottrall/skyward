@@ -1,43 +1,45 @@
 # frozen_string_literal: true
 
-# rbs_inline: enabled
-
 class Bench::RoutesAPI < Skyward::API
-  get    '/items',                        to: :list
-  post   '/items',                        to: :list
-  get    '/items/:id',                    to: :show
-  put    '/items/:id',                    to: :show
-  patch  '/items/:id',                    to: :show
-  delete '/items/:id',                    to: :show
-  get    '/items/:id/parts',              to: :show
-  post   '/items/:id/parts',              to: :show
-  get    '/items/:id/parts/:part_id',     to: :part
-  delete '/items/:id/parts/:part_id',     to: :part
-  get    '/orders',                       to: :list
-  post   '/orders',                       to: :list
-  get    '/orders/:id',                   to: :show
-  put    '/orders/:id',                   to: :show
-  patch  '/orders/:id',                   to: :show
-  delete '/orders/:id',                   to: :show
-  get    '/orders/:id/lines',             to: :show
-  post   '/orders/:id/lines',             to: :show
-  delete '/orders/:id/lines/:line_id',    to: :line
-  get    '/orders/:id/lines/:line_id',    to: :line
+  Item = Skyward.data do
+    field :id, :string, description: "The item's id."
+  end
 
-  # @rbs return: Array[{ id: Integer }]
+  Part = Skyward.data do
+    pick Item, :id
+    field :part_id, :string, description: "The part's id."
+  end
+
+  Line = Skyward.data do
+    pick Item, :id
+    field :line_id, :string, description: "The line's id."
+  end
+
+  get '/items', returns: [Item]
+  post '/items', returns: [Item]
+  get '/orders', returns: [Item]
+  post '/orders', returns: [Item]
   def list = []
 
-  # @rbs id: Integer
-  # @rbs return: { id: Integer }
-  def show(id:) = { id: }
+  get '/items/:id', returns: Item
+  put '/items/:id', returns: Item
+  patch '/items/:id', returns: Item
+  delete '/items/:id', returns: Item
+  get '/items/:id/parts', returns: Item
+  post '/items/:id/parts', returns: Item
+  get '/orders/:id', returns: Item
+  put '/orders/:id', returns: Item
+  patch '/orders/:id', returns: Item
+  delete '/orders/:id', returns: Item
+  get '/orders/:id/lines', returns: Item
+  post '/orders/:id/lines', returns: Item
+  def show(id:) = Item.new(id:)
 
-  # @rbs id: Integer
-  # @rbs part_id: Integer
-  # @rbs return: { id: Integer, part_id: Integer }
-  def part(id:, part_id:) = { id:, part_id: }
+  get '/items/:id/parts/:part_id', returns: Part
+  delete '/items/:id/parts/:part_id', returns: Part
+  def part(id:, part_id:) = Part.new(id:, part_id:)
 
-  # @rbs id: Integer
-  # @rbs line_id: Integer
-  # @rbs return: { id: Integer, line_id: Integer }
-  def line(id:, line_id:) = { id:, line_id: }
+  delete '/orders/:id/lines/:line_id', returns: Line
+  get '/orders/:id/lines/:line_id', returns: Line
+  def line(id:, line_id:) = Line.new(id:, line_id:)
 end

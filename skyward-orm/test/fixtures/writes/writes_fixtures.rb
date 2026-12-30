@@ -4,11 +4,12 @@ module WritesFixtures
   class Todo < Skyward::ORM::Record
     table :todos
 
-    # @dynamic id, title, done
-    attr_reader :id, :title, :done
+    field :id, :integer, description: 'The id.'
+    field :title, :string, description: 'The title.'
+    field :done, :boolean, description: 'Whether it is done.', default: false
   end
 
-  Id = Data.define(:id)
+  Id = Skyward.data { pick Todo, :id }
 
   module Writes
     def insert = Todo.insert(title: 'Buy milk')

@@ -22,30 +22,23 @@ module Skyward::API::CLI::Check
 
   STEEPFILE: String
 
-  BOOT: String
-
-  INSTALL_RBS_INLINE: String
-
   INSTALL_STEEP: String
 
   # @rbs directory: String
   # @rbs output: _Writer
   # @rbs capture: capture
+  # @rbs boot: Skyward::Core::CLI::Boot
   # @rbs rbs_inline: String?
   # @rbs steep: String?
   # @rbs return: Integer
-  def run: (String directory, output: _Writer, capture: capture, rbs_inline: String?, steep: String?) -> Integer
+  def run: (String directory, output: _Writer, capture: capture, boot: Skyward::Core::CLI::Boot, rbs_inline: String?, steep: String?) -> Integer
 
   # @rbs directory: String
   # @rbs capture: capture
+  # @rbs boot: Skyward::Core::CLI::Boot
   # @rbs rbs_inline: String?
   # @rbs return: Outcome
-  def signatures: (String directory, capture: capture, rbs_inline: String?) -> Outcome
-
-  # @rbs directory: String
-  # @rbs capture: capture
-  # @rbs return: Outcome
-  def strict_boot: (String directory, capture: capture) -> Outcome
+  def signatures: (String directory, capture: capture, boot: Skyward::Core::CLI::Boot, rbs_inline: String?) -> Outcome
 
   # @rbs directory: String
   # @rbs capture: capture
@@ -58,6 +51,14 @@ module Skyward::API::CLI::Check
   # @rbs detail: String
   # @rbs return: Outcome
   def failed: (String detail) -> Outcome
+
+  # @rbs differences: Array[String]
+  # @rbs return: String?
+  def stale: (Array[String] differences) -> String?
+
+  # @rbs providers: Array[Skyward::API::Routing::Router::Provider]
+  # @rbs return: String?
+  def untyped: (Array[Skyward::API::Routing::Router::Provider] providers) -> String?
 
   # @rbs current: Hash[String, String]
   # @rbs expected: Hash[String, String]

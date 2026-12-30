@@ -5,11 +5,11 @@ module Skyward::ORM::Tables::Loaded
   # @rbs return: Array[singleton(Skyward::ORM::Record)]
   def table_classes: (singleton(Skyward::ORM::Record) root) -> Array[singleton(Skyward::ORM::Record)]
 
-  private
-
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: Array[singleton(Skyward::ORM::Record)]
   def descendants: (singleton(Skyward::ORM::Record) klass) -> Array[singleton(Skyward::ORM::Record)]
+
+  private
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: bool

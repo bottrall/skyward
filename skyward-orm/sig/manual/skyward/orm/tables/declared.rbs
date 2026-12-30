@@ -1,0 +1,3 @@
+module Skyward::ORM::Tables::Declared
+  extend ::Skyward::ORM::Tables::Declared
+end

@@ -21,10 +21,7 @@ describe Skyward::ORM::CLI::Rollback do
   define_method(:app) do |migrations = {}, &block|
     Dir.mktmpdir do |tmp|
       directory = File.realpath(tmp)
-      File.write(
-        File.join(directory, 'boot.rb'),
-        "Skyward.connect(#{empty.url.inspect}, signatures: #{File.join(directory, 'sig').inspect})\n"
-      )
+      File.write(File.join(directory, 'boot.rb'), "Skyward.connect(#{empty.url.inspect})\n")
       FileUtils.mkdir_p(File.join(directory, 'db/migrate'))
       migrations.each { |file, sql| File.write(File.join(directory, 'db/migrate', file), sql) }
       connection = empty.connect
@@ -35,25 +32,11 @@ describe Skyward::ORM::CLI::Rollback do
     end
   end
 
-  def run_in(directory, generate: -> {})
-    Skyward::ORM::CLI::Rollback.run(
-      directory:,
-      output: out,
-      kernel:,
-      session: Skyward::ORM::Connection::SESSION,
-      generate:
-    )
+  def run_in(directory)
+    Skyward::ORM::CLI::Rollback.run(directory:, output: out, kernel:, session: Skyward::ORM::Connection::SESSION)
   end
 
   describe '.run' do
-    it "fails with why sig/generated couldn't be regenerated, before it rolls back" do
-      app('20261001000000_create_a.sql' => "CREATE TABLE a (id INTEGER);\n-- down\nDROP TABLE a;\n") do |directory|
-        run_in(directory, generate: -> { "rbs-inline couldn't regenerate sig/generated:\n" })
-
-        assert_equal ["rbs-inline couldn't regenerate sig/generated:\n", ''], [kernel.aborted, out.string]
-      end
-    end
-
     it "rolls back the latest migration in db/migrate on boot.rb's database, printing its version" do
       migrations = {
         '20261001000000_create_a.sql' => "CREATE TABLE a (id INTEGER);\n-- down\nDROP TABLE a;\n",

@@ -23,13 +23,6 @@ module Skyward::Core::Diagnostics::Spots
   # @rbs call: Symbol
   # @rbs key: Symbol
   # @rbs return: Skyward::Core::Diagnostics::Spot?
-  def keyword_key: (String path, Integer line, call: Symbol, key: Symbol) -> Skyward::Core::Diagnostics::Spot?
-
-  # @rbs path: String
-  # @rbs line: Integer
-  # @rbs call: Symbol
-  # @rbs key: Symbol
-  # @rbs return: Skyward::Core::Diagnostics::Spot?
   def keyword_value: (String path, Integer line, call: Symbol, key: Symbol) -> Skyward::Core::Diagnostics::Spot?
 
   # @rbs path: String
@@ -45,11 +38,6 @@ module Skyward::Core::Diagnostics::Spots
   # @rbs part: String
   # @rbs return: Skyward::Core::Diagnostics::Spot?
   def string: (String path, Integer line, call: Symbol, part: String) -> Skyward::Core::Diagnostics::Spot?
-
-  # @rbs path: String
-  # @rbs line: Integer
-  # @rbs return: Skyward::Core::Diagnostics::Spot?
-  def reader_type: (String path, Integer line) -> Skyward::Core::Diagnostics::Spot?
 
   private
 

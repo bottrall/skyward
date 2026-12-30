@@ -8,7 +8,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     float: 'double precision',
     decimal: 'numeric',
     string: 'text',
-    bool: 'boolean',
+    boolean: 'boolean',
     date: 'date',
     time: 'timestamptz',
     enum: 'text',
@@ -25,7 +25,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     float: ['double precision', 'real'],
     decimal: ['numeric'],
     string: ['text', 'character varying', 'uuid', 'citext'],
-    bool: ['boolean'],
+    boolean: ['boolean'],
     date: ['date'],
     time: ['timestamp with time zone', 'timestamp without time zone'],
     enum: ['text', 'character varying'],
@@ -49,7 +49,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     'citext' => :string,
     'uuid' => :uuid,
     'bytea' => :bytes,
-    'boolean' => :bool,
+    'boolean' => :boolean,
     'date' => :date,
     'timestamp with time zone' => :time,
     'timestamp without time zone' => :time,
@@ -392,7 +392,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     when :integer, :int32, :int16 then "Integer(#{value}, 10)"
     when :float then "::Skyward::ORM::Adapters::PostgreSQL::SPECIAL_FLOATS.fetch(#{value}) { Float(#{value}) }"
     when :decimal then "BigDecimal(#{value})"
-    when :bool then "#{value} == ::Skyward::ORM::Adapters::PostgreSQL::TRUE_TEXT"
+    when :boolean then "#{value} == ::Skyward::ORM::Adapters::PostgreSQL::TRUE_TEXT"
     when :date then "::Date.iso8601(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\").getutc"
     when :enum then "::String.try_convert(#{value})&.to_sym"

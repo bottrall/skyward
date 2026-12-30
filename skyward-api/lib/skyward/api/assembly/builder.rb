@@ -13,6 +13,8 @@ class Skyward::API::Assembly::Builder
     :fallback #: String?
   )
 
+  RESERVED = %i[body request].freeze #: Array[Symbol]
+
   # @dynamic mounts
   attr_reader :mounts #: Array[Mount]
 
@@ -80,7 +82,7 @@ class Skyward::API::Assembly::Builder
   # @rbs provider: Skyward::API::_Provider & Object
   # @rbs return: void
   def provide(name, provider)
-    if %i[body request].include?(name)
+    if RESERVED.include?(name)
       raise Skyward::Core::BootError,
             "provide #{name.inspect}: Skyward API fills `#{name}:` itself, so it can't be provided. " \
             'Provide another name.'

@@ -15,13 +15,7 @@ describe Skyward::ORM::Migrations::Diff do
   changed = ChangesFixtures
   migrations = Skyward::ORM::Migrations
   catalog = Skyward::ORM::Catalog
-  readers = %w[migrations changes tables].to_h do |name|
-    builder = Skyward::Core::Signatures.load(File.expand_path("../../../fixtures/#{name}/sig", __dir__))
-    [name, Skyward::Core::Types::Reader.new(builder, refinements: Skyward::ORM::Tables::ColumnTypes::REFINEMENTS)]
-  end
 
-  let(:column_types) { Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('migrations')) }
-  let(:changes_types) { Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('changes')) }
   let(:asked) { [] }
   let(:yes) { [] }
   let(:title_check) { item_table.constraints.find { |constraint| constraint.name == 'items_title_check' } }
@@ -33,10 +27,17 @@ describe Skyward::ORM::Migrations::Diff do
     end
   end
 
-  def changes(classes, tables = [], types: column_types)
+  def changes(classes, tables = [])
     sqlite = Skyward::ORM::Adapters::SQLite
-    database = TestDatabase.database(sqlite, types, tables) { sqlite.connect(':memory:') }
+    database = TestDatabase.database(sqlite, tables) { sqlite.connect(':memory:') }
     Skyward::ORM::Migrations::Diff.changes(classes, database, rename)
+  end
+
+  def new_table(name)
+    Class.new(Skyward::ORM::Record) do
+      table name
+      field :id, :integer, description: 'The id.'
+    end
   end
 
   def table(name, columns)
@@ -53,7 +54,7 @@ describe Skyward::ORM::Migrations::Diff do
   def items(&change)
     connection = Skyward::ORM::Adapters::SQLite.connect(':memory:')
     created = [ChangesFixtures::Owner, ChangesFixtures::Item].map do |klass|
-      Skyward::ORM::Migrations::CreateTable.new(klass:, columns: changes_types.columns(klass))
+      Skyward::ORM::Migrations::CreateTable.new(klass:, columns: klass.schema.columns.values)
     end
     sql = Skyward::ORM::Migrations::Script.write(created, Skyward::ORM::Adapters::SQLite)
     connection.execute_batch(sql.split("-- down\n").fetch(0))
@@ -65,10 +66,10 @@ describe Skyward::ORM::Migrations::Diff do
   def item_table = items.find { |table| table.name == :items }
 
   def edits(klass, tables = items)
-    changes([ChangesFixtures::Owner, klass], tables, types: changes_types).flat_map(&:edits)
+    changes([ChangesFixtures::Owner, klass], tables).flat_map(&:edits)
   end
 
-  def column(klass, name) = changes_types.columns(klass).find { |column| column.name == name }
+  def column(klass, name) = klass.schema.columns.fetch(name)
 
   def renamed_columns(table, renames)
     table.with(columns: table.columns.map { |column| column.with(name: renames.fetch(column.name, column.name)) })
@@ -99,7 +100,7 @@ describe Skyward::ORM::Migrations::Diff do
     adapter = database.adapter
     connection = database.connect
     created = [ChangesFixtures::Owner, ChangesFixtures::Item].map do |klass|
-      Skyward::ORM::Migrations::CreateTable.new(klass:, columns: changes_types.columns(klass))
+      Skyward::ORM::Migrations::CreateTable.new(klass:, columns: klass.schema.columns.values)
     end
     up = Skyward::ORM::Migrations::Script.write(created, adapter).split("-- down\n").fetch(0)
     owners_keys_to_reference = "CREATE UNIQUE INDEX owners_id_name_index ON owners (id, name);\n" \
@@ -110,18 +111,17 @@ describe Skyward::ORM::Migrations::Diff do
       end
     )
     connection.execute_batch(sql)
-    TestDatabase.database(adapter, changes_types) { connection }
+    TestDatabase.database(adapter) { connection }
   end
 
   describe '.changes' do
     it "checks each class's declarations name its columns" do
       broken = Class.new(Skyward::ORM::Record) do
         index :missing
-        attr_reader :id
+        field :id, :untyped, description: 'The id.'
       end
 
-      expected = "#{broken} has no column missing, which its index names. " \
-                 'Add `attr_reader :missing`, or fix the name.'
+      expected = "#{broken} has no column missing, which its index names. Add `field :missing`, or fix the name."
 
       assert_raises_with_message(Skyward::Core::BootError, expected) { changes([broken]) }
     end
@@ -144,7 +144,7 @@ describe Skyward::ORM::Migrations::Diff do
     end
 
     it "creates each table the database doesn't have, with its class's typed columns" do
-      assert_equal [migrations::CreateTable.new(klass: fixtures::List, columns: column_types.columns(fixtures::List))],
+      assert_equal [migrations::CreateTable.new(klass: fixtures::List, columns: fixtures::List.schema.columns.values)],
                    changes([fixtures::List])
     end
 
@@ -155,12 +155,10 @@ describe Skyward::ORM::Migrations::Diff do
     end
 
     it 'goes on by name when new tables reference each other' do
-      second = Class.new(Skyward::ORM::Record) { table :cycle_b }
-      first = Class.new(Skyward::ORM::Record) { table :cycle_a }
-      first.references :b_id, second
-      second.references :a_id, first
-      first.attr_reader :id, :b_id
-      second.attr_reader :id, :a_id
+      second = new_table(:cycle_b)
+      first = new_table(:cycle_a)
+      first.field :b_id, :integer, description: 'The other.', references: second
+      second.field :a_id, :integer, description: 'The other.', references: first
 
       assert_equal(%i[cycle_a cycle_b], changes([second, first]).map { |change| change.klass.table_name })
     end
@@ -170,16 +168,16 @@ describe Skyward::ORM::Migrations::Diff do
       todos = table(:todos, %i[id list_id title priority due_on done created_at])
       created, altered = changes([fixtures::NotedTodo, fixtures::Attachment], [todos])
 
-      assert_equal [migrations::CreateTable, :attachments, :todos, column_types.columns(fixtures::NotedTodo), todos],
+      assert_equal [migrations::CreateTable, :attachments, :todos, fixtures::NotedTodo.schema.columns.values, todos],
                    [created.class, created.klass.table_name, altered.klass.table_name, altered.columns, altered.table]
     end
 
     it 'has nothing for a table that matches its class' do
-      assert_empty changes([changed::Owner, changed::Item], items, types: changes_types)
+      assert_empty changes([changed::Owner, changed::Item], items)
     end
 
     it 'leaves alone a table with no class, which may only not be loaded' do
-      assert_empty changes([changed::Item], items, types: changes_types)
+      assert_empty changes([changed::Item], items)
     end
 
     it "adds a column the table doesn't have" do
@@ -297,7 +295,7 @@ describe Skyward::ORM::Migrations::Diff do
     it 'leaves a bool, Date or Time column declared BOOLEAN, DATE or DATETIME as it is' do
       connection = Skyward::ORM::Adapters::SQLite.connect(':memory:')
       created = [fixtures::List, fixtures::Todo].map do |klass|
-        migrations::CreateTable.new(klass:, columns: column_types.columns(klass))
+        migrations::CreateTable.new(klass:, columns: klass.schema.columns.values)
       end
       sql = migrations::Script.write(created, Skyward::ORM::Adapters::SQLite)
       connection.execute_batch(sql.split("-- down\n").fetch(0))
@@ -326,7 +324,8 @@ describe Skyward::ORM::Migrations::Diff do
     it 'has no type or nullability to compare for an untyped column' do
       untyped = Class.new(Skyward::ORM::Record) do
         table :items
-        attr_reader :id, :title
+        field :id, :untyped, description: 'The id.'
+        field :title, :untyped, description: 'The title.'
       end
       key = catalog::Constraint.new(
         name: 'items_pkey',
@@ -365,15 +364,6 @@ describe Skyward::ORM::Migrations::Diff do
       assert_empty edits(changed::Item, tables)
     end
 
-    it 'takes a DEFAULT NULL as no default, since PostgreSQL keeps none for it' do
-      nulled = changed.item do
-        default note: nil
-        attr_reader(*changed::COLUMNS)
-      end
-
-      assert_empty edits(nulled).grep(migrations::ChangeDefault)
-    end
-
     describe 'for a JSON column' do
       def redefaulted(default)
         columns = [[:id, false, nil], [:settings, false, default], [:payload, true, nil]].map do |name, nullable, had|
@@ -408,7 +398,7 @@ describe Skyward::ORM::Migrations::Diff do
 
     describe 'for an Array column' do
       def redefaulted(adapter, floats_default)
-        columns = column_types.columns(MigrationsFixtures::Shelf).map do |column|
+        columns = MigrationsFixtures::Shelf.schema.columns.values.map do |column|
           written = Skyward::ORM::Migrations::Definitions.default(MigrationsFixtures::Shelf, column, adapter)
           Skyward::ORM::Catalog::Column.new(
             name: column.name,
@@ -420,7 +410,7 @@ describe Skyward::ORM::Migrations::Diff do
         end
         tables = [Skyward::ORM::Catalog::Table.new(name: :shelves, columns:, indexes: [], constraints: [])]
         changes = Skyward::ORM::Migrations::Diff.changes(
-          [MigrationsFixtures::Shelf], TestDatabase.database(adapter, column_types, tables), rename
+          [MigrationsFixtures::Shelf], TestDatabase.database(adapter, tables), rename
         )
         changes.flat_map(&:edits).grep(Skyward::ORM::Migrations::ChangeDefault)
       end
@@ -504,7 +494,7 @@ describe Skyward::ORM::Migrations::Diff do
       postgresql = Skyward::ORM::Adapters::PostgreSQL
       connection = TestDatabase.empty('postgresql').connect
       changes = lambda do |klass|
-        database = TestDatabase.database(postgresql, changes_types) { connection }
+        database = TestDatabase.database(postgresql) { connection }
         migrations::Diff.changes([changed::Owner, klass], database, rename)
       end
       created = migrations::Script.write(changes.call(changed::Weighed), postgresql)
@@ -665,8 +655,7 @@ describe Skyward::ORM::Migrations::Diff do
       pair = constraint(nil, :check, %i[rank title], 'CHECK (rank < length(title))')
       change = changes(
         [changed::Owner, changed::Unchecked],
-        items_with(indexes: [expression], constraints: [pair]),
-        types: changes_types
+        items_with(indexes: [expression], constraints: [pair])
       ).fetch(0)
 
       assert_equal [[expression], [pair], [migrations::DropConstraint]],
@@ -730,12 +719,11 @@ describe Skyward::ORM::Migrations::Diff do
       create_todos, add_notes = %w[create_todos add_notes_to_todos].map do |name|
         readme[%r{^-- db/migrate/\d+_#{name}\.sql\n(.*?)^```}m, 1].to_s.split("-- down\n")
       end
-      types = Skyward::ORM::Tables::ColumnTypes.new(readers.fetch('tables'))
       postgresql = Skyward::ORM::Adapters::PostgreSQL
       connection = TestDatabase.empty('postgresql').connect
       matches = lambda do
         Skyward::ORM::Migrations::Diff.changes(
-          [TablesFixtures::Todo], TestDatabase.database(postgresql, types) { connection }, ->(*) { true }
+          [TablesFixtures::Todo], TestDatabase.database(postgresql) { connection }, ->(*) { true }
         )
       end
       connection.execute('CREATE TABLE lists (id bigint PRIMARY KEY)')
@@ -754,9 +742,7 @@ describe Skyward::ORM::Migrations::Diff do
       postgresql = Skyward::ORM::Adapters::PostgreSQL
       connection = TestDatabase.empty('postgresql').connect
       matches = lambda do
-        migrations::Diff.changes(
-          [fixtures::Crate], TestDatabase.database(postgresql, column_types) { connection }, rename
-        )
+        migrations::Diff.changes([fixtures::Crate], TestDatabase.database(postgresql) { connection }, rename)
       end
       connection.execute(<<~SQL)
         CREATE TABLE crates (
@@ -776,10 +762,8 @@ describe Skyward::ORM::Migrations::Diff do
 
   describe '.kept' do
     def kept(tables)
-      item = ChangesFixtures::Item
-      Skyward::ORM::Migrations::Diff.kept(
-        item, changes_types.columns(item), tables.find { |table| table.name == :items }, tables
-      )
+      items = tables.find { |table| table.name == :items }
+      Skyward::ORM::Migrations::Diff.kept(ChangesFixtures::Item, items, tables)
     end
 
     it "has the indexes and constraints the table has that the class can't declare" do

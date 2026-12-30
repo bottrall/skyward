@@ -2,7 +2,6 @@
 
 module Skyward::API::Functions
   # @rbs signatures: String
-  # @rbs strict: bool
   # @rbs docs: bool
   # @rbs title: String
   # @rbs version: String
@@ -16,7 +15,6 @@ module Skyward::API::Functions
   # @rbs return: Skyward::API::Assembly::Application
   def app(
     signatures: 'sig',
-    strict: false,
     docs: false,
     title: 'API',
     version: '0.1.0',
@@ -33,13 +31,13 @@ module Skyward::API::Functions
     builder = Skyward::API::Assembly::Builder.new
     yield builder
     builder.freeze
-    endpoints = Skyward::API::Assembly::Boot.endpoints(
+    booted = Skyward::API::Assembly::Boot.run(
       builder.mounts,
       providers: builder.providers,
-      reader: Skyward::Core::Types::Reader.new(Skyward::Core::Signatures.load(signatures)),
-      max_body_size:,
-      strict:
+      lookup: Skyward::Core::Signatures::Lookup.new(signatures),
+      max_body_size:
     )
+    endpoints = booted.endpoints
     static = Skyward::API::Assembly::Static.new(builder.statics)
     openapi = -> { Skyward::API::OpenAPI.document(endpoints, title:, version:, description:, schema_names:) }
     documents =
@@ -69,6 +67,7 @@ module Skyward::API::Functions
     Skyward::API::Assembly::Application.new(
       Skyward::API::Middleware::RequestId.new(logged, generate: -> { SecureRandom.uuid }),
       endpoints:,
+      providers: booted.providers,
       openapi:
     )
   end

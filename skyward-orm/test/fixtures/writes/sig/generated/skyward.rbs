@@ -1,0 +1,77 @@
+module WritesFixtures
+end
+
+class WritesFixtures::Id < ::Data
+  attr_reader id: ::Integer
+end
+
+class WritesFixtures::Id < ::Data
+  type partial = { ?id: ::Integer }
+  def self.new: (id: ::Integer) -> instance
+  def self.partial: () -> ::Skyward::Core::Types::Partial
+  def with: (?id: ::Integer) -> self
+  def to_h: () -> { id: ::Integer }
+end
+
+class WritesFixtures::Todo < ::Skyward::ORM::Record
+  module Fields
+    attr_reader id: ::Integer
+    attr_reader title: ::String
+    attr_reader done: bool
+    def with: (?id: ::Integer, ?title: ::String, ?done: bool) -> ::WritesFixtures::Todo
+    def to_h: () -> { id: ::Integer, title: ::String, done: bool }
+  end
+  include Fields
+  class Query < ::Skyward::ORM::Query[::WritesFixtures::Todo]
+    def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def or: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def order: (*(:id | :title | :done) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc) -> self
+    def group: (*(:id | :title | :done) columns) -> self
+    def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> ::WritesFixtures::Todo?
+    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def update: (?id: ::Integer, ?title: ::String, ?done: bool) -> (::Integer | ::Skyward::ORM::Violation)
+    def update!: (?id: ::Integer, ?title: ::String, ?done: bool) -> ::Integer
+  end
+  class Rows[R] < ::Skyward::ORM::Projection[R]
+    def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def or: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def order: (*(:id | :title | :done) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc) -> self
+    def group: (*(:id | :title | :done) columns) -> self
+    def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> R?
+    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def insert: (?id: ::Integer, title: ::String, ?done: bool) -> (R | ::Skyward::ORM::Violation)
+    def insert!: (?id: ::Integer, title: ::String, ?done: bool) -> R
+    def on_conflict_do_nothing: (*(:id | :title | :done) columns) -> Insertion[R?, ::Array[R]]
+    def on_conflict_do_update: (*(:id | :title | :done) columns, set: ::Array[:id | :title | :done]) -> Insertion[R, ::Array[R]]
+    def update: (?id: ::Integer, ?title: ::String, ?done: bool) -> (::Array[R] | ::Skyward::ORM::Violation)
+    def update!: (?id: ::Integer, ?title: ::String, ?done: bool) -> ::Array[R]
+  end
+  class Insertion[One, Many] < ::Skyward::ORM::Insertion[One, Many]
+    def insert: (?id: ::Integer, title: ::String, ?done: bool) -> (One | ::Skyward::ORM::Violation)
+    def insert!: (?id: ::Integer, title: ::String, ?done: bool) -> One
+  end
+  module Table
+    def all: () -> Query
+    def join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
+    def left_join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
+    def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> Query
+    def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> Query
+    def order: (*(:id | :title | :done) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc) -> Query
+    def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> ::WritesFixtures::Todo?
+    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def insert: (?id: ::Integer, title: ::String, ?done: bool) -> (::Integer | ::Skyward::ORM::Violation)
+    def insert!: (?id: ::Integer, title: ::String, ?done: bool) -> ::Integer
+    def on_conflict_do_nothing: (*(:id | :title | :done) columns) -> Insertion[::Integer, ::Integer]
+    def on_conflict_do_update: (*(:id | :title | :done) columns, set: ::Array[:id | :title | :done]) -> Insertion[::Integer, ::Integer]
+  end
+  extend Table
+  def self.new: (id: ::Integer, title: ::String, done: bool) -> instance
+end
+
+class Skyward::Core::Types::DataBuilder
+  def pick: (singleton(::WritesFixtures::Id) source, *(:id) names) -> void
+          | (singleton(::WritesFixtures::Todo) source, *(:id | :title | :done) names) -> void
+          | ...
+end

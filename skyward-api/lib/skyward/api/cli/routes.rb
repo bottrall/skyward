@@ -9,7 +9,8 @@ module Skyward::API::CLI::Routes
   # @rbs return: String
   def table(endpoints)
     rows = endpoints.map do |endpoint|
-      [endpoint.verb, path(endpoint.pattern), handler(endpoint), endpoint.signature.gsub(/\s*\R\s*/, ' ')]
+      signature = Skyward::API::Endpoints::Declared.signature(endpoint).gsub('Skyward::API::Responses::', 'Responses::')
+      [endpoint.verb, path(endpoint.pattern), handler(endpoint), signature]
     end
     widths = rows.transpose.map { |column| (column.map(&:length).max || 0) + GAP }
     rows.map do |row|

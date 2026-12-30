@@ -39,15 +39,14 @@ module Skyward::ORM::Migrations::Status
   end
 
   # @rbs classes: Array[singleton(Skyward::ORM::Record)]
-  # @rbs column_types: Skyward::ORM::Tables::ColumnTypes
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs return: Array[[singleton(Skyward::ORM::Record), Array[String]]]
-  def kept(classes, column_types, tables)
+  def kept(classes, tables)
     classes.sort_by { |klass| klass.table_name.name }.filter_map do |klass|
       table = tables.find { |candidate| candidate.name == klass.table_name }
       next unless table
 
-      indexes, constraints = Skyward::ORM::Migrations::Diff.kept(klass, column_types.columns(klass), table, tables)
+      indexes, constraints = Skyward::ORM::Migrations::Diff.kept(klass, table, tables)
       names = indexes.map(&:name) + constraints.map { |constraint| constraint.name || 'unnamed' }
       [klass, names] unless names.empty?
     end

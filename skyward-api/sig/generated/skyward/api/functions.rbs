@@ -2,7 +2,6 @@
 
 module Skyward::API::Functions
   # @rbs signatures: String
-  # @rbs strict: bool
   # @rbs docs: bool
   # @rbs title: String
   # @rbs version: String
@@ -14,7 +13,7 @@ module Skyward::API::Functions
   # @rbs max_body_size: Integer
   # @rbs &: (Skyward::API::Assembly::Builder) -> void
   # @rbs return: Skyward::API::Assembly::Application
-  def app: (?signatures: String, ?strict: bool, ?docs: bool, ?title: String, ?version: String, ?description: String?, ?schema_names: Hash[Class, String], ?scalar_url: String, ?logger: Skyward::API::_Logger?, ?on_error: Skyward::API::_OnError?, ?max_body_size: Integer) { (Skyward::API::Assembly::Builder) -> void } -> Skyward::API::Assembly::Application
+  def app: (?signatures: String, ?docs: bool, ?title: String, ?version: String, ?description: String?, ?schema_names: Hash[Class, String], ?scalar_url: String, ?logger: Skyward::API::_Logger?, ?on_error: Skyward::API::_OnError?, ?max_body_size: Integer) { (Skyward::API::Assembly::Builder) -> void } -> Skyward::API::Assembly::Application
 
   # @rbs detail: String
   # @rbs headers: Skyward::API::headers

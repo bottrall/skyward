@@ -1,0 +1,76 @@
+# Generated from lib/skyward/core/types/fields.rb with RBS::Inline
+
+module Skyward::Core::Types::Fields
+  NAME: Regexp
+
+  KEPT_BY_RUBY: Regexp
+
+  NUMBERS: Array[Skyward::Core::Types::scalar]
+
+  TEXTS: Array[Skyward::Core::Types::scalar]
+
+  # @rbs name: untyped
+  # @rbs spec: untyped
+  # @rbs description: untyped
+  # @rbs default: untyped
+  # @rbs length: untyped
+  # @rbs range: untyped
+  # @rbs example: untyped
+  # @rbs return: Skyward::Core::Types::Field
+  def build: (untyped name, untyped spec, description: untyped, ?default: untyped, ?length: untyped, ?range: untyped, ?example: untyped) -> Skyward::Core::Types::Field
+
+  # @rbs fields: Array[Skyward::Core::Types::Field]
+  # @rbs added: Array[Skyward::Core::Types::Field]
+  # @rbs return: Array[Skyward::Core::Types::Field]
+  def joined: (Array[Skyward::Core::Types::Field] fields, Array[Skyward::Core::Types::Field] added) -> Array[Skyward::Core::Types::Field]
+
+  # @rbs source: untyped
+  # @rbs names: Array[untyped]
+  # @rbs return: Array[Skyward::Core::Types::Field]
+  def picked: (untyped source, Array[untyped] names) -> Array[Skyward::Core::Types::Field]
+
+  # @rbs field: Skyward::Core::Types::Field
+  # @rbs value: untyped
+  # @rbs return: String?
+  def refusal: (Skyward::Core::Types::Field field, untyped value) -> String?
+
+  private
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs names: Array[Skyward::Core::Types::scalar]
+  # @rbs return: bool
+  def scalar?: (Skyward::Core::Types::t type, Array[Skyward::Core::Types::scalar] names) -> bool
+
+  # @rbs option: Symbol
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs given: untyped
+  # @rbs return: untyped
+  def value: (Symbol option, Skyward::Core::Types::t type, untyped given) -> untyped
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs return: String
+  def expected: (Skyward::Core::Types::t type) -> String
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs given: untyped
+  # @rbs return: untyped
+  def exact: (Skyward::Core::Types::t type, untyped given) -> untyped
+
+  # @rbs type: Skyward::Core::Types::t
+  # @rbs range: untyped
+  # @rbs return: Range[Integer?]?
+  def inclusive: (Skyward::Core::Types::t type, untyped range) -> Range[Integer?]?
+
+  # @rbs option: Symbol
+  # @rbs range: untyped
+  # @rbs return: Range[Integer?]?
+  def bounds: (Symbol option, untyped range) -> Range[Integer?]?
+
+  # @rbs range: Range[Integer?]
+  # @rbs return: String
+  def written: (Range[Integer?] range) -> String
+
+  # @rbs value: Integer | Float | BigDecimal
+  # @rbs return: String
+  def shown: (Integer | Float | BigDecimal value) -> String
+end
