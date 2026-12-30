@@ -173,7 +173,6 @@ module Skyward::ORM::CLI::Scaffold::Source
     arguments = [
       literal(name),
       type(column),
-      "description: 'TODO'",
       ("default: #{default.ruby}" if default),
       *references
     ].compact
