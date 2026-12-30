@@ -1,6 +1,6 @@
 # Skyward
 
-> Typed JSON APIs in Ruby: you write the RBS types, and Skyward validates requests against them, publishes them as OpenAPI and writes your database migrations from them.
+> Typed JSON APIs in Ruby: you define each field once, and Skyward validates requests against it, publishes it as OpenAPI, writes your database migrations from it and type-checks your code.
 
 ## Start here
 
@@ -8,7 +8,7 @@
 
 ## The gems
 
-- [Skyward API](https://skyward.bottrall.dev/guides/api.md): Endpoints, inputs, responses, types, the OpenAPI document, providers, errors, testing and the skyward commands for an API
+- [Skyward API](https://skyward.bottrall.dev/guides/api.md): Endpoints, inputs, data classes, types, responses, the OpenAPI document, providers, errors, testing and the skyward commands for an API
 - [Skyward ORM](https://skyward.bottrall.dev/guides/orm.md): Tables, migrations, queries, writes, transactions, types, testing and the skyward commands for a database
 - [Skyward](https://skyward.bottrall.dev/guides/skyward.md): Installs Skyward API and Skyward ORM, and adds skyward new and the app it writes
 

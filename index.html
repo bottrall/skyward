@@ -4,7 +4,7 @@
     <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skyward</title>
-<meta name="description" content="Typed JSON APIs in Ruby: you write the RBS types, and Skyward validates requests against them, publishes them as OpenAPI and writes your database migrations from them.">
+<meta name="description" content="Typed JSON APIs in Ruby: you define each field once, and Skyward validates requests against it, publishes it as OpenAPI, writes your database migrations from it and type-checks your code.">
 <link rel="canonical" href="https://skyward.bottrall.dev/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -22,7 +22,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.9.1 · pre-1.0</span>
+  <span class="ver">0.10.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -43,7 +43,7 @@
       <section class="hero">
         <div class="pitch">
           <h1>Typed JSON APIs in Ruby.</h1>
-          <p class="summary">You write the RBS types, and Skyward validates requests against them, publishes them as OpenAPI and writes your database migrations from them.</p>
+          <p class="summary">You define each field once, and Skyward validates requests against it, publishes it as OpenAPI, writes your database migrations from it and type-checks your code.</p>
           <p class="actions">
             <a class="start" href="/guides/getting-started/">Get started</a>
           </p>
@@ -53,24 +53,17 @@
 <span class="prompt">$</span> bundle exec skyward serve   <span class="c1"># http://localhost:9292/docs</span></pre>
         </div>
         <figure class="contract">
-          <figcaption><span>modules/todos/api.rb</span><span>the signature is the contract</span></figcaption>
-          <pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
+          <figcaption><span>modules/todos/api.rb</span><span>the route is the contract</span></figcaption>
+          <pre class="highlight"><code><span class="no">NewTodo</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+  <span class="n">pick</span> <span class="no">Todo</span><span class="p">,</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">:priority</span>
+<span class="k">end</span>
 
 <span class="k">class</span> <span class="nc">TodosAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
-  <span class="n">get</span>  <span class="s1">'/todos/:id'</span><span class="p">,</span> <span class="ss">to: :show</span>
-  <span class="n">post</span> <span class="s1">'/todos'</span><span class="p">,</span>     <span class="ss">to: :create</span>
+  <span class="n">get</span> <span class="s1">'/todos/:id'</span><span class="p">,</span> <span class="ss">returns: </span><span class="no">Todo</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Fetch a todo.'</span>
+  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">id: </span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
 
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Todo</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
-  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="no">Todo</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">||</span> <span class="n">not_found</span>
-  <span class="k">end</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">body</span><span class="p">:</span> <span class="no">NewTodo</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Created</span><span class="p">[</span><span class="no">Todo</span><span class="p">]</span>
-  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
-    <span class="n">created</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">)</span>
-  <span class="k">end</span>
+  <span class="n">post</span> <span class="s1">'/todos'</span><span class="p">,</span> <span class="ss">body: </span><span class="no">NewTodo</span><span class="p">,</span> <span class="ss">returns: </span><span class="n">created</span><span class="p">(</span><span class="no">Todo</span><span class="p">),</span> <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="n">created</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">)</span>
 <span class="k">end</span>
 </code></pre>
           <pre class="response"><span class="prompt">$</span> curl --json '{"title": "Ship it", "priority": "urgent"}' localhost:9292/todos
@@ -95,7 +88,7 @@
             <ol class="plain-list">
               <li>
                 <a href="/guides/api/"><span class="num">01</span> Skyward API</a>
-                <p>Endpoints, inputs, responses, types, the OpenAPI document, providers, errors, testing and the skyward commands for an API</p>
+                <p>Endpoints, inputs, data classes, types, responses, the OpenAPI document, providers, errors, testing and the skyward commands for an API</p>
               </li>
               <li>
                 <a href="/guides/orm/"><span class="num">02</span> Skyward ORM</a>

@@ -8,17 +8,14 @@ A Ruby ORM for PostgreSQL and SQLite where **a class is a table and its rows are
 It's half of Skyward. The other half is [Skyward API](/guides/api.md), and you can use either without the other.
 
 ```ruby
-# rbs_inline: enabled
 require 'skyward/orm'
 
 class Todo < Skyward::ORM::Record
   table :todos
-  default done: false
 
-  # @dynamic id, title, done
-  attr_reader :id     #: Integer
-  attr_reader :title  #: String
-  attr_reader :done   #: bool
+  field :id, :integer, description: "The todo's id."
+  field :title, :string, description: 'What needs doing.'
+  field :done, :boolean, description: "Whether it's been ticked off.", default: false
 end
 
 Skyward.connect('sqlite://todos.db')
@@ -55,61 +52,45 @@ Skyward ORM supports every Ruby that isn't end-of-life (3.3 and later, as of Nov
 ## Tables
 
 ```ruby
-# rbs_inline: enabled
-
 class Todo < Skyward::ORM::Record
   table :todos
-  references :list_id, List, on_delete: :cascade
-  default priority: :normal, done: false, created_at: Skyward.sql('now()')
-  check :title, length: 1..200
+
+  field :id, :integer, description: "The todo's id."
+  field :list_id, :integer, description: 'The list it belongs to.', references: List, on_delete: :cascade
+  field :title, :string, description: 'What needs doing.', length: 1..200, example: 'Buy milk'
+  field :priority, enum(:low, :normal, :high), description: 'How soon it matters.', default: :normal
+  field :due_on, nullable(:date), description: 'The day it should be done by.'
+  field :done, :boolean, description: "Whether it's been ticked off.", default: false
+  field :created_at, :time, description: 'When it was added.', default: Skyward.sql('now()')
+
   index :list_id, :done
 
-  # @dynamic id, list_id, title, priority, due_on, done, created_at
-  attr_reader :id          #: Integer
-  attr_reader :list_id     #: Integer
-  attr_reader :title       #: String
-  attr_reader :priority    #: :low | :normal | :high
-  attr_reader :due_on      #: Date?
-  attr_reader :done        #: bool
-  attr_reader :created_at  #: Time
-
-  # @rbs today: Date
-  # @rbs return: bool
   def overdue?(today = Date.today) = !done && !due_on.nil? && due_on < today
 end
 ```
 
 A row is frozen, compares with `==`, and has `to_h`, `with` and pattern matching.
 
-The `# @dynamic` line lists the columns for Steep, which doesn't count an `attr_reader` as defining a method.
+Each `field` is a column, with a [type](#types) and these options:
 
-| Declaration                              | Means                                                         |
-| ---------------------------------------- | ------------------------------------------------------------- |
-| `primary_key :uuid`                      | the primary key, if it isn't `:id`                            |
-| `references :list_id, List`              | a foreign key to `List`'s primary key (`on_delete:` optional) |
-| `default done: false`                    | column defaults; `Skyward.sql('...')` for an SQL expression    |
-| `unique :email`                          | a unique constraint, on one or more columns                   |
-| `check :title, length: 1..200`           | a check constraint on the column's length; `check :title, Skyward.sql('...')` for any other SQL expression |
+| Option         | What it does                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `description:` | Says what the field is, in [Skyward API](/guides/api.md)'s docs too. It's required.      |
+| `default:`     | The column's default: a value, or `Skyward.sql('...')` for an SQL expression.                      |
+| `length:`      | A check constraint on the length of a string or bytes, such as `1..200` or `..10`.                 |
+| `range:`       | A check constraint on a number.                                                                    |
+| `references:`  | A foreign key to that table class's primary key.                                                   |
+| `on_delete:`   | What deleting the referenced row does: `:cascade`, `:restrict`, `:set_null`, `:set_default` or `:no_action`. |
+| `example:`     | An example for Skyward API's docs.                                                                 |
 
-`on_delete:` is `:cascade`, `:restrict`, `:set_null`, `:set_default` or `:no_action`.
+The rest is about the table:
 
-For a `uuid` column, one of raw bytes, or a narrower integer, use the aliases `uuid`, `bytes`, `int32` and `int16`:
-
-```ruby
-# rbs_inline: enabled
-# @rbs use Skyward::ORM::*
-
-class User < Skyward::ORM::Record
-  table :users
-  default id: Skyward.sql('gen_random_uuid()')
-
-  # @dynamic id, logins, invited_by, avatar
-  attr_reader :id          #: uuid
-  attr_reader :logins      #: int32
-  attr_reader :invited_by  #: uuid?
-  attr_reader :avatar      #: bytes?
-end
-```
+| Declaration                                   | Means                                        |
+| --------------------------------------------- | -------------------------------------------- |
+| `primary_key :uuid`                           | the primary key, if it isn't `:id`           |
+| `unique :email`                               | a unique constraint, on one or more columns  |
+| `index :list_id, :done`                       | an index, on one or more columns             |
+| `check :title, Skyward.sql("title <> 'TODO'")` | a check constraint, on any SQL expression    |
 
 ---
 
@@ -141,7 +122,7 @@ CREATE INDEX "todos_list_id_done_index" ON "todos" ("list_id", "done");
 DROP TABLE "todos";
 ```
 
-Later, add `:notes #: String?` to `Todo` and run it again:
+Later, add `field :notes, nullable(:string), description: 'Anything else.'` to `Todo` and run it again:
 
 ```
 $ skyward migration add_notes_to_todos
@@ -158,7 +139,7 @@ ALTER TABLE "todos" ADD COLUMN "notes" text;
 ALTER TABLE "todos" DROP COLUMN "notes";
 ```
 
-Rename `notes` to `details`, make `due_on` a `Date`, and add `index :due_on`:
+Rename `notes` to `details`, make `due_on` a `:date`, and add `index :due_on`:
 
 ```
 $ skyward migration rework_todos
@@ -186,7 +167,7 @@ ALTER TABLE "todos" RENAME COLUMN "details" TO "notes";
 - Migrations quote every table and column name, so a name can be an SQL keyword, such as `order`. In your own SQL, quote it yourself: `check :order, Skyward.sql('"order" > 0')`.
 - Editing the up section of a migration that has run raises `Skyward::ORM::MigrationError`.
 - Write your own with `skyward migration --empty backfill_priorities`, for a backfill, or for what a class can't declare, such as an index on an expression, one with a `WHERE`, or a generated column. `skyward migration` leaves those as they are.
-- A generated column needs its own migration first, and then an `attr_reader`.
+- A generated column needs its own migration first, and then a `field` with its expression as the default, such as `default: Skyward.sql('lower(title)')`, so `insert` doesn't ask for it.
 
 ---
 
@@ -201,7 +182,6 @@ The URL is `postgres://...`, `sqlite://path/to/file.db` or `sqlite://:memory:`.
 | Option                 | Default | What it does                                                                                                                              |
 | ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `pool:`                | `5`     | How many connections it opens at most. A query that waits 5 seconds for one raises `Skyward::ORM::PoolTimeout`.                            |
-| `signatures:`          | `'sig'` | The directory your `.rbs` files are in.                                                                                                   |
 | `check:`               | `true`  | Compares your table classes with the database, below.                                                                                     |
 | `default:`             | `true`  | Makes it the database every query uses. See [A second database](#a-second-database).                                                      |
 | `instrument:`          | `nil`   | A hook around every statement. See [Instrumenting](#instrumenting).                                                                       |
@@ -279,14 +259,17 @@ Todo.all                  # => every row, as a query
 
 - `exclude` keeps the rows where a nullable column is `NULL`: `exclude(due_on: Date.today)` includes todos with no `due_on`.
 - `or` joins to everything before it: `where(a).where(b).or(c)` is `(a AND b) OR c`.
-- Match the contents of a `Hash[String, untyped]` or an `Array[T]` column with an SQL string, such as `where("? = ANY(tags)", "milk")` on PostgreSQL, or `where("EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)", "milk")` on SQLite.
+- Match the contents of a `:json` or list column with an SQL string, such as `where("? = ANY(tags)", "milk")` on PostgreSQL, or `where("EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)", "milk")` on SQLite.
 
 ### Scopes are class methods
 
 ```ruby
+# rbs_inline: enabled
 # @rbs use Skyward::ORM::*
 
-class Todo
+class Todo < Skyward::ORM::Record
+  # The table and its fields, as above.
+
   # @rbs return: Query[Todo]
   def self.open = where(done: false).order(created_at: :desc)
 
@@ -299,8 +282,6 @@ Todo.overdue.to_a
 Todo.open.where(list_id: 3)                # start from a scope, then narrow it
 Todo.where(list_id: 3).merge(Todo.open)    # or combine two queries with merge
 ```
-
-A file that names Skyward ORM's types in its signatures starts with `# @rbs use Skyward::ORM::*`, so they can write `Query[Todo]` for `Skyward::ORM::Query[Todo]`.
 
 In a `merge`, the other query's `limit` and `offset` replace this one's.
 
@@ -331,26 +312,34 @@ lists.map { |list| ListWithTodos.new(**list.to_h, todos: todos.fetch(list.id, []
 
 ## Projections, joins and aggregates
 
-When you want a different shape, describe it with any class that takes keyword arguments (`Data` is the easiest) and select `into` it:
+When you want a different shape, define it with `Skyward.data` and select `into` it. `pick` takes fields from a table class, and `field` adds new ones:
 
 ```ruby
-TodoTitle = Data.define(:id, :title)
+TodoTitle = Skyward.data do
+  pick Todo, :id, :title
+end
 
 Todo.where(done: false).into(TodoTitle).to_a
 # SELECT id, title FROM todos WHERE done = false
 # => Array[TodoTitle]
 ```
 
-A member reads the column with the same name. Anything else takes an SQL expression:
+A field reads the column with the same name. Anything else takes an SQL expression:
 
 ```ruby
-TodoWithList = Data.define(:id, :title, :list_name)
+TodoWithList = Skyward.data do
+  pick Todo, :id, :title
+  field :list_name, :string, description: "The list's name."
+end
 
 Todo.join(List, list_id: :id).into(TodoWithList, list_name: 'lists.name')
 # SELECT todos.id, todos.title, lists.name AS list_name
 # FROM todos JOIN lists ON todos.list_id = lists.id
 
-OpenCount = Data.define(:list_id, :open)
+OpenCount = Skyward.data do
+  pick Todo, :list_id
+  field :open, :integer, description: 'How many todos are open.'
+end
 
 Todo.where(done: false).group(:list_id).into(OpenCount, open: 'count(*)')
 # SELECT list_id, count(*) AS open FROM todos WHERE done = false GROUP BY list_id
@@ -365,7 +354,10 @@ A joined table's columns always need an expression.
 ## Raw SQL
 
 ```ruby
-Overdue = Data.define(:title, :days_late)
+Overdue = Skyward.data do
+  pick Todo, :title
+  field :days_late, :integer, description: 'How many days late it is.'
+end
 
 Skyward.query(Overdue, <<~SQL, Date.today)
   SELECT title, current_date - due_on AS days_late
@@ -394,7 +386,9 @@ Todo.where(done: true).delete                                                   
 `into` can come anywhere before the write, but ahead of any [`on_conflict_do_...`](#when-the-row-already-exists):
 
 ```ruby
-Id = Data.define(:id)
+Id = Skyward.data do
+  pick Todo, :id
+end
 
 Todo.into(Todo).insert(title: 'Buy milk', list_id: 1)                                       # => Todo, every column
 Todo.into(Id).insert(title: 'Buy milk', list_id: 1)                                         # => Id, RETURNING "id"
@@ -480,34 +474,29 @@ end
 
 ## Types
 
-With rbs-inline in your bundle, the CLI regenerates `sig/generated` from your inline types, so you never run rbs-inline yourself.
+| Type                             | In Ruby                | PostgreSQL                 | Also compatible on PostgreSQL | SQLite                 |
+| -------------------------------- | ---------------------- | -------------------------- | ----------------------------- | ---------------------- |
+| `:integer`                       | `Integer`              | `bigint`                   | `integer`, `smallint`         | `INTEGER`              |
+| `:int32`                         | `Integer`              | `integer`                  |                               | `INTEGER`              |
+| `:int16`                         | `Integer`              | `smallint`                 |                               | `INTEGER`              |
+| `:float`                         | `Float`                | `double precision`         | `real`                        | `REAL`                 |
+| `:decimal`                       | `BigDecimal`           | `numeric`                  | `numeric(p,s)`                | `TEXT COLLATE decimal` |
+| `:string`                        | `String`               | `text`                     | `varchar`, `uuid`, `citext`   | `TEXT`                 |
+| `:uuid`                          | `String`               | `uuid`                     |                               | `TEXT`                 |
+| `:bytes`                         | binary `String`        | `bytea`                    |                               | `BLOB`                 |
+| `:boolean`                       | `true` or `false`      | `boolean`                  |                               | `INTEGER` (0/1)        |
+| `:date`                          | `Date`                 | `date`                     |                               | `TEXT` (ISO 8601)      |
+| `:time`                          | `Time`                 | `timestamptz`              | `timestamp`                   | `TEXT` (ISO 8601)      |
+| `enum(:low, :high)`              | a Symbol               | `text` with a check        | `varchar`                     | `TEXT` with a check    |
+| `enum('low', 'high')`            | a String               | `text` with a check        | `varchar`                     | `TEXT` with a check    |
+| `nullable(:string)`              | the value or `nil`     | a nullable column          |                               | a nullable column      |
+| `:json`                          | `Hash`                 | `jsonb`                    | `json`                        | `TEXT` (JSON)          |
+| `[:string]`                      | `Array`                | `text[]`                   | a compatible type, with `[]`  | `TEXT` (JSON)          |
+| `:untyped`                       | what the driver returns | the type you write in the migration |                      | the same               |
 
-A column without a type still works: its values are whatever the driver returns, and you write its SQL type in the migration yourself.
+Edit a migration's column to a compatible type and Skyward ORM keeps it. On SQLite, a compatible type is any with the same affinity, such as `varchar(255)` for `TEXT`, or `BOOLEAN`, `DATE` and `DATETIME` for `:boolean`, `:date` and `:time`.
 
-### How types map
-
-| RBS                                     | PostgreSQL                                | Also compatible on PostgreSQL | SQLite              |
-| --------------------------------------- | ----------------------------------------- | ----------------------------- | ------------------- |
-| `Integer`                               | `bigint`                                  | `integer`, `smallint`         | `INTEGER`           |
-| `int32`                                 | `integer`                                 |                               | `INTEGER`           |
-| `int16`                                 | `smallint`                                |                               | `INTEGER`           |
-| `Float`                                 | `double precision`                        | `real`                        | `REAL`              |
-| `BigDecimal`                            | `numeric`                                 | `numeric(p,s)`                | `TEXT COLLATE decimal` |
-| `String`                                | `text`                                    | `varchar`, `uuid`, `citext`   | `TEXT`              |
-| `uuid`                                  | `uuid`                                    |                               | `TEXT`              |
-| `bytes`                                 | `bytea`                                   |                               | `BLOB`              |
-| `bool`                                  | `boolean`                                 |                               | `INTEGER` (0/1)     |
-| `Date`                                  | `date`                                    |                               | `TEXT` (ISO 8601)   |
-| `Time`                                  | `timestamptz`                             | `timestamp`                   | `TEXT` (ISO 8601)   |
-| `:low \| :high`                         | `text` with a check, read back as Symbols | `varchar`                     | `TEXT` with a check |
-| `"low" \| "high"`                       | `text` with a check, read back as Strings | `varchar`                     | `TEXT` with a check |
-| `T?`                                    | a nullable column                         |                               | a nullable column   |
-| `Hash[String, untyped]`                 | `jsonb`                                   | `json`                        | `TEXT` (JSON)       |
-| `Array[T]`                              | `T[]`                                     | a compatible `T`, with `[]`   | `TEXT` (JSON)       |
-
-Edit a migration's column to a compatible type and Skyward ORM keeps it. On SQLite, a compatible type is any with the same affinity, such as `varchar(255)` for `TEXT`, or `BOOLEAN`, `DATE` and `DATETIME` for `bool`, `Date` and `Time`.
-
-A `Time` is stored to the microsecond.
+A `:time` is stored to the microsecond.
 
 ### JSON
 
@@ -515,15 +504,15 @@ The Hash's keys are Strings, and its values what JSON holds: `nil`, booleans, In
 
 ### Decimals
 
-Write a `BigDecimal` column a `BigDecimal` or an Integer, not a `Float`.
+Write a `:decimal` column a `BigDecimal` or an Integer, not a `Float`.
 
 On SQLite the column is `TEXT COLLATE decimal`, which compares and orders by value in your own SQL too. Its arithmetic and `sum` return inexact numbers, so sum with `decimal_sum`:
 
 ```ruby
-Spent = Data.define(
-  :shop_id, #: Integer
-  :total    #: BigDecimal
-)
+Spent = Skyward.data do
+  pick Product, :shop_id
+  field :total, :decimal, description: 'What the products cost.'
+end
 
 Product.where(price: 10..).group(:shop_id).into(Spent, total: 'decimal_sum(price)').to_a   # sum(price) on PostgreSQL
 ```
@@ -532,13 +521,17 @@ To compare a computed value, give it the collation back: `HAVING CAST(decimal_su
 
 ### Bytes
 
-A row holds `bytes` as a String in binary encoding (`Encoding::BINARY`), so compare it with another String's `.b`.
+A row holds `:bytes` as a String in binary encoding (`Encoding::BINARY`), so compare it with another String's `.b`.
 
 In an SQL string or `Skyward.query`, bind bytes as `value.b` on SQLite, and on PostgreSQL write `decode(?, 'hex')` and bind `value.unpack1("H*")`.
 
-### Arrays
+### Lists
 
-In an `Array[T]`, `T` is `Integer`, `Float`, `BigDecimal`, `String`, `bool`, `Date`, `Time` or a union of symbols or of strings.
+A list's items are `:integer`, `:float`, `:decimal`, `:string`, `:boolean`, `:date`, `:time` or an enum.
+
+### Type checking
+
+`skyward signatures` writes RBS signatures for your table and data classes to `sig/generated`, so [Steep](https://github.com/soutaro/steep) can check your code. It needs `rbs-inline` in your bundle.
 
 ---
 
@@ -584,4 +577,4 @@ These load your app's `boot.rb`, which loads your table classes and calls `Skywa
 | `skyward status`                       | lists migrations, and any differences between your classes and the database, and exits 1 if anything needs doing |
 | `skyward scaffold todos`               | prints a table class for an existing table                                    |
 
-`scaffold` doesn't guess from names or data: on SQLite, a boolean kept in an `INTEGER` column is scaffolded as an `Integer`.
+`scaffold` doesn't guess from names or data: on SQLite, a boolean kept in an `INTEGER` column is scaffolded as an `:integer`.

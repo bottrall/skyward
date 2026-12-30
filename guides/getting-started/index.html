@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.9.1 · pre-1.0</span>
+  <span class="ver">0.10.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -106,7 +106,7 @@
   <li><a href="#3-a-tour-of-the-app">3. A tour of the app</a></li>
   <li><a href="#4-add-a-table-class">4. Add a table class</a></li>
   <li><a href="#5-migrate-the-database">5. Migrate the database</a></li>
-  <li><a href="#6-add-a-typed-api">6. Add a typed API</a></li>
+  <li><a href="#6-add-an-api">6. Add an API</a></li>
   <li><a href="#7-mount-it">7. Mount it</a></li>
   <li><a href="#8-test-it">8. Test it</a></li>
   <li><a href="#9-run-ci">9. Run CI</a></li>
@@ -149,46 +149,26 @@
   <li><code>app.rb</code> builds the app and wires each API to what it needs.</li>
   <li><code>modules/</code> is where your code goes, one directory per resource.</li>
   <li><code>boot.rb</code> loads <code>lib/</code> and <code>modules/</code>, and connects to the database: <code>DATABASE_URL</code> if it’s set, and otherwise SQLite at <code>db/todos.sqlite3</code>.</li>
-  <li><code>sig/generated/</code> holds the type signatures, generated from the <code>#:</code> and <code># @rbs</code> comments in the Ruby. <code>skyward serve</code>, <code>skyward migration</code> and the other commands that read types regenerate it first, so you never edit or regenerate it by hand.</li>
+  <li><code>sig/generated/</code> holds the type signatures, so Steep can check your code. <code>bundle exec skyward signatures</code> generates it, and <code>skyward serve</code> keeps it current, so you never edit it by hand.</li>
 </ul>
 
 <h2 id="4-add-a-table-class">4. Add a table class</h2>
 
-<p>A todo is a title and whether it’s done. Its code goes in <code>modules/todos/</code>, and file paths match constant names, so the table class is <code>Todos::Record</code>. First declare the <code>Todos</code> module, in a file of its own, so it has a signature too:</p>
-
-<div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># modules/todos.rb</span>
-<span class="c1"># frozen_string_literal: true</span>
-
-<span class="c1"># rbs_inline: enabled</span>
-
-<span class="k">module</span> <span class="nn">Todos</span>
-<span class="k">end</span>
-</code></pre></div>  </div>
-</div>
-
-<p>Then the table class. Each typed <code>attr_reader</code> is a column, and each row comes back as a frozen instance of the class:</p>
+<p>A todo is a title and whether it’s done. Its code goes in <code>modules/todos/</code>, and file paths match constant names, so the table class is <code>Todos::Record</code>. Each <code>field</code> is a column, and each row comes back as a frozen instance of the class:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># modules/todos/record.rb</span>
 <span class="c1"># frozen_string_literal: true</span>
 
-<span class="c1"># rbs_inline: enabled</span>
-
 <span class="k">class</span> <span class="nc">Todos::Record</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Record</span>
   <span class="n">table</span> <span class="ss">:todos</span>
-  <span class="n">default</span> <span class="ss">done: </span><span class="kp">false</span>
-  <span class="n">check</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">length: </span><span class="mi">1</span><span class="o">..</span><span class="mi">200</span>
 
-  <span class="c1"># </span><span class="cs">@dynamic</span> <span class="n">id</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">done</span>
-  <span class="nb">attr_reader</span> <span class="ss">:id</span>     <span class="c1">#:</span> <span class="no">Integer</span>
-  <span class="nb">attr_reader</span> <span class="ss">:title</span>  <span class="c1">#:</span> <span class="no">String</span>
-  <span class="nb">attr_reader</span> <span class="ss">:done</span>   <span class="c1">#:</span> <span class="kt">bool</span>
+  <span class="n">field</span> <span class="ss">:id</span><span class="p">,</span> <span class="ss">:integer</span><span class="p">,</span> <span class="ss">description: </span><span class="s2">"The todo's id."</span>
+  <span class="n">field</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">:string</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'What needs doing.'</span><span class="p">,</span> <span class="ss">length: </span><span class="mi">1</span><span class="o">..</span><span class="mi">200</span><span class="p">,</span> <span class="ss">example: </span><span class="s1">'Buy milk'</span>
+  <span class="n">field</span> <span class="ss">:done</span><span class="p">,</span> <span class="ss">:boolean</span><span class="p">,</span> <span class="ss">description: </span><span class="s2">"Whether it's been ticked off."</span><span class="p">,</span> <span class="ss">default: </span><span class="kp">false</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
 </div>
-
-<p>The <code># @dynamic</code> line lists the columns for Steep, which doesn’t count an <code>attr_reader</code> as defining a method.</p>
 
 <h2 id="5-migrate-the-database">5. Migrate the database</h2>
 
@@ -225,9 +205,9 @@ Migrated 20261110050204
 </code></pre></div>  </div>
 </div>
 
-<h2 id="6-add-a-typed-api">6. Add a typed API</h2>
+<h2 id="6-add-an-api">6. Add an API</h2>
 
-<p>The endpoints go in <code>Todos::API</code>:</p>
+<p>The endpoints go in <code>Todos::API</code>, each route directly above its method:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># modules/todos/api.rb</span>
@@ -235,19 +215,16 @@ Migrated 20261110050204
 
 <span class="c1"># rbs_inline: enabled</span>
 
-<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
-
 <span class="k">class</span> <span class="nc">Todos::API</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
   <span class="n">description</span> <span class="s1">'Things to do, and the satisfaction of ticking them off.'</span>
 
-  <span class="n">get</span>  <span class="s1">'/'</span><span class="p">,</span>             <span class="ss">to: :index</span><span class="p">,</span>    <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
-  <span class="n">get</span>  <span class="s1">'/:id'</span><span class="p">,</span>          <span class="ss">to: :show</span><span class="p">,</span>     <span class="ss">summary: </span><span class="s1">'Fetch a single todo.'</span>
-  <span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span>             <span class="ss">to: :create</span><span class="p">,</span>   <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
-  <span class="n">post</span> <span class="s1">'/:id/complete'</span><span class="p">,</span> <span class="ss">to: :complete</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Mark a todo as done.'</span>
+  <span class="no">NewTodo</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+    <span class="n">pick</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">,</span> <span class="ss">:title</span>
+  <span class="k">end</span>
 
-  <span class="no">NewTodo</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span>
-    <span class="ss">:title</span> <span class="c1">#:</span> <span class="no">String</span>
-  <span class="p">)</span>
+  <span class="no">Page</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+    <span class="n">field</span> <span class="ss">:limit</span><span class="p">,</span> <span class="ss">:integer</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'How many to return.'</span><span class="p">,</span> <span class="ss">default: </span><span class="mi">50</span><span class="p">,</span> <span class="ss">range: </span><span class="mi">1</span><span class="o">..</span><span class="mi">200</span>
+  <span class="k">end</span>
 
   <span class="c1"># </span><span class="cs">@rbs</span> <span class="vi">@todos</span><span class="p">:</span> <span class="kt">singleton</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">)</span>
 
@@ -258,40 +235,26 @@ Migrated 20261110050204
     <span class="vi">@todos</span> <span class="o">=</span> <span class="n">todos</span>
   <span class="k">end</span>
 
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">limit</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Array</span><span class="p">[</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">]</span>
-  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="ss">limit: </span><span class="mi">50</span><span class="p">)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">id: :desc</span><span class="p">).</span><span class="nf">limit</span><span class="p">(</span><span class="n">limit</span><span class="p">).</span><span class="nf">to_a</span>
-  <span class="k">end</span>
+  <span class="n">get</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">query: </span><span class="no">Page</span><span class="p">,</span> <span class="ss">returns: </span><span class="p">[</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">],</span> <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
+  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="n">limit</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">id: :desc</span><span class="p">).</span><span class="nf">limit</span><span class="p">(</span><span class="n">limit</span><span class="p">).</span><span class="nf">to_a</span>
 
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
-  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">||</span> <span class="n">not_found</span>
-  <span class="k">end</span>
+  <span class="n">get</span> <span class="s1">'/:id'</span><span class="p">,</span> <span class="ss">returns: </span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Fetch a single todo.'</span>
+  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">id: </span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
 
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">body</span><span class="p">:</span> <span class="no">NewTodo</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Created</span><span class="p">[</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">]</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Unprocessable</span>
-  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
-    <span class="n">todo</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="n">body</span><span class="p">.</span><span class="nf">title</span><span class="p">)</span>
-    <span class="k">case</span> <span class="n">todo</span>
-    <span class="k">when</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span> <span class="k">then</span> <span class="n">created</span> <span class="n">todo</span>
-    <span class="k">else</span> <span class="n">unprocessable</span> <span class="s1">'A title needs 1 to 200 characters'</span>
-    <span class="k">end</span>
-  <span class="k">end</span>
+  <span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">body: </span><span class="no">NewTodo</span><span class="p">,</span> <span class="ss">returns: </span><span class="n">created</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">),</span> <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="n">created</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">)</span>
 
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
-  <span class="k">def</span> <span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="nb">id</span><span class="p">:).</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">update!</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">first</span> <span class="o">||</span> <span class="n">not_found</span>
-  <span class="k">end</span>
+  <span class="n">post</span> <span class="s1">'/:id/complete'</span><span class="p">,</span> <span class="ss">returns: </span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Mark a todo as done.'</span>
+  <span class="k">def</span> <span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">update!</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">first</span> <span class="o">||</span> <span class="n">not_found</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
 </div>
 
-<p><code>id: Integer</code> makes Skyward turn the <code>"1"</code> in <code>/todos/1</code> into <code>1</code>, and answer 422 for <code>/todos/abc</code> before the method runs. <code>limit: 50</code> has a default, so it’s an optional query parameter, and <code>body: NewTodo</code> is the JSON request body, checked against <code>NewTodo</code> before <code>create</code> runs.</p>
+<p><code>NewTodo</code> picks the table’s <code>title</code>, with its description and its limit of 200 characters, so you define each field once. Skyward checks a request against its route before your method runs. A path parameter such as <code>id:</code> is always a String, which the method converts.</p>
 
-<p>A write returns how many rows it changed, unless <code>into</code> names the rows to return. So <code>into(Todos::Record)</code> makes <code>insert</code> return the new todo, or a <code>Skyward::ORM::Violation</code> when the database refuses it, as it does an empty title.</p>
+<p>The <code># @rbs</code> comments give Steep the types of what <code>initialize</code> takes, and <code># rbs_inline: enabled</code> turns them on for the file.</p>
+
+<p>A write returns how many rows it changed, unless <code>into</code> names the rows to return. So <code>into(Todos::Record)</code> makes <code>insert!</code> return the new todo.</p>
 
 <h2 id="7-mount-it">7. Mount it</h2>
 
@@ -316,11 +279,11 @@ Migrated 20261110050204
 
 <div class="code-block" data-language="sh">
   <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bundle <span class="nb">exec </span>skyward routes
-GET   /up                  HealthAPI#show       <span class="o">()</span> -&gt; <span class="o">{</span> status: <span class="s2">"ok"</span> <span class="o">}</span>
-GET   /todos               Todos::API#index     <span class="o">(</span>?limit: Integer<span class="o">)</span> -&gt; Array[Todos::Record]
-GET   /todos/:id           Todos::API#show      <span class="o">(</span><span class="nb">id</span>: Integer<span class="o">)</span> -&gt; <span class="o">(</span>Todos::Record | Responses::NotFound<span class="o">)</span>
-POST  /todos               Todos::API#create    <span class="o">(</span>body: NewTodo<span class="o">)</span> -&gt; <span class="o">(</span>Responses::Created[Todos::Record] | Responses::Unprocessable<span class="o">)</span>
-POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span class="nb">id</span>: Integer<span class="o">)</span> -&gt; <span class="o">(</span>Todos::Record | Responses::NotFound<span class="o">)</span>
+GET   /up                  HealthAPI#show       <span class="o">()</span> -&gt; HealthAPI::Health
+GET   /todos               Todos::API#index     <span class="o">(</span>limit: Integer<span class="o">)</span> -&gt; Array[Todos::Record]
+GET   /todos/:id           Todos::API#show      <span class="o">(</span><span class="nb">id</span>: String<span class="o">)</span> -&gt; <span class="o">(</span>Todos::Record | Responses::NotFound<span class="o">)</span>
+POST  /todos               Todos::API#create    <span class="o">(</span>body: Todos::API::NewTodo<span class="o">)</span> -&gt; Responses::Created[Todos::Record]
+POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span class="nb">id</span>: String<span class="o">)</span> -&gt; <span class="o">(</span>Todos::Record | Responses::NotFound<span class="o">)</span>
 </code></pre></div>  </div>
 </div>
 
@@ -343,7 +306,7 @@ POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span cl
     <span class="n">it</span> <span class="s1">'lists the newest todo first'</span> <span class="k">do</span>
       <span class="sx">%w[First Second]</span><span class="p">.</span><span class="nf">each</span> <span class="p">{</span> <span class="o">|</span><span class="n">title</span><span class="o">|</span> <span class="n">create</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="p">}</span>
 
-      <span class="n">assert_equal</span> <span class="sx">%w[Second First]</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">index</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:title</span><span class="p">)</span>
+      <span class="n">assert_equal</span> <span class="sx">%w[Second First]</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">index</span><span class="p">(</span><span class="ss">limit: </span><span class="mi">50</span><span class="p">).</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:title</span><span class="p">)</span>
     <span class="k">end</span>
 
     <span class="n">it</span> <span class="s1">'lists at most limit todos'</span> <span class="k">do</span>
@@ -357,11 +320,11 @@ POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span cl
     <span class="n">it</span> <span class="s1">'answers the todo'</span> <span class="k">do</span>
       <span class="n">todo</span> <span class="o">=</span> <span class="n">create</span>
 
-      <span class="n">assert_equal</span> <span class="n">todo</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">)</span>
+      <span class="n">assert_equal</span> <span class="n">todo</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">.</span><span class="nf">to_s</span><span class="p">)</span>
     <span class="k">end</span>
 
     <span class="n">it</span> <span class="s2">"answers 404 for a todo that doesn't exist"</span> <span class="k">do</span>
-      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="mi">0</span><span class="p">)</span>
+      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="s1">'0'</span><span class="p">)</span>
     <span class="k">end</span>
   <span class="k">end</span>
 
@@ -371,23 +334,17 @@ POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span cl
 
       <span class="n">assert_equal</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">),</span> <span class="n">todo</span>
     <span class="k">end</span>
-
-    <span class="n">it</span> <span class="s2">"answers 422 for a title that's empty"</span> <span class="k">do</span>
-      <span class="n">response</span> <span class="o">=</span> <span class="n">api</span><span class="p">.</span><span class="nf">create</span><span class="p">(</span><span class="ss">body: </span><span class="no">Todos</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">NewTodo</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">title: </span><span class="s1">''</span><span class="p">))</span>
-
-      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">Unprocessable</span><span class="p">,</span> <span class="n">response</span>
-    <span class="k">end</span>
   <span class="k">end</span>
 
   <span class="n">describe</span> <span class="s1">'#complete'</span> <span class="k">do</span>
     <span class="n">it</span> <span class="s1">'answers the todo, done'</span> <span class="k">do</span>
       <span class="n">todo</span> <span class="o">=</span> <span class="n">create</span>
 
-      <span class="n">assert_equal</span> <span class="n">todo</span><span class="p">.</span><span class="nf">with</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">),</span> <span class="n">api</span><span class="p">.</span><span class="nf">complete</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">)</span>
+      <span class="n">assert_equal</span> <span class="n">todo</span><span class="p">.</span><span class="nf">with</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">),</span> <span class="n">api</span><span class="p">.</span><span class="nf">complete</span><span class="p">(</span><span class="ss">id: </span><span class="n">todo</span><span class="p">.</span><span class="nf">id</span><span class="p">.</span><span class="nf">to_s</span><span class="p">)</span>
     <span class="k">end</span>
 
     <span class="n">it</span> <span class="s2">"answers 404 for a todo that doesn't exist"</span> <span class="k">do</span>
-      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">complete</span><span class="p">(</span><span class="ss">id: </span><span class="mi">0</span><span class="p">)</span>
+      <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">complete</span><span class="p">(</span><span class="ss">id: </span><span class="s1">'0'</span><span class="p">)</span>
     <span class="k">end</span>
   <span class="k">end</span>
 <span class="k">end</span>
@@ -423,10 +380,11 @@ POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span cl
 
 <h2 id="9-run-ci">9. Run CI</h2>
 
-<p><code>bin/ci</code> checks that the signatures are current, runs the tests, boots the app in strict mode, so an endpoint without types fails it, and type-checks the code with Steep:</p>
+<p><code>bin/ci</code> runs the tests, checks that the signatures are current and type-checks the code with Steep. You added some code, so generate its signatures first, and commit them:</p>
 
 <div class="code-block" data-language="sh">
-  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bin/ci
+  <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>bundle <span class="nb">exec </span>skyward signatures
+<span class="nv">$ </span>bin/ci
 </code></pre></div>  </div>
 </div>
 
@@ -468,10 +426,10 @@ content-length: 40
 <div class="code-block" data-language="sh">
   <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>curl <span class="nt">-X</span> POST localhost:9292/todos/42/complete
 <span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Not Found"</span>,<span class="s2">"status"</span>:404<span class="o">}</span>
-<span class="nv">$ </span>curl <span class="nt">-X</span> POST localhost:9292/todos/abc/complete
-<span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Unprocessable Content"</span>,<span class="s2">"status"</span>:422,<span class="s2">"errors"</span>:[<span class="o">{</span><span class="s2">"at"</span>:<span class="s2">"path.id"</span>,<span class="s2">"message"</span>:<span class="s2">"expected Integer, got </span><span class="se">\"</span><span class="s2">abc</span><span class="se">\"</span><span class="s2">"</span><span class="o">}]}</span>
+<span class="nv">$ </span>curl <span class="s1">'localhost:9292/todos?limit=abc'</span>
+<span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Unprocessable Content"</span>,<span class="s2">"status"</span>:422,<span class="s2">"errors"</span>:[<span class="o">{</span><span class="s2">"at"</span>:<span class="s2">"query.limit"</span>,<span class="s2">"message"</span>:<span class="s2">"expected Integer, got </span><span class="se">\"</span><span class="s2">abc</span><span class="se">\"</span><span class="s2">"</span><span class="o">}]}</span>
 <span class="nv">$ </span>curl <span class="nt">-X</span> POST localhost:9292/todos <span class="nt">-H</span> <span class="s2">"content-type: application/json"</span> <span class="nt">-d</span> <span class="s1">'{"title":""}'</span>
-<span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Unprocessable Content"</span>,<span class="s2">"status"</span>:422,<span class="s2">"detail"</span>:<span class="s2">"A title needs 1 to 200 characters"</span><span class="o">}</span>
+<span class="o">{</span><span class="s2">"type"</span>:<span class="s2">"about:blank"</span>,<span class="s2">"title"</span>:<span class="s2">"Unprocessable Content"</span>,<span class="s2">"status"</span>:422,<span class="s2">"errors"</span>:[<span class="o">{</span><span class="s2">"at"</span>:<span class="s2">"body.title"</span>,<span class="s2">"message"</span>:<span class="s2">"expected a length of 1 to 200, got 0"</span><span class="o">}]}</span>
 </code></pre></div>  </div>
 </div>
 
@@ -515,7 +473,7 @@ content-length: 40
   <li><a href="#3-a-tour-of-the-app">3. A tour of the app</a></li>
   <li><a href="#4-add-a-table-class">4. Add a table class</a></li>
   <li><a href="#5-migrate-the-database">5. Migrate the database</a></li>
-  <li><a href="#6-add-a-typed-api">6. Add a typed API</a></li>
+  <li><a href="#6-add-an-api">6. Add an API</a></li>
   <li><a href="#7-mount-it">7. Mount it</a></li>
   <li><a href="#8-test-it">8. Test it</a></li>
   <li><a href="#9-run-ci">9. Run CI</a></li>

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skyward API · Skyward</title>
-<meta name="description" content="Endpoints, inputs, responses, types, the OpenAPI document, providers, errors, testing and the skyward commands for an API">
+<meta name="description" content="Endpoints, inputs, data classes, types, responses, the OpenAPI document, providers, errors, testing and the skyward commands for an API">
 <link rel="canonical" href="https://skyward.bottrall.dev/guides/api/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.9.1 · pre-1.0</span>
+  <span class="ver">0.10.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -104,14 +104,16 @@
   <li><a href="#install">Install</a></li>
   <li><a href="#endpoints">Endpoints</a></li>
   <li><a href="#inputs">Inputs</a></li>
-  <li><a href="#responses">Responses</a></li>
+  <li><a href="#data-classes">Data classes</a></li>
   <li><a href="#types">Types</a></li>
+  <li><a href="#responses">Responses</a></li>
   <li><a href="#openapi-docs">OpenAPI docs</a></li>
   <li><a href="#building-an-app">Building an app</a></li>
   <li><a href="#providers">Providers</a></li>
   <li><a href="#hooks">Hooks</a></li>
   <li><a href="#errors">Errors</a></li>
   <li><a href="#testing">Testing</a></li>
+  <li><a href="#type-checking">Type checking</a></li>
   <li><a href="#cli">CLI</a></li>
 </ul>
         </details>
@@ -122,9 +124,9 @@
   <p>Skyward API is pre-1.0. Any release may change the API, so don’t run it in production yet.</p>
 </div>
 
-<p>A Ruby web framework where <strong>an endpoint is a method</strong>, and its type signature is the API contract.</p>
+<p>A Ruby web framework where <strong>an endpoint is a method</strong>, and the route above it is the API contract.</p>
 
-<p>Its inputs are keyword arguments and its response is the return value. Add an RBS signature and Skyward API coerces and validates the request against it, publishes it as your OpenAPI document, and Steep checks the method against it. Leave the signature off and it’s plain Ruby.</p>
+<p>The route declares what the endpoint takes and returns. Skyward API validates each request against it, publishes it as your OpenAPI document, and Steep checks the method against it.</p>
 
 <p>It’s half of Skyward. The other half is <a href="/guides/orm/">Skyward ORM</a>, and you can use either without the other.</p>
 
@@ -133,11 +135,14 @@
 <span class="nb">require</span> <span class="s1">'skyward/api'</span>
 
 <span class="k">class</span> <span class="nc">Hello</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
-  <span class="n">get</span> <span class="s1">'/hello/:name'</span><span class="p">,</span> <span class="ss">to: :greet</span>
+  <span class="no">Shout</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+    <span class="n">field</span> <span class="ss">:shout</span><span class="p">,</span> <span class="ss">:boolean</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'Whether to shout.'</span><span class="p">,</span> <span class="ss">default: </span><span class="kp">false</span>
+  <span class="k">end</span>
 
-  <span class="k">def</span> <span class="nf">greet</span><span class="p">(</span><span class="nb">name</span><span class="p">:,</span> <span class="ss">shout: </span><span class="s1">'false'</span><span class="p">)</span>
+  <span class="n">get</span> <span class="s1">'/hello/:name'</span><span class="p">,</span> <span class="ss">query: </span><span class="no">Shout</span><span class="p">,</span> <span class="ss">returns: :string</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Greet someone.'</span>
+  <span class="k">def</span> <span class="nf">greet</span><span class="p">(</span><span class="nb">name</span><span class="p">:,</span> <span class="n">shout</span><span class="p">:)</span>
     <span class="n">message</span> <span class="o">=</span> <span class="s2">"Hello, </span><span class="si">#{</span><span class="nb">name</span><span class="si">}</span><span class="s2">"</span>
-    <span class="p">{</span> <span class="ss">message: </span><span class="n">shout</span> <span class="o">==</span> <span class="s1">'true'</span> <span class="p">?</span> <span class="n">message</span><span class="p">.</span><span class="nf">upcase</span> <span class="p">:</span> <span class="n">message</span> <span class="p">}</span>
+    <span class="n">shout</span> <span class="p">?</span> <span class="n">message</span><span class="p">.</span><span class="nf">upcase</span> <span class="p">:</span> <span class="n">message</span>
   <span class="k">end</span>
 <span class="k">end</span>
 
@@ -148,7 +153,7 @@
 <div class="code-block" data-language="sh">
   <div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>skyward serve
 <span class="nv">$ </span>curl localhost:9292/hello/ruby?shout<span class="o">=</span><span class="nb">true</span>
-<span class="o">{</span><span class="s2">"message"</span>:<span class="s2">"HELLO, RUBY"</span><span class="o">}</span>
+<span class="s2">"HELLO, RUBY"</span>
 </code></pre></div>  </div>
 </div>
 
@@ -171,24 +176,84 @@
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">class</span> <span class="nc">TodosAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
-  <span class="n">get</span> <span class="s1">'/'</span><span class="p">,</span>    <span class="ss">to: :index</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
-  <span class="n">get</span> <span class="s1">'/:id'</span><span class="p">,</span> <span class="ss">to: :show</span><span class="p">,</span>  <span class="ss">summary: </span><span class="s1">'Fetch a single todo.'</span>
+  <span class="n">description</span> <span class="s1">'Things to do, and the satisfaction of ticking them off.'</span>
+
+  <span class="no">Todo</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+    <span class="n">field</span> <span class="ss">:id</span><span class="p">,</span> <span class="ss">:integer</span><span class="p">,</span> <span class="ss">description: </span><span class="s2">"The todo's id."</span>
+    <span class="n">field</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">:string</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'What needs doing.'</span><span class="p">,</span> <span class="ss">length: </span><span class="mi">1</span><span class="o">..</span><span class="mi">200</span><span class="p">,</span> <span class="ss">example: </span><span class="s1">'Buy milk'</span>
+    <span class="n">field</span> <span class="ss">:priority</span><span class="p">,</span> <span class="n">enum</span><span class="p">(</span><span class="ss">:low</span><span class="p">,</span> <span class="ss">:normal</span><span class="p">,</span> <span class="ss">:high</span><span class="p">),</span> <span class="ss">description: </span><span class="s1">'How soon it matters.'</span><span class="p">,</span> <span class="ss">default: :normal</span>
+    <span class="n">field</span> <span class="ss">:due_on</span><span class="p">,</span> <span class="n">nullable</span><span class="p">(</span><span class="ss">:date</span><span class="p">),</span> <span class="ss">description: </span><span class="s1">'The day it should be done by.'</span>
+    <span class="n">field</span> <span class="ss">:done</span><span class="p">,</span> <span class="ss">:boolean</span><span class="p">,</span> <span class="ss">description: </span><span class="s2">"Whether it's been ticked off."</span>
+  <span class="k">end</span>
+
+  <span class="no">NewTodo</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+    <span class="n">pick</span> <span class="no">Todo</span><span class="p">,</span> <span class="ss">:title</span><span class="p">,</span> <span class="ss">:priority</span><span class="p">,</span> <span class="ss">:due_on</span>
+  <span class="k">end</span>
+
+  <span class="no">Filters</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+    <span class="n">field</span> <span class="ss">:done</span><span class="p">,</span> <span class="n">nullable</span><span class="p">(</span><span class="ss">:boolean</span><span class="p">),</span> <span class="ss">description: </span><span class="s1">'Only done, or only open, todos.'</span>
+    <span class="n">field</span> <span class="ss">:limit</span><span class="p">,</span> <span class="ss">:integer</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'How many to return.'</span><span class="p">,</span> <span class="ss">default: </span><span class="mi">50</span><span class="p">,</span> <span class="ss">range: </span><span class="mi">1</span><span class="o">..</span><span class="mi">200</span>
+  <span class="k">end</span>
 
   <span class="k">def</span> <span class="nf">initialize</span><span class="p">(</span><span class="n">todos</span><span class="p">:)</span>
     <span class="k">super</span><span class="p">()</span>
     <span class="vi">@todos</span> <span class="o">=</span> <span class="n">todos</span>
   <span class="k">end</span>
 
-  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="ss">done: </span><span class="kp">nil</span><span class="p">,</span> <span class="ss">limit: </span><span class="s1">'50'</span><span class="p">)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">list</span><span class="p">(</span><span class="n">done</span><span class="p">:,</span> <span class="ss">limit: </span><span class="no">Integer</span><span class="p">(</span><span class="n">limit</span><span class="p">))</span>
-  <span class="k">end</span>
+  <span class="n">get</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">query: </span><span class="no">Filters</span><span class="p">,</span> <span class="ss">returns: </span><span class="p">[</span><span class="no">Todo</span><span class="p">],</span> <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
+  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="n">done</span><span class="p">:,</span> <span class="n">limit</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">list</span><span class="p">(</span><span class="n">done</span><span class="p">:,</span> <span class="n">limit</span><span class="p">:)</span>
 
-  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">find</span><span class="p">(</span><span class="no">Integer</span><span class="p">(</span><span class="nb">id</span><span class="p">))</span> <span class="o">||</span> <span class="n">not_found</span>
-  <span class="k">end</span>
+  <span class="n">get</span> <span class="s1">'/:id'</span><span class="p">,</span> <span class="ss">returns: </span><span class="no">Todo</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Fetch a single todo.'</span>
+  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">find</span><span class="p">(</span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
+
+  <span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">body: </span><span class="no">NewTodo</span><span class="p">,</span> <span class="ss">returns: </span><span class="n">created</span><span class="p">(</span><span class="no">Todo</span><span class="p">),</span> <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="n">created</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">create</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">)</span>
+
+  <span class="n">patch</span> <span class="s1">'/:id'</span><span class="p">,</span> <span class="ss">body: </span><span class="no">NewTodo</span><span class="p">.</span><span class="nf">partial</span><span class="p">,</span> <span class="ss">returns: </span><span class="no">Todo</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Change a todo.'</span>
+  <span class="k">def</span> <span class="nf">update</span><span class="p">(</span><span class="nb">id</span><span class="p">:,</span> <span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">update</span><span class="p">(</span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">,</span> <span class="o">**</span><span class="n">body</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
+
+  <span class="n">delete</span> <span class="s1">'/:id'</span><span class="p">,</span> <span class="ss">returns: :no_content</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Delete a todo.'</span>
+  <span class="k">def</span> <span class="nf">destroy</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">delete</span><span class="p">(</span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">)</span> <span class="p">?</span> <span class="n">no_content</span> <span class="p">:</span> <span class="n">not_found</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
 </div>
+
+<p><code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code> and <code>delete</code> each route to the method below them:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Option</th>
+      <th>Declares</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>query:</code></td>
+      <td>the query string’s fields, as a <a href="#data-classes">data class</a></td>
+    </tr>
+    <tr>
+      <td><code>body:</code></td>
+      <td>the <a href="#types">type</a> of the JSON request body</td>
+    </tr>
+    <tr>
+      <td><code>returns:</code></td>
+      <td>the type of the response, or <a href="#responses">another response</a>. It’s required</td>
+    </tr>
+    <tr>
+      <td><code>or:</code></td>
+      <td>the other responses the method may return: one, or a list</td>
+    </tr>
+    <tr>
+      <td><code>summary:</code></td>
+      <td>one line for the docs</td>
+    </tr>
+    <tr>
+      <td><code>description:</code></td>
+      <td>the rest, in Markdown</td>
+    </tr>
+  </tbody>
+</table>
 
 <p>Each API object is created <strong>once</strong>, at boot, and shared by every request.</p>
 
@@ -196,23 +261,27 @@
 
 <h2 id="inputs">Inputs</h2>
 
-<p>Skyward API fills each keyword argument by its name:</p>
+<p>An endpoint’s keywords are its inputs:</p>
 
 <table>
   <thead>
     <tr>
       <th>Keyword</th>
-      <th>Filled from</th>
+      <th>Gets</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td>a path parameter (<code>id:</code> for <code>/:id</code>)</td>
-      <td>the URL path</td>
+      <td>the String in the URL, for you to convert</td>
+    </tr>
+    <tr>
+      <td>a field of <code>query:</code></td>
+      <td>its value from the query string</td>
     </tr>
     <tr>
       <td><code>body:</code></td>
-      <td>the parsed JSON request body</td>
+      <td>the request body: an instance of the class, or a Hash when it’s <code>.partial</code></td>
     </tr>
     <tr>
       <td><code>request:</code></td>
@@ -220,30 +289,198 @@
     </tr>
     <tr>
       <td>a <a href="#providers">provided</a> name (<code>current_user:</code>)</td>
-      <td>your provider</td>
-    </tr>
-    <tr>
-      <td>anything else</td>
-      <td>the query string</td>
+      <td>your provider’s value</td>
     </tr>
   </tbody>
 </table>
 
-<p>Without types, path and query values arrive as <code>String</code>s and <code>body:</code> arrives as a <code>Hash</code> with symbol keys, which suits pattern matching:</p>
+<p><code>request:</code> has the request’s <code>headers</code> by lowercase name (<code>request.headers["authorization"]</code>), its <code>cookies</code>, the client’s <code>ip</code>, its <code>request_id</code>, and <code>env</code>, the raw Rack env.</p>
+
+<p>A request that doesn’t fit gets a 422, and never reaches your method:</p>
+
+<div class="code-block" data-language="json">
+  <div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"about:blank"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Unprocessable Content"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">422</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"errors"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w">
+    </span><span class="p">{</span><span class="w">
+      </span><span class="nl">"at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"body.priority"</span><span class="p">,</span><span class="w">
+      </span><span class="nl">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"expected :low | :normal | :high, got </span><span class="se">\"</span><span class="s2">urgent</span><span class="se">\"</span><span class="s2">"</span><span class="w">
+    </span><span class="p">},</span><span class="w">
+    </span><span class="p">{</span><span class="w">
+      </span><span class="nl">"at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"body.due_on"</span><span class="p">,</span><span class="w">
+      </span><span class="nl">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"expected Date (YYYY-MM-DD), got </span><span class="se">\"</span><span class="s2">next tuesday</span><span class="se">\"</span><span class="s2">"</span><span class="w">
+    </span><span class="p">}</span><span class="w">
+  </span><span class="p">]</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>  </div>
+</div>
+
+<hr />
+
+<h2 id="data-classes">Data classes</h2>
+
+<p><code>Skyward.data</code> defines a Ruby <code>Data</code> class from its fields:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">to: :create</span>
-
-<span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
-  <span class="k">case</span> <span class="n">body</span>
-  <span class="k">in</span> <span class="p">{</span> <span class="ss">title: </span><span class="no">String</span> <span class="o">=&gt;</span> <span class="n">title</span> <span class="p">}</span> <span class="k">then</span> <span class="n">created</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">create</span><span class="p">(</span><span class="n">title</span><span class="p">:)</span>
-  <span class="k">else</span> <span class="n">unprocessable</span> <span class="s1">'title is required'</span>
-  <span class="k">end</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Address</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+  <span class="n">field</span> <span class="ss">:street</span><span class="p">,</span> <span class="ss">:string</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'The street and number.'</span><span class="p">,</span> <span class="ss">length: </span><span class="mi">1</span><span class="o">..</span><span class="mi">100</span>
+  <span class="n">field</span> <span class="ss">:country</span><span class="p">,</span> <span class="ss">:string</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'The two-letter country code.'</span><span class="p">,</span> <span class="ss">length: </span><span class="mi">2</span><span class="o">..</span><span class="mi">2</span><span class="p">,</span> <span class="ss">example: </span><span class="s1">'AU'</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
 </div>
 
-<p><code>request:</code> has the request’s <code>headers</code> by lowercase name (<code>request.headers["authorization"]</code>), its <code>cookies</code>, the client’s <code>ip</code>, its <code>request_id</code>, and <code>env</code>, the raw Rack env.</p>
+<table>
+  <thead>
+    <tr>
+      <th>Option</th>
+      <th>What it does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>description:</code></td>
+      <td>Says what the field is, in the docs. It’s required.</td>
+    </tr>
+    <tr>
+      <td><code>default:</code></td>
+      <td>Its value when it’s left out.</td>
+    </tr>
+    <tr>
+      <td><code>length:</code></td>
+      <td>Limits a string’s characters, <code>:bytes</code>’ bytes or a list’s items, such as <code>1..200</code> or <code>..10</code>.</td>
+    </tr>
+    <tr>
+      <td><code>range:</code></td>
+      <td>Limits a number.</td>
+    </tr>
+    <tr>
+      <td><code>example:</code></td>
+      <td>An example for the docs.</td>
+    </tr>
+  </tbody>
+</table>
+
+<ul>
+  <li><code>pick Todo, :title, :due_on</code> takes fields from another data class, or from a <a href="/guides/orm/">Skyward ORM</a> table class, with everything they declare.</li>
+  <li>A field can be left out if it has a default or is <code>nullable</code>, which makes it <code>nil</code>. Every other field is required.</li>
+  <li><code>NewTodo.partial</code>, for a <code>PATCH</code>, makes every field optional and ignores the defaults. The body is a Hash of only the fields that were sent, so a <code>null</code> differs from a field left out.</li>
+  <li>A response has only the fields its class declares.</li>
+</ul>
+
+<hr />
+
+<h2 id="types">Types</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>In Ruby</th>
+      <th>In JSON</th>
+      <th>OpenAPI</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>:string</code></td>
+      <td><code>String</code></td>
+      <td>string</td>
+      <td><code>string</code></td>
+    </tr>
+    <tr>
+      <td><code>:integer</code></td>
+      <td><code>Integer</code></td>
+      <td>integer</td>
+      <td><code>integer</code></td>
+    </tr>
+    <tr>
+      <td><code>:int32</code>, <code>:int16</code></td>
+      <td><code>Integer</code></td>
+      <td>integer in its range</td>
+      <td><code>integer</code>, format <code>int32</code> / <code>int16</code></td>
+    </tr>
+    <tr>
+      <td><code>:float</code></td>
+      <td><code>Float</code></td>
+      <td>number</td>
+      <td><code>number</code></td>
+    </tr>
+    <tr>
+      <td><code>:decimal</code></td>
+      <td><code>BigDecimal</code></td>
+      <td>a decimal string, such as <code>"12.50"</code></td>
+      <td><code>string</code>, format <code>decimal</code></td>
+    </tr>
+    <tr>
+      <td><code>:boolean</code></td>
+      <td><code>true</code> or <code>false</code></td>
+      <td><code>true</code> / <code>false</code>, and also <code>1</code> / <code>0</code> in a query</td>
+      <td><code>boolean</code></td>
+    </tr>
+    <tr>
+      <td><code>:date</code>, <code>:time</code></td>
+      <td><code>Date</code>, <code>Time</code></td>
+      <td>ISO 8601 strings</td>
+      <td><code>string</code>, format <code>date</code> / <code>date-time</code></td>
+    </tr>
+    <tr>
+      <td><code>:uuid</code></td>
+      <td><code>String</code></td>
+      <td>a UUID</td>
+      <td><code>string</code>, format <code>uuid</code></td>
+    </tr>
+    <tr>
+      <td><code>:bytes</code></td>
+      <td>binary <code>String</code></td>
+      <td>base64</td>
+      <td><code>string</code>, base64</td>
+    </tr>
+    <tr>
+      <td><code>enum(:low, :high)</code></td>
+      <td>a Symbol, or a String for <code>enum('low', 'high')</code></td>
+      <td><code>"low"</code> or <code>"high"</code></td>
+      <td><code>enum</code></td>
+    </tr>
+    <tr>
+      <td><code>nullable(:date)</code></td>
+      <td>the value or <code>nil</code></td>
+      <td>the value or <code>null</code></td>
+      <td>nullable</td>
+    </tr>
+    <tr>
+      <td><code>[:string]</code></td>
+      <td><code>Array</code></td>
+      <td>array; repeated keys in a query (<code>?tag=a&amp;tag=b</code>)</td>
+      <td><code>array</code></td>
+    </tr>
+    <tr>
+      <td>a data or table class</td>
+      <td>an instance</td>
+      <td>object</td>
+      <td><code>object</code> component, referenced by <code>$ref</code></td>
+    </tr>
+    <tr>
+      <td><code>any_of(Card, BankAccount)</code></td>
+      <td>whichever it fits</td>
+      <td>any of them</td>
+      <td><code>anyOf</code></td>
+    </tr>
+    <tr>
+      <td><code>:json</code></td>
+      <td><code>Hash</code> with String keys</td>
+      <td>any object</td>
+      <td><code>object</code></td>
+    </tr>
+    <tr>
+      <td><code>:untyped</code></td>
+      <td>anything</td>
+      <td>anything</td>
+      <td>anything</td>
+    </tr>
+  </tbody>
+</table>
 
 <hr />
 
@@ -252,79 +489,81 @@
 <table>
   <thead>
     <tr>
+      <th><code>returns:</code> or <code>or:</code></th>
       <th>Return</th>
       <th>Status</th>
-      <th>Helper</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>a <code>Hash</code>, <code>Array</code>, <code>Data</code>, or anything with <code>to_h</code></td>
+      <td>a <a href="#types">type</a></td>
+      <td>a value of that type</td>
       <td>200, JSON</td>
-      <td>—</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Created[T]</code></td>
-      <td>201, JSON</td>
+      <td><code>created(Todo)</code></td>
       <td><code>created(value)</code></td>
+      <td>201, JSON</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::NoContent</code></td>
-      <td>204</td>
+      <td><code>:no_content</code></td>
       <td><code>no_content</code></td>
+      <td>204</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Events[T]</code></td>
-      <td>200, event stream</td>
+      <td><code>stream_events(Change)</code></td>
       <td><code>stream_events { }</code></td>
+      <td>200, event stream</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Bytes</code></td>
-      <td>200, as given</td>
+      <td><code>:stream_bytes</code></td>
       <td><code>stream_bytes(type) { }</code></td>
+      <td>200, as given</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::BadRequest</code></td>
-      <td>400, problem+json</td>
+      <td><code>:bad_request</code></td>
       <td><code>bad_request(detail)</code></td>
+      <td>400, problem+json</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Unauthorized</code></td>
-      <td>401, problem+json</td>
+      <td><code>:unauthorized</code></td>
       <td><code>unauthorized(detail)</code></td>
+      <td>401, problem+json</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Forbidden</code></td>
-      <td>403, problem+json</td>
+      <td><code>:forbidden</code></td>
       <td><code>forbidden(detail)</code></td>
+      <td>403, problem+json</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::NotFound</code></td>
-      <td>404, problem+json</td>
+      <td><code>:not_found</code></td>
       <td><code>not_found(detail = nil)</code></td>
+      <td>404, problem+json</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Conflict</code></td>
-      <td>409, problem+json</td>
+      <td><code>:conflict</code></td>
       <td><code>conflict(detail)</code></td>
+      <td>409, problem+json</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Unprocessable</code></td>
-      <td>422, problem+json</td>
+      <td><code>:unprocessable</code></td>
       <td><code>unprocessable(detail)</code></td>
+      <td>422, problem+json</td>
     </tr>
     <tr>
-      <td><code>Skyward::API::Responses::Redirect</code></td>
-      <td>303 (or <code>status:</code>)</td>
+      <td><code>:redirect</code></td>
       <td><code>redirect(to)</code></td>
+      <td>303 (or <code>status:</code>)</td>
     </tr>
     <tr>
-      <td>a Rack triple <code>[status, headers, body]</code></td>
+      <td><code>:rack</code></td>
+      <td>a triple <code>[status, headers, body]</code></td>
       <td>as given</td>
-      <td>—</td>
     </tr>
   </tbody>
 </table>
+
+<p>Each helper returns an instance of a class in <code>Skyward::API::Responses</code>, such as <code>Skyward::API::Responses::NotFound</code>.</p>
 
 <p>Every response helper takes <code>headers:</code>:</p>
 
@@ -335,13 +574,12 @@
 
 <p>A header’s value is a String, or an Array of Strings to send the header once for each.</p>
 
-<p>Return a Rack triple for anything a value can’t express, such as a file, or a status or content type of your own. A typed endpoint says so in its return type, with <code>rack</code>:</p>
+<p>Return a Rack triple for anything a value can’t express, such as a file, or a status or content type of your own:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
-<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="n">rack</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">get</span> <span class="s1">'/:id/export'</span><span class="p">,</span> <span class="ss">returns: :rack</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Download a todo.'</span>
 <span class="k">def</span> <span class="nf">export</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-  <span class="n">todo</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">find</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
+  <span class="n">todo</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">find</span><span class="p">(</span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">)</span>
   <span class="n">todo</span> <span class="p">?</span> <span class="p">[</span><span class="mi">200</span><span class="p">,</span> <span class="p">{</span> <span class="s1">'content-type'</span> <span class="o">=&gt;</span> <span class="s1">'text/csv'</span> <span class="p">},</span> <span class="p">[</span><span class="n">todo</span><span class="p">.</span><span class="nf">to_csv</span><span class="p">]]</span> <span class="p">:</span> <span class="n">not_found</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
@@ -352,7 +590,7 @@
 <p><code>stream_events</code> keeps a response open and sends <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html">server-sent events</a>, which a browser reads with <code>EventSource</code>. This endpoint tells every open page when a todo changes:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Events</span><span class="p">[</span><span class="no">Change</span><span class="p">]</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">get</span> <span class="s1">'/changes'</span><span class="p">,</span> <span class="ss">returns: </span><span class="n">stream_events</span><span class="p">(</span><span class="no">Change</span><span class="p">),</span> <span class="ss">summary: </span><span class="s1">'Follow changes to todos.'</span>
 <span class="k">def</span> <span class="nf">index</span>
   <span class="n">stream_events</span> <span class="k">do</span> <span class="o">|</span><span class="n">stream</span><span class="o">|</span>
     <span class="vi">@feed</span><span class="p">.</span><span class="nf">subscribe</span> <span class="k">do</span> <span class="o">|</span><span class="n">changes</span><span class="o">|</span>
@@ -367,7 +605,7 @@
 </div>
 
 <ul>
-  <li><code>push(data)</code> sends one event, its <code>data</code> written as JSON by the <code>T</code> of <code>Responses::Events[T]</code>. <code>event:</code> names it, for <code>addEventListener</code>, and <code>id:</code> sets what a browser that reconnects sends back in <code>request.headers['last-event-id']</code>. For events of several types, write <code>Responses::Events[Added | Removed]</code>.</li>
+  <li><code>push(data)</code> sends one event, its <code>data</code> written as JSON. <code>event:</code> names it, for <code>addEventListener</code>, and <code>id:</code> sets what a browser that reconnects sends back in <code>request.headers['last-event-id']</code>. For events of several types, declare <code>stream_events(any_of(Added, Removed))</code>.</li>
   <li><code>ping</code> sends a comment. It keeps a proxy from closing a quiet connection, and it’s how a quiet stream finds out that the client has left. So never wait without a limit: ping every 15 seconds or so.</li>
   <li><strong>When the client leaves</strong>, a <code>push</code> or <code>ping</code> soon after raises <code>Skyward::API::DisconnectedError</code>, usually the second one. Let it through: it runs your <code>ensure</code>s and ends the block, and nothing is logged or reported.</li>
 </ul>
@@ -403,7 +641,7 @@
 <p><code>stream_bytes(content_type)</code> streams anything else, a String at a time, such as an export too large to build first:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Bytes</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">get</span> <span class="s1">'/export'</span><span class="p">,</span> <span class="ss">returns: :stream_bytes</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Download every todo.'</span>
 <span class="k">def</span> <span class="nf">export</span>
   <span class="n">stream_bytes</span><span class="p">(</span><span class="s1">'text/csv'</span><span class="p">,</span> <span class="ss">headers: </span><span class="p">{</span> <span class="s1">'content-disposition'</span> <span class="o">=&gt;</span> <span class="s1">'attachment; filename="todos.csv"'</span> <span class="p">})</span> <span class="k">do</span> <span class="o">|</span><span class="n">stream</span><span class="o">|</span>
     <span class="vi">@todos</span><span class="p">.</span><span class="nf">each_page</span> <span class="p">{</span> <span class="o">|</span><span class="n">page</span><span class="o">|</span> <span class="n">stream</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="n">page</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:to_csv</span><span class="p">).</span><span class="nf">join</span><span class="p">)</span> <span class="p">}</span>
@@ -450,11 +688,13 @@
 <p><code>cookie(name, value)</code> writes a <code>set-cookie</code> header’s value with safe defaults, to pass in any response helper’s <code>headers:</code>:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">def</span> <span class="nf">sign_in</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">body: </span><span class="no">Credentials</span><span class="p">,</span> <span class="ss">returns: :no_content</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Sign in.'</span>
+<span class="k">def</span> <span class="nf">sign_in</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
   <span class="n">session</span> <span class="o">=</span> <span class="vi">@sessions</span><span class="p">.</span><span class="nf">start</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
   <span class="n">no_content</span> <span class="ss">headers: </span><span class="p">{</span> <span class="s1">'set-cookie'</span> <span class="o">=&gt;</span> <span class="n">cookie</span><span class="p">(</span><span class="s1">'__Host-session'</span><span class="p">,</span> <span class="n">session</span><span class="p">.</span><span class="nf">token</span><span class="p">,</span> <span class="ss">max_age: </span><span class="mi">30</span> <span class="o">*</span> <span class="mi">24</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">60</span><span class="p">)</span> <span class="p">}</span>
 <span class="k">end</span>
 
+<span class="n">delete</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">returns: :no_content</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Sign out.'</span>
 <span class="k">def</span> <span class="nf">sign_out</span>
   <span class="n">no_content</span> <span class="ss">headers: </span><span class="p">{</span> <span class="s1">'set-cookie'</span> <span class="o">=&gt;</span> <span class="n">cookie</span><span class="p">(</span><span class="s1">'__Host-session'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="ss">max_age: </span><span class="mi">0</span><span class="p">)</span> <span class="p">}</span>
 <span class="k">end</span>
@@ -508,189 +748,6 @@
 
 <hr />
 
-<h2 id="types">Types</h2>
-
-<p>Write <a href="https://github.com/ruby/rbs">RBS</a> signatures inline with <a href="https://github.com/soutaro/rbs-inline">rbs-inline</a>, or in <code>sig/*.rbs</code> files. With rbs-inline in your bundle, <code>skyward serve</code>, <code>skyward routes</code> and <code>skyward openapi</code> regenerate <code>sig/generated</code> from your inline annotations, so you never run rbs-inline yourself. The app reads <code>sig/</code> when it boots, so commit it and deploy it.</p>
-
-<p>A file whose signatures name Skyward API’s types starts with <code># @rbs use Skyward::API::*</code>, so they can write <code>Responses::NotFound</code>, <code>Responses::Created[Todo]</code> and <code>Request</code>. The line reaches only signatures: Ruby code, and a <code>#:</code> after an expression, write the full name (<code>Skyward::API::Responses::NotFound</code>).</p>
-
-<div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
-<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
-
-<span class="no">Todo</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span>
-  <span class="ss">:id</span><span class="p">,</span>        <span class="c1">#:</span> <span class="no">Integer</span>
-  <span class="ss">:title</span><span class="p">,</span>     <span class="c1">#:</span> <span class="no">String</span>
-  <span class="ss">:priority</span><span class="p">,</span>  <span class="c1">#:</span> <span class="ss">:low</span> <span class="o">|</span> <span class="ss">:normal</span> <span class="o">|</span> <span class="ss">:high</span>
-  <span class="ss">:due_on</span><span class="p">,</span>    <span class="c1">#:</span> <span class="no">Date</span><span class="o">?</span>
-  <span class="ss">:done</span>       <span class="c1">#:</span> <span class="kt">bool</span>
-<span class="p">)</span>
-
-<span class="no">NewTodo</span> <span class="o">=</span> <span class="no">Data</span><span class="p">.</span><span class="nf">define</span><span class="p">(</span>
-  <span class="ss">:title</span><span class="p">,</span>     <span class="c1">#:</span> <span class="no">String</span>
-  <span class="ss">:priority</span><span class="p">,</span>  <span class="c1">#:</span> <span class="ss">:low</span> <span class="o">|</span> <span class="ss">:normal</span> <span class="o">|</span> <span class="ss">:high</span>
-  <span class="ss">:due_on</span>     <span class="c1">#:</span> <span class="no">Date</span><span class="o">?</span>
-<span class="p">)</span>
-
-<span class="k">class</span> <span class="nc">TodosAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
-  <span class="n">description</span> <span class="s1">'Things to do, and the satisfaction of ticking them off.'</span>
-
-  <span class="n">get</span>    <span class="s1">'/'</span><span class="p">,</span>             <span class="ss">to: :index</span><span class="p">,</span>    <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
-  <span class="n">get</span>    <span class="s1">'/:id'</span><span class="p">,</span>          <span class="ss">to: :show</span><span class="p">,</span>     <span class="ss">summary: </span><span class="s1">'Fetch a single todo.'</span>
-  <span class="n">post</span>   <span class="s1">'/'</span><span class="p">,</span>             <span class="ss">to: :create</span><span class="p">,</span>   <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
-  <span class="n">post</span>   <span class="s1">'/:id/complete'</span><span class="p">,</span> <span class="ss">to: :complete</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Mark a todo as done.'</span><span class="p">,</span> <span class="ss">description: </span><span class="o">&lt;&lt;~</span><span class="no">TEXT</span><span class="sh">
-    Marking a todo that's already done is fine: it stays done, and the
-    response is the same.
-</span><span class="no">  TEXT</span>
-  <span class="n">delete</span> <span class="s1">'/:id'</span><span class="p">,</span>          <span class="ss">to: :destroy</span><span class="p">,</span>  <span class="ss">summary: </span><span class="s1">'Delete a todo.'</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="vi">@todos</span><span class="p">:</span> <span class="no">TodoStore</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">todos</span><span class="p">:</span> <span class="no">TodoStore</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="kt">void</span>
-  <span class="k">def</span> <span class="nf">initialize</span><span class="p">(</span><span class="n">todos</span><span class="p">:)</span>
-    <span class="k">super</span><span class="p">()</span>
-    <span class="vi">@todos</span> <span class="o">=</span> <span class="n">todos</span>
-  <span class="k">end</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">done</span><span class="p">:</span> <span class="kt">bool</span><span class="o">?</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">limit</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Array</span><span class="p">[</span><span class="no">Todo</span><span class="p">]</span>
-  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="ss">done: </span><span class="kp">nil</span><span class="p">,</span> <span class="ss">limit: </span><span class="mi">50</span><span class="p">)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">list</span><span class="p">(</span><span class="n">done</span><span class="p">:,</span> <span class="n">limit</span><span class="p">:)</span>
-  <span class="k">end</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Todo</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
-  <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">find</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
-  <span class="k">end</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">body</span><span class="p">:</span> <span class="no">NewTodo</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">Created</span><span class="p">[</span><span class="no">Todo</span><span class="p">]</span>
-  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span>
-    <span class="n">created</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">create</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">)</span>
-  <span class="k">end</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Todo</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
-  <span class="k">def</span> <span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
-  <span class="k">end</span>
-
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">id</span><span class="p">:</span> <span class="no">Integer</span>
-  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NoContent</span> <span class="o">|</span> <span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span>
-  <span class="k">def</span> <span class="nf">destroy</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="vi">@todos</span><span class="p">.</span><span class="nf">delete</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span> <span class="p">?</span> <span class="n">no_content</span> <span class="p">:</span> <span class="n">not_found</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-</code></pre></div>  </div>
-</div>
-
-<p>A response has only the fields its type declares.</p>
-
-<h3 id="how-types-map">How types map</h3>
-
-<table>
-  <thead>
-    <tr>
-      <th>RBS</th>
-      <th>Accepts</th>
-      <th>OpenAPI</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code>String</code></td>
-      <td>string</td>
-      <td><code>string</code></td>
-    </tr>
-    <tr>
-      <td><code>Integer</code></td>
-      <td><code>42</code>, or <code>"42"</code> in a path or query</td>
-      <td><code>integer</code></td>
-    </tr>
-    <tr>
-      <td><code>Float</code></td>
-      <td>number</td>
-      <td><code>number</code></td>
-    </tr>
-    <tr>
-      <td><code>BigDecimal</code></td>
-      <td>a decimal string, such as <code>"12.50"</code></td>
-      <td><code>string</code>, format <code>decimal</code></td>
-    </tr>
-    <tr>
-      <td><code>bool</code></td>
-      <td><code>true</code> / <code>false</code>, or <code>"true"</code>, <code>"false"</code>, <code>"1"</code>, <code>"0"</code> in a query</td>
-      <td><code>boolean</code></td>
-    </tr>
-    <tr>
-      <td><code>Date</code>, <code>Time</code></td>
-      <td>ISO 8601 strings</td>
-      <td><code>string</code>, format <code>date</code> / <code>date-time</code></td>
-    </tr>
-    <tr>
-      <td><code>T?</code></td>
-      <td>absent or <code>null</code></td>
-      <td>not required / nullable</td>
-    </tr>
-    <tr>
-      <td><code>:low \| :high</code></td>
-      <td><code>"low"</code> or <code>"high"</code>, given to you as a Symbol</td>
-      <td><code>enum</code></td>
-    </tr>
-    <tr>
-      <td><code>Array[T]</code></td>
-      <td>array; repeated keys in a query (<code>?tag=a&amp;tag=b</code>)</td>
-      <td><code>array</code></td>
-    </tr>
-    <tr>
-      <td><code>Hash[String, T]</code></td>
-      <td>object; an <code>untyped</code> value keeps String keys at every level</td>
-      <td><code>object</code> with <code>additionalProperties</code></td>
-    </tr>
-    <tr>
-      <td><code>{ id: Integer }</code> (record)</td>
-      <td>object</td>
-      <td>inline <code>object</code></td>
-    </tr>
-    <tr>
-      <td>a class with typed readers</td>
-      <td>object</td>
-      <td><code>object</code> component, referenced by <code>$ref</code></td>
-    </tr>
-    <tr>
-      <td><code>A \| B</code> (such classes)</td>
-      <td>either</td>
-      <td><code>anyOf</code></td>
-    </tr>
-  </tbody>
-</table>
-
-<p>A validation failure looks like this:</p>
-
-<div class="code-block" data-language="json">
-  <div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="w">
-  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"about:blank"</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Unprocessable Content"</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">422</span><span class="p">,</span><span class="w">
-  </span><span class="nl">"errors"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w">
-    </span><span class="p">{</span><span class="w">
-      </span><span class="nl">"at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"body.priority"</span><span class="p">,</span><span class="w">
-      </span><span class="nl">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"expected :low | :normal | :high, got </span><span class="se">\"</span><span class="s2">urgent</span><span class="se">\"</span><span class="s2">"</span><span class="w">
-    </span><span class="p">},</span><span class="w">
-    </span><span class="p">{</span><span class="w">
-      </span><span class="nl">"at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"body.due_on"</span><span class="p">,</span><span class="w">
-      </span><span class="nl">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"expected Date (YYYY-MM-DD), got </span><span class="se">\"</span><span class="s2">next tuesday</span><span class="se">\"</span><span class="s2">"</span><span class="w">
-    </span><span class="p">}</span><span class="w">
-  </span><span class="p">]</span><span class="w">
-</span><span class="p">}</span><span class="w">
-</span></code></pre></div>  </div>
-</div>
-
-<hr />
-
 <h2 id="openapi-docs">OpenAPI docs</h2>
 
 <div class="code-block" data-language="ruby">
@@ -737,33 +794,17 @@
 <span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">app</span><span class="o">|</span>
   <span class="c1"># mount the app's APIs here</span>
 <span class="k">end</span>
-
-<span class="k">class</span> <span class="nc">TodosAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
-  <span class="n">description</span> <span class="s1">'Things to do, and the satisfaction of ticking them off.'</span>
-
-  <span class="n">get</span>  <span class="s1">'/'</span><span class="p">,</span>             <span class="ss">to: :index</span><span class="p">,</span>    <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
-  <span class="n">post</span> <span class="s1">'/:id/complete'</span><span class="p">,</span> <span class="ss">to: :complete</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Mark a todo as done.'</span><span class="p">,</span> <span class="ss">description: </span><span class="o">&lt;&lt;~</span><span class="no">TEXT</span><span class="sh">
-    Marking a todo that's already done is fine: it stays done, and the
-    response is the same.
-</span><span class="no">  TEXT</span>
-
-  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="ss">done: </span><span class="kp">nil</span><span class="p">,</span> <span class="ss">limit: </span><span class="mi">50</span><span class="p">)</span>
-    <span class="c1"># list the todos</span>
-  <span class="k">end</span>
-
-  <span class="k">def</span> <span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span>
-    <span class="c1"># mark the todo as done</span>
-  <span class="k">end</span>
-<span class="k">end</span>
 </code></pre></div>  </div>
 </div>
+
+<p>The rest comes from your code: each API class’s <code>description</code>, each route’s <code>summary:</code> and <code>description:</code>, and each field’s <code>description:</code>, <code>example:</code>, default and limits.</p>
 
 <h3 id="names-in-the-document">Names in the document</h3>
 
 <ul>
   <li>Each API class is a tag, named by its constant path with <code>::</code> as <code>.</code>, so <code>Admin::TodosAPI</code> is <code>Admin.TodosAPI</code>.</li>
   <li>Each operation’s ID is its tag and its method, such as <code>Admin.TodosAPI_index</code>. IDs are unique, so with <code>docs: true</code>, route each method once and mount each class once.</li>
-  <li>Each class with typed readers is a schema, named by its constant path the same way, so <code>Statuses::Record</code> is <code>Statuses.Record</code>. <code>Problem</code> is the schema of every problem+json response.</li>
+  <li>Each data class or table class is a schema, named by its constant path the same way, so <code>Statuses::Record</code> is <code>Statuses.Record</code>. <code>Problem</code> is the schema of every problem+json response.</li>
 </ul>
 
 <p>To name a schema yourself, pass <code>schema_names:</code>:</p>
@@ -825,12 +866,7 @@
     <tr>
       <td><code>signatures:</code></td>
       <td><code>'sig'</code></td>
-      <td>The directory your <code>.rbs</code> files are in.</td>
-    </tr>
-    <tr>
-      <td><code>strict:</code></td>
-      <td><code>false</code></td>
-      <td>Refuses to boot if any endpoint is untyped. <code>SKYWARD_STRICT=1</code> in the environment turns it on too.</td>
+      <td>The directory your signatures are in.</td>
     </tr>
     <tr>
       <td><code>max_body_size:</code></td>
@@ -881,7 +917,8 @@
 <p>Register a provider, and any endpoint that asks for that keyword gets its value:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
+<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
 
 <span class="k">class</span> <span class="nc">CurrentUser</span>
   <span class="c1"># </span><span class="cs">@rbs</span> <span class="vi">@sessions</span><span class="p">:</span> <span class="no">Sessions</span>
@@ -907,18 +944,14 @@
 </div>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">get</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">to: :index</span>
-
-<span class="c1"># </span><span class="cs">@rbs</span> <span class="n">current_user</span><span class="p">:</span> <span class="no">User</span>
-<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Array</span><span class="p">[</span><span class="no">Todo</span><span class="p">]</span>
-<span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="n">current_user</span><span class="p">:)</span>
-  <span class="vi">@todos</span><span class="p">.</span><span class="nf">for</span><span class="p">(</span><span class="n">current_user</span><span class="p">)</span>
-<span class="k">end</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">get</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">returns: </span><span class="p">[</span><span class="no">Todo</span><span class="p">],</span> <span class="ss">summary: </span><span class="s1">'List your todos.'</span>
+<span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="n">current_user</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">for</span><span class="p">(</span><span class="n">current_user</span><span class="p">)</span>
 </code></pre></div>  </div>
 </div>
 
 <ul>
-  <li>A provider is anything that responds to <code>call(request)</code>: an instance of a class, a lambda or a method.</li>
+  <li>A provider is anything that responds to <code>call(request)</code>: an instance of a class, or a method.</li>
+  <li>The keyword’s type is the return type of the provider’s <code>call</code>, without its responses. Write it in <a href="https://github.com/ruby/rbs">RBS</a>, as <a href="https://github.com/soutaro/rbs-inline">rbs-inline</a> comments or in <code>sig/</code>.</li>
   <li><code>Skyward.unauthorized</code>, <code>Skyward.forbidden</code>, <code>Skyward.bad_request</code> and <code>Skyward.redirect</code> build a response outside an API class.</li>
 </ul>
 
@@ -929,14 +962,12 @@
 <p>A hook runs before an API class’s endpoints, for all of them or for one:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
+<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::*</span>
 
 <span class="k">class</span> <span class="nc">ProjectsAPI</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span>
   <span class="n">before</span> <span class="ss">:require_member</span>
   <span class="n">before</span> <span class="ss">:require_owner</span><span class="p">,</span> <span class="ss">only: :destroy</span>
-
-  <span class="n">get</span>    <span class="s1">'/'</span><span class="p">,</span>    <span class="ss">to: :index</span>
-  <span class="n">delete</span> <span class="s1">'/:id'</span><span class="p">,</span> <span class="ss">to: :destroy</span>
 
   <span class="c1"># Your endpoints, as usual.</span>
 
@@ -967,7 +998,7 @@
 
 <h2 id="errors">Errors</h2>
 
-<p>Returning a value that doesn’t fit the endpoint’s return type raises <code>Skyward::API::ReturnTypeError</code>.</p>
+<p>Returning a value the route doesn’t declare raises <code>Skyward::API::ReturnTypeError</code>.</p>
 
 <p>When <code>RACK_ENV</code> (or <code>APP_ENV</code> without it) is <code>development</code>, a 500 includes the exception and its backtrace.</p>
 
@@ -993,7 +1024,7 @@
   <span class="n">it</span> <span class="s2">"answers 404 for a todo that doesn't exist"</span> <span class="k">do</span>
     <span class="n">api</span> <span class="o">=</span> <span class="no">TodosAPI</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">todos: </span><span class="no">FakeTodos</span><span class="p">.</span><span class="nf">new</span><span class="p">)</span>
 
-    <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="mi">404</span><span class="p">)</span>
+    <span class="n">assert_instance_of</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">API</span><span class="o">::</span><span class="no">Responses</span><span class="o">::</span><span class="no">NotFound</span><span class="p">,</span> <span class="n">api</span><span class="p">.</span><span class="nf">show</span><span class="p">(</span><span class="ss">id: </span><span class="s1">'404'</span><span class="p">)</span>
   <span class="k">end</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
@@ -1016,6 +1047,18 @@
 </div>
 
 <p>It also takes <code>headers:</code> and <code>cookies:</code>. It reads a <a href="#streaming">stream</a> to its end, so give the test a source that ends, such as a queue it has already filled and closed.</p>
+
+<hr />
+
+<h2 id="type-checking">Type checking</h2>
+
+<p>Skyward writes RBS signatures for your endpoints and data classes to <code>sig/generated</code>, so <a href="https://github.com/soutaro/steep">Steep</a> can check your code. Add <code>rbs-inline</code> and <code>steep</code> to your bundle, and a <code>Steepfile</code>.</p>
+
+<p><code>skyward serve</code> keeps the signatures current as you work, and <code>skyward signatures</code> writes them once. Commit them, and deploy them if you have <a href="#providers">providers</a> or hooks: the app reads their types when it boots.</p>
+
+<p>Type everything else, such as your services, with rbs-inline comments, in a file that starts with <code># rbs_inline: enabled</code>, or in <code>sig/</code>. A file whose comments name Skyward API’s types also starts with <code># @rbs use Skyward::API::*</code>, so they can write <code>Responses::NotFound</code> and <code>Request</code>.</p>
+
+<p>Run <code>skyward check</code> in CI.</p>
 
 <hr />
 
@@ -1044,25 +1087,27 @@
       <td>writes the OpenAPI document to stdout</td>
     </tr>
     <tr>
+      <td><code>skyward signatures</code></td>
+      <td>writes <code>sig/generated</code></td>
+    </tr>
+    <tr>
       <td><code>skyward check</code></td>
-      <td>checks the generated signatures are current, boots the app in strict mode and runs Steep</td>
+      <td>boots the app, checks <code>sig/generated</code> is current and runs Steep</td>
     </tr>
   </tbody>
 </table>
 
 <div class="code-block">
   <pre><code>$ skyward routes
-GET     /todos               TodosAPI#index     (?done: bool?, ?limit: Integer) -&gt; Array[Todo]
-GET     /todos/:id           TodosAPI#show      (id: Integer) -&gt; (Todo | Responses::NotFound)
-POST    /todos               TodosAPI#create    (body: NewTodo) -&gt; Responses::Created[Todo]
-POST    /todos/:id/complete  TodosAPI#complete  (id: Integer) -&gt; (Todo | Responses::NotFound)
-DELETE  /todos/:id           TodosAPI#destroy   (id: Integer) -&gt; (Responses::NoContent | Responses::NotFound)
+GET     /todos      TodosAPI#index    (done: bool?, limit: Integer) -&gt; Array[TodosAPI::Todo]
+GET     /todos/:id  TodosAPI#show     (id: String) -&gt; (TodosAPI::Todo | Responses::NotFound)
+POST    /todos      TodosAPI#create   (body: TodosAPI::NewTodo) -&gt; Responses::Created[TodosAPI::Todo]
+PATCH   /todos/:id  TodosAPI#update   (id: String, body: TodosAPI::NewTodo::partial) -&gt; (TodosAPI::Todo | Responses::NotFound)
+DELETE  /todos/:id  TodosAPI#destroy  (id: String) -&gt; (Responses::NoContent | Responses::NotFound)
 </code></pre>
 </div>
 
 <p>If your app has a Zeitwerk loader, call <code>loader.enable_reloading</code> on it in development, so <code>skyward serve</code> can reload it.</p>
-
-<p>Run <code>skyward check</code> in CI. It needs rbs-inline and Steep in the app’s bundle, and a <code>Steepfile</code>.</p>
 
         </article>
         <nav class="pager" aria-label="Previous and next">
@@ -1077,14 +1122,16 @@ DELETE  /todos/:id           TodosAPI#destroy   (id: Integer) -&gt; (Responses::
   <li><a href="#install">Install</a></li>
   <li><a href="#endpoints">Endpoints</a></li>
   <li><a href="#inputs">Inputs</a></li>
-  <li><a href="#responses">Responses</a></li>
+  <li><a href="#data-classes">Data classes</a></li>
   <li><a href="#types">Types</a></li>
+  <li><a href="#responses">Responses</a></li>
   <li><a href="#openapi-docs">OpenAPI docs</a></li>
   <li><a href="#building-an-app">Building an app</a></li>
   <li><a href="#providers">Providers</a></li>
   <li><a href="#hooks">Hooks</a></li>
   <li><a href="#errors">Errors</a></li>
   <li><a href="#testing">Testing</a></li>
+  <li><a href="#type-checking">Type checking</a></li>
   <li><a href="#cli">CLI</a></li>
 </ul>
       </nav>

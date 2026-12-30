@@ -3,9 +3,9 @@
 > [!CAUTION]
 > Skyward API is pre-1.0. Any release may change the API, so don't run it in production yet.
 
-A Ruby web framework where **an endpoint is a method**, and its type signature is the API contract.
+A Ruby web framework where **an endpoint is a method**, and the route above it is the API contract.
 
-Its inputs are keyword arguments and its response is the return value. Add an RBS signature and Skyward API coerces and validates the request against it, publishes it as your OpenAPI document, and Steep checks the method against it. Leave the signature off and it's plain Ruby.
+The route declares what the endpoint takes and returns. Skyward API validates each request against it, publishes it as your OpenAPI document, and Steep checks the method against it.
 
 It's half of Skyward. The other half is [Skyward ORM](/guides/orm.md), and you can use either without the other.
 
@@ -14,11 +14,14 @@ It's half of Skyward. The other half is [Skyward ORM](/guides/orm.md), and you c
 require 'skyward/api'
 
 class Hello < Skyward::API
-  get '/hello/:name', to: :greet
+  Shout = Skyward.data do
+    field :shout, :boolean, description: 'Whether to shout.', default: false
+  end
 
-  def greet(name:, shout: 'false')
+  get '/hello/:name', query: Shout, returns: :string, summary: 'Greet someone.'
+  def greet(name:, shout:)
     message = "Hello, #{name}"
-    { message: shout == 'true' ? message.upcase : message }
+    shout ? message.upcase : message
   end
 end
 
@@ -28,7 +31,7 @@ run(Skyward.app { |app| app.mount Hello.new })
 ```sh
 $ skyward serve
 $ curl localhost:9292/hello/ruby?shout=true
-{"message":"HELLO, RUBY"}
+"HELLO, RUBY"
 ```
 
 ---
@@ -49,23 +52,57 @@ Skyward API supports every Ruby that isn't end-of-life (3.3 and later, as of Nov
 
 ```ruby
 class TodosAPI < Skyward::API
-  get '/',    to: :index, summary: 'List todos, newest first.'
-  get '/:id', to: :show,  summary: 'Fetch a single todo.'
+  description 'Things to do, and the satisfaction of ticking them off.'
+
+  Todo = Skyward.data do
+    field :id, :integer, description: "The todo's id."
+    field :title, :string, description: 'What needs doing.', length: 1..200, example: 'Buy milk'
+    field :priority, enum(:low, :normal, :high), description: 'How soon it matters.', default: :normal
+    field :due_on, nullable(:date), description: 'The day it should be done by.'
+    field :done, :boolean, description: "Whether it's been ticked off."
+  end
+
+  NewTodo = Skyward.data do
+    pick Todo, :title, :priority, :due_on
+  end
+
+  Filters = Skyward.data do
+    field :done, nullable(:boolean), description: 'Only done, or only open, todos.'
+    field :limit, :integer, description: 'How many to return.', default: 50, range: 1..200
+  end
 
   def initialize(todos:)
     super()
     @todos = todos
   end
 
-  def index(done: nil, limit: '50')
-    @todos.list(done:, limit: Integer(limit))
-  end
+  get '/', query: Filters, returns: [Todo], summary: 'List todos, newest first.'
+  def index(done:, limit:) = @todos.list(done:, limit:)
 
-  def show(id:)
-    @todos.find(Integer(id)) || not_found
-  end
+  get '/:id', returns: Todo, or: :not_found, summary: 'Fetch a single todo.'
+  def show(id:) = @todos.find(id.to_i) || not_found
+
+  post '/', body: NewTodo, returns: created(Todo), summary: 'Create a todo.'
+  def create(body:) = created @todos.create(**body.to_h)
+
+  patch '/:id', body: NewTodo.partial, returns: Todo, or: :not_found, summary: 'Change a todo.'
+  def update(id:, body:) = @todos.update(id.to_i, **body) || not_found
+
+  delete '/:id', returns: :no_content, or: :not_found, summary: 'Delete a todo.'
+  def destroy(id:) = @todos.delete(id.to_i) ? no_content : not_found
 end
 ```
+
+`get`, `post`, `put`, `patch` and `delete` each route to the method below them:
+
+| Option         | Declares                                                                            |
+| -------------- | ----------------------------------------------------------------------------------- |
+| `query:`       | the query string's fields, as a [data class](#data-classes)                         |
+| `body:`        | the [type](#types) of the JSON request body                                         |
+| `returns:`     | the type of the response, or [another response](#responses). It's required          |
+| `or:`          | the other responses the method may return: one, or a list                           |
+| `summary:`     | one line for the docs                                                               |
+| `description:` | the rest, in Markdown                                                               |
 
 Each API object is created **once**, at boot, and shared by every request.
 
@@ -73,50 +110,108 @@ Each API object is created **once**, at boot, and shared by every request.
 
 ## Inputs
 
-Skyward API fills each keyword argument by its name:
+An endpoint's keywords are its inputs:
 
-| Keyword                                         | Filled from                                                                       |
+| Keyword                                         | Gets                                                                              |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| a path parameter (`id:` for `/:id`)             | the URL path                                                                      |
-| `body:`                                         | the parsed JSON request body                                                      |
+| a path parameter (`id:` for `/:id`)             | the String in the URL, for you to convert                                         |
+| a field of `query:`                             | its value from the query string                                                   |
+| `body:`                                         | the request body: an instance of the class, or a Hash when it's `.partial`        |
 | `request:`                                      | the raw `Skyward::API::Request`, for headers, cookies and the IP                  |
-| a [provided](#providers) name (`current_user:`) | your provider                                                                     |
-| anything else                                   | the query string                                                                  |
+| a [provided](#providers) name (`current_user:`) | your provider's value                                                             |
 
-Without types, path and query values arrive as `String`s and `body:` arrives as a `Hash` with symbol keys, which suits pattern matching:
+`request:` has the request's `headers` by lowercase name (`request.headers["authorization"]`), its `cookies`, the client's `ip`, its `request_id`, and `env`, the raw Rack env.
+
+A request that doesn't fit gets a 422, and never reaches your method:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "errors": [
+    {
+      "at": "body.priority",
+      "message": "expected :low | :normal | :high, got \"urgent\""
+    },
+    {
+      "at": "body.due_on",
+      "message": "expected Date (YYYY-MM-DD), got \"next tuesday\""
+    }
+  ]
+}
+```
+
+---
+
+## Data classes
+
+`Skyward.data` defines a Ruby `Data` class from its fields:
 
 ```ruby
-post '/', to: :create
-
-def create(body:)
-  case body
-  in { title: String => title } then created @todos.create(title:)
-  else unprocessable 'title is required'
-  end
+Address = Skyward.data do
+  field :street, :string, description: 'The street and number.', length: 1..100
+  field :country, :string, description: 'The two-letter country code.', length: 2..2, example: 'AU'
 end
 ```
 
-`request:` has the request's `headers` by lowercase name (`request.headers["authorization"]`), its `cookies`, the client's `ip`, its `request_id`, and `env`, the raw Rack env.
+| Option         | What it does                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `description:` | Says what the field is, in the docs. It's required.                                             |
+| `default:`     | Its value when it's left out.                                                                   |
+| `length:`      | Limits a string's characters, `:bytes`' bytes or a list's items, such as `1..200` or `..10`.    |
+| `range:`       | Limits a number.                                                                                |
+| `example:`     | An example for the docs.                                                                        |
+
+- `pick Todo, :title, :due_on` takes fields from another data class, or from a [Skyward ORM](/guides/orm.md) table class, with everything they declare.
+- A field can be left out if it has a default or is `nullable`, which makes it `nil`. Every other field is required.
+- `NewTodo.partial`, for a `PATCH`, makes every field optional and ignores the defaults. The body is a Hash of only the fields that were sent, so a `null` differs from a field left out.
+- A response has only the fields its class declares.
+
+---
+
+## Types
+
+| Type                        | In Ruby                     | In JSON                                                        | OpenAPI                                       |
+| --------------------------- | --------------------------- | -------------------------------------------------------------- | --------------------------------------------- |
+| `:string`                   | `String`                    | string                                                         | `string`                                      |
+| `:integer`                  | `Integer`                   | integer                                                        | `integer`                                     |
+| `:int32`, `:int16`          | `Integer`                   | integer in its range                                           | `integer`, format `int32` / `int16`           |
+| `:float`                    | `Float`                     | number                                                         | `number`                                      |
+| `:decimal`                  | `BigDecimal`                | a decimal string, such as `"12.50"`                            | `string`, format `decimal`                    |
+| `:boolean`                  | `true` or `false`           | `true` / `false`, and also `1` / `0` in a query                | `boolean`                                     |
+| `:date`, `:time`            | `Date`, `Time`              | ISO 8601 strings                                               | `string`, format `date` / `date-time`         |
+| `:uuid`                     | `String`                    | a UUID                                                         | `string`, format `uuid`                       |
+| `:bytes`                    | binary `String`             | base64                                                         | `string`, base64                              |
+| `enum(:low, :high)`         | a Symbol, or a String for `enum('low', 'high')` | `"low"` or `"high"`                        | `enum`                                        |
+| `nullable(:date)`           | the value or `nil`          | the value or `null`                                            | nullable                                      |
+| `[:string]`                 | `Array`                     | array; repeated keys in a query (`?tag=a&tag=b`)               | `array`                                       |
+| a data or table class       | an instance                 | object                                                         | `object` component, referenced by `$ref`      |
+| `any_of(Card, BankAccount)` | whichever it fits           | any of them                                                    | `anyOf`                                       |
+| `:json`                     | `Hash` with String keys     | any object                                                     | `object`                                      |
+| `:untyped`                  | anything                    | anything                                                       | anything                                      |
 
 ---
 
 ## Responses
 
-| Return                                             | Status             | Helper                    |
-| -------------------------------------------------- | ------------------ | ------------------------- |
-| a `Hash`, `Array`, `Data`, or anything with `to_h` | 200, JSON          | —                         |
-| `Skyward::API::Responses::Created[T]`              | 201, JSON          | `created(value)`          |
-| `Skyward::API::Responses::NoContent`               | 204                | `no_content`              |
-| `Skyward::API::Responses::Events[T]`               | 200, event stream  | `stream_events { }`       |
-| `Skyward::API::Responses::Bytes`                   | 200, as given      | `stream_bytes(type) { }`  |
-| `Skyward::API::Responses::BadRequest`              | 400, problem+json  | `bad_request(detail)`     |
-| `Skyward::API::Responses::Unauthorized`            | 401, problem+json  | `unauthorized(detail)`    |
-| `Skyward::API::Responses::Forbidden`               | 403, problem+json  | `forbidden(detail)`       |
-| `Skyward::API::Responses::NotFound`                | 404, problem+json  | `not_found(detail = nil)` |
-| `Skyward::API::Responses::Conflict`                | 409, problem+json  | `conflict(detail)`        |
-| `Skyward::API::Responses::Unprocessable`           | 422, problem+json  | `unprocessable(detail)`   |
-| `Skyward::API::Responses::Redirect`                | 303 (or `status:`) | `redirect(to)`            |
-| a Rack triple `[status, headers, body]`            | as given           | —                         |
+| `returns:` or `or:`     | Return                             | Status                                    |
+| ----------------------- | ---------------------------------- | ----------------------------------------- |
+| a [type](#types)        | a value of that type               | 200, JSON                                 |
+| `created(Todo)`         | `created(value)`                   | 201, JSON                                 |
+| `:no_content`           | `no_content`                       | 204                                       |
+| `stream_events(Change)` | `stream_events { }`                | 200, event stream                         |
+| `:stream_bytes`         | `stream_bytes(type) { }`           | 200, as given                             |
+| `:bad_request`          | `bad_request(detail)`              | 400, problem+json                         |
+| `:unauthorized`         | `unauthorized(detail)`             | 401, problem+json                         |
+| `:forbidden`            | `forbidden(detail)`                | 403, problem+json                         |
+| `:not_found`            | `not_found(detail = nil)`          | 404, problem+json                         |
+| `:conflict`             | `conflict(detail)`                 | 409, problem+json                         |
+| `:unprocessable`        | `unprocessable(detail)`            | 422, problem+json                         |
+| `:redirect`             | `redirect(to)`                     | 303 (or `status:`)                        |
+| `:rack`                 | a triple `[status, headers, body]` | as given                                  |
+
+Each helper returns an instance of a class in `Skyward::API::Responses`, such as `Skyward::API::Responses::NotFound`.
 
 Every response helper takes `headers:`:
 
@@ -126,13 +221,12 @@ created todo, headers: { 'location' => "/todos/#{todo.id}" }
 
 A header's value is a String, or an Array of Strings to send the header once for each.
 
-Return a Rack triple for anything a value can't express, such as a file, or a status or content type of your own. A typed endpoint says so in its return type, with `rack`:
+Return a Rack triple for anything a value can't express, such as a file, or a status or content type of your own:
 
 ```ruby
-# @rbs id: Integer
-# @rbs return: rack | Responses::NotFound
+get '/:id/export', returns: :rack, or: :not_found, summary: 'Download a todo.'
 def export(id:)
-  todo = @todos.find(id)
+  todo = @todos.find(id.to_i)
   todo ? [200, { 'content-type' => 'text/csv' }, [todo.to_csv]] : not_found
 end
 ```
@@ -142,7 +236,7 @@ end
 `stream_events` keeps a response open and sends [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html), which a browser reads with `EventSource`. This endpoint tells every open page when a todo changes:
 
 ```ruby
-# @rbs return: Responses::Events[Change]
+get '/changes', returns: stream_events(Change), summary: 'Follow changes to todos.'
 def index
   stream_events do |stream|
     @feed.subscribe do |changes|
@@ -155,7 +249,7 @@ def index
 end
 ```
 
-- `push(data)` sends one event, its `data` written as JSON by the `T` of `Responses::Events[T]`. `event:` names it, for `addEventListener`, and `id:` sets what a browser that reconnects sends back in `request.headers['last-event-id']`. For events of several types, write `Responses::Events[Added | Removed]`.
+- `push(data)` sends one event, its `data` written as JSON. `event:` names it, for `addEventListener`, and `id:` sets what a browser that reconnects sends back in `request.headers['last-event-id']`. For events of several types, declare `stream_events(any_of(Added, Removed))`.
 - `ping` sends a comment. It keeps a proxy from closing a quiet connection, and it's how a quiet stream finds out that the client has left. So never wait without a limit: ping every 15 seconds or so.
 - **When the client leaves**, a `push` or `ping` soon after raises `Skyward::API::DisconnectedError`, usually the second one. Let it through: it runs your `ensure`s and ends the block, and nothing is logged or reported.
 
@@ -189,7 +283,7 @@ end
 `stream_bytes(content_type)` streams anything else, a String at a time, such as an export too large to build first:
 
 ```ruby
-# @rbs return: Responses::Bytes
+get '/export', returns: :stream_bytes, summary: 'Download every todo.'
 def export
   stream_bytes('text/csv', headers: { 'content-disposition' => 'attachment; filename="todos.csv"' }) do |stream|
     @todos.each_page { |page| stream.write(page.map(&:to_csv).join) }
@@ -231,11 +325,13 @@ end
 `cookie(name, value)` writes a `set-cookie` header's value with safe defaults, to pass in any response helper's `headers:`:
 
 ```ruby
+post '/', body: Credentials, returns: :no_content, summary: 'Sign in.'
 def sign_in(body:)
   session = @sessions.start(body)
   no_content headers: { 'set-cookie' => cookie('__Host-session', session.token, max_age: 30 * 24 * 60 * 60) }
 end
 
+delete '/', returns: :no_content, summary: 'Sign out.'
 def sign_out
   no_content headers: { 'set-cookie' => cookie('__Host-session', '', max_age: 0) }
 end
@@ -253,126 +349,6 @@ end
 | `partitioned:` | `false`   |
 
 The value isn't signed or encrypted.
-
----
-
-## Types
-
-Write [RBS](https://github.com/ruby/rbs) signatures inline with [rbs-inline](https://github.com/soutaro/rbs-inline), or in `sig/*.rbs` files. With rbs-inline in your bundle, `skyward serve`, `skyward routes` and `skyward openapi` regenerate `sig/generated` from your inline annotations, so you never run rbs-inline yourself. The app reads `sig/` when it boots, so commit it and deploy it.
-
-A file whose signatures name Skyward API's types starts with `# @rbs use Skyward::API::*`, so they can write `Responses::NotFound`, `Responses::Created[Todo]` and `Request`. The line reaches only signatures: Ruby code, and a `#:` after an expression, write the full name (`Skyward::API::Responses::NotFound`).
-
-```ruby
-# rbs_inline: enabled
-# @rbs use Skyward::API::*
-
-Todo = Data.define(
-  :id,        #: Integer
-  :title,     #: String
-  :priority,  #: :low | :normal | :high
-  :due_on,    #: Date?
-  :done       #: bool
-)
-
-NewTodo = Data.define(
-  :title,     #: String
-  :priority,  #: :low | :normal | :high
-  :due_on     #: Date?
-)
-
-class TodosAPI < Skyward::API
-  description 'Things to do, and the satisfaction of ticking them off.'
-
-  get    '/',             to: :index,    summary: 'List todos, newest first.'
-  get    '/:id',          to: :show,     summary: 'Fetch a single todo.'
-  post   '/',             to: :create,   summary: 'Create a todo.'
-  post   '/:id/complete', to: :complete, summary: 'Mark a todo as done.', description: <<~TEXT
-    Marking a todo that's already done is fine: it stays done, and the
-    response is the same.
-  TEXT
-  delete '/:id',          to: :destroy,  summary: 'Delete a todo.'
-
-  # @rbs @todos: TodoStore
-
-  # @rbs todos: TodoStore
-  # @rbs return: void
-  def initialize(todos:)
-    super()
-    @todos = todos
-  end
-
-  # @rbs done: bool?
-  # @rbs limit: Integer
-  # @rbs return: Array[Todo]
-  def index(done: nil, limit: 50)
-    @todos.list(done:, limit:)
-  end
-
-  # @rbs id: Integer
-  # @rbs return: Todo | Responses::NotFound
-  def show(id:)
-    @todos.find(id) || not_found
-  end
-
-  # @rbs body: NewTodo
-  # @rbs return: Responses::Created[Todo]
-  def create(body:)
-    created @todos.create(**body.to_h)
-  end
-
-  # @rbs id: Integer
-  # @rbs return: Todo | Responses::NotFound
-  def complete(id:)
-    @todos.complete(id) || not_found
-  end
-
-  # @rbs id: Integer
-  # @rbs return: Responses::NoContent | Responses::NotFound
-  def destroy(id:)
-    @todos.delete(id) ? no_content : not_found
-  end
-end
-```
-
-A response has only the fields its type declares.
-
-### How types map
-
-| RBS                        | Accepts                                                           | OpenAPI                                  |
-| -------------------------- | ----------------------------------------------------------------- | ---------------------------------------- |
-| `String`                   | string                                                            | `string`                                 |
-| `Integer`                  | `42`, or `"42"` in a path or query                                | `integer`                                |
-| `Float`                    | number                                                            | `number`                                 |
-| `BigDecimal`               | a decimal string, such as `"12.50"`                               | `string`, format `decimal`               |
-| `bool`                     | `true` / `false`, or `"true"`, `"false"`, `"1"`, `"0"` in a query | `boolean`                                |
-| `Date`, `Time`             | ISO 8601 strings                                                  | `string`, format `date` / `date-time`    |
-| `T?`                       | absent or `null`                                                  | not required / nullable                  |
-| `:low \| :high`            | `"low"` or `"high"`, given to you as a Symbol                     | `enum`                                   |
-| `Array[T]`                 | array; repeated keys in a query (`?tag=a&tag=b`)                  | `array`                                  |
-| `Hash[String, T]`          | object; an `untyped` value keeps String keys at every level       | `object` with `additionalProperties`     |
-| `{ id: Integer }` (record) | object                                                            | inline `object`                          |
-| a class with typed readers | object                                                            | `object` component, referenced by `$ref` |
-| `A \| B` (such classes)   | either                                                            | `anyOf`                                  |
-
-A validation failure looks like this:
-
-```json
-{
-  "type": "about:blank",
-  "title": "Unprocessable Content",
-  "status": 422,
-  "errors": [
-    {
-      "at": "body.priority",
-      "message": "expected :low | :normal | :high, got \"urgent\""
-    },
-    {
-      "at": "body.due_on",
-      "message": "expected Date (YYYY-MM-DD), got \"next tuesday\""
-    }
-  ]
-}
-```
 
 ---
 
@@ -406,31 +382,15 @@ App = Skyward.app(
 ) do |app|
   # mount the app's APIs here
 end
-
-class TodosAPI < Skyward::API
-  description 'Things to do, and the satisfaction of ticking them off.'
-
-  get  '/',             to: :index,    summary: 'List todos, newest first.'
-  post '/:id/complete', to: :complete, summary: 'Mark a todo as done.', description: <<~TEXT
-    Marking a todo that's already done is fine: it stays done, and the
-    response is the same.
-  TEXT
-
-  def index(done: nil, limit: 50)
-    # list the todos
-  end
-
-  def complete(id:)
-    # mark the todo as done
-  end
-end
 ```
+
+The rest comes from your code: each API class's `description`, each route's `summary:` and `description:`, and each field's `description:`, `example:`, default and limits.
 
 ### Names in the document
 
 - Each API class is a tag, named by its constant path with `::` as `.`, so `Admin::TodosAPI` is `Admin.TodosAPI`.
 - Each operation's ID is its tag and its method, such as `Admin.TodosAPI_index`. IDs are unique, so with `docs: true`, route each method once and mount each class once.
-- Each class with typed readers is a schema, named by its constant path the same way, so `Statuses::Record` is `Statuses.Record`. `Problem` is the schema of every problem+json response.
+- Each data class or table class is a schema, named by its constant path the same way, so `Statuses::Record` is `Statuses.Record`. `Problem` is the schema of every problem+json response.
 
 To name a schema yourself, pass `schema_names:`:
 
@@ -474,8 +434,7 @@ end
 | Option           | Default     | What it does                                                                                                                                                      |
 | ---------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs:`          | `false`     | Serves the [OpenAPI docs](#openapi-docs). `title:`, `version:`, `description:`, `schema_names:` and `scalar_url:` set what's in them.                               |
-| `signatures:`    | `'sig'`     | The directory your `.rbs` files are in.                                                                                                                           |
-| `strict:`        | `false`     | Refuses to boot if any endpoint is untyped. `SKYWARD_STRICT=1` in the environment turns it on too.                                                                |
+| `signatures:`    | `'sig'`     | The directory your signatures are in.                                                                                                                             |
 | `max_body_size:` | `1_048_576` | The largest request body, in bytes. A larger one gets a 413.                                                                                                      |
 | `logger:`        | `$stdout`   | Where the JSON log lines go: one for each request, with its method, path, status, duration and request ID, and one for each exception. Anything with `info(String)`, or `nil` for none. |
 | `on_error:`      | `nil`       | Called with each exception: see [Errors](#errors).                                                                                                                |
@@ -509,6 +468,7 @@ app.static '/', from: 'public', fallback: 'index.html'
 Register a provider, and any endpoint that asks for that keyword gets its value:
 
 ```ruby
+# rbs_inline: enabled
 # @rbs use Skyward::API::*
 
 class CurrentUser
@@ -534,16 +494,12 @@ end
 ```
 
 ```ruby
-get '/', to: :index
-
-# @rbs current_user: User
-# @rbs return: Array[Todo]
-def index(current_user:)
-  @todos.for(current_user)
-end
+get '/', returns: [Todo], summary: 'List your todos.'
+def index(current_user:) = @todos.for(current_user)
 ```
 
-- A provider is anything that responds to `call(request)`: an instance of a class, a lambda or a method.
+- A provider is anything that responds to `call(request)`: an instance of a class, or a method.
+- The keyword's type is the return type of the provider's `call`, without its responses. Write it in [RBS](https://github.com/ruby/rbs), as [rbs-inline](https://github.com/soutaro/rbs-inline) comments or in `sig/`.
 - `Skyward.unauthorized`, `Skyward.forbidden`, `Skyward.bad_request` and `Skyward.redirect` build a response outside an API class.
 
 ---
@@ -553,14 +509,12 @@ end
 A hook runs before an API class's endpoints, for all of them or for one:
 
 ```ruby
+# rbs_inline: enabled
 # @rbs use Skyward::API::*
 
 class ProjectsAPI < Skyward::API
   before :require_member
   before :require_owner, only: :destroy
-
-  get    '/',    to: :index
-  delete '/:id', to: :destroy
 
   # Your endpoints, as usual.
 
@@ -588,7 +542,7 @@ end
 
 ## Errors
 
-Returning a value that doesn't fit the endpoint's return type raises `Skyward::API::ReturnTypeError`.
+Returning a value the route doesn't declare raises `Skyward::API::ReturnTypeError`.
 
 When `RACK_ENV` (or `APP_ENV` without it) is `development`, a 500 includes the exception and its backtrace.
 
@@ -613,7 +567,7 @@ describe TodosAPI do
   it "answers 404 for a todo that doesn't exist" do
     api = TodosAPI.new(todos: FakeTodos.new)
 
-    assert_instance_of Skyward::API::Responses::NotFound, api.show(id: 404)
+    assert_instance_of Skyward::API::Responses::NotFound, api.show(id: '404')
   end
 end
 ```
@@ -637,26 +591,37 @@ It also takes `headers:` and `cookies:`. It reads a [stream](#streaming) to its 
 
 ---
 
+## Type checking
+
+Skyward writes RBS signatures for your endpoints and data classes to `sig/generated`, so [Steep](https://github.com/soutaro/steep) can check your code. Add `rbs-inline` and `steep` to your bundle, and a `Steepfile`.
+
+`skyward serve` keeps the signatures current as you work, and `skyward signatures` writes them once. Commit them, and deploy them if you have [providers](#providers) or hooks: the app reads their types when it boots.
+
+Type everything else, such as your services, with rbs-inline comments, in a file that starts with `# rbs_inline: enabled`, or in `sig/`. A file whose comments name Skyward API's types also starts with `# @rbs use Skyward::API::*`, so they can write `Responses::NotFound` and `Request`.
+
+Run `skyward check` in CI.
+
+---
+
 ## CLI
 
 `skyward serve` runs `config.ru`, and the others load `app.rb`, which assigns `App = Skyward.app { ... }`.
 
-| Command           | Does                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| `skyward serve`   | runs the app in development, on `PORT` (default 9292), and reloads it when a file changes  |
-| `skyward routes`  | prints every route with its handler and signature                                          |
-| `skyward openapi` | writes the OpenAPI document to stdout                                                      |
-| `skyward check`   | checks the generated signatures are current, boots the app in strict mode and runs Steep   |
+| Command              | Does                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `skyward serve`      | runs the app in development, on `PORT` (default 9292), and reloads it when a file changes  |
+| `skyward routes`     | prints every route with its handler and signature                                          |
+| `skyward openapi`    | writes the OpenAPI document to stdout                                                      |
+| `skyward signatures` | writes `sig/generated`                                                                     |
+| `skyward check`      | boots the app, checks `sig/generated` is current and runs Steep                            |
 
 ```
 $ skyward routes
-GET     /todos               TodosAPI#index     (?done: bool?, ?limit: Integer) -> Array[Todo]
-GET     /todos/:id           TodosAPI#show      (id: Integer) -> (Todo | Responses::NotFound)
-POST    /todos               TodosAPI#create    (body: NewTodo) -> Responses::Created[Todo]
-POST    /todos/:id/complete  TodosAPI#complete  (id: Integer) -> (Todo | Responses::NotFound)
-DELETE  /todos/:id           TodosAPI#destroy   (id: Integer) -> (Responses::NoContent | Responses::NotFound)
+GET     /todos      TodosAPI#index    (done: bool?, limit: Integer) -> Array[TodosAPI::Todo]
+GET     /todos/:id  TodosAPI#show     (id: String) -> (TodosAPI::Todo | Responses::NotFound)
+POST    /todos      TodosAPI#create   (body: TodosAPI::NewTodo) -> Responses::Created[TodosAPI::Todo]
+PATCH   /todos/:id  TodosAPI#update   (id: String, body: TodosAPI::NewTodo::partial) -> (TodosAPI::Todo | Responses::NotFound)
+DELETE  /todos/:id  TodosAPI#destroy  (id: String) -> (Responses::NoContent | Responses::NotFound)
 ```
 
 If your app has a Zeitwerk loader, call `loader.enable_reloading` on it in development, so `skyward serve` can reload it.
-
-Run `skyward check` in CI. It needs rbs-inline and Steep in the app's bundle, and a `Steepfile`.
