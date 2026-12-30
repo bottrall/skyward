@@ -571,6 +571,10 @@ describe Skyward::API::OpenAPI do
         assert_equal({ 'type' => 'string', 'enum' => %w[low high] }, returned(words.enum(:low, :high)))
       end
 
+      it 'maps an enum of Integers to its values' do
+        assert_equal({ 'type' => 'integer', 'enum' => [12, 24] }, returned(words.enum(12, 24)))
+      end
+
       it 'makes a nullable type null too, keeping its format' do
         assert_equal({ 'type' => %w[string null], 'format' => 'date' }, returned(words.nullable(:date)))
       end

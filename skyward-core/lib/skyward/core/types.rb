@@ -17,7 +17,7 @@ module Skyward::Core::Types
   )
 
   Enum = Data.define(
-    :values #: Array[Symbol | String]
+    :values #: Array[Symbol | String | Integer]
   )
 
   Nullable = Data.define(
@@ -130,9 +130,7 @@ module Skyward::Core::Types
   def fits?(type, value)
     case type
     when Scalar then holds?(type.name, value)
-    when Enum
-      values = type.values
-      values.include?(value)
+    when Enum then type.values.any? { |listed| listed.eql?(value) }
     when Nullable then value.nil? || fits?(type.type, value)
     when ArrayOf then value.is_a?(Array) && value.all? { |item| fits?(type.type, item) }
     when Named then value.is_a?(type.klass)

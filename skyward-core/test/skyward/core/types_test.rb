@@ -130,6 +130,7 @@ describe Skyward::Core::Types do
         ':low | "two"' => types::Enum.new(values: [:low, 'two']),
         '(:low | :high)?' => words.nullable(words.enum(:low, :high)),
         '(:low)?' => words.nullable(words.enum(:low)),
+        '-1 | 12' => words.enum(-1, 12),
         '(Integer | String)?' => words.nullable(words.any_of(:integer, :string)),
         'Array[Integer?]' => [words.nullable(:integer)],
         'TypesFixtures::Todo' => todo,
@@ -203,6 +204,10 @@ describe Skyward::Core::Types do
 
     it 'takes only a value an enum lists' do
       assert_equal([true, false], [:low, 'low'].map { |value| fits?(words.enum(:low), value) })
+    end
+
+    it "doesn't take a Float equal to an Integer an enum lists" do
+      assert_equal([true, false], [12, 12.0].map { |value| fits?(words.enum(12, 24), value) })
     end
 
     it 'takes nil, or what fits inside, as nullable' do

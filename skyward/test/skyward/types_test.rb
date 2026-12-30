@@ -47,6 +47,7 @@ describe "Skyward's types" do
         due_at:,
         priority: :high,
         status: "it's done",
+        payments_a_year: 26,
         settings: {
           'retries' => [{ 'delay' => 0.5, 'limit' => 2**64, 'until' => nil, 'on' => false, 'headers' => {} }],
           'ünïcode' => '✓'
@@ -59,7 +60,8 @@ describe "Skyward's types" do
         due_ons: [Date.new(2028, 2, 29), Date.new(1970, 1, 1)],
         due_ats: [due_at],
         priorities: %i[high low],
-        statuses: ["it's done", 'on hold']
+        statuses: ["it's done", 'on hold'],
+        payment_options: [52, 12]
       }
 
       def round_trip(values)
@@ -88,6 +90,7 @@ describe "Skyward's types" do
           nullable_due_at: Time.new(1999, 12, 31, 23, 59, Rational('59.999999'), '-03:00'),
           nullable_priority: :low,
           nullable_status: 'on hold',
+          nullable_payments_a_year: 12,
           nullable_settings: {},
           nullable_titles: []
         }
@@ -146,7 +149,8 @@ describe "Skyward's types" do
         [:uuid],
         words.any_of(:integer, :string)
       ]
-      both_take = Skyward::Core::Types::CLASSES.keys + [words.enum(:low), [:string], words.nullable([:integer])]
+      both_take = Skyward::Core::Types::CLASSES.keys + [words.enum(:low), words.enum(12), [:string],
+                                                        words.nullable([:integer])]
 
       assert_equal(
         [[%i[api]], [%i[api orm]]],

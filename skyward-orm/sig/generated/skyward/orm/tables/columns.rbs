@@ -39,14 +39,14 @@ module Skyward::ORM::Tables::Columns
   # @rbs field: Skyward::Core::Types::Field
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs nullable: bool
-  # @rbs union: Array[Symbol | String]
+  # @rbs union: Array[Symbol | String | Integer]
   # @rbs element: Skyward::ORM::Tables::column_type?
   # @rbs return: Skyward::ORM::Tables::Column
-  def column: (Skyward::Core::Types::Field field, Skyward::ORM::Tables::column_type type, bool nullable, ?union: Array[Symbol | String], ?element: Skyward::ORM::Tables::column_type?) -> Skyward::ORM::Tables::Column
+  def column: (Skyward::Core::Types::Field field, Skyward::ORM::Tables::column_type type, bool nullable, ?union: Array[Symbol | String | Integer], ?element: Skyward::ORM::Tables::column_type?) -> Skyward::ORM::Tables::Column
 
   # @rbs enum: Skyward::Core::Types::Enum
-  # @rbs return: :enum | :string_enum
-  def union: (Skyward::Core::Types::Enum enum) -> (:enum | :string_enum)
+  # @rbs return: :enum | :string_enum | :integer_enum
+  def union: (Skyward::Core::Types::Enum enum) -> (:enum | :string_enum | :integer_enum)
 
   # @rbs field: Skyward::Core::Types::Field
   # @rbs return: bot

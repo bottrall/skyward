@@ -7,11 +7,13 @@ module Skyward::Core::Types::Words
     Skyward::Core::Types::Nullable.new(type: Skyward::Core::Types.present(Skyward::Core::Types.read(type)))
   end
 
-  # @rbs *values: Symbol | String
+  # @rbs *values: Symbol | String | Integer
   # @rbs return: Skyward::Core::Types::Enum
   def enum(*values)
-    unless !values.empty? && [Symbol, String].any? { |klass| values.all?(klass) }
-      raise ArgumentError, "enum takes Symbols, or Strings, such as enum(:low, :high), not #{values.inspect}"
+    unless !values.empty? && [Symbol, String, Integer].any? { |klass| values.all?(klass) }
+      raise ArgumentError,
+            'enum takes Symbols, Strings or Integers, all of one kind, such as enum(:low, :high), ' \
+            "not #{values.inspect}"
     end
 
     Skyward::Core::Types::Enum.new(values: values.uniq.freeze)

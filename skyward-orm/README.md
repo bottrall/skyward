@@ -489,6 +489,7 @@ end
 | `:time`                          | `Time`                 | `timestamptz`              | `timestamp`                   | `TEXT` (ISO 8601)      |
 | `enum(:low, :high)`              | a Symbol               | `text` with a check        | `varchar`                     | `TEXT` with a check    |
 | `enum('low', 'high')`            | a String               | `text` with a check        | `varchar`                     | `TEXT` with a check    |
+| `enum(12, 24)`                   | an `Integer`           | `bigint` with a check      | `integer`, `smallint`         | `INTEGER` with a check |
 | `nullable(:string)`              | the value or `nil`     | a nullable column          |                               | a nullable column      |
 | `:json`                          | `Hash`                 | `jsonb`                    | `json`                        | `TEXT` (JSON)          |
 | `[:string]`                      | `Array`                | `text[]`                   | a compatible type, with `[]`  | `TEXT` (JSON)          |

@@ -166,10 +166,10 @@ module Skyward::API::Inputs::Coercer
   # @rbs return: Ok?
   def bytes: (untyped raw) -> Ok?
 
-  # @rbs values: Array[Symbol | String]
-  # @rbs expected: String?
-  # @rbs return: coercer
-  def enum: (Array[Symbol | String] values, String? expected) -> coercer
+  # @rbs values: Array[Symbol | String | Integer]
+  # @rbs strings: bool
+  # @rbs return: ^(untyped) -> Ok?
+  def choice: (Array[Symbol | String | Integer] values, bool strings) -> ^(untyped) -> Ok?
 
   # @rbs coercer: coercer
   # @rbs return: coercer

@@ -5,9 +5,9 @@ module Skyward::Core::Types::Words
   # @rbs return: Skyward::Core::Types::Nullable
   def nullable: (Skyward::Core::Types::spec type) -> Skyward::Core::Types::Nullable
 
-  # @rbs *values: Symbol | String
+  # @rbs *values: Symbol | String | Integer
   # @rbs return: Skyward::Core::Types::Enum
-  def enum: (*Symbol | String values) -> Skyward::Core::Types::Enum
+  def enum: (*Symbol | String | Integer values) -> Skyward::Core::Types::Enum
 
   # @rbs *types: Skyward::Core::Types::spec
   # @rbs return: Skyward::Core::Types::t

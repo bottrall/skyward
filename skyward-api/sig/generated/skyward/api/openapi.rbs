@@ -167,6 +167,10 @@ module Skyward::API::OpenAPI
   # @rbs return: schema
   def schema: (Skyward::Core::Types::t type, form form, Hash[Class, String] names) -> schema
 
+  # @rbs values: Array[Symbol | String | Integer]
+  # @rbs return: schema
+  def enum: (Array[Symbol | String | Integer] values) -> schema
+
   # @rbs schema: schema
   # @rbs return: schema
   def nullable: (schema schema) -> schema

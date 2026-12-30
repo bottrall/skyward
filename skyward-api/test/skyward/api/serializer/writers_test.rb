@@ -150,6 +150,10 @@ describe Skyward::API::Serializer::Writers do
         assert_equal 'en-NZ', write(words.enum('en-NZ', 'fr'), 'en-NZ')
       end
 
+      it 'writes an Integer it lists as itself' do
+        assert_equal 12, write(words.enum(12, 24), 12)
+      end
+
       it "doesn't fit a Symbol it doesn't list, or its name as a String" do
         assert_equal [misfit('', ':low | :high', ':urgent'), misfit('', ':low | :high', 'String')],
                      [write(priority, :urgent), write(priority, 'low')]

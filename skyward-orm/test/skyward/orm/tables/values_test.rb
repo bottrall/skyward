@@ -168,6 +168,22 @@ describe Skyward::ORM::Tables::Values do
       end
     end
 
+    describe 'on an integer union column' do
+      let(:payments) { column(:integer_enum, union: [12, 24]) }
+
+      it 'takes one of its own Integers' do
+        assert_nil mismatch(payments, 12)
+      end
+
+      it "refuses an Integer that isn't one of them" do
+        assert_equal "#{todo}.value is 12 | 24, not 13 (Integer)", mismatch(payments, 13)
+      end
+
+      it 'refuses a Float equal to one of them' do
+        assert_equal "#{todo}.value is 12 | 24, not 12.0 (Float)", mismatch(payments, 12.0)
+      end
+    end
+
     {
       integer: ['Integer', 1, 1.0],
       float: ['Float', 1.5, '1.5'],

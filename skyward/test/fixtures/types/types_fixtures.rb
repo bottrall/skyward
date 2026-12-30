@@ -18,6 +18,7 @@ module TypesFixtures
     field :due_at, :time, description: 'A time.'
     field :priority, enum(:low, :high), description: 'An enum of Symbols.'
     field :status, enum('on hold', "it's done"), description: 'An enum of Strings.'
+    field :payments_a_year, enum(12, 24, 26, 52), description: 'An enum of Integers.'
     field :settings, :json, description: 'An object.'
     field :counts, [:integer], description: 'Integers.'
     field :ratios, [:float], description: 'Floats.'
@@ -28,6 +29,7 @@ module TypesFixtures
     field :due_ats, [:time], description: 'Times.'
     field :priorities, [enum(:low, :high)], description: 'Symbols of an enum.'
     field :statuses, [enum('on hold', "it's done")], description: 'Strings of an enum.'
+    field :payment_options, [enum(12, 24, 26, 52)], description: 'Integers of an enum.'
     field :nullable_count, nullable(:integer), description: 'An integer or null.'
     field :nullable_ratio, nullable(:float), description: 'A float or null.'
     field :nullable_amount, nullable(:decimal), description: 'A decimal or null.'
@@ -39,6 +41,7 @@ module TypesFixtures
     field :nullable_due_at, nullable(:time), description: 'A time or null.'
     field :nullable_priority, nullable(enum(:low, :high)), description: 'An enum of Symbols or null.'
     field :nullable_status, nullable(enum('on hold', "it's done")), description: 'An enum of Strings or null.'
+    field :nullable_payments_a_year, nullable(enum(12, 24, 26, 52)), description: 'An enum of Integers or null.'
     field :nullable_settings, nullable(:json), description: 'An object or null.'
     field :nullable_titles, nullable([:string]), description: 'Strings or null.'
   end

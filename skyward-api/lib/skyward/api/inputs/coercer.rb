@@ -99,7 +99,7 @@ module Skyward::API::Inputs::Coercer
     limit = member ? 1 : MAX_ERRORS
     case type
     when Skyward::Core::Types::Scalar then [scalar(parser(type.name, strings), expected), unions]
-    when Skyward::Core::Types::Enum then [enum(type.values, expected), unions]
+    when Skyward::Core::Types::Enum then [scalar(choice(type.values, strings), expected), unions]
     when Skyward::Core::Types::Nullable then wrap(type.type, strings, member, unions) { |inner| nullable(inner) }
     when Skyward::Core::Types::ArrayOf
       wrap(type.type, strings, member, unions) { |item| array(item, strings, limit, expected) }
@@ -276,15 +276,14 @@ module Skyward::API::Inputs::Coercer
     nil
   end
 
-  # @rbs values: Array[Symbol | String]
-  # @rbs expected: String?
-  # @rbs return: coercer
-  def enum(values, expected)
-    by_name = values.to_h { |value| [value.to_s, value] }
-    lambda do |raw, at, _seen|
-      value = by_name.fetch(raw, nil)
-      value ? Ok.new(value:) : mismatch(expected, raw, at)
-    end
+  # @rbs values: Array[Symbol | String | Integer]
+  # @rbs strings: bool
+  # @rbs return: ^(untyped) -> Ok?
+  def choice(values, strings)
+    return ->(raw) { integer(raw, strings)&.then { |ok| ok if values.include?(ok.value) } } if values.all?(Integer)
+
+    by_name = values.to_h { |value| [value.to_s, Ok.new(value:)] }
+    ->(raw) { by_name.fetch(raw, nil) }
   end
 
   # @rbs coercer: coercer

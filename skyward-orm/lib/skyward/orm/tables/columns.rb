@@ -7,7 +7,7 @@ module Skyward::ORM::Tables::Columns
 
   ELEMENTS = %i[integer float decimal string boolean date time].freeze #: Array[Skyward::Core::Types::scalar]
 
-  UNIONS = %i[enum string_enum].freeze #: Array[Skyward::ORM::Tables::column_type]
+  UNIONS = %i[enum string_enum integer_enum].freeze #: Array[Skyward::ORM::Tables::column_type]
 
   # @rbs row: Class
   # @rbs return: Array[Symbol]
@@ -71,7 +71,7 @@ module Skyward::ORM::Tables::Columns
   # @rbs field: Skyward::Core::Types::Field
   # @rbs type: Skyward::ORM::Tables::column_type
   # @rbs nullable: bool
-  # @rbs union: Array[Symbol | String]
+  # @rbs union: Array[Symbol | String | Integer]
   # @rbs element: Skyward::ORM::Tables::column_type?
   # @rbs return: Skyward::ORM::Tables::Column
   def column(field, type, nullable, union: [], element: nil)
@@ -79,8 +79,14 @@ module Skyward::ORM::Tables::Columns
   end
 
   # @rbs enum: Skyward::Core::Types::Enum
-  # @rbs return: :enum | :string_enum
-  def union(enum) = enum.values.all?(Symbol) ? :enum : :string_enum
+  # @rbs return: :enum | :string_enum | :integer_enum
+  def union(enum)
+    case enum.values.fetch(0)
+    when Symbol then :enum
+    when String then :string_enum
+    else :integer_enum
+    end
+  end
 
   # @rbs field: Skyward::Core::Types::Field
   # @rbs return: bot
