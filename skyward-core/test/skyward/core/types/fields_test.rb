@@ -32,7 +32,7 @@ describe Skyward::Core::Types::Fields do
     end
 
     it "refuses a description that isn't a String, or is blank" do
-      { nil => 'nil', ' ' => '" "' }.each do |description, written|
+      { 1 => '1', ' ' => '" "' }.each do |description, written|
         assert_refuses("description: must say what the field is, not #{written}", description:)
       end
     end
@@ -103,6 +103,10 @@ describe Skyward::Core::Types::Fields do
         ),
         field
       )
+    end
+
+    it "has no description when it isn't given one" do
+      assert_nil fields.build(:title, :string).description
     end
 
     it 'ends a range that leaves out its end on the Integer before' do

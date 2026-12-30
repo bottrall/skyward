@@ -17,7 +17,7 @@ module Skyward::Core::Types::Fields
   # @rbs range: untyped
   # @rbs example: untyped
   # @rbs return: Skyward::Core::Types::Field
-  def build: (untyped name, untyped spec, description: untyped, ?default: untyped, ?length: untyped, ?range: untyped, ?example: untyped) -> Skyward::Core::Types::Field
+  def build: (untyped name, untyped spec, ?description: untyped, ?default: untyped, ?length: untyped, ?range: untyped, ?example: untyped) -> Skyward::Core::Types::Field
 
   # @rbs fields: Array[Skyward::Core::Types::Field]
   # @rbs added: Array[Skyward::Core::Types::Field]

@@ -6,13 +6,13 @@ class Skyward::Core::Types::DataBuilder
 
   # @rbs name: Symbol
   # @rbs type: Skyward::Core::Types::spec
-  # @rbs description: String
+  # @rbs description: String?
   # @rbs default: untyped
   # @rbs length: Range[Integer?]?
   # @rbs range: Range[Integer?]?
   # @rbs example: untyped
   # @rbs return: void
-  def field(name, type, description:, default: nil, length: nil, range: nil, example: nil)
+  def field(name, type, description: nil, default: nil, length: nil, range: nil, example: nil)
     add_fields([Skyward::Core::Types::Fields.build(name, type, description:, default:, length:, range:, example:)])
   rescue Skyward::Core::Types::Invalid => e
     raise ArgumentError, "Skyward.data field #{name.inspect}: #{e.message}"

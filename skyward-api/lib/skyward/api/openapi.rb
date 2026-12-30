@@ -256,16 +256,13 @@ module Skyward::API::OpenAPI
     return { **parameter, required: true, schema: schema(keyword.type, :request, names) } unless field
 
     type = Skyward::Core::Types.present(field.type)
+    written = type == UNTYPED_TYPE ? SCALARS.fetch(:string) : schema(type, :request, names)
     {
       **parameter,
       description: field.description,
       required: Skyward::Core::Types.required?(field.type, field.default),
-      schema: {
-        **(type == UNTYPED_TYPE ? SCALARS.fetch(:string) : schema(type, :request, names)),
-        **limits(field),
-        **values(field, :request)
-      }
-    }
+      schema: written.merge(limits(field), values(field, :request))
+    }.compact
   end
 
   # @rbs keyword: Skyward::API::Routing::Router::Keyword
@@ -399,7 +396,12 @@ module Skyward::API::OpenAPI
   # @rbs names: Hash[Class, String]
   # @rbs return: schema
   def property(field, form, names)
-    { **schema(field.type, form, names), description: field.description, **limits(field), **values(field, form) }
+    {
+      **schema(field.type, form, names),
+      description: field.description,
+      **limits(field),
+      **values(field, form)
+    }.compact
   end
 
   # @rbs field: Skyward::Core::Types::Field

@@ -31,7 +31,7 @@ module Skyward::ORM::Tables::Declarations : Module
 
   # @rbs name: Symbol
   # @rbs type: Skyward::Core::Types::spec
-  # @rbs description: String
+  # @rbs description: String?
   # @rbs default: untyped
   # @rbs length: Range[Integer?]?
   # @rbs range: Range[Integer?]?
@@ -39,7 +39,7 @@ module Skyward::ORM::Tables::Declarations : Module
   # @rbs references: singleton(Skyward::ORM::Record)?
   # @rbs on_delete: Skyward::ORM::Tables::on_delete?
   # @rbs return: void
-  def field: (Symbol name, Skyward::Core::Types::spec type, description: String, ?default: untyped, ?length: Range[Integer?]?, ?range: Range[Integer?]?, ?example: untyped, ?references: singleton(Skyward::ORM::Record)?, ?on_delete: Skyward::ORM::Tables::on_delete?) -> void
+  def field: (Symbol name, Skyward::Core::Types::spec type, ?description: String?, ?default: untyped, ?length: Range[Integer?]?, ?range: Range[Integer?]?, ?example: untyped, ?references: singleton(Skyward::ORM::Record)?, ?on_delete: Skyward::ORM::Tables::on_delete?) -> void
 
   # @rbs column: Symbol
   # @rbs return: void
