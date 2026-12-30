@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.11.0](https://github.com/bottrall/skyward/compare/v0.10.0...v0.11.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **orm:** the next migration each app generates drops its enum columns' checks. To keep one, declare it with `check`. Reading a value an enum doesn't list, in a column or a list, now raises TypeError.
+
+### Features
+
+* let enum take Integers ([#375](https://github.com/bottrall/skyward/issues/375)) ([8d623e4](https://github.com/bottrall/skyward/commit/8d623e4c0cedb5aae954c2b4405ca0fa94caa72b))
+* make a field's description optional ([#373](https://github.com/bottrall/skyward/issues/373)) ([29f54be](https://github.com/bottrall/skyward/commit/29f54be1b0dad80202aa0770dea1ba3999a3b2d9))
+* **orm:** stop writing a check constraint for an enum column ([#378](https://github.com/bottrall/skyward/issues/378)) ([42b63fc](https://github.com/bottrall/skyward/commit/42b63fc5f802c974c0ef61216bbfedc4a549df01))
+
+
+### Bug Fixes
+
+* **core:** declare .members in Skyward.data signatures ([#374](https://github.com/bottrall/skyward/issues/374)) ([01e24ef](https://github.com/bottrall/skyward/commit/01e24ef8fc92727008de55d43f97f12a0c86ab4c))
+
 ## [0.10.0](https://github.com/bottrall/skyward/compare/v0.9.1...v0.10.0) (2026-12-30)
 
 
