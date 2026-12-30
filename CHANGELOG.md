@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/bottrall/skyward/compare/v0.9.1...v0.10.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* tables and endpoints are no longer read from rbs-inline comments. Declare each column with `field :name, type, description: '...'` in place of its `attr_reader` and its `default`. Replace request and response `Data` classes with `Skyward.data do ... end`. Write each route directly above its method, without `to:`, and give it `returns:` and, where it has them, `query:`, `body:` and `or:`. Path parameters are Strings, so convert them in the method (`id.to_i`). Remove `strict:` from `Skyward.app`, `SKYWARD_STRICT` and `signatures:` from `Skyward.connect`. Give each provider a return type. Then run `skyward signatures` and commit `sig/generated/skyward.rbs`.
+
+### Features
+
+* define tables and endpoints with a typed DSL ([#344](https://github.com/bottrall/skyward/issues/344)) ([ac2c82a](https://github.com/bottrall/skyward/commit/ac2c82a37615e0ee314ac7dbdb68bc30f7b5728a))
+
 ## [0.9.1](https://github.com/bottrall/skyward/compare/v0.9.0...v0.9.1) (2026-12-29)
 
 
