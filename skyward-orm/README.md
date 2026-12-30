@@ -501,14 +501,15 @@ A `:time` is stored to the microsecond.
 
 ### Enums
 
-Skyward ORM checks an `enum`'s values itself, not with a constraint, so changing them needs no schema migration. Writing any other value raises `ArgumentError`, and reading one, which only other SQL or an older version of your app can have stored, raises `TypeError`:
+Skyward ORM checks an `enum`'s values itself, not with a constraint, so changing them needs no schema migration. Writing any other value raises `ArgumentError`, and reading one, which other SQL or another version of your app can have stored, raises `TypeError`:
 
 ```
 Todo.priority is :low | :normal | :high, but the database holds "urgent"
 ```
 
 - **To add a value** while an older version of your app is still running, deploy the new `enum` before anything writes the value, because the older version can't read it.
-- **To remove or rename a value**, first change the rows that hold it, in a [migration](#migrations) you write with `--empty`.
+- **To remove a value**, stop writing it, then change the rows that hold it, in a [migration](#migrations) you write with `--empty`, and only then take it out of the `enum`.
+- **To rename a value**, add the new one, then remove the old one, as above.
 
 To have the database refuse other values too, declare a `check`. Changing the values then needs a migration:
 

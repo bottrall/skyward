@@ -543,13 +543,6 @@ describe Skyward::ORM::Adapters::SQLite do
       end
     end
 
-    it 'reads the Symbol, String or Integer an enum lists' do
-      read = [[:enum, %i[low high], 'high'], [:string_enum, %w[low high], 'high'], [:integer_enum, [12, 24], 24]]
-             .map { |type, union, value| sqlite.decode(TestDatabase.column(type, union:), value) }
-
-      assert_equal [:high, 'high', 24], read
-    end
-
     it "reads a decimal's text as a BigDecimal, with every digit" do
       assert_equal BigDecimal('12345678901234567890.123456789'),
                    sqlite.decode(TestDatabase.column(:decimal), '12345678901234567890.123456789')

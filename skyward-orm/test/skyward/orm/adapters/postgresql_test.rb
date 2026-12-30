@@ -552,13 +552,6 @@ describe Skyward::ORM::Adapters::PostgreSQL do
       ) { postgresql.decode(TestDatabase.column(:integer_enum, union: [12, 24]), '13') }
     end
 
-    it 'reads the Symbol, String or Integer an enum lists' do
-      read = [[:enum, %i[low high], 'high'], [:string_enum, %w[low high], 'high'], [:integer_enum, [12, 24], '24']]
-             .map { |type, union, text| postgresql.decode(TestDatabase.column(type, union:), text) }
-
-      assert_equal [:high, 'high', 24], read
-    end
-
     it "reads a numeric's text as a BigDecimal, with every digit" do
       assert_equal BigDecimal('12345678901234567890.123456789'),
                    postgresql.decode(TestDatabase.column(:decimal), '12345678901234567890.123456789')
@@ -631,6 +624,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
   end
 
   describe '.decode of an Array column' do
+    let(:weekdays) { TestDatabase.column(:array, element: :enum, union: %i[mon fri]) }
+
     it "reads each item by the element's type, freezing the Array and each item" do
       read = postgresql.decode(TestDatabase.column(:array, element: :date), '{2026-10-18,2026-10-19}')
 
@@ -639,14 +634,10 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
 
     it "refuses an item an enum doesn't list, such as an Array" do
-      weekdays = TestDatabase.column(:array, element: :enum, union: %i[mon fri])
-
       %w[{mon,sat} {{mon}}].each { |text| assert_raises(TypeError) { postgresql.decode(weekdays, text) } }
     end
 
     it 'reads a NULL item of an Array of Symbol as nil' do
-      weekdays = TestDatabase.column(:array, element: :enum, union: %i[mon fri])
-
       assert_equal [:mon, nil], postgresql.decode(weekdays, '{mon,NULL}')
     end
 

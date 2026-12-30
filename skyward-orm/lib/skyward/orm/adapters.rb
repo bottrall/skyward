@@ -48,7 +48,7 @@ module Skyward::ORM::Adapters
   def listed(column, value)
     branches = column.union.map do |member|
       stored = member.is_a?(Symbol) ? member.name : member
-      "when #{stored.inspect} then #{member.inspect}.freeze"
+      "when #{stored.inspect} then (#{member.inspect}).freeze"
     end
     expected = ".#{column.name} is #{column.union.map(&:inspect).join(' | ')}, but the database holds "
     "case #{value} #{branches.join(' ')} " \

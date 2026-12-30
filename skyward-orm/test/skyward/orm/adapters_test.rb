@@ -104,6 +104,10 @@ describe Skyward::ORM::Adapters do
       assert_same 12, read([12, 24], 12.0)
     end
 
+    it 'reads a Symbol that ends in &, which Ruby would read with the dot after it' do
+      assert_equal :&, read(%i[& |], '&')
+    end
+
     it 'reads values that need quoting, frozen' do
       values = ["it's", 'say "hi"', "\#{x}", 'back\\slash', 'ü']
       read = values.map { |value| read(values, value) }
