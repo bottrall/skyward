@@ -273,6 +273,10 @@ describe Skyward::API::OpenAPI do
         )
       end
 
+      it "leaves out a description the field doesn't have" do
+        assert_equal %w[name in required schema], parameters(id, query(:limit, :integer, description: nil)).last.keys
+      end
+
       it "writes a field's default, limits and example in its schema, and doesn't require it" do
         written = parameters(id, query(:limit, :integer, default: 50, range: 1..200, example: 10)).last
 
@@ -630,6 +634,10 @@ describe Skyward::API::OpenAPI do
 
       it 'has its description beside a reference to its class' do
         assert_equal({ **todo_ref, 'description' => 'A field.' }, property(OpenAPIFixtures::Todo))
+      end
+
+      it "leaves out a description it doesn't have" do
+        assert_equal todo_ref, property(OpenAPIFixtures::Todo, description: nil)
       end
 
       it 'has the length of a string, and how many items a list has' do

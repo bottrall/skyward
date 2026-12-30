@@ -75,7 +75,7 @@ Each `field` is a column, with a [type](#types) and these options:
 
 | Option         | What it does                                                                                       |
 | -------------- | -------------------------------------------------------------------------------------------------- |
-| `description:` | Says what the field is, in [Skyward API](../skyward-api/README.md)'s docs too. It's required.      |
+| `description:` | Says what the field is, in [Skyward API](../skyward-api/README.md)'s docs too.                     |
 | `default:`     | The column's default: a value, or `Skyward.sql('...')` for an SQL expression.                      |
 | `length:`      | A check constraint on the length of a string or bytes, such as `1..200` or `..10`.                 |
 | `range:`       | A check constraint on a number.                                                                    |
