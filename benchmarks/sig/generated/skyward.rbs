@@ -16,8 +16,10 @@ class Bench::RoutesAPI::Item < ::Data
   type partial = { ?id: ::String }
   def self.new: (id: ::String) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :id ]
   def with: (?id: ::String) -> self
   def to_h: () -> { id: ::String }
+  def members: () -> [ :id ]
 end
 
 class Bench::RoutesAPI::Line < ::Data
@@ -29,8 +31,10 @@ class Bench::RoutesAPI::Line < ::Data
   type partial = { ?id: ::String, ?line_id: ::String }
   def self.new: (id: ::String, line_id: ::String) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :id, :line_id ]
   def with: (?id: ::String, ?line_id: ::String) -> self
   def to_h: () -> { id: ::String, line_id: ::String }
+  def members: () -> [ :id, :line_id ]
 end
 
 class Bench::RoutesAPI::Part < ::Data
@@ -42,8 +46,10 @@ class Bench::RoutesAPI::Part < ::Data
   type partial = { ?id: ::String, ?part_id: ::String }
   def self.new: (id: ::String, part_id: ::String) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :id, :part_id ]
   def with: (?id: ::String, ?part_id: ::String) -> self
   def to_h: () -> { id: ::String, part_id: ::String }
+  def members: () -> [ :id, :part_id ]
 end
 
 class Bench::Task < ::Skyward::ORM::Record
@@ -121,8 +127,10 @@ class Bench::TodosAPI::List < ::Data
   type partial = { ?total: ::Integer, ?todos: ::Array[::Bench::TodosAPI::Todo] }
   def self.new: (total: ::Integer, todos: ::Array[::Bench::TodosAPI::Todo]) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :total, :todos ]
   def with: (?total: ::Integer, ?todos: ::Array[::Bench::TodosAPI::Todo]) -> self
   def to_h: () -> { total: ::Integer, todos: ::Array[::Bench::TodosAPI::Todo] }
+  def members: () -> [ :total, :todos ]
 end
 
 class Bench::TodosAPI::NewTodo < ::Data
@@ -136,8 +144,10 @@ class Bench::TodosAPI::NewTodo < ::Data
   type partial = { ?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String] }
   def self.new: (title: ::String, done: bool, ?due_on: ::Date?, tags: ::Array[::String]) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :title, :done, :due_on, :tags ]
   def with: (?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String]) -> self
   def to_h: () -> { title: ::String, done: bool, due_on: ::Date?, tags: ::Array[::String] }
+  def members: () -> [ :title, :done, :due_on, :tags ]
 end
 
 class Bench::TodosAPI::Todo < ::Data
@@ -152,8 +162,10 @@ class Bench::TodosAPI::Todo < ::Data
   type partial = { ?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String] }
   def self.new: (id: ::Integer, title: ::String, done: bool, ?due_on: ::Date?, tags: ::Array[::String]) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :id, :title, :done, :due_on, :tags ]
   def with: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: ::Date?, ?tags: ::Array[::String]) -> self
   def to_h: () -> { id: ::Integer, title: ::String, done: bool, due_on: ::Date?, tags: ::Array[::String] }
+  def members: () -> [ :id, :title, :done, :due_on, :tags ]
 end
 
 class Skyward::Core::Types::DataBuilder

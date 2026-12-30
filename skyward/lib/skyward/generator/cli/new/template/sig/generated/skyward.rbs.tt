@@ -11,8 +11,10 @@ class HealthAPI::Health < ::Data
   type partial = { ?status: :ok }
   def self.new: (status: :ok) -> instance
   def self.partial: () -> ::Skyward::Core::Types::Partial
+  def self.members: () -> [ :status ]
   def with: (?status: :ok) -> self
   def to_h: () -> { status: :ok }
+  def members: () -> [ :status ]
 end
 
 class Skyward::Core::Types::DataBuilder
