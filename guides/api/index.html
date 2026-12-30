@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.10.0 · pre-1.0</span>
+  <span class="ver">0.11.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -341,7 +341,7 @@
   <tbody>
     <tr>
       <td><code>description:</code></td>
-      <td>Says what the field is, in the docs. It’s required.</td>
+      <td>Says what the field is, in the docs.</td>
     </tr>
     <tr>
       <td><code>default:</code></td>
@@ -441,7 +441,13 @@
       <td><code>enum(:low, :high)</code></td>
       <td>a Symbol, or a String for <code>enum('low', 'high')</code></td>
       <td><code>"low"</code> or <code>"high"</code></td>
-      <td><code>enum</code></td>
+      <td><code>string</code>, with <code>enum</code></td>
+    </tr>
+    <tr>
+      <td><code>enum(12, 24)</code></td>
+      <td>an <code>Integer</code></td>
+      <td><code>12</code> or <code>24</code></td>
+      <td><code>integer</code>, with <code>enum</code></td>
     </tr>
     <tr>
       <td><code>nullable(:date)</code></td>

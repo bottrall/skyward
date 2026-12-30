@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.10.0 · pre-1.0</span>
+  <span class="ver">0.11.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -206,7 +206,7 @@
   <tbody>
     <tr>
       <td><code>description:</code></td>
-      <td>Says what the field is, in <a href="/guides/api/">Skyward API</a>’s docs too. It’s required.</td>
+      <td>Says what the field is, in <a href="/guides/api/">Skyward API</a>’s docs too.</td>
     </tr>
     <tr>
       <td><code>default:</code></td>
@@ -273,7 +273,7 @@
 <div class="code-block">
   <pre><code>$ skyward migration create_todos
 Todo has no table yet:
-  + todos  7 columns, 1 reference, 2 checks, 1 index
+  + todos  7 columns, 1 reference, 1 check, 1 index
 Wrote db/migrate/20261018093000_create_todos.sql. Review it, then run `skyward migrate`.
 </code></pre>
 </div>
@@ -284,7 +284,7 @@ Wrote db/migrate/20261018093000_create_todos.sql. Review it, then run `skyward m
   <span class="nv">"id"</span>          <span class="nb">bigint</span> <span class="k">GENERATED</span> <span class="n">ALWAYS</span> <span class="k">AS</span> <span class="k">IDENTITY</span> <span class="k">CONSTRAINT</span> <span class="nv">"todos_pkey"</span> <span class="k">PRIMARY</span> <span class="k">KEY</span><span class="p">,</span>
   <span class="nv">"list_id"</span>     <span class="nb">bigint</span>      <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">CONSTRAINT</span> <span class="nv">"todos_list_id_fkey"</span> <span class="k">REFERENCES</span> <span class="nv">"lists"</span> <span class="k">ON</span> <span class="k">DELETE</span> <span class="k">CASCADE</span><span class="p">,</span>
   <span class="nv">"title"</span>       <span class="nb">text</span>        <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">CONSTRAINT</span> <span class="nv">"todos_title_check"</span> <span class="k">CHECK</span> <span class="p">(</span><span class="k">length</span><span class="p">(</span><span class="nv">"title"</span><span class="p">)</span> <span class="k">BETWEEN</span> <span class="mi">1</span> <span class="k">AND</span> <span class="mi">200</span><span class="p">),</span>
-  <span class="nv">"priority"</span>    <span class="nb">text</span>        <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="s1">'normal'</span> <span class="k">CONSTRAINT</span> <span class="nv">"todos_priority_check"</span> <span class="k">CHECK</span> <span class="p">(</span><span class="nv">"priority"</span> <span class="k">IN</span> <span class="p">(</span><span class="s1">'low'</span><span class="p">,</span> <span class="s1">'normal'</span><span class="p">,</span> <span class="s1">'high'</span><span class="p">)),</span>
+  <span class="nv">"priority"</span>    <span class="nb">text</span>        <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="s1">'normal'</span><span class="p">,</span>
   <span class="nv">"due_on"</span>      <span class="nb">date</span><span class="p">,</span>
   <span class="nv">"done"</span>        <span class="nb">boolean</span>     <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="k">false</span><span class="p">,</span>
   <span class="nv">"created_at"</span>  <span class="n">timestamptz</span> <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="n">now</span><span class="p">()</span>
@@ -819,16 +819,23 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
     <tr>
       <td><code>enum(:low, :high)</code></td>
       <td>a Symbol</td>
-      <td><code>text</code> with a check</td>
+      <td><code>text</code></td>
       <td><code>varchar</code></td>
-      <td><code>TEXT</code> with a check</td>
+      <td><code>TEXT</code></td>
     </tr>
     <tr>
       <td><code>enum('low', 'high')</code></td>
       <td>a String</td>
-      <td><code>text</code> with a check</td>
+      <td><code>text</code></td>
       <td><code>varchar</code></td>
-      <td><code>TEXT</code> with a check</td>
+      <td><code>TEXT</code></td>
+    </tr>
+    <tr>
+      <td><code>enum(12, 24)</code></td>
+      <td>an <code>Integer</code></td>
+      <td><code>bigint</code></td>
+      <td><code>integer</code>, <code>smallint</code></td>
+      <td><code>INTEGER</code></td>
     </tr>
     <tr>
       <td><code>nullable(:string)</code></td>
@@ -864,6 +871,28 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 <p>Edit a migration’s column to a compatible type and Skyward ORM keeps it. On SQLite, a compatible type is any with the same affinity, such as <code>varchar(255)</code> for <code>TEXT</code>, or <code>BOOLEAN</code>, <code>DATE</code> and <code>DATETIME</code> for <code>:boolean</code>, <code>:date</code> and <code>:time</code>.</p>
 
 <p>A <code>:time</code> is stored to the microsecond.</p>
+
+<h3 id="enums">Enums</h3>
+
+<p>Skyward ORM checks an <code>enum</code>’s values itself, not with a constraint, so changing them needs no schema migration. Writing any other value raises <code>ArgumentError</code>, and reading one, which other SQL or another version of your app can have stored, raises <code>TypeError</code>:</p>
+
+<div class="code-block">
+  <pre><code>Todo.priority is :low | :normal | :high, but the database holds "urgent"
+</code></pre>
+</div>
+
+<ul>
+  <li><strong>To add a value</strong> while an older version of your app is still running, deploy the new <code>enum</code> before anything writes the value, because the older version can’t read it.</li>
+  <li><strong>To remove a value</strong>, stop writing it, then change the rows that hold it, in a <a href="#migrations">migration</a> you write with <code>--empty</code>, and only then take it out of the <code>enum</code>.</li>
+  <li><strong>To rename a value</strong>, add the new one, then remove the old one, as above.</li>
+</ul>
+
+<p>To have the database refuse other values too, declare a <code>check</code>. Changing the values then needs a migration:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">check</span> <span class="ss">:priority</span><span class="p">,</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">sql</span><span class="p">(</span><span class="s2">"priority IN ('low', 'normal', 'high')"</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
 
 <h3 id="json">JSON</h3>
 
@@ -973,7 +1002,7 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   </tbody>
 </table>
 
-<p><code>scaffold</code> doesn’t guess from names or data: on SQLite, a boolean kept in an <code>INTEGER</code> column is scaffolded as an <code>:integer</code>.</p>
+<p><code>scaffold</code> doesn’t guess from names or data: on SQLite, a boolean kept in an <code>INTEGER</code> column is scaffolded as an <code>:integer</code>. A text column with a check that lists its values is scaffolded as an <code>enum</code> and that <code>check</code>.</p>
 
         </article>
         <nav class="pager" aria-label="Previous and next">

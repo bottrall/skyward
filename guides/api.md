@@ -157,7 +157,7 @@ end
 
 | Option         | What it does                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------- |
-| `description:` | Says what the field is, in the docs. It's required.                                             |
+| `description:` | Says what the field is, in the docs.                                                            |
 | `default:`     | Its value when it's left out.                                                                   |
 | `length:`      | Limits a string's characters, `:bytes`' bytes or a list's items, such as `1..200` or `..10`.    |
 | `range:`       | Limits a number.                                                                                |
@@ -183,7 +183,8 @@ end
 | `:date`, `:time`            | `Date`, `Time`              | ISO 8601 strings                                               | `string`, format `date` / `date-time`         |
 | `:uuid`                     | `String`                    | a UUID                                                         | `string`, format `uuid`                       |
 | `:bytes`                    | binary `String`             | base64                                                         | `string`, base64                              |
-| `enum(:low, :high)`         | a Symbol, or a String for `enum('low', 'high')` | `"low"` or `"high"`                        | `enum`                                        |
+| `enum(:low, :high)`         | a Symbol, or a String for `enum('low', 'high')` | `"low"` or `"high"`                        | `string`, with `enum`                         |
+| `enum(12, 24)`              | an `Integer`                | `12` or `24`                                                   | `integer`, with `enum`                        |
 | `nullable(:date)`           | the value or `nil`          | the value or `null`                                            | nullable                                      |
 | `[:string]`                 | `Array`                     | array; repeated keys in a query (`?tag=a&tag=b`)               | `array`                                       |
 | a data or table class       | an instance                 | object                                                         | `object` component, referenced by `$ref`      |
