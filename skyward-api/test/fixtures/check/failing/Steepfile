@@ -3,6 +3,6 @@
 target :app do
   collection_signatures = ['../../../../sig', '../../../../../skyward-core/sig', '../zeitwerk']
   signature 'sig', *collection_signatures
-  library 'rbs', 'prism', 'date'
+  library 'rbs', 'prism', 'date', 'tsort'
   check 'app.rb'
 end
