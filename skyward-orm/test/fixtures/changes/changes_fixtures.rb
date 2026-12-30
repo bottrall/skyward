@@ -66,6 +66,7 @@ module ChangesFixtures
   Stamped = item do
     field :added_at, :time, description: 'When it was added.', default: Skyward.sql('CURRENT_TIMESTAMP')
   end
+  Levelled = item { field :level, enum(-1, 12, 24), description: 'The level.', default: -1 }
   Retyped = item(rank: :string)
   Noted = item(note: { default: 'a\\b é' })
   Encoded = item(note: { type: WORDS.nullable(:bytes), default: 'a\\b é' })

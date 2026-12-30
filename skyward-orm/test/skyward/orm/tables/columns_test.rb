@@ -95,6 +95,16 @@ describe Skyward::ORM::Tables::Columns do
       assert_equal(expected, TablesFixtures::Sized.fields.map { |field| columns.read(field) })
     end
 
+    it 'reads an enum of Integers, nullable and in a list, keeping its Integers' do
+      expected = [
+        column(:payments, :integer_enum, union: [12, 24]),
+        column(:nullable_payments, :integer_enum, nullable: true, union: [12, 24]),
+        column(:payment_options, :array, element: :integer_enum, union: [12, 24])
+      ]
+
+      assert_equal(expected, TablesFixtures::Numbered.fields.map { |field| columns.read(field) })
+    end
+
     it "reads a list of each element type, keeping an enum's symbols, and a nullable one" do
       expected = [
         column(:id, :integer),

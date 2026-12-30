@@ -13,6 +13,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     time: 'timestamptz',
     enum: 'text',
     string_enum: 'text',
+    integer_enum: 'bigint',
     uuid: 'uuid',
     bytes: 'bytea',
     int32: 'integer',
@@ -30,6 +31,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     time: ['timestamp with time zone', 'timestamp without time zone'],
     enum: ['text', 'character varying'],
     string_enum: ['text', 'character varying'],
+    integer_enum: %w[bigint integer smallint],
     uuid: ['uuid'],
     bytes: ['bytea'],
     int32: ['integer'],
@@ -389,7 +391,7 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: String
   def scalar(type, value)
     case type
-    when :integer, :int32, :int16 then "Integer(#{value}, 10)"
+    when :integer, :int32, :int16, :integer_enum then "Integer(#{value}, 10)"
     when :float then "::Skyward::ORM::Adapters::PostgreSQL::SPECIAL_FLOATS.fetch(#{value}) { Float(#{value}) }"
     when :decimal then "BigDecimal(#{value})"
     when :boolean then "#{value} == ::Skyward::ORM::Adapters::PostgreSQL::TRUE_TEXT"

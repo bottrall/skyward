@@ -363,13 +363,19 @@ module Skyward::API::OpenAPI
   def schema(type, form, names)
     case type
     when Skyward::Core::Types::Scalar then SCALARS.fetch(type.name)
-    when Skyward::Core::Types::Enum then { type: 'string', enum: type.values.map(&:to_s) }
+    when Skyward::Core::Types::Enum then enum(type.values)
     when Skyward::Core::Types::Nullable then nullable(schema(type.type, form, names))
     when Skyward::Core::Types::ArrayOf then { type: 'array', items: schema(type.type, form, names) }
     when Skyward::Core::Types::Named then { '$ref': "#/components/schemas/#{names.fetch(type.klass)}" }
     when Skyward::Core::Types::Partial then object(type.klass.fields, :partial, names)
     else { anyOf: type.types.map { |member| schema(member, form, names) } }
     end
+  end
+
+  # @rbs values: Array[Symbol | String | Integer]
+  # @rbs return: schema
+  def enum(values)
+    values.all?(Integer) ? { type: 'integer', enum: values } : { type: 'string', enum: values.map(&:to_s) }
   end
 
   # @rbs schema: schema

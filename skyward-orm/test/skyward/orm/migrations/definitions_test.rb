@@ -56,6 +56,16 @@ describe Skyward::ORM::Migrations::Definitions do
                    definitions.constraints(sized, [size])
     end
 
+    it "checks an integer union's column holds one of its Integers, unquoted" do
+      termed = Class.new(Skyward::ORM::Record) do
+        table :terms
+        field :payments, enum(12, 24), description: 'The payments a year.'
+      end
+
+      assert_equal [constraint('terms_payments_check', :check, [:payments], 'CHECK ("payments" IN (12, 24))')],
+                   definitions.constraints(termed, termed.schema.columns.values)
+    end
+
     it 'writes a length with both bounds as BETWEEN' do
       found = definitions.constraints(fixtures::Todo, fixtures::Todo.schema.columns.values).find do |had|
         had.kind == :check

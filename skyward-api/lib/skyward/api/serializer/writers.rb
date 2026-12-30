@@ -115,8 +115,8 @@ module Skyward::API::Serializer::Writers
   # @rbs type: Skyward::Core::Types::Enum
   # @rbs return: Writer
   def enum(type)
-    names = type.values.to_h { |value| [value, value.to_s] } #: Hash[untyped, String]
-    checked(Skyward::Core::Types.written(type), ->(value) { names.key?(value) }, ->(value) { names.fetch(value) })
+    json = type.values.to_h { |value| [value, value.is_a?(Symbol) ? value.name : value] } #: Hash[untyped, untyped]
+    checked(Skyward::Core::Types.written(type), ->(value) { json.key?(value) }, ->(value) { json.fetch(value) })
   end
 
   # @rbs type: Skyward::Core::Types::Nullable

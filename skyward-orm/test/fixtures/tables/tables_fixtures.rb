@@ -86,6 +86,12 @@ module TablesFixtures
     field :sizes, [enum('small', 'large')], description: 'The sizes.'
   end
 
+  class Numbered < Skyward::ORM::Record
+    field :payments, enum(12, 24), description: 'The payments a year.'
+    field :nullable_payments, nullable(enum(12, 24)), description: 'The nullable payments a year.'
+    field :payment_options, [enum(12, 24)], description: 'The payments a year to choose from.'
+  end
+
   class Misspelt < Skyward::ORM::Record
     primary_key :cdoe
 

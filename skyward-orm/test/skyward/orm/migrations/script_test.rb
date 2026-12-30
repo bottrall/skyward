@@ -454,7 +454,7 @@ describe Skyward::ORM::Migrations::Script do
       end
 
       %i[
-        Dropped Renamed Added Serialed Stamped Retyped Noted Encoded EncodedWithoutDefault
+        Dropped Renamed Added Serialed Stamped Levelled Retyped Noted Encoded EncodedWithoutDefault
         Required Redefaulted Unchecked Checked Tightened Compared Extended Paired Reindexed Restricted
       ].each do |name|
         it "round-trips a class that's #{name}: the table matches it after up, and the table it had after down" do

@@ -19,10 +19,10 @@ module Skyward::Core::Types
   end
 
   class Enum < Data
-    attr_reader values(): Array[Symbol | String]
+    attr_reader values(): Array[Symbol | String | Integer]
 
-    def self.new: (Array[Symbol | String] values) -> instance
-                | (values: Array[Symbol | String]) -> instance
+    def self.new: (Array[Symbol | String | Integer] values) -> instance
+                | (values: Array[Symbol | String | Integer]) -> instance
 
     def self.members: () -> [ :values ]
 

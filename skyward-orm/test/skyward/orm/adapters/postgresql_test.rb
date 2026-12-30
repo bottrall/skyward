@@ -118,26 +118,28 @@ describe Skyward::ORM::Adapters::PostgreSQL do
 
   describe '.sql_type' do
     it "maps each column type to the README's PostgreSQL type" do
-      declared = %i[integer float decimal string boolean date time enum string_enum uuid bytes int32 int16 json]
+      declared = %i[
+        integer float decimal string boolean date time enum string_enum integer_enum uuid bytes int32 int16 json
+      ]
       types = declared.to_h do |type|
         [type, postgresql.sql_type(TestDatabase.column(type))]
       end
 
       assert_equal(
         { integer: 'bigint', float: 'double precision', decimal: 'numeric', string: 'text', boolean: 'boolean',
-          date: 'date', time: 'timestamptz', enum: 'text', string_enum: 'text', uuid: 'uuid', bytes: 'bytea',
-          int32: 'integer', int16: 'smallint', json: 'jsonb' },
+          date: 'date', time: 'timestamptz', enum: 'text', string_enum: 'text', integer_enum: 'bigint',
+          uuid: 'uuid', bytes: 'bytea', int32: 'integer', int16: 'smallint', json: 'jsonb' },
         types
       )
     end
 
     it "writes an Array column as its element's type with []" do
-      types = %i[integer float decimal string boolean date time enum string_enum].map do |element|
+      types = %i[integer float decimal string boolean date time enum string_enum integer_enum].map do |element|
         postgresql.sql_type(TestDatabase.column(:array, element:))
       end
 
       assert_equal ['bigint[]', 'double precision[]', 'numeric[]', 'text[]', 'boolean[]', 'date[]', 'timestamptz[]',
-                    'text[]', 'text[]'],
+                    'text[]', 'text[]', 'bigint[]'],
                    types
     end
 
@@ -280,6 +282,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         [:time, 'timestamp with time zone'],
         [:enum, 'text'],
         [:string_enum, 'text'],
+        [:integer_enum, 'bigint'],
         [:uuid, 'uuid'],
         [:bytes, 'bytea'],
         [:int32, 'integer'],
@@ -295,6 +298,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         [:decimal, 'numeric(10,2)'],
         [:integer, 'integer'],
         [:integer, 'smallint'],
+        [:integer_enum, 'integer'],
+        [:integer_enum, 'smallint'],
         [:string, 'character varying(255)'],
         [:string, 'character varying'],
         [:enum, 'character varying(10)'],
@@ -319,7 +324,7 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     it 'refuses any other type' do
       declared = [[:integer, 'text'], [:float, 'numeric(10,2)'], [:string, 'bytea'], [:boolean, 'integer'],
                   [:date, 'timestamp with time zone'], [:time, 'date'], [:enum, 'integer'], [:uuid, 'text'],
-                  [:bytes, 'text'], [:string_enum, 'citext'],
+                  [:bytes, 'text'], [:string_enum, 'citext'], [:integer_enum, 'text'],
                   [:int32, 'bigint'], [:int16, 'integer'], [:json, 'text'], [:decimal, 'double precision']]
 
       assert(declared.none? { |type, sql_type| postgresql.compatible?(TestDatabase.column(type), sql_type) })
@@ -469,7 +474,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
 
     it 'decodes the value any expression names, as decode does, for every column type' do
       texts = {
-        integer: '42', int32: '7', int16: '-3', float: '1.5', decimal: '12345678901234567890.123456789',
+        integer: '42', integer_enum: '12', int32: '7', int16: '-3', float: '1.5',
+        decimal: '12345678901234567890.123456789',
         string: 'Milk', uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: '\\xff00', boolean: 't',
         date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
@@ -637,7 +643,8 @@ describe Skyward::ORM::Adapters::PostgreSQL do
         date: [Date.new(2028, 2, 29)],
         time: [Time.utc(2026, 10, 18, 9, 30, 123_456/1_000_000r)],
         enum: %i[mon fri],
-        string_enum: %w[mon fri]
+        string_enum: %w[mon fri],
+        integer_enum: [12, -1]
       }
       columns = written.keys.map do |element|
         "#{element} #{postgresql.sql_type(TestDatabase.column(:array, element:))}"

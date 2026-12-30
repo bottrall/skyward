@@ -357,6 +357,23 @@ describe Skyward::API::Inputs::Coercer do
     end
 
     describe 'an enum' do
+      describe 'of Integers' do
+        payments = words.enum(12, 24, 26, 52)
+
+        it 'takes an Integer it lists' do
+          assert_equal ok(12), coerce(payments, 12)
+        end
+
+        it 'refuses any other Integer' do
+          assert_equal mismatch('expected 12 | 24 | 26 | 52, got 13'), coerce(payments, 13)
+        end
+
+        it 'refuses a String in a body, and takes it in a path or query' do
+          assert_equal [mismatch('expected 12 | 24 | 26 | 52, got "12"'), ok(12)],
+                       [coerce(payments, '12'), coerce(payments, '12', strings: true)]
+        end
+      end
+
       it "takes a Symbol's name and gives the Symbol" do
         assert_equal ok(:low), coerce(priority, 'low')
       end

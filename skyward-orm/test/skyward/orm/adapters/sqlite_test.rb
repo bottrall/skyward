@@ -178,21 +178,23 @@ describe Skyward::ORM::Adapters::SQLite do
 
   describe '.sql_type' do
     it 'maps each column type to the type a migration writes' do
-      declared = %i[integer float decimal string boolean date time enum string_enum uuid bytes int32 int16 json]
+      declared = %i[
+        integer float decimal string boolean date time enum string_enum integer_enum uuid bytes int32 int16 json
+      ]
       types = declared.to_h do |type|
         [type, sqlite.sql_type(TestDatabase.column(type))]
       end
 
       assert_equal(
         { integer: 'INTEGER', float: 'REAL', decimal: 'TEXT COLLATE decimal', string: 'TEXT',
-          boolean: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', string_enum: 'TEXT', uuid: 'TEXT',
-          bytes: 'BLOB', int32: 'INTEGER', int16: 'INTEGER', json: 'TEXT' },
+          boolean: 'INTEGER', date: 'TEXT', time: 'TEXT', enum: 'TEXT', string_enum: 'TEXT',
+          integer_enum: 'INTEGER', uuid: 'TEXT', bytes: 'BLOB', int32: 'INTEGER', int16: 'INTEGER', json: 'TEXT' },
         types
       )
     end
 
     it 'writes an Array column as TEXT, whatever its element' do
-      types = %i[integer float decimal string boolean date time enum string_enum].map do |element|
+      types = %i[integer float decimal string boolean date time enum string_enum integer_enum].map do |element|
         sqlite.sql_type(TestDatabase.column(:array, element:))
       end
 
@@ -278,6 +280,7 @@ describe Skyward::ORM::Adapters::SQLite do
         [:string, 'varchar(255)'],
         [:enum, 'CLOB'],
         [:string_enum, 'CLOB'],
+        [:integer_enum, 'smallint'],
         [:date, 'text'],
         [:boolean, 'BOOLEAN'],
         [:date, 'DATE'],
@@ -295,7 +298,8 @@ describe Skyward::ORM::Adapters::SQLite do
 
     it 'refuses a declared type with another affinity' do
       declared = [[:integer, 'TEXT'], [:string, 'BLOB'], [:string, ''], [:time, 'BLOB'], [:float, 'NUMERIC'],
-                  [:uuid, 'BLOB'], [:bytes, 'TEXT'], [:int32, 'TEXT'], [:int16, 'REAL'], [:json, 'JSON']]
+                  [:uuid, 'BLOB'], [:bytes, 'TEXT'], [:int32, 'TEXT'], [:int16, 'REAL'], [:json, 'JSON'],
+                  [:integer_enum, 'TEXT']]
 
       assert(declared.none? { |type, sql_type| sqlite.compatible?(TestDatabase.column(type), sql_type) })
     end
@@ -481,7 +485,8 @@ describe Skyward::ORM::Adapters::SQLite do
 
     it 'decodes the value any expression names, as decode does, for every column type' do
       stored = {
-        integer: 42, int32: 7, int16: -3, float: 1.5, decimal: '12345678901234567890.123456789', string: 'Milk',
+        integer: 42, integer_enum: 12, int32: 7, int16: -3, float: 1.5,
+        decimal: '12345678901234567890.123456789', string: 'Milk',
         uuid: '0b9d5f2e-7c4a-4e1b-9f3d-2a6c8e0b1d4f', bytes: "\xFF\x00".b, boolean: 1, date: '2026-10-18',
         time: '2026-10-18 09:30:00.123456', enum: 'high', json: '{"list":[1]}', untyped: 'anything'
       }.map { |type, value| [TestDatabase.column(type), value] }
@@ -634,7 +639,8 @@ describe Skyward::ORM::Adapters::SQLite do
         date: [Date.new(2028, 2, 29)],
         time: [Time.utc(2026, 10, 18, 9, 30, 123_456/1_000_000r)],
         enum: %i[mon fri],
-        string_enum: %w[mon fri]
+        string_enum: %w[mon fri],
+        integer_enum: [12, -1]
       }
       columns = written.keys.map { |element| "#{element} #{sqlite.sql_type(TestDatabase.column(:array, element:))}" }
       connection.execute("CREATE TABLE arrays (#{columns.join(', ')})")
