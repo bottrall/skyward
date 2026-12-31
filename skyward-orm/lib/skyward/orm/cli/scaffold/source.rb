@@ -9,7 +9,6 @@ module Skyward::ORM::CLI::Scaffold::Source
   QUOTED = /'((?:[^']|'')*)'/ #: Regexp
   LITERAL = /\A#{QUOTED}\z/ #: Regexp
   QUOTED_HEX = /(\h*)'\z/ #: Regexp
-  ISO_DATE = /\A(\d{4})-(\d{2})-(\d{2})\z/ #: Regexp
   SQLITE_TIME = /\A(\d{4}-\d{2}-\d{2}) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?\z/ #: Regexp
 
   BOOLS = { 'true' => true, 'false' => false, '1' => true, '0' => false }.freeze #: Hash[String, bool]
@@ -259,7 +258,7 @@ module Skyward::ORM::CLI::Scaffold::Source
   # @rbs string: String?
   # @rbs return: Date?
   def date(string)
-    match = string&.match(ISO_DATE)
+    match = string&.match(Skyward::ORM::Adapters::ISO_DATE)
     return unless match
 
     year, month, day = match.captures.map(&:to_i) #: [Integer, Integer, Integer]
