@@ -1,0 +1,4 @@
+# Generated from lib/skyward/orm/writes.rb with RBS::Inline
+
+module Skyward::ORM::Writes
+end

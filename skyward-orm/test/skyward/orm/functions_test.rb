@@ -84,7 +84,7 @@ describe Skyward::ORM::Functions do
       it 'connects at the first query, checking its table class then' do
         connect_without_database(empty.url)
 
-        assert_raises(Skyward::ORM::SchemaMismatch) { todo.where(id: 1).to_a }
+        assert_raises(Skyward::ORM::SchemaMismatch) { todo.where(id: 1).run }
       end
     end
 
@@ -184,13 +184,13 @@ describe Skyward::ORM::Functions do
         database
         query = list.where(id: 1, name: %w[Home Work])
 
-        assert_equal([execution(*query.to_sql)], reported { query.to_a })
+        assert_equal([execution(*query.to_sql)], reported { query.run })
       end
 
       it 'reports a write' do
         insert = shown(%(INSERT INTO "lists" ("name") VALUES (?)), 'Home')
 
-        assert_equal([insert], reported { list.insert(name: 'Home') })
+        assert_equal([insert], reported { list.insert(name: 'Home').run })
       end
 
       it 'reports raw SQL' do
@@ -201,7 +201,7 @@ describe Skyward::ORM::Functions do
 
       it "reports a nested transaction's statements, in the order they're sent" do
         insert = shown(%(INSERT INTO "lists" ("name") VALUES (?)), 'Home')
-        sent = reported { Skyward.transaction { Skyward.transaction { list.insert(name: 'Home') } } }
+        sent = reported { Skyward.transaction { Skyward.transaction { list.insert(name: 'Home').run } } }
 
         assert_equal [
           execution(empty.adapter.begin_transaction),
@@ -214,7 +214,7 @@ describe Skyward::ORM::Functions do
       end
 
       it 'reports the transaction Skyward::ORM::Transactional holds for a test' do
-        test = Class.new(Minitest::Spec) { define_method(:example) { list.insert(name: 'Home') } }
+        test = Class.new(Minitest::Spec) { define_method(:example) { list.insert(name: 'Home').run } }
         test.include(Skyward::ORM::Transactional)
         insert = shown(%(INSERT INTO "lists" ("name") VALUES (?)), 'Home')
         sent = reported { test.new(:example).run }
@@ -256,8 +256,8 @@ describe Skyward::ORM::Functions do
       it 'still returns a violation for a constraint the database refuses' do
         refused = nil
         sent = reported do
-          list.insert(name: 'Home')
-          refused = list.insert(name: 'Home')
+          list.insert(name: 'Home').run
+          refused = list.insert(name: 'Home').run
         end
 
         assert_equal [Skyward::ORM::Violation, :unique, 2], [refused.class, refused.kind, sent.size]
@@ -311,8 +311,8 @@ describe Skyward::ORM::Functions do
 
     it "runs the block's queries, writes and raw SQL on the database, and returns the block's value" do
       read = Skyward.using(switched) do
-        list.insert(name: 'Work')
-        [list.all.map(&:name), Skyward.query('SELECT name FROM lists')]
+        list.insert(name: 'Work').run
+        [list.all.run.map(&:name), Skyward.query('SELECT name FROM lists')]
       end
 
       assert_equal [[['Work'], [{ name: 'Work' }]], []], [read, Skyward.query('SELECT name FROM lists')]
@@ -320,9 +320,9 @@ describe Skyward::ORM::Functions do
 
     it 'runs a query built outside the block on the database current when it runs' do
       query = list.all
-      Skyward.using(switched) { list.insert(name: 'Work') }
+      Skyward.using(switched) { list.insert(name: 'Work').run }
 
-      assert_equal [['Work'], []], [Skyward.using(switched) { query.map(&:name) }, query.map(&:name)]
+      assert_equal [['Work'], []], [Skyward.using(switched) { query.run.map(&:name) }, query.run.map(&:name)]
     end
 
     it 'opens transactions on the database, apart from one around the block' do
@@ -337,7 +337,7 @@ describe Skyward::ORM::Functions do
     it 'raises the error that rolls back a transaction around the block' do
       assert_raises(IOError) do
         Skyward.transaction do
-          Skyward.using(switched) { list.insert(name: 'Work') }
+          Skyward.using(switched) { list.insert(name: 'Work').run }
           raise IOError
         end
       end
@@ -346,15 +346,15 @@ describe Skyward::ORM::Functions do
     it "keeps the database's writes when a transaction around the block rolls back" do
       begin
         Skyward.transaction do
-          Skyward.using(switched) { list.insert(name: 'Work') }
-          list.insert(name: 'Home')
+          Skyward.using(switched) { list.insert(name: 'Work').run }
+          list.insert(name: 'Home').run
           raise IOError
         end
       rescue IOError
         nil
       end
 
-      assert_equal [['Work'], []], [Skyward.using(switched) { list.all.map(&:name) }, list.all.map(&:name)]
+      assert_equal [['Work'], []], [Skyward.using(switched) { list.all.run.map(&:name) }, list.all.run.map(&:name)]
     end
 
     it 'migrates the database' do

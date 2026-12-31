@@ -371,7 +371,7 @@ describe Skyward::ORM::Statements do
   end
 
   describe '.do_update' do
-    incomplete = 'TablesFixtures::Todo.on_conflict_do_update needs the columns that conflict and the ones to set, ' \
+    incomplete = 'TablesFixtures::Todo on_conflict_do_update needs the columns that conflict and the ones to set, ' \
                  'such as on_conflict_do_update(:email, set: [:name])'
 
     it 'refuses no columns to conflict on, which PostgreSQL needs' do

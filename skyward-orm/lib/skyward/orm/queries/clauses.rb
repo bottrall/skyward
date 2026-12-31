@@ -2,13 +2,10 @@
 
 # @rbs generic R
 module Skyward::ORM::Queries::Clauses
-  include Enumerable #[R]
-
   # @rbs!
   #   type direction = :asc | :desc
   #   type condition = Comparison | Fragment | Negation | Disjunction
-  #   type scope = :all | :start | :narrowed
-  #   type parts = [singleton(Skyward::ORM::Record), Array[Join], scope, Array[condition],
+  #   type parts = [singleton(Skyward::ORM::Record), Array[Join], bool, Array[condition],
   #                 Array[[Symbol, direction]], Array[Symbol], Integer?, Integer?]
 
   DIRECTIONS = %i[asc desc].freeze #: Array[direction]
@@ -53,7 +50,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs @joins: Array[Join]
   # @rbs @row: Class
   # @rbs @expressions: Hash[Symbol, String]
-  # @rbs @scope: scope
+  # @rbs @narrowed: bool
   # @rbs @conditions: Array[condition]
   # @rbs @orders: Array[[Symbol, direction]]
   # @rbs @groups: Array[Symbol]
@@ -65,7 +62,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
-  # @rbs scope: scope
+  # @rbs narrowed: bool
   # @rbs conditions: Array[condition]
   # @rbs orders: Array[[Symbol, direction]]
   # @rbs groups: Array[Symbol]
@@ -78,7 +75,7 @@ module Skyward::ORM::Queries::Clauses
     joins: [],
     row: table,
     expressions: {},
-    scope: :start,
+    narrowed: false,
     conditions: [],
     orders: [],
     groups: [],
@@ -90,7 +87,7 @@ module Skyward::ORM::Queries::Clauses
     @joins = [*joins].freeze
     @row = row
     @expressions = expressions.dup.freeze
-    @scope = scope
+    @narrowed = narrowed
     @conditions = [*conditions].freeze
     @orders = [*orders].freeze
     @groups = [*groups].freeze
@@ -114,7 +111,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs **conditions: untyped
   # @rbs return: self
   def where(sql = nil, *values, **conditions)
-    with(scope: :narrowed, conditions: @conditions + build(sql, values, conditions))
+    with(narrowed: true, conditions: @conditions + build(sql, values, conditions))
   end
 
   # @rbs sql: String?
@@ -123,7 +120,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: self
   def exclude(sql = nil, *values, **conditions)
     built = build(sql, values, conditions)
-    with(scope: :narrowed, conditions: built.empty? ? @conditions : [*@conditions, Negation.new(conditions: built)])
+    with(narrowed: true, conditions: built.empty? ? @conditions : [*@conditions, Negation.new(conditions: built)])
   end
 
   # @rbs sql: String?
@@ -170,12 +167,12 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: self
   def merge(other)
     require_query(other)
-    table, joins, scope, conditions, orders, groups, limit, offset = other.parts
+    table, joins, narrowed, conditions, orders, groups, limit, offset = other.parts
     raise ArgumentError, "#{@table} can't merge a query of #{table}, a different table class" unless table == @table
 
     with(
       joins: merged_joins(joins),
-      scope: merged_scope(scope),
+      narrowed: @narrowed || narrowed,
       conditions: @conditions + conditions,
       orders: @orders + orders,
       groups: @groups + groups,
@@ -185,29 +182,24 @@ module Skyward::ORM::Queries::Clauses
   end
 
   # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
-  def into(row, **expressions)
+  def select(row, **expressions)
     klass = row #: Class
     require_members(klass, expressions)
     with(query: Skyward::ORM::Projection, row: klass, expressions:)
   end
 
-  # @rbs override
-  def first(count = nil)
-    return super if count
+  # @rbs return: Array[R]
+  def run = rows(@orders, @limit)
 
-    rows(@orders.empty? ? [[@table.schema.primary_key, :asc]] : @orders, 1).first
-  end
+  # @rbs return: R?
+  def first = rows(@orders.empty? ? [[@table.schema.primary_key, :asc]] : @orders, 1).first
 
   # @rbs **conditions: untyped
   # @rbs return: R?
   def find_by(**conditions) = where(**conditions).first
 
-  # @rbs *args: untyped
-  # @rbs &block: ? (R) -> boolish
   # @rbs return: Integer
-  def count(*args, &block)
-    return super if block || !args.empty?
-
+  def count
     database = @session.database
     prepare(database)
     sql, binds = selecting(database, :count, [], @limit) do |from|
@@ -225,22 +217,13 @@ module Skyward::ORM::Queries::Clauses
     !database.execute(sql, binds).empty?
   end
 
-  # @rbs () { (R) -> void } -> self
-  #    | () -> Enumerator[R, self]
-  def each(&block)
-    return enum_for(:each) unless block
-
-    rows(@orders, @limit).each(&block)
-    self
-  end
-
   # @rbs return: [String, Array[untyped]]
   def to_sql = statement(@session.database, @orders, @limit)
 
   protected
 
   # @rbs return: parts
-  def parts = [@table, @joins, @scope, @conditions, @orders, @groups, @limit, @offset]
+  def parts = [@table, @joins, @narrowed, @conditions, @orders, @groups, @limit, @offset]
 
   private
 
@@ -248,7 +231,7 @@ module Skyward::ORM::Queries::Clauses
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
-  # @rbs scope: scope
+  # @rbs narrowed: bool
   # @rbs conditions: Array[condition]
   # @rbs orders: Array[[Symbol, direction]]
   # @rbs groups: Array[Symbol]
@@ -260,14 +243,14 @@ module Skyward::ORM::Queries::Clauses
     joins: @joins,
     row: @row,
     expressions: @expressions,
-    scope: @scope,
+    narrowed: @narrowed,
     conditions: @conditions,
     orders: @orders,
     groups: @groups,
     limit: @limit,
     offset: @offset
   )
-    query.new(@table, @session, joins:, row:, expressions:, scope:, conditions:, orders:, groups:, limit:, offset:)
+    query.new(@table, @session, joins:, row:, expressions:, narrowed:, conditions:, orders:, groups:, limit:, offset:)
   end
 
   # @rbs keyword: String
@@ -294,7 +277,7 @@ module Skyward::ORM::Queries::Clauses
     if other.is_a?(Skyward::ORM::Projection)
       raise ArgumentError,
             "#{@table} can't merge a projection, whose row class and expressions would have nowhere to go. " \
-            'Merge the query before its into.'
+            'Merge the query before its select.'
     end
     return if other.is_a?(Skyward::ORM::Query)
 
@@ -313,14 +296,6 @@ module Skyward::ORM::Queries::Clauses
     end
 
     @joins + added
-  end
-
-  # @rbs scope: scope
-  # @rbs return: scope
-  def merged_scope(scope)
-    return :narrowed if [@scope, scope].include?(:narrowed)
-
-    @scope == :all && scope == :all ? :all : :start
   end
 
   # @rbs sql: String?
@@ -345,40 +320,6 @@ module Skyward::ORM::Queries::Clauses
     raise ArgumentError, "#{@table} can't match #{column} to #{value.inspect}, a range with neither end" if ends.empty?
 
     ends
-  end
-
-  # @rbs return: Array[String]
-  def clauses
-    [
-      ('into expressions' unless @expressions.empty?),
-      ('join' unless @joins.empty?),
-      ('order' unless @orders.empty?),
-      ('group' unless @groups.empty?),
-      ('limit' if @limit),
-      ('offset' if @offset)
-    ].compact
-  end
-
-  # @rbs clauses: Array[String]
-  # @rbs return: String
-  def listing(clauses)
-    *others, last = clauses
-    others.empty? ? last.to_s : "#{others.join(', ')} or #{last}"
-  end
-
-  # @rbs method: Symbol
-  # @rbs return: void
-  def require_writable(method)
-    refused = clauses
-    unless refused.empty?
-      raise ArgumentError,
-            "#{@table} can't #{method} a query with #{listing(refused)}, which PostgreSQL and SQLite don't both support"
-    end
-    return unless @conditions.empty? && @scope != :all
-
-    raise ArgumentError,
-          "#{@table} can't #{method} a query with no conditions, which would change every row. " \
-          "Narrow it with where or exclude, or start from #{@table}.all to change every row."
   end
 
   # @rbs method: Symbol
@@ -650,46 +591,5 @@ module Skyward::ORM::Queries::Clauses
   def qualified(name, table = @table)
     quoted = Skyward::ORM::Statements.quote(name)
     @joins.empty? ? quoted : "#{Skyward::ORM::Statements.quote(table.table_name)}.#{quoted}"
-  end
-
-  # @rbs values: Hash[Symbol, untyped]
-  # @rbs returned_row: Class?
-  # @rbs return: [String, Array[untyped]]
-  def updating(values, returned_row)
-    raise ArgumentError, "#{@table} update needs a column to set, such as update(done: true)" if values.empty?
-
-    database = @session.database
-    Skyward::ORM::Statements.require_values(database.tables, @table, values)
-    columns = values.keys
-    set = Skyward::ORM::Statements.binds(database.adapter, @table, values)
-    changing(:update, columns, set, returned_row) do
-      assignments = columns.map.with_index(1) do |column, position|
-        "#{Skyward::ORM::Statements.quote(column)} = #{database.adapter.placeholder(position)}"
-      end
-      "UPDATE #{Skyward::ORM::Statements.quote(@table.table_name)} SET #{assignments.join(', ')}"
-    end
-  end
-
-  # @rbs returned_row: Class?
-  # @rbs return: [String, Array[untyped]]
-  def deleting(returned_row)
-    changing(:delete, [], [], returned_row) { "DELETE FROM #{Skyward::ORM::Statements.quote(@table.table_name)}" }
-  end
-
-  # @rbs method: Symbol
-  # @rbs columns: Array[Symbol]
-  # @rbs set: Array[untyped]
-  # @rbs returned_row: Class?
-  # @rbs &: () -> String
-  # @rbs return: [String, Array[untyped]]
-  def changing(method, columns, set, returned_row)
-    require_writable(method)
-    database = @session.database
-    shapes, binds = bound(database)
-    sql = database.cached_sql([method, @table, columns, returned_row, shapes]) do
-      where, = filter(database, shapes, set.size + 1)
-      [yield, where, (Skyward::ORM::Statements.returning(returned_row) if returned_row)].compact.join(' ')
-    end
-    [sql, set + binds]
   end
 end

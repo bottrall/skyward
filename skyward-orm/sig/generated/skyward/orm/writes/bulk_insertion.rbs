@@ -1,0 +1,45 @@
+# Generated from lib/skyward/orm/writes/bulk_insertion.rb with RBS::Inline
+
+class Skyward::ORM::Writes::BulkInsertion
+  @table: singleton(Skyward::ORM::Record)
+
+  @rows: Array[Hash[Symbol, untyped]]
+
+  @session: Skyward::ORM::Connection::Session
+
+  @conflict: Skyward::ORM::Statements::Conflict?
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs conflict: Skyward::ORM::Statements::Conflict?
+  # @rbs return: void
+  def initialize: (singleton(Skyward::ORM::Record) table, Array[Hash[Symbol, untyped]] rows, ?session: Skyward::ORM::Connection::Session, ?conflict: Skyward::ORM::Statements::Conflict?) -> void
+
+  # @rbs *columns: Symbol
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion
+  def on_conflict_do_nothing: (*Symbol columns) -> Skyward::ORM::Writes::BulkInsertion
+
+  # @rbs *columns: Symbol
+  # @rbs set: Array[Symbol]
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion
+  def on_conflict_do_update: (*Symbol columns, set: Array[Symbol]) -> Skyward::ORM::Writes::BulkInsertion
+
+  # @rbs [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
+  def returning: [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
+
+  # @rbs return: Integer | Skyward::ORM::Violation
+  def run: () -> (Integer | Skyward::ORM::Violation)
+
+  # @rbs return: Integer
+  def run!: () -> Integer
+
+  private
+
+  # @rbs conflict: Skyward::ORM::Statements::Conflict
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion
+  def resolving: (Skyward::ORM::Statements::Conflict conflict) -> Skyward::ORM::Writes::BulkInsertion
+
+  # @rbs return: Skyward::ORM::Writes::Modification
+  def modification: () -> Skyward::ORM::Writes::Modification
+end

@@ -20,7 +20,7 @@ module Bench::Queries
     migrations = File.join(MIGRATIONS, database)
     forget_last_run(migrations) if database == 'postgresql'
     Skyward.migrate(migrations)
-    Bench::Task.insert_all!(rows(ROWS))
+    Bench::Task.insert_all(rows(ROWS)).run!
   end
 
   # @rbs migrations: String
@@ -82,7 +82,7 @@ module Bench::Queries
   def rows_scenario(group, count)
     Bench::Scenario.new(
       name: "#{group}.rows.#{count}",
-      run: -> { Bench::Task.all.limit(count).to_a },
+      run: -> { Bench::Task.all.limit(count).run },
       answer: ->(tasks) { summary(tasks) },
       expected: { rows: count, first_id: 1 },
       unit: 'rows',

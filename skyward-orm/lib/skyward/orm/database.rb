@@ -204,26 +204,19 @@ class Skyward::ORM::Database
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs sql: String
   # @rbs binds: Array[untyped]
-  # @rbs return: Integer | Skyward::ORM::Violation
-  def write(table, sql, binds)
+  # @rbs returned_row: Class?
+  # @rbs return: untyped
+  def write(table, sql, binds, returned_row: nil)
     prepare(table)
+    if returned_row
+      decode = decoder(table, returned_row, [])
+      return execute(sql, binds).map(&decode)
+    end
+
     connection do |checked_out|
       checked_out.execute(sql, binds, prepare: @prepared_statements)
       checked_out.changes
     end
-  rescue StandardError => e
-    violation(e, table.table_name) || raise
-  end
-
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs row: Class
-  # @rbs sql: String
-  # @rbs binds: Array[untyped]
-  # @rbs return: Array[untyped] | Skyward::ORM::Violation
-  def write_returning(table, row, sql, binds)
-    prepare(table)
-    decode = decoder(table, row, [])
-    execute(sql, binds).map(&decode)
   rescue StandardError => e
     violation(e, table.table_name) || raise
   end

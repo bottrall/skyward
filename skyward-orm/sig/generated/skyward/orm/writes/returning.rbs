@@ -1,0 +1,16 @@
+# Generated from lib/skyward/orm/writes/returning.rb with RBS::Inline
+
+# @rbs generic Result
+class Skyward::ORM::Writes::Returning[Result]
+  @perform: ^() -> (Result | Skyward::ORM::Violation)
+
+  # @rbs perform: ^() -> (Result | Skyward::ORM::Violation)
+  # @rbs return: void
+  def initialize: (^() -> (Result | Skyward::ORM::Violation) perform) -> void
+
+  # @rbs return: Result | Skyward::ORM::Violation
+  def run: () -> (Result | Skyward::ORM::Violation)
+
+  # @rbs return: Result
+  def run!: () -> Result
+end

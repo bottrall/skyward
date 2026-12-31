@@ -10,7 +10,7 @@ module Todos::Service
   # @rbs return: Array[Todos::Record]
   def list(done:, limit:)
     newest = Todos::Record.order(id: :desc).limit(limit)
-    (done.nil? ? newest : newest.where(done:)).to_a
+    (done.nil? ? newest : newest.where(done:)).run
   end
 
   # @rbs id: Integer
@@ -23,7 +23,7 @@ module Todos::Service
   # @rbs list_id: Integer?
   # @rbs return: Todos::Record | :no_such_list | :invalid_title
   def create(title:, priority:, due_on:, list_id:)
-    todo = Todos::Record.into(Todos::Record).insert(title:, priority:, due_on:, list_id:)
+    todo = Todos::Record.insert(title:, priority:, due_on:, list_id:).returning(Todos::Record).run
     case todo
     when Todos::Record then todo
     else todo.kind == :foreign_key ? :no_such_list : :invalid_title
@@ -32,9 +32,9 @@ module Todos::Service
 
   # @rbs id: Integer
   # @rbs return: Todos::Record?
-  def complete(id) = Todos::Record.where(id:).into(Todos::Record).update!(done: true).first
+  def complete(id) = Todos::Record.where(id:).update(done: true).returning(Todos::Record).run!.first
 
   # @rbs id: Integer
   # @rbs return: Integer
-  def delete(id) = Todos::Record.where(id:).delete!
+  def delete(id) = Todos::Record.where(id:).delete.run!
 end

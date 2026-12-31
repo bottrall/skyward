@@ -110,16 +110,16 @@ class Todos::API < Skyward::API
   end
 
   get '/', query: Page, returns: [Todos::Record], summary: 'List todos, newest first.'
-  def index(limit:) = @todos.order(id: :desc).limit(limit).to_a
+  def index(limit:) = @todos.order(id: :desc).limit(limit).run
 
   get '/:id', returns: Todos::Record, or: :not_found, summary: 'Fetch a single todo.'
   def show(id:) = @todos.find_by(id: id.to_i) || not_found
 
   post '/', body: NewTodo, returns: created(Todos::Record), summary: 'Create a todo.'
-  def create(body:) = created @todos.into(Todos::Record).insert!(**body.to_h)
+  def create(body:) = created @todos.insert(**body.to_h).returning(Todos::Record).run!
 
   post '/:id/complete', returns: Todos::Record, or: :not_found, summary: 'Mark a todo as done.'
-  def complete(id:) = @todos.where(id: id.to_i).into(Todos::Record).update!(done: true).first || not_found
+  def complete(id:) = @todos.where(id: id.to_i).update(done: true).returning(Todos::Record).run!.first || not_found
 end
 ```
 
@@ -127,7 +127,7 @@ end
 
 The `# @rbs` comments give Steep the types of what `initialize` takes, and `# rbs_inline: enabled` turns them on for the file.
 
-A write returns how many rows it changed, unless `into` names the rows to return. So `into(Todos::Record)` makes `insert!` return the new todo.
+A query does nothing until `run`, apart from a read such as `find_by` that runs itself. A write's `run` returns how many rows it changed, unless `returning` asks for the rows, so `returning(Todos::Record)` makes the insert return the new todo. `run!` raises if the database refuses the write.
 
 ## 7. Mount it
 
@@ -171,7 +171,7 @@ require 'test_helper'
 describe Todos::API do
   let(:api) { Todos::API.new(todos: Todos::Record) }
 
-  def create(title = 'Ship it') = Todos::Record.into(Todos::Record).insert!(title:)
+  def create(title = 'Ship it') = Todos::Record.insert(title:).returning(Todos::Record).run!
 
   describe '#index' do
     it 'lists the newest todo first' do
