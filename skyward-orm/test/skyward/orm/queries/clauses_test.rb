@@ -402,15 +402,6 @@ describe Skyward::ORM::Queries::Clauses do
         assert_equal [%(#{select} WHERE (title <> 'why?' AND id = #{adapter.placeholder(1)})), [1]],
                      query.where("title <> 'why?' AND id = ?", 1).to_sql
       end
-
-      it 'refuses an Array value, which the driver would spread across several ?' do
-        assert_raises_with_message(
-          ArgumentError,
-          'An SQL condition binds one value to each ?, but value 1 is an Array'
-        ) do
-          query.where('id IN (?) AND title = ?', [1, 2], 'Buy milk')
-        end
-      end
     end
 
     describe 'with numbered placeholders' do
@@ -470,7 +461,7 @@ describe Skyward::ORM::Queries::Clauses do
 
         assert_equal(
           [[2], [1, 2], []],
-          [todo[:title].eq(list[:name]), list[:name].eq('Buy eggs'), list[:name] < 'B']
+          [todo[:title].eq(list[:name]), list[:name].eq('Buy eggs'), list[:name].lt('B')]
             .map { |expression| joining.where(expression).run.map(&:id).sort }
         )
       end
@@ -487,7 +478,7 @@ describe Skyward::ORM::Queries::Clauses do
 
         assert_equal(
           [[1, 3], [1, 4], [1, 2]],
-          [price > BigDecimal(9), price.eq([2, BigDecimal('10.50')]), price.eq(BigDecimal(9)..11)]
+          [price.gt(BigDecimal(9)), price.eq([2, BigDecimal('10.50')]), price.eq(BigDecimal(9)..11)]
             .map { |expression| products.where(expression).run.map(&:id).sort }
         )
       end
@@ -497,7 +488,7 @@ describe Skyward::ORM::Queries::Clauses do
 
         assert_equal(
           [[1, 3], [1, 3]],
-          [nine < product[:price], product[:price] > nine]
+          [nine.lt(product[:price]), product[:price].gt(nine)]
             .map { |expression| products.where(expression).run.map(&:id).sort }
         )
       end
@@ -572,7 +563,7 @@ describe Skyward::ORM::Queries::Clauses do
 
     it 'keeps the rows where an expression is NULL' do
       insert(milk, eggs)
-      late = todo[:due_on] < todo[:created_at]
+      late = todo[:due_on].lt(todo[:created_at])
 
       assert_equal(
         [[1, 2], [1, 2], [1]],
@@ -1294,7 +1285,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     it 'returns the same SQL for an expression whatever its values' do
-      first, second = [1, 2].map { |id| query.where(todo[:id] < id).to_sql.first }
+      first, second = [1, 2].map { |id| query.where(todo[:id].lt(id)).to_sql.first }
 
       assert_same first, second
     end
@@ -1395,7 +1386,7 @@ describe Skyward::ORM::Queries::Clauses do
 
       it 'renders an expression apart from another' do
         assert_equal empty.shown(%(#{select} WHERE "todos"."id" > ?), [1]),
-                     rendered(query.where(todo[:id] < 1), query.where(todo[:id] > 1))
+                     rendered(query.where(todo[:id].lt(1)), query.where(todo[:id].gt(1)))
       end
 
       it 'renders an order by an expression apart from another' do

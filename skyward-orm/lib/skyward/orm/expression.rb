@@ -14,19 +14,19 @@ class Skyward::ORM::Expression
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def <(other) = compare('<', other)
+  def lt(other) = compare('<', other)
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def <=(other) = compare('<=', other)
+  def lte(other) = compare('<=', other)
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def >(other) = compare('>', other)
+  def gt(other) = compare('>', other)
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def >=(other) = compare('>=', other)
+  def gte(other) = compare('>=', other)
 
   # @rbs value: T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]

@@ -282,14 +282,14 @@ To compare two columns, or use a joined table's, write the column as an expressi
 
 ```ruby
 Todo.join(List, list_id: :id).where(List[:name].eq('Home'))
-Todo.where(Todo[:due_on] < Todo[:created_at])
-Todo.where((Todo[:due_on] < Date.today).or(Todo[:priority].eq(:high)), done: false)
+Todo.where(Todo[:due_on].lt(Todo[:created_at]))
+Todo.where(Todo[:due_on].lt(Date.today).or(Todo[:priority].eq(:high)), done: false)
 Todo.join(List, list_id: :id).order(List[:name], Todo[:due_on].desc)
 ```
 
 | Ruby                                        | SQL                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------ |
-| `Todo[:due_on] < Date.today`                | `due_on < '2026-10-18'`, and `<=`, `>` and `>=` the same way       |
+| `Todo[:due_on].lt(Date.today)`              | `due_on < '2026-10-18'`; `lte`, `gt` and `gte` are `<=`, `>` and `>=` |
 | `Todo[:list_id].eq(3)`                      | `list_id = 3`                                                      |
 | `Todo[:due_on].eq(nil)`                     | `due_on IS NULL`; an Array or a range works as it does in `where`  |
 | `a.and(b)`, `a.or(b)`, `a.not`              | `a AND b`, `a OR b`, and `NOT a`, which keeps `NULL`s as `exclude` does |
@@ -298,6 +298,7 @@ Todo.join(List, list_id: :id).order(List[:name], Todo[:due_on].desc)
 
 - `where`, `exclude`, `or`, `order` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, or a fragment.
 - Use `eq`, not `==`, which Ruby answers with `false`. `where(false)` raises.
+- Use `and` and `or`, not `&&` and `||`, which Ruby answers with just one of the two conditions.
 - A column its table doesn't have raises `ArgumentError` straight away, as does a value its type doesn't take. A column of a table the query doesn't join raises when the query runs, so a scope can use it before the `join`.
 - `Skyward.fragment` writes SQL that Skyward ORM has no method for, such as `coalesce` or `CASE`. Each `?` takes a value, which is bound, or another expression. Never build the SQL itself from user input.
 - `exclude` and `not` negate an SQL string or a fragment as SQL does, so they leave out the rows where it's `NULL`.
@@ -313,7 +314,7 @@ class Todo < Skyward::ORM::Record
 
   # @rbs today: Date
   # @rbs return: Expression[bool]
-  def self.late(today: Date.today) = self[:due_on] < today
+  def self.late(today: Date.today) = self[:due_on].lt(today)
 end
 
 Todo.where(Todo.late.or(Todo[:priority].eq(:high)))

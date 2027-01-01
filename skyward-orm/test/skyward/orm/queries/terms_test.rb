@@ -50,7 +50,8 @@ describe Skyward::ORM::Queries::Terms do
       it "refuses #{value.class}" do
         assert_raises_with_message(
           ArgumentError,
-          "TablesFixtures::Todo.due_on can't be compared by < with #{value.inspect}, only with one value"
+          "TablesFixtures::Todo.due_on can't be compared with #{value.inspect}, only with one value. " \
+          'Match nil, an Array or a range with eq'
         ) do
           terms.compare(due_on, '<', value)
         end
@@ -183,6 +184,12 @@ describe Skyward::ORM::Queries::Terms do
   end
 
   describe '.shapes' do
+    it 'returns no terms as they are' do
+      none = []
+
+      assert_same none, terms.shapes(adapter, none).first
+    end
+
     it 'is the shape of each term, and the values of them all in order' do
       first, second = [1, 2].map { |id| todo[:id].eq(id).term }
 
@@ -236,6 +243,12 @@ describe Skyward::ORM::Queries::Terms do
   end
 
   describe '.order_shapes' do
+    it 'returns orders of only columns as they are' do
+      orders = [todo[:title].desc, todo[:due_on].desc]
+
+      assert_same orders, terms.order_shapes(adapter, orders).first
+    end
+
     it 'is the shape of each order, and the values of them all in order' do
       orders = [terms::Ordering.new(term: lowered, direction: :desc), todo[:due_on].desc]
 

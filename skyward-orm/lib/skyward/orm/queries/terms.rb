@@ -97,7 +97,8 @@ module Skyward::ORM::Queries::Terms
     when Skyward::ORM::Expression then Comparison.new(left: term, operator:, right: value.term)
     when nil, Array, Range
       raise ArgumentError,
-            "#{subject(term)} can't be compared by #{operator} with #{value.inspect}, only with one value"
+            "#{subject(term)} can't be compared with #{value.inspect}, only with one value. " \
+            'Match nil, an Array or a range with eq'
     else
       require_comparable(term, value)
       comparison(decimal(term, [value]), operator, value)
@@ -143,6 +144,8 @@ module Skyward::ORM::Queries::Terms
   # @rbs terms: Array[term]
   # @rbs return: [Array[term], Array[untyped]]
   def shapes(adapter, terms)
+    return [terms, []] if terms.empty?
+
     pairs = terms.map { |term| shape(adapter, term) }
     [pairs.map { |shape, _| shape }, pairs.flat_map { |_, binds| binds }]
   end
@@ -179,6 +182,8 @@ module Skyward::ORM::Queries::Terms
   # @rbs orders: Array[Ordering]
   # @rbs return: [Array[Ordering], Array[untyped]]
   def order_shapes(adapter, orders)
+    return [orders, []] if orders.all? { |order| order.term.is_a?(Column) }
+
     terms, binds = shapes(adapter, orders.map(&:term))
     [orders.map.with_index { |order, index| order.with(term: terms.fetch(index)) }, binds]
   end

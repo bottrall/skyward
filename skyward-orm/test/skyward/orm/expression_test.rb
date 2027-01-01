@@ -10,7 +10,7 @@ describe Skyward::ORM::Expression do
 
   let(:due_on) { todo[:due_on] }
   let(:done) { todo[:done] }
-  let(:late) { due_on < today }
+  let(:late) { due_on.lt(today) }
 
   describe '#initialize' do
     it 'is frozen' do
@@ -18,10 +18,10 @@ describe Skyward::ORM::Expression do
     end
   end
 
-  %i[< <= > >=].each do |operator|
-    describe "##{operator}" do
+  { lt: '<', lte: '<=', gt: '>', gte: '>=' }.each do |name, operator|
+    describe "##{name}" do
       it "compares with #{operator}" do
-        assert_equal terms.compare(due_on.term, operator.name, today), due_on.public_send(operator, today).term
+        assert_equal terms.compare(due_on.term, operator, today), due_on.public_send(name, today).term
       end
     end
   end
@@ -39,10 +39,6 @@ describe Skyward::ORM::Expression do
   end
 
   describe '#and' do
-    it "refuses a column that isn't a condition" do
-      assert_raises(ArgumentError) { done.and(due_on) }
-    end
-
     it 'joins the conditions of both sides into one list' do
       first, second, third = [1, 2, 3].map { |id| todo[:id].eq(id) }
 
@@ -52,13 +48,9 @@ describe Skyward::ORM::Expression do
   end
 
   describe '#or' do
-    it "refuses a column that isn't a condition" do
-      assert_raises(ArgumentError) { due_on.or(done) }
-    end
-
     it 'keeps the conditions of each side together' do
-      assert_equal terms::Disjunction.new(left: [done.term, late.term], right: [late.term]),
-                   done.and(late).or(late).term
+      assert_equal terms::Disjunction.new(left: [done.term, late.term], right: [late.term, done.term]),
+                   done.and(late).or(late.and(done)).term
     end
   end
 

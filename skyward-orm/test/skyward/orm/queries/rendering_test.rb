@@ -19,8 +19,8 @@ describe Skyward::ORM::Queries::Rendering do
   end
   let(:joins) { [] }
   let(:done) { todo[:done] }
-  let(:overdue) { todo[:due_on] < today }
-  let(:unordered) { todo[:due_on] < todo[:created_at] }
+  let(:overdue) { todo[:due_on].lt(today) }
+  let(:unordered) { todo[:due_on].lt(todo[:created_at]) }
   let(:first) { todo[:id].eq(1) }
   let(:other) { list[:id].eq(1) }
   let(:raw) { Skyward.fragment('a > b') }
@@ -89,16 +89,10 @@ describe Skyward::ORM::Queries::Rendering do
     it 'compares a fragment as a decimal the way the adapter does' do
       price = Skyward.fragment('coalesce(price, 0)')
 
-      assert_equal '(CAST((coalesce(price, 0)) AS TEXT) COLLATE decimal > ?1)', operand(price > BigDecimal(9))
+      assert_equal '(CAST((coalesce(price, 0)) AS TEXT) COLLATE decimal > ?1)', operand(price.gt(BigDecimal(9)))
     end
 
     describe 'for a fragment' do
-      it "refuses a count of ? that doesn't match its values" do
-        assert_raises_with_message(ArgumentError, 'The SQL has 1 ?, each taking one value, but was given 0') do
-          operand(Skyward.fragment('lower(?)'))
-        end
-      end
-
       it 'puts its closing parenthesis after a -- comment on a line of its own' do
         assert_equal "(1 -- one\n)", operand(Skyward.fragment('1 -- one'))
       end

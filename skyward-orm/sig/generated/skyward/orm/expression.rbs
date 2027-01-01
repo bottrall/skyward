@@ -11,19 +11,19 @@ class Skyward::ORM::Expression[T]
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def <: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def lt: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def <=: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def lte: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def >: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def gt: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
 
   # @rbs other: T | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def >=: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def gte: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
 
   # @rbs value: T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]

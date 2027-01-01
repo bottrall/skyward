@@ -90,9 +90,9 @@ module WritesFixtures
   module Expressions
     def column = Todo[:title]
 
-    def condition = (Todo[:id] > 1).and(Todo[:title].eq(['Eggs', nil])).or(Todo[:done]).not
+    def condition = Todo[:id].gt(1).and(Todo[:title].eq(['Eggs', nil])).or(Todo[:done]).not
 
-    def where = Todo.where(Todo[:id] < Skyward.fragment('abs(?)', Todo[:id]), done: false)
+    def where = Todo.where(Todo[:id].lt(Skyward.fragment('abs(?)', Todo[:id])), done: false)
 
     def order = Todo.order(Todo[:title].desc, :id)
 
