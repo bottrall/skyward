@@ -1,0 +1,35 @@
+# Generated from lib/skyward/orm/writes/modification.rb with RBS::Inline
+
+# @rbs generic R
+class Skyward::ORM::Writes::Modification[R]
+  type statement = ^(Skyward::ORM::Database database, Class? returned_row) -> [ String, Array[untyped] ]
+
+  @table: singleton(Skyward::ORM::Record)
+
+  @session: Skyward::ORM::Connection::Session
+
+  @statement: statement
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs statement: statement
+  # @rbs return: void
+  def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, statement statement) -> void
+
+  # @rbs () -> Skyward::ORM::Writes::Returning[Array[R]]
+  #    | [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
+  def returning: () -> Skyward::ORM::Writes::Returning[Array[R]]
+               | [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
+
+  # @rbs return: Integer | Skyward::ORM::Violation
+  def run: () -> (Integer | Skyward::ORM::Violation)
+
+  # @rbs return: Integer
+  def run!: () -> Integer
+
+  private
+
+  # @rbs returned_row: Class?
+  # @rbs return: untyped
+  def write: (Class? returned_row) -> untyped
+end

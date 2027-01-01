@@ -54,32 +54,15 @@ class Skyward::ORM::Record
   def self.find_by: (**untyped conditions) -> instance?
 
   # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
-  def self.into: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
+  def self.select: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
 
   # @rbs **values: untyped
-  # @rbs return: Integer | Skyward::ORM::Violation
-  def self.insert: (**untyped values) -> (Integer | Skyward::ORM::Violation)
-
-  # @rbs **values: untyped
-  # @rbs return: Integer
-  def self.insert!: (**untyped values) -> Integer
+  # @rbs return: Skyward::ORM::Writes::Insertion[instance, bot]
+  def self.insert: (**untyped values) -> Skyward::ORM::Writes::Insertion[instance, bot]
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
-  # @rbs return: Integer | Skyward::ORM::Violation
-  def self.insert_all: (Array[Hash[Symbol, untyped]] rows) -> (Integer | Skyward::ORM::Violation)
-
-  # @rbs rows: Array[Hash[Symbol, untyped]]
-  # @rbs return: Integer
-  def self.insert_all!: (Array[Hash[Symbol, untyped]] rows) -> Integer
-
-  # @rbs *columns: Symbol
-  # @rbs return: Skyward::ORM::Insertion[Integer, Integer]
-  def self.on_conflict_do_nothing: (*Symbol columns) -> Skyward::ORM::Insertion[Integer, Integer]
-
-  # @rbs *columns: Symbol
-  # @rbs set: Array[Symbol]
-  # @rbs return: Skyward::ORM::Insertion[Integer, Integer]
-  def self.on_conflict_do_update: (*Symbol columns, set: Array[Symbol]) -> Skyward::ORM::Insertion[Integer, Integer]
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion[instance]
+  def self.insert_all: (Array[Hash[Symbol, untyped]] rows) -> Skyward::ORM::Writes::BulkInsertion[instance]
 
   # @rbs **columns: untyped
   # @rbs return: void

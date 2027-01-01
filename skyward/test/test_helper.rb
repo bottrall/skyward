@@ -31,7 +31,7 @@ module TestDatabase
 
   def emptied(url)
     Skyward.connect(url, check: false)
-    [CLOSE_OTHER_CONNECTIONS, *EMPTY_SCHEMA].each { |sql| Skyward.query(sql) }
+    [CLOSE_OTHER_CONNECTIONS, *EMPTY_SCHEMA].each { |sql| Skyward.query(sql).run }
     url
   end
 end

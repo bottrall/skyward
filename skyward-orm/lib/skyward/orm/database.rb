@@ -160,17 +160,6 @@ class Skyward::ORM::Database
     @adapter.violation(error, tables, table) if tables
   end
 
-  # @rbs row: Skyward::ORM::_Row[untyped] | String
-  # @rbs *arguments: untyped
-  # @rbs return: Array[untyped]
-  def query(row, *arguments)
-    case row
-    when String then hashes(row, arguments)
-    when Class then rows(row, arguments.fetch(0), arguments.drop(1))
-    else raise ArgumentError, 'Skyward.query takes a row class or the SQL as its first argument'
-    end
-  end
-
   # @rbs sql: String
   # @rbs values: Array[untyped]
   # @rbs return: Array[Hash[Symbol, untyped]]
@@ -204,26 +193,19 @@ class Skyward::ORM::Database
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs sql: String
   # @rbs binds: Array[untyped]
-  # @rbs return: Integer | Skyward::ORM::Violation
-  def write(table, sql, binds)
+  # @rbs returned_row: Class?
+  # @rbs return: untyped
+  def write(table, sql, binds, returned_row: nil)
     prepare(table)
+    if returned_row
+      decode = decoder(table, returned_row, [])
+      return execute(sql, binds).map(&decode)
+    end
+
     connection do |checked_out|
       checked_out.execute(sql, binds, prepare: @prepared_statements)
       checked_out.changes
     end
-  rescue StandardError => e
-    violation(e, table.table_name) || raise
-  end
-
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs row: Class
-  # @rbs sql: String
-  # @rbs binds: Array[untyped]
-  # @rbs return: Array[untyped] | Skyward::ORM::Violation
-  def write_returning(table, row, sql, binds)
-    prepare(table)
-    decode = decoder(table, row, [])
-    execute(sql, binds).map(&decode)
   rescue StandardError => e
     violation(e, table.table_name) || raise
   end

@@ -20,13 +20,13 @@ end
 
 Skyward.connect('sqlite://todos.db')
 
-Todo.into(Todo).insert(title: 'Buy milk')
+Todo.insert(title: 'Buy milk').returning.run
 # => #<Todo id=1, title="Buy milk", done=false>
 
-Todo.where(done: false).map(&:title)
-# => ["Buy milk"]
+Todo.where(done: false).run
+# => [#<Todo id=1, title="Buy milk", done=false>]
 
-Todo.where(id: 1).update(done: true)
+Todo.where(id: 1).update(done: true).run
 # => 1
 ```
 
@@ -202,10 +202,10 @@ Pass `default: false`, so it doesn't replace the database every query uses:
 Skyward.connect(ENV.fetch('DATABASE_URL'), pool: 10)
 REPLICA = Skyward.connect(ENV.fetch('REPLICA_URL'), pool: 10, default: false) #: Skyward::ORM::Database
 
-Skyward.using(REPLICA) { Todo.where(done: false).to_a }
+Skyward.using(REPLICA) { Todo.where(done: false).run }
 ```
 
-`Skyward.using` makes the database current for its block, for the current fiber and the fibers and threads it starts there. A query runs on the database that's current when it runs, so return rows (`to_a`) from the block, not a query.
+`Skyward.using` makes the database current for its block, for the current fiber and the fibers and threads it starts there. A query runs on the database that's current at its `run`, so call `run` inside the block.
 
 ### Instrumenting
 
@@ -235,20 +235,35 @@ The execution is a `Skyward::ORM::Execution`, with the `sql` as sent, its `binds
 
 ---
 
+## Running a query
+
+Build a query in the order you'd write its SQL, then `run` it:
+
+```ruby
+Todo.where(done: false).order(:title).run                  # SELECT ... FROM todos WHERE done = false ORDER BY title
+Todo.insert(title: 'Buy milk', list_id: 1).returning.run   # INSERT INTO todos ... RETURNING ...
+Todo.where(id: 42).update(done: true).run                  # UPDATE todos SET done = true WHERE id = 42
+Todo.where(done: true).delete.run                          # DELETE FROM todos WHERE done = true
+```
+
+**Nothing reaches the database until `run`**, so a write without one changes nothing. Each clause returns a new, frozen query, and each `run` runs it again.
+
+`first`, `find_by`, `count` and `exists?` run a read themselves, since nothing can follow them.
+
+---
+
 ## Reading
 
 ```ruby
 open = Todo.where(done: false).order(created_at: :desc)
 
-open.limit(20).to_a       # => Array[Todo]
+open.limit(20).run        # => Array[Todo]
 open.first                # => Todo or nil
 open.count                # => Integer, via COUNT(*)
 open.exists?              # => bool
 Todo.find_by(id: 42)      # => Todo or nil
 Todo.all                  # => every row, as a query
 ```
-
-`select` and `filter` filter in Ruby after fetching.
 
 | Ruby                                     | SQL                                                           |
 | ---------------------------------------- | ------------------------------------------------------------- |
@@ -278,7 +293,7 @@ class Todo < Skyward::ORM::Record
   def self.overdue(today: Date.today) = open.where(due_on: ...today)
 end
 
-Todo.overdue.to_a
+Todo.overdue.run
 Todo.open.where(list_id: 3)                # start from a scope, then narrow it
 Todo.where(list_id: 3).merge(Todo.open)    # or combine two queries with merge
 ```
@@ -302,8 +317,8 @@ binds # => [false, "high", "normal"]
 Load related rows with a second query, and group them:
 
 ```ruby
-lists = List.order(:name).to_a
-todos = Todo.where(list_id: lists.map(&:id)).group_by(&:list_id)
+lists = List.order(:name).run
+todos = Todo.where(list_id: lists.map(&:id)).run.group_by(&:list_id)
 
 lists.map { |list| ListWithTodos.new(**list.to_h, todos: todos.fetch(list.id, [])) }
 ```
@@ -312,14 +327,14 @@ lists.map { |list| ListWithTodos.new(**list.to_h, todos: todos.fetch(list.id, []
 
 ## Projections, joins and aggregates
 
-When you want a different shape, define it with `Skyward.data` and select `into` it. `pick` takes fields from a table class, and `field` adds new ones:
+When you want a different shape, define it with `Skyward.data` and `select` it. `pick` takes fields from a table class, and `field` adds new ones:
 
 ```ruby
 TodoTitle = Skyward.data do
   pick Todo, :id, :title
 end
 
-Todo.where(done: false).into(TodoTitle).to_a
+Todo.where(done: false).select(TodoTitle).run
 # SELECT id, title FROM todos WHERE done = false
 # => Array[TodoTitle]
 ```
@@ -332,7 +347,7 @@ TodoWithList = Skyward.data do
   field :list_name, :string, description: "The list's name."
 end
 
-Todo.join(List, list_id: :id).into(TodoWithList, list_name: 'lists.name')
+Todo.join(List, list_id: :id).select(TodoWithList, list_name: 'lists.name').run
 # SELECT todos.id, todos.title, lists.name AS list_name
 # FROM todos JOIN lists ON todos.list_id = lists.id
 
@@ -341,7 +356,7 @@ OpenCount = Skyward.data do
   field :open, :integer, description: 'How many todos are open.'
 end
 
-Todo.where(done: false).group(:list_id).into(OpenCount, open: 'count(*)')
+Todo.where(done: false).group(:list_id).select(OpenCount, open: 'count(*)').run
 # SELECT list_id, count(*) AS open FROM todos WHERE done = false GROUP BY list_id
 ```
 
@@ -359,7 +374,7 @@ Overdue = Skyward.data do
   field :days_late, :integer, description: 'How many days late it is.'
 end
 
-Skyward.query(Overdue, <<~SQL, Date.today)
+Skyward.query(Overdue, <<~SQL, Date.today).run
   SELECT title, current_date - due_on AS days_late
   FROM todos
   WHERE due_on < ? AND NOT done
@@ -368,33 +383,33 @@ SQL
 # => Array[Overdue]
 ```
 
-If you leave out the class, you get an array of symbol-keyed hashes.
+If you leave out the class, `run` returns an array of symbol-keyed hashes. It raises `Skyward::ORM::ViolationError` when the SQL breaks a constraint.
 
 ---
 
 ## Writing
 
-A write returns how many rows it changed, unless you ask for rows with `into`:
+A write's `run` returns how many rows it changed, unless you ask for rows with `returning`:
 
 ```ruby
-Todo.insert(title: 'Buy milk', list_id: 1)                                         # => 1
-Todo.insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }])   # => Integer, the rows inserted
-Todo.where(id: 42).update(done: true)                                              # => Integer, the rows updated
-Todo.where(done: true).delete                                                      # => Integer, the rows deleted
+Todo.insert(title: 'Buy milk', list_id: 1).run                                         # => 1
+Todo.insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }]).run   # => Integer, the rows inserted
+Todo.where(id: 42).update(done: true).run                                              # => Integer, the rows updated
+Todo.where(done: true).delete.run                                                      # => Integer, the rows deleted
 ```
 
-`into` can come anywhere before the write, but ahead of any [`on_conflict_do_...`](#when-the-row-already-exists):
+`returning` gives you the table's own rows, with every column. For fewer columns, pass it a `Skyward.data` class whose fields are all columns of the table. It comes last, just before `run`:
 
 ```ruby
 Id = Skyward.data do
   pick Todo, :id
 end
 
-Todo.into(Todo).insert(title: 'Buy milk', list_id: 1)                                       # => Todo, every column
-Todo.into(Id).insert(title: 'Buy milk', list_id: 1)                                         # => Id, RETURNING "id"
-Todo.into(Id).insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }])   # => Array[Id], the inserted rows' ids
-Todo.where(id: 42).into(Todo).update(done: true)                                            # => Array[Todo], the updated rows
-Todo.where(done: true).into(Id).delete                                                      # => Array[Id], the deleted rows' ids
+Todo.insert(title: 'Buy milk', list_id: 1).returning.run                                             # => Todo, every column
+Todo.insert(title: 'Buy milk', list_id: 1).returning(Id).run                                         # => Id, RETURNING "id"
+Todo.insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }]).returning(Id).run   # => Array[Id], the inserted rows' ids
+Todo.where(id: 42).update(done: true).returning.run                                                  # => Array[Todo], the updated rows
+Todo.where(done: true).delete.returning(Id).run                                                      # => Array[Id], the deleted rows' ids
 ```
 
 Every row given to `insert_all` needs the same columns, and the rows it returns are in no promised order.
@@ -402,16 +417,16 @@ Every row given to `insert_all` needs the same columns, and the rows it returns 
 To change the whole table, say so with `Todo.all`:
 
 ```ruby
-Todo.where(**filters).delete   # ArgumentError when filters is empty
-Todo.all.update(done: false)   # every todo
+Todo.where(**filters).delete.run   # ArgumentError when filters is empty
+Todo.all.update(done: false).run   # every todo
 ```
 
 ### When the database says no
 
-The plain write methods return either their count or rows, or a `Skyward::ORM::Violation`:
+A write's `run` returns its count or rows, or a `Skyward::ORM::Violation`:
 
 ```ruby
-result = User.into(User).insert(email:)
+result = User.insert(email:).returning.run
 case result
 when User then created result
 else result.kind == :unique ? conflict('That email is already registered') : unprocessable(result.message)
@@ -420,28 +435,28 @@ end
 
 `Skyward::ORM::Violation` has `kind` (`:unique`, `:foreign_key`, `:not_null` or `:check`), `constraint` (its name, or `nil` when the database doesn't say), `columns` and the database's `message`.
 
-`insert!`, `insert_all!`, `update!` and `delete!` raise `Skyward::ORM::ViolationError` instead.
+`run!` raises `Skyward::ORM::ViolationError` instead. Only a write has it.
 
 ### When the row already exists
 
 ```ruby
 # INSERT INTO follows (...) VALUES (...) ON CONFLICT DO NOTHING
-Follow.on_conflict_do_nothing.insert(follower_id: 1, followed_id: 2)                      # => 1, or 0 if it was there
+Follow.insert(follower_id: 1, followed_id: 2).on_conflict_do_nothing.run      # => 1, or 0 if it was there
 
 # INSERT INTO users (...) VALUES (...) ON CONFLICT (email) DO UPDATE SET name = excluded.name
-User.on_conflict_do_update(:email, set: %i[name]).insert(email:, name:)                   # => 1, inserted or updated
+User.insert(email:, name:).on_conflict_do_update(:email, set: %i[name]).run   # => 1, inserted or updated
 ```
 
 `on_conflict_do_nothing` covers every unique constraint, or only the columns you give it.
 
 `on_conflict_do_update` takes the columns that conflict, which must be the primary key's or a unique constraint's, and in `set:` the ones to change on the existing row, each to the value the insert gave it. The insert must still be a whole row.
 
-With `into`, `on_conflict_do_nothing` returns only the rows it inserted, so `insert` returns `nil` when the row was already there. `on_conflict_do_update` returns the row either way, so setting a column that conflicts to itself finds or creates one:
+With `returning`, `on_conflict_do_nothing` returns only the rows it inserted, so an `insert` returns `nil` when the row was already there. `on_conflict_do_update` returns the row either way, so setting a column that conflicts to itself finds or creates one:
 
 ```ruby
-Follow.into(Id).on_conflict_do_nothing.insert(follower_id: 1, followed_id: 2)             # => Id, or nil if it was there
-Tag.into(Tag).on_conflict_do_update(:name, set: %i[name]).insert!(name: 'ruby')           # => Tag, new or not
-Tag.into(Id).on_conflict_do_nothing.insert_all([{ name: 'ruby' }, { name: 'sql' }])       # => Array[Id], the new tags' ids
+Follow.insert(follower_id: 1, followed_id: 2).on_conflict_do_nothing.returning(Id).run         # => Id, or nil if it was there
+Tag.insert(name: 'ruby').on_conflict_do_update(:name, set: %i[name]).returning.run!            # => Tag, new or not
+Tag.insert_all([{ name: 'ruby' }, { name: 'sql' }]).on_conflict_do_nothing.returning(Id).run   # => Array[Id], the new tags' ids
 ```
 
 ---
@@ -450,18 +465,18 @@ Tag.into(Id).on_conflict_do_nothing.insert_all([{ name: 'ruby' }, { name: 'sql' 
 
 ```ruby
 Skyward.transaction do
-  list = List.into(List).insert!(name: 'Groceries')
-  Todo.insert!(title: 'Milk', list_id: list.id)
+  list = List.insert(name: 'Groceries').returning.run!
+  Todo.insert(title: 'Milk', list_id: list.id).run!
 end
 ```
 
-It rolls back if the block raises, **or if it returns a `Skyward::ORM::Violation`**, so the non-bang methods compose:
+It rolls back if the block raises, **or if it returns a `Skyward::ORM::Violation`**, so a write that's refused can end the block with its violation:
 
 ```ruby
 result = Skyward.transaction do
-  user = User.into(User).insert(email:)
+  user = User.insert(email:).returning.run
   case user
-  when User then Membership.insert(user_id: user.id, team_id:)
+  when User then Membership.insert(user_id: user.id, team_id:).run
   else user # a violation: rolls back, then returns it
   end
 end
@@ -533,7 +548,7 @@ Spent = Skyward.data do
   field :total, :decimal, description: 'What the products cost.'
 end
 
-Product.where(price: 10..).group(:shop_id).into(Spent, total: 'decimal_sum(price)').to_a   # sum(price) on PostgreSQL
+Product.where(price: 10..).group(:shop_id).select(Spent, total: 'decimal_sum(price)').run   # sum(price) on PostgreSQL
 ```
 
 To compare a computed value, give it the collation back: `HAVING CAST(decimal_sum(price) AS TEXT) COLLATE decimal > ?`.
@@ -566,14 +581,14 @@ Skyward.migrate('db/migrate') # runs any migration the test database hasn't had,
 describe Todo do
   include Skyward::ORM::Transactional # each test runs in a transaction that's rolled back afterwards
 
-  let(:list) { List.into(List).insert!(name: 'Home') }
+  let(:list) { List.insert(name: 'Home').returning.run! }
 
   describe '.overdue' do
     it 'skips todos that are done' do
-      late = Todo.into(Todo).insert!(title: 'Milk', list_id: list.id, due_on: Date.new(2026, 10, 1))
-      Todo.insert!(title: 'Eggs', list_id: list.id, due_on: Date.new(2026, 10, 1), done: true)
+      late = Todo.insert(title: 'Milk', list_id: list.id, due_on: Date.new(2026, 10, 1)).returning.run!
+      Todo.insert(title: 'Eggs', list_id: list.id, due_on: Date.new(2026, 10, 1), done: true).run!
 
-      assert_equal [late], Todo.overdue(today: Date.new(2026, 10, 18)).to_a
+      assert_equal [late], Todo.overdue(today: Date.new(2026, 10, 18)).run
     end
   end
 end

@@ -123,11 +123,6 @@ class Skyward::ORM::Database
   # @rbs return: Skyward::ORM::Violation?
   def violation: (StandardError error, Symbol? table) -> Skyward::ORM::Violation?
 
-  # @rbs row: Skyward::ORM::_Row[untyped] | String
-  # @rbs *arguments: untyped
-  # @rbs return: Array[untyped]
-  def query: (Skyward::ORM::_Row[untyped] | String row, *untyped arguments) -> Array[untyped]
-
   # @rbs sql: String
   # @rbs values: Array[untyped]
   # @rbs return: Array[Hash[Symbol, untyped]]
@@ -150,15 +145,9 @@ class Skyward::ORM::Database
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs sql: String
   # @rbs binds: Array[untyped]
-  # @rbs return: Integer | Skyward::ORM::Violation
-  def write: (singleton(Skyward::ORM::Record) table, String sql, Array[untyped] binds) -> (Integer | Skyward::ORM::Violation)
-
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs row: Class
-  # @rbs sql: String
-  # @rbs binds: Array[untyped]
-  # @rbs return: Array[untyped] | Skyward::ORM::Violation
-  def write_returning: (singleton(Skyward::ORM::Record) table, Class row, String sql, Array[untyped] binds) -> (Array[untyped] | Skyward::ORM::Violation)
+  # @rbs returned_row: Class?
+  # @rbs return: untyped
+  def write: (singleton(Skyward::ORM::Record) table, String sql, Array[untyped] binds, ?returned_row: Class?) -> untyped
 
   private
 

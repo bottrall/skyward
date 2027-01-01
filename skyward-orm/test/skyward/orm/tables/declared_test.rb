@@ -43,7 +43,7 @@ describe Skyward::ORM::Tables::Declared do
       values = "?id: ::Integer, ?kind: #{kind}, ?#{weight}, tags: ::Array[::String]"
       changes = "?id: ::Integer, ?kind: #{kind}, ?#{weight}, ?tags: ::Array[::String]"
       row = "id: ::Integer, kind: #{kind}, weight: ::Float?, tags: ::Array[::String]"
-      into = 'def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]'
+      select = 'def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]'
       any = 'singleton(::Skyward::ORM::Record)'
       reads = lambda do |found|
         [
@@ -53,21 +53,13 @@ describe Skyward::ORM::Tables::Declared do
           "  def order: (#{orders}) -> self",
           "  def group: (*(#{names}) columns) -> self",
           "  def find_by: (#{matches}) -> #{found}",
-          "  #{into}"
+          "  #{select}"
         ]
       end
-      inserts = lambda do |one, maybe, many|
+      conflicts = lambda do |skipping, updating|
         [
-          "  def insert: (#{values}) -> (#{one} | ::Skyward::ORM::Violation)",
-          "  def insert!: (#{values}) -> #{one}",
-          "  def on_conflict_do_nothing: (*(#{names}) columns) -> Insertion[#{maybe}, #{many}]",
-          "  def on_conflict_do_update: (*(#{names}) columns, set: ::Array[#{names}]) -> Insertion[#{one}, #{many}]"
-        ]
-      end
-      updates = lambda do |changed|
-        [
-          "  def update: (#{changes}) -> (#{changed} | ::Skyward::ORM::Violation)",
-          "  def update!: (#{changes}) -> #{changed}"
+          "  def on_conflict_do_nothing: (*(#{names}) columns) -> #{skipping}",
+          "  def on_conflict_do_update: (*(#{names}) columns, set: ::Array[#{names}]) -> #{updating}"
         ]
       end
       expected = [
@@ -83,15 +75,16 @@ describe Skyward::ORM::Tables::Declared do
         'include Fields',
         "class Query < ::Skyward::ORM::Query[#{note}]",
         *reads.call("#{note}?"),
-        *updates.call('::Integer'),
+        "  def update: (#{changes}) -> ::Skyward::ORM::Writes::Modification[#{note}]",
         'end',
         'class Rows[R] < ::Skyward::ORM::Projection[R]',
         *reads.call('R?'),
-        *inserts.call('R', 'R?', '::Array[R]'),
-        *updates.call('::Array[R]'),
         'end',
-        'class Insertion[One, Many] < ::Skyward::ORM::Insertion[One, Many]',
-        *inserts.call('One', '', '').take(2),
+        "class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[#{note}, Skipped]",
+        *conflicts.call('Insertion[nil]', 'Insertion[bot]'),
+        'end',
+        "class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion[#{note}]",
+        *conflicts.call('BulkInsertion', 'BulkInsertion'),
         'end',
         'module Table',
         '  def all: () -> Query',
@@ -101,8 +94,9 @@ describe Skyward::ORM::Tables::Declared do
         "  def exclude: (#{conditions}) -> Query",
         "  def order: (#{orders}) -> Query",
         "  def find_by: (#{matches}) -> #{note}?",
-        "  #{into}",
-        *inserts.call('::Integer', '::Integer', '::Integer'),
+        "  #{select}",
+        "  def insert: (#{values}) -> Insertion[bot]",
+        '  def insert_all: (::Array[::Hash[::Symbol, untyped]] rows) -> BulkInsertion',
         'end',
         'extend Table',
         "def self.new: (#{row}) -> instance"

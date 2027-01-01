@@ -12,60 +12,78 @@ module WritesFixtures
   Id = Skyward.data { pick Todo, :id }
 
   module Writes
-    def insert = Todo.insert(title: 'Buy milk')
+    def insert = Todo.insert(title: 'Buy milk').run
 
-    def insert! = Todo.insert!(title: 'Buy milk')
+    def insert! = Todo.insert(title: 'Buy milk').run!
 
-    def insert_into_table = Todo.into(Todo).insert(title: 'Buy milk')
+    def insert_returning_table = Todo.insert(title: 'Buy milk').returning.run
 
-    def insert_into_row = Todo.into(Id).insert(title: 'Buy milk')
+    def insert_returning_row = Todo.insert(title: 'Buy milk').returning(Id).run
 
-    def insert_into_row! = Todo.into(Id).insert!(title: 'Buy milk')
+    def insert_returning_row! = Todo.insert(title: 'Buy milk').returning(Id).run!
 
-    def insert_all = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }])
+    def insert_all = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).run
 
-    def insert_all! = Todo.insert_all!([{ title: 'Eggs' }, { title: 'Milk' }])
+    def insert_all! = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).run!
 
-    def insert_all_into_table = Todo.into(Todo).insert_all([{ title: 'Eggs' }, { title: 'Milk' }])
+    def insert_all_returning_table = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).returning.run
 
-    def insert_all_into_row = Todo.into(Id).insert_all([{ title: 'Eggs' }, { title: 'Milk' }])
+    def insert_all_returning_row = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).returning(Id).run
 
-    def insert_all_into_row! = Todo.into(Id).insert_all!([{ title: 'Eggs' }, { title: 'Milk' }])
+    def insert_all_returning_row! = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).returning(Id).run!
 
-    def insert_unless_conflicting = Todo.on_conflict_do_nothing(:title).insert(title: 'Buy milk')
+    def insert_unless_conflicting = Todo.insert(title: 'Buy milk').on_conflict_do_nothing(:title).run
 
-    def insert_into_row_unless_conflicting = Todo.into(Id).on_conflict_do_nothing(:title).insert(title: 'Buy milk')
-
-    def insert_all_into_row_unless_conflicting!
-      Todo.into(Id).on_conflict_do_nothing(:title).insert_all!([{ title: 'Eggs' }, { title: 'Milk' }])
+    def insert_unless_conflicting_returning_table
+      Todo.insert(title: 'Buy milk').on_conflict_do_nothing(:title).returning.run
     end
 
-    def upsert! = Todo.on_conflict_do_update(:title, set: [:done]).insert!(title: 'Buy milk', done: true)
+    def insert_unless_conflicting_returning_row
+      Todo.insert(title: 'Buy milk').on_conflict_do_nothing(:title).returning(Id).run
+    end
 
-    def upsert_into_row = Todo.into(Id).on_conflict_do_update(:title, set: [:title]).insert(title: 'Buy milk')
+    def insert_all_unless_conflicting_returning_row!
+      Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).on_conflict_do_nothing(:title).returning(Id).run!
+    end
 
-    def update(id) = Todo.where(id:).update(done: true)
+    def upsert! = Todo.insert(title: 'Buy milk', done: true).on_conflict_do_update(:title, set: [:done]).run!
 
-    def update!(id) = Todo.where(id:).update!(done: true)
+    def upsert_returning_row
+      Todo.insert(title: 'Buy milk').on_conflict_do_update(:title, set: [:title]).returning(Id).run
+    end
 
-    def update_into_row(id) = Todo.where(id:).into(Id).update(done: true)
+    def update(id) = Todo.where(id:).update(done: true).run
 
-    def update_into_table!(id) = Todo.where(id:).into(Todo).update!(done: true)
+    def update!(id) = Todo.where(id:).update(done: true).run!
 
-    def update_into_row_narrowed(id) = Todo.into(Id).where(id:).update(done: true)
+    def update_returning_row(id) = Todo.where(id:).update(done: true).returning(Id).run
 
-    def delete = Todo.where(done: true).delete
+    def update_returning_table!(id) = Todo.where(id:).update(done: true).returning.run!
 
-    def delete! = Todo.where(done: true).delete!
+    def delete = Todo.where(done: true).delete.run
 
-    def delete_into_row = Todo.where(done: true).into(Id).delete
+    def delete! = Todo.where(done: true).delete.run!
 
-    def delete_into_table! = Todo.where(done: true).into(Todo).delete!
+    def delete_returning_row = Todo.where(done: true).delete.returning(Id).run
+
+    def delete_returning_table! = Todo.where(done: true).delete.returning.run!
+  end
+
+  module Reads
+    def run = Todo.where(done: false).run
+
+    def run_selecting_row = Todo.select(Id).where(done: false).run
+
+    def first_selecting_row = Todo.where(done: false).select(Id).first
+
+    def raw = Skyward.query('SELECT id FROM todos').run
+
+    def raw_returning_row = Skyward.query(Id, 'SELECT id FROM todos WHERE done = ?', false).run
   end
 
   module Merges
     def merge = Todo.where(done: false).merge(Todo.order(:id))
 
-    def merge_into_row = Todo.into(Id).merge(Todo.where(done: false))
+    def merge_selecting_row = Todo.select(Id).merge(Todo.where(done: false))
   end
 end

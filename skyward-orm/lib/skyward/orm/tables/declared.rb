@@ -3,8 +3,6 @@
 module Skyward::ORM::Tables::Declared
   extend self
 
-  VIOLATION = '::Skyward::ORM::Violation' #: String
-
   ANY_TABLE = 'singleton(::Skyward::ORM::Record)' #: String
 
   ROW = '[S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]' #: String
@@ -34,12 +32,16 @@ module Skyward::ORM::Tables::Declared
       *Skyward::Core::Signatures::Declared.aliases(fields),
       *nested('module Fields', readers + ["def with: (#{changes}) -> #{row}", record]),
       'include Fields',
-      *nested("class Query < ::Skyward::ORM::Query[#{row}]", reads(klass, "#{row}?") + updates(klass, '::Integer')),
+      *nested("class Query < ::Skyward::ORM::Query[#{row}]", reads(klass, "#{row}?") + [update(klass)]),
+      *nested('class Rows[R] < ::Skyward::ORM::Projection[R]', reads(klass, 'R?')),
       *nested(
-        'class Rows[R] < ::Skyward::ORM::Projection[R]',
-        reads(klass, 'R?') + inserts(klass, 'R', 'R?', '::Array[R]') + updates(klass, '::Array[R]')
+        "class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[#{row}, Skipped]",
+        conflicts(klass, 'Insertion[nil]', 'Insertion[bot]')
       ),
-      *nested('class Insertion[One, Many] < ::Skyward::ORM::Insertion[One, Many]', insert(klass, 'One')),
+      *nested(
+        "class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion[#{row}]",
+        conflicts(klass, 'BulkInsertion', 'BulkInsertion')
+      ),
       *nested('module Table', table(klass, row)),
       'extend Table',
       "def self.new: (#{every}) -> instance"
@@ -58,8 +60,9 @@ module Skyward::ORM::Tables::Declared
       "def exclude: (#{conditions(klass)}) -> Query",
       "def order: (#{orders(klass)}) -> Query",
       "def find_by: (#{matches(klass)}) -> #{row}?",
-      "def into: #{ROW}",
-      *inserts(klass, '::Integer', '::Integer', '::Integer')
+      "def select: #{ROW}",
+      insert(klass),
+      'def insert_all: (::Array[::Hash[::Symbol, untyped]] rows) -> BulkInsertion'
     ]
   end
 
@@ -72,45 +75,38 @@ module Skyward::ORM::Tables::Declared
       "def order: (#{orders(klass)}) -> self",
       "def group: (*(#{names(klass)}) columns) -> self",
       "def find_by: (#{matches(klass)}) -> #{found}",
-      "def into: #{ROW}"
+      "def select: #{ROW}"
     ]
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs changed: String
-  # @rbs return: Array[String]
-  def updates(klass, changed)
+  # @rbs return: String
+  def update(klass)
     values = klass.fields.map { |field| "?#{field.name}: #{written(klass, field)}" }.join(', ')
-    [
-      "def update: (#{values}) -> (#{changed} | #{VIOLATION})",
-      "def update!: (#{values}) -> #{changed}"
-    ]
+    "def update: (#{values}) -> ::Skyward::ORM::Writes::Modification[::#{klass.name}]"
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs one: String
-  # @rbs maybe: String
-  # @rbs many: String
+  # @rbs skipping: String
+  # @rbs updating: String
   # @rbs return: Array[String]
-  def inserts(klass, one, maybe, many)
+  def conflicts(klass, skipping, updating)
     columns = names(klass)
     [
-      *insert(klass, one),
-      "def on_conflict_do_nothing: (*(#{columns}) columns) -> Insertion[#{maybe}, #{many}]",
-      "def on_conflict_do_update: (*(#{columns}) columns, set: ::Array[#{columns}]) -> Insertion[#{one}, #{many}]"
+      "def on_conflict_do_nothing: (*(#{columns}) columns) -> #{skipping}",
+      "def on_conflict_do_update: (*(#{columns}) columns, set: ::Array[#{columns}]) -> #{updating}"
     ]
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs one: String
-  # @rbs return: Array[String]
-  def insert(klass, one)
+  # @rbs return: String
+  def insert(klass)
     schema = klass.schema
     values = klass.fields.map do |field|
       optional = Skyward::ORM::Tables::Columns.optional?(schema, schema.columns.fetch(field.name))
       "#{'?' if optional}#{field.name}: #{written(klass, field)}"
     end.join(', ')
-    ["def insert: (#{values}) -> (#{one} | #{VIOLATION})", "def insert!: (#{values}) -> #{one}"]
+    "def insert: (#{values}) -> Insertion[bot]"
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)

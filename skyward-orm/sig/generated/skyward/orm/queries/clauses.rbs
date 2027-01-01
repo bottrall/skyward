@@ -2,15 +2,11 @@
 
 # @rbs generic R
 module Skyward::ORM::Queries::Clauses[R]
-  include Enumerable[R]
-
   type direction = :asc | :desc
 
   type condition = Comparison | Fragment | Negation | Disjunction
 
-  type scope = :all | :start | :narrowed
-
-  type parts = [ singleton(Skyward::ORM::Record), Array[Join], scope, Array[condition], Array[[ Symbol, direction ]], Array[Symbol], Integer?, Integer? ]
+  type parts = [ singleton(Skyward::ORM::Record), Array[Join], bool, Array[condition], Array[[ Symbol, direction ]], Array[Symbol], Integer?, Integer? ]
 
   DIRECTIONS: Array[direction]
 
@@ -106,7 +102,7 @@ module Skyward::ORM::Queries::Clauses[R]
 
   @conditions: Array[condition]
 
-  @scope: scope
+  @narrowed: bool
 
   @expressions: Hash[Symbol, String]
 
@@ -123,14 +119,14 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
-  # @rbs scope: scope
+  # @rbs narrowed: bool
   # @rbs conditions: Array[condition]
   # @rbs orders: Array[[Symbol, direction]]
   # @rbs groups: Array[Symbol]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
   # @rbs return: void
-  def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?scope: scope, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> void
+  def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?narrowed: bool, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> void
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs **on: Symbol
@@ -182,27 +178,23 @@ module Skyward::ORM::Queries::Clauses[R]
   def merge: (Skyward::ORM::Query[untyped] other) -> self
 
   # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
-  def into: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
+  def select: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
 
-  # @rbs override
-  def first: ...
+  # @rbs return: Array[R]
+  def run: () -> Array[R]
+
+  # @rbs return: R?
+  def first: () -> R?
 
   # @rbs **conditions: untyped
   # @rbs return: R?
   def find_by: (**untyped conditions) -> R?
 
-  # @rbs *args: untyped
-  # @rbs &block: ? (R) -> boolish
   # @rbs return: Integer
-  def count: (*untyped args) ?{ (R) -> boolish } -> Integer
+  def count: () -> Integer
 
   # @rbs return: bool
   def exists?: () -> bool
-
-  # @rbs () { (R) -> void } -> self
-  #    | () -> Enumerator[R, self]
-  def each: () { (R) -> void } -> self
-          | () -> Enumerator[R, self]
 
   # @rbs return: [String, Array[untyped]]
   def to_sql: () -> [ String, Array[untyped] ]
@@ -216,14 +208,14 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs joins: Array[Join]
   # @rbs row: Class
   # @rbs expressions: Hash[Symbol, String]
-  # @rbs scope: scope
+  # @rbs narrowed: bool
   # @rbs conditions: Array[condition]
   # @rbs orders: Array[[Symbol, direction]]
   # @rbs groups: Array[Symbol]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
   # @rbs return: untyped
-  def with: (?query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection), ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?scope: scope, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> untyped
+  def with: (?query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection), ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, String], ?narrowed: bool, ?conditions: Array[condition], ?orders: Array[[ Symbol, direction ]], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> untyped
 
   # @rbs keyword: String
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -239,10 +231,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: Array[Join]
   def merged_joins: (Array[Join] joins) -> Array[Join]
 
-  # @rbs scope: scope
-  # @rbs return: scope
-  def merged_scope: (scope scope) -> scope
-
   # @rbs sql: String?
   # @rbs values: Array[untyped]
   # @rbs conditions: Hash[Symbol, untyped]
@@ -253,17 +241,6 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs value: untyped
   # @rbs return: Array[Comparison]
   def comparisons: (Symbol column, untyped value) -> Array[Comparison]
-
-  # @rbs return: Array[String]
-  def clauses: () -> Array[String]
-
-  # @rbs clauses: Array[String]
-  # @rbs return: String
-  def listing: (Array[String] clauses) -> String
-
-  # @rbs method: Symbol
-  # @rbs return: void
-  def require_writable: (Symbol method) -> void
 
   # @rbs method: Symbol
   # @rbs count: Integer
@@ -391,21 +368,4 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: String
   def qualified: (Symbol name, ?singleton(Skyward::ORM::Record) table) -> String
-
-  # @rbs values: Hash[Symbol, untyped]
-  # @rbs returned_row: Class?
-  # @rbs return: [String, Array[untyped]]
-  def updating: (Hash[Symbol, untyped] values, Class? returned_row) -> [ String, Array[untyped] ]
-
-  # @rbs returned_row: Class?
-  # @rbs return: [String, Array[untyped]]
-  def deleting: (Class? returned_row) -> [ String, Array[untyped] ]
-
-  # @rbs method: Symbol
-  # @rbs columns: Array[Symbol]
-  # @rbs set: Array[untyped]
-  # @rbs returned_row: Class?
-  # @rbs &: () -> String
-  # @rbs return: [String, Array[untyped]]
-  def changing: (Symbol method, Array[Symbol] columns, Array[untyped] set, Class? returned_row) { () -> String } -> [ String, Array[untyped] ]
 end

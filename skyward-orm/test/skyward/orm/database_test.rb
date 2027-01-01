@@ -922,23 +922,6 @@ describe Skyward::ORM::Database do
     end
   end
 
-  describe '#query' do
-    it 'refuses anything but a row class or the SQL first, which untyped code can pass' do
-      assert_raises_with_message(ArgumentError, 'Skyward.query takes a row class or the SQL as its first argument') do
-        database.query(:lists, 'SELECT 1')
-      end
-    end
-
-    it 'returns symbol-keyed hashes when the SQL comes first' do
-      assert_equal [{ name: 'Home' }], database.query('SELECT name FROM lists WHERE name = ?', 'Home')
-    end
-
-    it 'returns rows of the row class that comes first, from the SQL after it' do
-      assert_equal [TablesFixtures::Overdue.new(title: 'Home', days_late: 3)],
-                   database.query(TablesFixtures::Overdue, 'SELECT ? AS days_late, name AS title FROM lists', 3)
-    end
-  end
-
   describe '#hashes' do
     it 'refuses an Array, which the driver would spread across several ?, naming its position' do
       assert_raises_with_message(ArgumentError, 'Skyward.query binds one value to each ?, but value 1 is an Array') do
@@ -1258,50 +1241,39 @@ describe Skyward::ORM::Database do
     it 'checks its table class before it writes' do
       assert_raises(Skyward::ORM::SchemaMismatch) { database.write(list, 'DELETE FROM missing', []) }
     end
-  end
 
-  describe '#write_returning' do
-    it 'checks its table class before it writes' do
-      assert_raises(Skyward::ORM::SchemaMismatch) do
-        database.write_returning(list, list, 'DELETE FROM missing RETURNING id, name', [])
-      end
-    end
+    describe 'returning a row class' do
+      describe 'with the check off' do
+        let(:check) { false }
 
-    describe 'with the check off' do
-      let(:check) { false }
+        let(:inserting) { "INSERT INTO lists (name) VALUES (#{adapter.placeholder(1)}) RETURNING id, name" }
 
-      let(:inserting) { "INSERT INTO lists (name) VALUES (#{adapter.placeholder(1)}) RETURNING id, name" }
-
-      it "returns the rows the write returns, as the table's rows" do
-        assert_equal [list.new(id: 2, name: 'Work')], database.write_returning(list, list, inserting, ['Work'])
-      end
-
-      it "returns a violation the write causes, filled in for the table written, with the database's message" do
-        written = database.write_returning(list, list, inserting, ['Home'])
-        expected = Skyward::ORM::Violation.new(
-          kind: :unique,
-          constraint: 'lists_name_key',
-          columns: [:name],
-          message: empty.violation("INSERT INTO lists (name) VALUES ('Home')", :lists)&.message
-        )
-
-        assert_equal expected, written
-      end
-
-      it 'raises any other error' do
-        assert_raises(StandardError) do
-          database.write_returning(list, list, 'DELETE FROM missing RETURNING id, name', [])
-        end
-      end
-
-      it 'raises any other error as it is' do
-        error = begin
-          database.write_returning(list, list, 'DELETE FROM missing RETURNING id, name', [])
-        rescue StandardError => e
-          e
+        it "returns the rows the write returns, as the table's rows" do
+          assert_equal [list.new(id: 2, name: 'Work')], database.write(list, inserting, ['Work'], returned_row: list)
         end
 
-        refute_kind_of Skyward::ORM::ViolationError, error
+        it "writes nothing given a row class with a field that isn't a column type" do
+          nested = Skyward.data { field :name, TablesFixtures::TodoTitle, description: 'The name.' }
+          begin
+            database.write(list, inserting, ['Work'], returned_row: nested)
+          rescue ArgumentError
+            nil
+          end
+
+          assert_equal [['Home']], database.execute('SELECT name FROM lists')
+        end
+
+        it "returns a violation the write causes, filled in for the table written, with the database's message" do
+          written = database.write(list, inserting, ['Home'], returned_row: list)
+          expected = Skyward::ORM::Violation.new(
+            kind: :unique,
+            constraint: 'lists_name_key',
+            columns: [:name],
+            message: empty.violation("INSERT INTO lists (name) VALUES ('Home')", :lists)&.message
+          )
+
+          assert_equal expected, written
+        end
       end
     end
   end

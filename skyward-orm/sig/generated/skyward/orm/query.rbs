@@ -5,16 +5,38 @@ class Skyward::ORM::Query[R]
   include Skyward::ORM::Queries::Clauses[R]
 
   # @rbs **values: untyped
-  # @rbs return: Integer | Skyward::ORM::Violation
-  def update: (**untyped values) -> (Integer | Skyward::ORM::Violation)
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
+  def update: (**untyped values) -> Skyward::ORM::Writes::Modification[R]
 
-  # @rbs **values: untyped
-  # @rbs return: Integer
-  def update!: (**untyped values) -> Integer
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
+  def delete: () -> Skyward::ORM::Writes::Modification[R]
 
-  # @rbs return: Integer | Skyward::ORM::Violation
-  def delete: () -> (Integer | Skyward::ORM::Violation)
+  private
 
-  # @rbs return: Integer
-  def delete!: () -> Integer
+  # @rbs method: Symbol
+  # @rbs return: void
+  def require_writable: (Symbol method) -> void
+
+  # @rbs return: Array[String]
+  def unwritable_clauses: () -> Array[String]
+
+  # @rbs database: Skyward::ORM::Database
+  # @rbs values: Hash[Symbol, untyped]
+  # @rbs returned_row: Class?
+  # @rbs return: [String, Array[untyped]]
+  def updating: (Skyward::ORM::Database database, Hash[Symbol, untyped] values, Class? returned_row) -> [ String, Array[untyped] ]
+
+  # @rbs database: Skyward::ORM::Database
+  # @rbs returned_row: Class?
+  # @rbs return: [String, Array[untyped]]
+  def deleting: (Skyward::ORM::Database database, Class? returned_row) -> [ String, Array[untyped] ]
+
+  # @rbs database: Skyward::ORM::Database
+  # @rbs method: Symbol
+  # @rbs columns: Array[Symbol]
+  # @rbs set: Array[untyped]
+  # @rbs returned_row: Class?
+  # @rbs &: () -> String
+  # @rbs return: [String, Array[untyped]]
+  def changing: (Skyward::ORM::Database database, Symbol method, Array[Symbol] columns, Array[untyped] set, Class? returned_row) { () -> String } -> [ String, Array[untyped] ]
 end

@@ -75,7 +75,7 @@ module Skyward::ORM::Statements
   def do_update(table, columns, set)
     if columns.empty? || set.empty?
       raise ArgumentError,
-            "#{table}.on_conflict_do_update needs the columns that conflict and the ones to set, " \
+            "#{table} on_conflict_do_update needs the columns that conflict and the ones to set, " \
             'such as on_conflict_do_update(:email, set: [:name])'
     end
 

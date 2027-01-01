@@ -142,20 +142,20 @@ describe Skyward::ORM::Queries::Clauses do
 
     it "selects the README's TodoWithList, reading the joined table's column through its expression" do
       insert(home, milk.with(list_id: 1), eggs)
-      rows = query.join(list, list_id: :id).into(with_list, list_name: 'lists.name')
+      rows = query.join(list, list_id: :id).select(with_list, list_name: 'lists.name')
       expected = [
         [%(SELECT "todos"."id", "todos"."title", lists.name AS "list_name" FROM "todos" ) +
           %(JOIN "lists" ON "todos"."list_id" = "lists"."id"), []],
         [with_list.new(id: 1, title: 'Buy milk', list_name: 'Home')]
       ]
 
-      assert_equal expected, [rows.to_sql, rows.to_a]
+      assert_equal expected, [rows.to_sql, rows.run]
     end
 
     it 'returns rows of the starting table, one for each row it matches' do
       insert(list.new(id: 1, name: 'Buy milk'), list.new(id: 2, name: 'Buy milk'), milk, eggs)
 
-      assert_equal [milk, milk], query.join(list, title: :name).to_a
+      assert_equal [milk, milk], query.join(list, title: :name).run
     end
 
     it "qualifies where's columns with the starting table" do
@@ -187,7 +187,7 @@ describe Skyward::ORM::Queries::Clauses do
       work = eggs.with(list_id: 2)
       insert(home, list.new(id: 2, name: 'Work'), milk.with(list_id: 1), work)
 
-      assert_equal [work], query.join(list, list_id: :id).where('lists.name = ?', 'Work').to_a
+      assert_equal [work], query.join(list, list_id: :id).where('lists.name = ?', 'Work').run
     end
 
     it "gives first the starting table's primary key to order by, which the joined table has too" do
@@ -282,7 +282,7 @@ describe Skyward::ORM::Queries::Clauses do
       ]
 
       assert_equal expected,
-                   query.left_join(list, list_id: :id).order(:id).into(with_list, list_name: 'lists.name').to_a
+                   query.left_join(list, list_id: :id).order(:id).select(with_list, list_name: 'lists.name').run
     end
   end
 
@@ -335,7 +335,7 @@ describe Skyward::ORM::Queries::Clauses do
     it 'returns no rows for an empty array' do
       insert(milk)
 
-      assert_empty query.where(id: []).to_a
+      assert_empty query.where(id: []).run
     end
 
     it 'matches an array of only nil with IS NULL' do
@@ -350,7 +350,7 @@ describe Skyward::ORM::Queries::Clauses do
     it 'returns the rows that are NULL and the rows in the array' do
       insert(milk, eggs)
 
-      assert_equal [milk, eggs], query.where(due_on: [nil, eggs.due_on]).to_a
+      assert_equal [milk, eggs], query.where(due_on: [nil, eggs.due_on]).run
     end
 
     describe 'with a range' do
@@ -382,7 +382,7 @@ describe Skyward::ORM::Queries::Clauses do
       it 'returns the rows in the range' do
         insert(milk, eggs, eggs.with(id: 3, due_on: later))
 
-        assert_equal [eggs], query.where(due_on: today...later).to_a
+        assert_equal [eggs], query.where(due_on: today...later).run
       end
 
       it "refuses an end its column's type doesn't take" do
@@ -404,29 +404,29 @@ describe Skyward::ORM::Queries::Clauses do
     describe 'on a BigDecimal column' do
       it 'matches a value with =, binding an Integer as the BigDecimal it is' do
         assert_equal [empty.shown(%(#{select_products} WHERE "price" = ?), ['2.0']), [BigDecimal(2)]],
-                     [products.where(price: 2).to_sql, products.where(price: 2).map(&:price)]
+                     [products.where(price: 2).to_sql, products.where(price: 2).run.map(&:price)]
       end
 
       it 'binds each value of an array the same way' do
         assert_equal [empty.shown(%(#{select_products} WHERE "price" IN (?, ?)), %w[2.0 10.5]), [10.5, 2]],
                      [products.where(price: [2, BigDecimal('10.5')]).to_sql,
-                      products.where(price: [2, BigDecimal('10.5')]).map(&:price)]
+                      products.where(price: [2, BigDecimal('10.5')]).run.map(&:price)]
       end
 
       it "compares a range's ends by value, across 9 and 10" do
         assert_equal [empty.shown(%(#{select_products} WHERE "price" >= ? AND "price" < ?), %w[9.0 100.0]),
                       [10.5, 9]],
-                     [products.where(price: 9...100).to_sql, products.where(price: 9...100).map(&:price)]
+                     [products.where(price: 9...100).to_sql, products.where(price: 9...100).run.map(&:price)]
       end
     end
 
     describe 'on a bytes column' do
       it 'matches a String by its bytes, whatever its encoding' do
-        assert_equal([[5], [5], [1]], ['é', 'é'.b, "\xFF"].map { |content| uploads.where(content:).map(&:id) })
+        assert_equal([[5], [5], [1]], ['é', 'é'.b, "\xFF"].map { |content| uploads.where(content:).run.map(&:id) })
       end
 
       it "compares a range's ends byte by byte" do
-        assert_equal [3, 4], uploads.where(content: 'a'..'b').map(&:id).sort
+        assert_equal [3, 4], uploads.where(content: 'a'..'b').run.map(&:id).sort
       end
     end
 
@@ -439,7 +439,7 @@ describe Skyward::ORM::Queries::Clauses do
       it 'returns the rows the SQL matches' do
         insert(milk, eggs)
 
-        assert_equal [milk], query.where('title LIKE ?', '%milk%').to_a
+        assert_equal [milk], query.where('title LIKE ?', '%milk%').run
       end
 
       it 'leaves a ? in a string as it is' do
@@ -450,7 +450,7 @@ describe Skyward::ORM::Queries::Clauses do
       it 'puts the closing parenthesis after a -- comment on a line of its own' do
         insert(milk, eggs)
 
-        assert_equal [milk], query.where('title = ? -- exact', 'Buy milk').where(done: false).to_a
+        assert_equal [milk], query.where('title = ? -- exact', 'Buy milk').where(done: false).run
       end
 
       it 'refuses an Array value, which the driver would spread across several ?' do
@@ -566,14 +566,14 @@ describe Skyward::ORM::Queries::Clauses do
       later = eggs.with(id: 3, due_on: Date.new(2026, 10, 25))
       insert(milk, eggs, later)
 
-      assert_equal [milk, later], query.exclude(due_on: eggs.due_on, done: true).to_a
+      assert_equal [milk, later], query.exclude(due_on: eggs.due_on, done: true).run
     end
 
     it 'leaves out the NULL rows when the array holds nil' do
       later = eggs.with(id: 3, due_on: Date.new(2026, 10, 25))
       insert(milk, eggs, later)
 
-      assert_equal [later], query.exclude(due_on: [nil, eggs.due_on]).to_a
+      assert_equal [later], query.exclude(due_on: [nil, eggs.due_on]).run
     end
 
     it "negates SQL as it is, since its columns can't be known" do
@@ -657,7 +657,7 @@ describe Skyward::ORM::Queries::Clauses do
     it 'returns the rows that match either' do
       insert(milk, eggs, eggs.with(id: 3, title: 'Buy bread', priority: :low))
 
-      assert_equal [milk, eggs], query.where(done: false).or(priority: :normal).to_a
+      assert_equal [milk, eggs], query.where(done: false).or(priority: :normal).run
     end
   end
 
@@ -685,11 +685,11 @@ describe Skyward::ORM::Queries::Clauses do
 
     it 'orders a BigDecimal column by value, across 9 and 10' do
       assert_equal [[%(#{select_products} ORDER BY "price" DESC), []], [100, 10.5, 9, 2]],
-                   [products.order(price: :desc).to_sql, products.order(price: :desc).map(&:price)]
+                   [products.order(price: :desc).to_sql, products.order(price: :desc).run.map(&:price)]
     end
 
     it 'orders a bytes column byte by byte' do
-      assert_equal [2, 4, 3, 5, 1], uploads.order(:content).map(&:id)
+      assert_equal [2, 4, 3, 5, 1], uploads.order(:content).run.map(&:id)
     end
   end
 
@@ -713,7 +713,7 @@ describe Skyward::ORM::Queries::Clauses do
     it 'returns at most that many rows' do
       insert(milk, eggs)
 
-      assert_equal [milk], query.order(:id).limit(1).to_a
+      assert_equal [milk], query.order(:id).limit(1).run
     end
 
     it 'replaces an earlier limit' do
@@ -747,7 +747,7 @@ describe Skyward::ORM::Queries::Clauses do
     it 'returns the rows after those it skips' do
       insert(milk, eggs)
 
-      assert_equal [eggs], query.order(:id).offset(1).to_a
+      assert_equal [eggs], query.order(:id).offset(1).run
     end
 
     describe 'with an adapter that takes an OFFSET alone' do
@@ -777,7 +777,7 @@ describe Skyward::ORM::Queries::Clauses do
     it 'returns the page asked for' do
       insert(*(1..7).map { |id| milk.with(id:) })
 
-      assert_equal [5, 6], query.order(:id).limit(2).offset(4).map(&:id)
+      assert_equal [5, 6], query.order(:id).limit(2).offset(4).run.map(&:id)
     end
 
     it 'replaces an earlier offset' do
@@ -799,13 +799,11 @@ describe Skyward::ORM::Queries::Clauses do
     title = TablesFixtures::TodoTitle
     open_count = TablesFixtures::OpenCount
 
-    let(:all) { Skyward::ORM::Query.new(todo, session, scope: :all) }
-
     it 'refuses a projection, whose row class would have nowhere to go' do
       expected = "TablesFixtures::Todo can't merge a projection, whose row class and expressions would have " \
-                 'nowhere to go. Merge the query before its into.'
+                 'nowhere to go. Merge the query before its select.'
 
-      assert_raises_with_message(ArgumentError, expected) { query.merge(query.into(title)) }
+      assert_raises_with_message(ArgumentError, expected) { query.merge(query.select(title)) }
     end
 
     it "refuses anything that isn't a query" do
@@ -837,11 +835,11 @@ describe Skyward::ORM::Queries::Clauses do
 
       assert_equal [empty.shown(%(#{select} WHERE "list_id" = ? AND "done" = ? ORDER BY "created_at" DESC), [3, false]),
                     [milk.with(list_id: 3)]],
-                   [merged.to_sql, merged.to_a]
+                   [merged.to_sql, merged.run]
     end
 
     it 'keeps a projection one, with its row class and expressions' do
-      merged = query.into(open_count, open: 'count(*)').merge(query.where(done: false).group(:list_id))
+      merged = query.select(open_count, open: 'count(*)').merge(query.where(done: false).group(:list_id))
       sql = %(SELECT "list_id", count(*) AS "open" FROM "todos" WHERE "done" = ? GROUP BY "list_id")
 
       assert_equal [Skyward::ORM::Projection, empty.shown(sql, [false])], [merged.class, merged.to_sql]
@@ -926,7 +924,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
   end
 
-  describe '#into' do
+  describe '#select' do
     title = TablesFixtures::TodoTitle
     open_count = TablesFixtures::OpenCount
 
@@ -935,7 +933,7 @@ describe Skyward::ORM::Queries::Clauses do
         ArgumentError,
         'TablesFixtures::TodoTitle has no field total to take an expression'
       ) do
-        query.into(title, total: 'count(*)')
+        query.select(title, total: 'count(*)')
       end
     end
 
@@ -944,16 +942,16 @@ describe Skyward::ORM::Queries::Clauses do
         ArgumentError,
         'TablesFixtures::Todo has no column open, so TablesFixtures::OpenCount needs an expression for it'
       ) do
-        query.into(open_count)
+        query.select(open_count)
       end
     end
 
     it 'returns a new frozen query, leaving the one it started from as it was' do
-      assert_equal [true, [select, []]], [query.into(title).frozen?, query.to_sql]
+      assert_equal [true, [select, []]], [query.select(title).frozen?, query.to_sql]
     end
 
     it 'returns a projection, which every clause after it keeps' do
-      projected = query.into(title)
+      projected = query.select(title)
       kept = [
         projected.join(list, list_id: :id),
         projected.left_join(list, list_id: :id),
@@ -965,27 +963,27 @@ describe Skyward::ORM::Queries::Clauses do
 
     it "selects the README's TodoTitle from the same-named columns" do
       insert(milk, eggs)
-      titles = query.where(done: false).into(title)
+      titles = query.where(done: false).select(title)
       expected = [empty.shown(%(SELECT "id", "title" FROM "todos" WHERE "done" = ?), [false]),
                   [title.new(id: 1, title: 'Buy milk')]]
 
-      assert_equal expected, [titles.to_sql, titles.to_a]
+      assert_equal expected, [titles.to_sql, titles.run]
     end
 
     it "selects the README's OpenCount, with an expression AS its member" do
       insert(milk.with(list_id: 1), eggs.with(list_id: 1), milk.with(id: 3, list_id: 2), milk.with(id: 4, list_id: 2))
-      counts = query.where(done: false).group(:list_id).into(open_count, open: 'count(*)')
+      counts = query.where(done: false).group(:list_id).select(open_count, open: 'count(*)')
       driver_one, driver_two = connection.execute('SELECT 1, 2').fetch(0)
       expected = [
         empty.shown(%(SELECT "list_id", count(*) AS "open" FROM "todos" WHERE "done" = ? GROUP BY "list_id"), [false]),
         [open_count.new(list_id: 1, open: driver_one), open_count.new(list_id: 2, open: driver_two)]
       ]
 
-      assert_equal expected, [counts.to_sql, counts.sort_by(&:list_id)]
+      assert_equal expected, [counts.to_sql, counts.run.sort_by(&:list_id)]
     end
 
     describe "leaves naming the table's columns, not the row class's members" do
-      let(:counts) { query.into(open_count, open: 'count(*)') }
+      let(:counts) { query.select(open_count, open: 'count(*)') }
 
       it 'to where' do
         assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.where(open: 1) }
@@ -1001,7 +999,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     it 'keeps the clauses before it, and takes more after it' do
-      projected = query.where(done: false).order(:id).limit(20).offset(40).into(title)
+      projected = query.where(done: false).order(:id).limit(20).offset(40).select(title)
                        .where(title: 'Buy milk').order(created_at: :desc)
       expected = empty.shown(
         %(SELECT "id", "title" FROM "todos" WHERE "done" = ? AND "title" = ? ORDER BY "id" ASC, "created_at" DESC ) \
@@ -1014,12 +1012,12 @@ describe Skyward::ORM::Queries::Clauses do
 
     it 'replaces the projection when called again' do
       assert_equal [%(SELECT "id", "title" FROM "todos"), []],
-                   query.into(open_count, open: 'count(*)').into(title).to_sql
+                   query.select(open_count, open: 'count(*)').select(title).to_sql
     end
 
     it "leaves where checking its values against the table's column types" do
       assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
-        query.into(title).where(done: 'yes')
+        query.select(title).where(done: 'yes')
       end
     end
 
@@ -1029,17 +1027,48 @@ describe Skyward::ORM::Queries::Clauses do
       count = connection.execute('SELECT count(*) FROM todos').dig(0, 0)
 
       assert_equal [summary.new(done: count)],
-                   query.where(done: false).group(:list_id).into(summary, done: 'count(*)').to_a
+                   query.where(done: false).group(:list_id).select(summary, done: 'count(*)').run
+    end
+  end
+
+  describe '#run' do
+    it 'returns the rows' do
+      insert(milk, eggs)
+
+      assert_equal [milk, eggs], query.run
+    end
+
+    it 'runs the query again for each call' do
+      insert(milk)
+      query.run
+      insert(eggs)
+
+      assert_equal [milk, eggs], query.run
+    end
+
+    it 'renders its SQL once for each shape' do
+      query.where(id: 1).run
+      query.where(id: 2).run
+
+      assert_same sent.dig(0, 0), sent.dig(1, 0)
+    end
+
+    describe 'with the check on' do
+      let(:check) { true }
+
+      it 'checks its table class before running the query' do
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).run }
+      end
+
+      it 'checks each table class it joins before running the query' do
+        assert_raises_with_message(Skyward::ORM::SchemaMismatch, /The database has no table notes\./) do
+          Skyward::ORM::Query.new(list, session).join(notes, id: :id).run
+        end
+      end
     end
   end
 
   describe '#first' do
-    it 'is the first n rows when given n' do
-      insert(milk, eggs)
-
-      assert_equal [eggs], query.order(:title).first(1)
-    end
-
     it "returns the first row in the query's order" do
       insert(milk, eggs)
 
@@ -1053,7 +1082,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     it "renders its SQL apart from the rows' of the same query" do
-      query.where(done: false).to_a
+      query.where(done: false).run
       query.where(done: false).first
 
       assert_equal empty.shown(%(#{select} WHERE "done" = ? ORDER BY "id" ASC LIMIT ?), [false, 1]), sent.last
@@ -1102,18 +1131,6 @@ describe Skyward::ORM::Queries::Clauses do
   end
 
   describe '#count' do
-    it 'counts the rows the block accepts, in Ruby' do
-      insert(milk, eggs)
-
-      assert_equal 1, query.count(&:done)
-    end
-
-    it 'counts the rows equal to an argument, in Ruby' do
-      insert(milk, eggs)
-
-      assert_equal 1, query.count(milk)
-    end
-
     it 'counts the rows that match, with COUNT(*)' do
       insert(milk, eggs)
 
@@ -1135,7 +1152,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     it "renders its SQL apart from the rows' of the same query" do
-      query.where(done: false).to_a
+      query.where(done: false).run
       query.where(done: false).count
 
       assert_equal empty.shown(%(SELECT COUNT(*) FROM "todos" WHERE "done" = ?), [false]), sent.last
@@ -1237,59 +1254,6 @@ describe Skyward::ORM::Queries::Clauses do
       it 'checks each table class it joins before running the query' do
         assert_raises_with_message(Skyward::ORM::SchemaMismatch, /The database has no table notes\./) do
           Skyward::ORM::Query.new(list, session).join(notes, id: :id).exists?
-        end
-      end
-    end
-  end
-
-  describe '#each' do
-    it 'yields each row' do
-      insert(milk, eggs)
-
-      assert_equal [milk, eggs], query.to_a
-    end
-
-    it 'returns the query' do
-      assert_same(query, query.each { |row| row })
-    end
-
-    it 'returns an Enumerator without a block' do
-      insert(milk)
-
-      assert_equal [milk], query.each.to_a
-    end
-
-    it 'runs the query again for each call' do
-      insert(milk)
-      query.to_a
-      insert(eggs)
-
-      assert_equal [milk, eggs], query.to_a
-    end
-
-    it 'renders its SQL once for each shape' do
-      query.where(id: 1).to_a
-      query.where(id: 2).to_a
-
-      assert_same sent.dig(0, 0), sent.dig(1, 0)
-    end
-
-    it "gives the query Enumerable's methods, so select filters in Ruby" do
-      insert(milk, eggs)
-
-      assert_equal [eggs], query.select(&:done)
-    end
-
-    describe 'with the check on' do
-      let(:check) { true }
-
-      it 'checks its table class before running the query' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).to_a }
-      end
-
-      it 'checks each table class it joins before running the query' do
-        assert_raises_with_message(Skyward::ORM::SchemaMismatch, /The database has no table notes\./) do
-          Skyward::ORM::Query.new(list, session).join(notes, id: :id).to_a
         end
       end
     end
@@ -1400,11 +1364,11 @@ describe Skyward::ORM::Queries::Clauses do
                      )
       end
 
-      it 'renders an into expression apart from another' do
+      it 'renders a select expression apart from another' do
         assert_equal empty.shown(%(SELECT "id", lower(title) AS "title" FROM "todos"), []),
                      rendered(
-                       query.into(TablesFixtures::TodoTitle, title: 'upper(title)'),
-                       query.into(TablesFixtures::TodoTitle, title: 'lower(title)')
+                       query.select(TablesFixtures::TodoTitle, title: 'upper(title)'),
+                       query.select(TablesFixtures::TodoTitle, title: 'lower(title)')
                      )
       end
 
@@ -1431,7 +1395,7 @@ describe Skyward::ORM::Queries::Clauses do
 
       assert_equal [row],
                    Skyward::ORM::Query.new(reserved, session).where(user: 'jake').order(:order)
-                                      .group(:order, :group, :user).to_a
+                                      .group(:order, :group, :user).run
     end
   end
 end

@@ -4,32 +4,40 @@ module WritesFixtures
   module Writes
     def insert: () -> (Integer | Violation)
     def insert!: () -> Integer
-    def insert_into_table: () -> (Todo | Violation)
-    def insert_into_row: () -> (Id | Violation)
-    def insert_into_row!: () -> Id
+    def insert_returning_table: () -> (Todo | Violation)
+    def insert_returning_row: () -> (Id | Violation)
+    def insert_returning_row!: () -> Id
     def insert_all: () -> (Integer | Violation)
     def insert_all!: () -> Integer
-    def insert_all_into_table: () -> (Array[Todo] | Violation)
-    def insert_all_into_row: () -> (Array[Id] | Violation)
-    def insert_all_into_row!: () -> Array[Id]
+    def insert_all_returning_table: () -> (Array[Todo] | Violation)
+    def insert_all_returning_row: () -> (Array[Id] | Violation)
+    def insert_all_returning_row!: () -> Array[Id]
     def insert_unless_conflicting: () -> (Integer | Violation)
-    def insert_into_row_unless_conflicting: () -> (Id | Violation)?
-    def insert_all_into_row_unless_conflicting!: () -> Array[Id]
+    def insert_unless_conflicting_returning_table: () -> (Todo | Violation)?
+    def insert_unless_conflicting_returning_row: () -> (Id | Violation)?
+    def insert_all_unless_conflicting_returning_row!: () -> Array[Id]
     def upsert!: () -> Integer
-    def upsert_into_row: () -> (Id | Violation)
+    def upsert_returning_row: () -> (Id | Violation)
     def update: (Integer id) -> (Integer | Violation)
     def update!: (Integer id) -> Integer
-    def update_into_row: (Integer id) -> (Array[Id] | Violation)
-    def update_into_table!: (Integer id) -> Array[Todo]
-    def update_into_row_narrowed: (Integer id) -> (Array[Id] | Violation)
+    def update_returning_row: (Integer id) -> (Array[Id] | Violation)
+    def update_returning_table!: (Integer id) -> Array[Todo]
     def delete: () -> (Integer | Violation)
     def delete!: () -> Integer
-    def delete_into_row: () -> (Array[Id] | Violation)
-    def delete_into_table!: () -> Array[Todo]
+    def delete_returning_row: () -> (Array[Id] | Violation)
+    def delete_returning_table!: () -> Array[Todo]
+  end
+
+  module Reads
+    def run: () -> Array[Todo]
+    def run_selecting_row: () -> Array[Id]
+    def first_selecting_row: () -> Id?
+    def raw: () -> Array[Hash[Symbol, untyped]]
+    def raw_returning_row: () -> Array[Id]
   end
 
   module Merges
     def merge: () -> Query[Todo]
-    def merge_into_row: () -> Projection[Id]
+    def merge_selecting_row: () -> Projection[Id]
   end
 end

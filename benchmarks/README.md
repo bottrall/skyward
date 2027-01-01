@@ -23,7 +23,7 @@ bin/bench orm.sqlite     # or with orm.sqlite
 | `api.routes.first` | a route of the first of ten mounts of a 20-route API, so 200 endpoints |
 | `api.routes.last` | the same route of the last mount |
 | `api.routes.not_found` | a path no route matches |
-| `orm.sqlite.rows.1`, `.rows.100`, `.rows.1000` | `limit(n).to_a` on a table of six columns and 1,000 rows, so the three separate a query's fixed cost from its cost per row |
+| `orm.sqlite.rows.1`, `.rows.100`, `.rows.1000` | `limit(n).run` on a table of six columns and 1,000 rows, so the three separate a query's fixed cost from its cost per row |
 | `orm.sqlite.find_by` | `find_by(id:)` |
 | `orm.sqlite.build` | building `where(done: false, id: 1..).order(:id).limit(20)`'s SQL without running it |
 | `orm.postgresql.*` | the same, on PostgreSQL |

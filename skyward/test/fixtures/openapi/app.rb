@@ -5,7 +5,7 @@ require_relative 'todo'
 
 class TodosAPI < Skyward::API
   get '/', returns: [Todo]
-  def index = Todo.where(title: 'Buy milk').to_a
+  def index = Todo.where(title: 'Buy milk').run
 end
 
 Skyward.connect(ENV.fetch('DATABASE_URL'))

@@ -1,8 +1,6 @@
 # Generated from lib/skyward/orm/tables/declared.rb with RBS::Inline
 
 module Skyward::ORM::Tables::Declared
-  VIOLATION: String
-
   ANY_TABLE: String
 
   ROW: String
@@ -30,21 +28,18 @@ module Skyward::ORM::Tables::Declared
   def reads: (singleton(Skyward::ORM::Record) klass, String found) -> Array[String]
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs changed: String
-  # @rbs return: Array[String]
-  def updates: (singleton(Skyward::ORM::Record) klass, String changed) -> Array[String]
+  # @rbs return: String
+  def update: (singleton(Skyward::ORM::Record) klass) -> String
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs one: String
-  # @rbs maybe: String
-  # @rbs many: String
+  # @rbs skipping: String
+  # @rbs updating: String
   # @rbs return: Array[String]
-  def inserts: (singleton(Skyward::ORM::Record) klass, String one, String maybe, String many) -> Array[String]
+  def conflicts: (singleton(Skyward::ORM::Record) klass, String skipping, String updating) -> Array[String]
 
   # @rbs klass: singleton(Skyward::ORM::Record)
-  # @rbs one: String
-  # @rbs return: Array[String]
-  def insert: (singleton(Skyward::ORM::Record) klass, String one) -> Array[String]
+  # @rbs return: String
+  def insert: (singleton(Skyward::ORM::Record) klass) -> String
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: String

@@ -20,17 +20,17 @@ module Bench::Queries
     migrations = File.join(MIGRATIONS, database)
     forget_last_run(migrations) if database == 'postgresql'
     Skyward.migrate(migrations)
-    Bench::Task.insert_all!(rows(ROWS))
+    Bench::Task.insert_all(rows(ROWS)).run!
   end
 
   # @rbs migrations: String
   # @rbs return: void
   def forget_last_run(migrations)
-    Skyward.query('DROP TABLE IF EXISTS bench_tasks')
-    return if Skyward.query("SELECT to_regclass('schema_migrations')::text AS name").fetch(0).fetch(:name).nil?
+    Skyward.query('DROP TABLE IF EXISTS bench_tasks').run
+    return if Skyward.query("SELECT to_regclass('schema_migrations')::text AS name").run.fetch(0).fetch(:name).nil?
 
     Dir.glob('*.sql', base: migrations).each do |file|
-      Skyward.query('DELETE FROM schema_migrations WHERE version = ?', file.split('_', 2).fetch(0))
+      Skyward.query('DELETE FROM schema_migrations WHERE version = ?', file.split('_', 2).fetch(0)).run
     end
   end
 
@@ -50,7 +50,7 @@ module Bench::Queries
 
   # @rbs database: String
   # @rbs return: String
-  def version(database) = Skyward.query(VERSIONS.fetch(database)).fetch(0).fetch(:version)
+  def version(database) = Skyward.query(VERSIONS.fetch(database)).run.fetch(0).fetch(:version)
 
   # @rbs group: String
   # @rbs return: Array[Bench::Scenario]
@@ -82,7 +82,7 @@ module Bench::Queries
   def rows_scenario(group, count)
     Bench::Scenario.new(
       name: "#{group}.rows.#{count}",
-      run: -> { Bench::Task.all.limit(count).to_a },
+      run: -> { Bench::Task.all.limit(count).run },
       answer: ->(tasks) { summary(tasks) },
       expected: { rows: count, first_id: 1 },
       unit: 'rows',

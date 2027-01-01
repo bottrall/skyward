@@ -71,9 +71,8 @@ class Bench::Task < ::Skyward::ORM::Record
     def order: (*(:id | :title | :done | :due_on | :created_at | :score) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc, ?due_on: :asc | :desc, ?created_at: :asc | :desc, ?score: :asc | :desc) -> self
     def group: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> ::Bench::Task?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def update: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> (::Integer | ::Skyward::ORM::Violation)
-    def update!: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> ::Integer
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def update: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> ::Skyward::ORM::Writes::Modification[::Bench::Task]
   end
   class Rows[R] < ::Skyward::ORM::Projection[R]
     def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> self
@@ -82,17 +81,15 @@ class Bench::Task < ::Skyward::ORM::Record
     def order: (*(:id | :title | :done | :due_on | :created_at | :score) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc, ?due_on: :asc | :desc, ?created_at: :asc | :desc, ?score: :asc | :desc) -> self
     def group: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> R?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def insert: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> (R | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> R
-    def on_conflict_do_nothing: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> Insertion[R?, ::Array[R]]
-    def on_conflict_do_update: (*(:id | :title | :done | :due_on | :created_at | :score) columns, set: ::Array[:id | :title | :done | :due_on | :created_at | :score]) -> Insertion[R, ::Array[R]]
-    def update: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> (::Array[R] | ::Skyward::ORM::Violation)
-    def update!: (?id: ::Integer, ?title: ::String, ?done: bool, ?due_on: (::Date)?, ?created_at: ::Time, ?score: ::Float | ::Integer) -> ::Array[R]
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
   end
-  class Insertion[One, Many] < ::Skyward::ORM::Insertion[One, Many]
-    def insert: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> (One | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> One
+  class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[::Bench::Task, Skipped]
+    def on_conflict_do_nothing: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> Insertion[nil]
+    def on_conflict_do_update: (*(:id | :title | :done | :due_on | :created_at | :score) columns, set: ::Array[:id | :title | :done | :due_on | :created_at | :score]) -> Insertion[bot]
+  end
+  class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion[::Bench::Task]
+    def on_conflict_do_nothing: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> BulkInsertion
+    def on_conflict_do_update: (*(:id | :title | :done | :due_on | :created_at | :score) columns, set: ::Array[:id | :title | :done | :due_on | :created_at | :score]) -> BulkInsertion
   end
   module Table
     def all: () -> Query
@@ -102,11 +99,9 @@ class Bench::Task < ::Skyward::ORM::Record
     def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> Query
     def order: (*(:id | :title | :done | :due_on | :created_at | :score) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc, ?due_on: :asc | :desc, ?created_at: :asc | :desc, ?score: :asc | :desc) -> Query
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?created_at: ::Time | ::Array[::Time] | ::Range[(::Time)?], ?score: ::Float | ::Integer | ::Array[::Float | ::Integer] | ::Range[(::Float | ::Integer)?]) -> ::Bench::Task?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def insert: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> (::Integer | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> ::Integer
-    def on_conflict_do_nothing: (*(:id | :title | :done | :due_on | :created_at | :score) columns) -> Insertion[::Integer, ::Integer]
-    def on_conflict_do_update: (*(:id | :title | :done | :due_on | :created_at | :score) columns, set: ::Array[:id | :title | :done | :due_on | :created_at | :score]) -> Insertion[::Integer, ::Integer]
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def insert: (?id: ::Integer, title: ::String, done: bool, ?due_on: (::Date)?, created_at: ::Time, score: ::Float | ::Integer) -> Insertion[bot]
+    def insert_all: (::Array[::Hash[::Symbol, untyped]] rows) -> BulkInsertion
   end
   extend Table
   def self.new: (id: ::Integer, title: ::String, done: bool, due_on: ::Date?, created_at: ::Time, score: ::Float) -> instance

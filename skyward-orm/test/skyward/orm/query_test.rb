@@ -6,38 +6,11 @@ require_relative '../../fixtures/tables/tables_fixtures'
 describe Skyward::ORM::Query do
   todo = TablesFixtures::Todo
   list = TablesFixtures::List
+  title = TablesFixtures::TodoTitle
 
-  violations = {
-    unique: [
-      Skyward::ORM::Violation.new(kind: :unique, constraint: 'lists_name_key', columns: [:name], message: nil),
-      "UPDATE lists SET name = 'Home' WHERE id = 2", :lists
-    ],
-    foreign_key: [
-      Skyward::ORM::Violation.new(
-        kind: :foreign_key, constraint: 'todos_list_id_fkey', columns: [:list_id], message: nil
-      ),
-      'UPDATE todos SET list_id = 9 WHERE id = 2', :todos
-    ],
-    not_null: [
-      Skyward::ORM::Violation.new(kind: :not_null, constraint: nil, columns: [:body], message: nil),
-      'UPDATE drafts SET body = NULL WHERE id = 2', :drafts
-    ],
-    check: [
-      Skyward::ORM::Violation.new(kind: :check, constraint: 'todos_title_check', columns: [:title], message: nil),
-      "UPDATE todos SET title = '' WHERE id = 2", :todos
-    ]
-  }
-  untyped_draft = Class.new(Skyward::ORM::Record) do
-    table :drafts
-    field :id, :untyped, description: 'The id.'
-    field :body, :untyped, description: 'The body.'
-  end
-  breaking = {
-    unique: [TablesFixtures::List, { name: 'Home' }],
-    foreign_key: [todo, { list_id: 9 }],
-    not_null: [untyped_draft, { body: nil }],
-    check: [todo, { title: '' }]
-  }
+  violation = Skyward::ORM::Violation.new(
+    kind: :foreign_key, constraint: 'todos_list_id_fkey', columns: [:list_id], message: nil
+  )
 
   let(:empty) { TestDatabase.empty }
   let(:adapter) { empty.adapter }
@@ -49,7 +22,6 @@ describe Skyward::ORM::Query do
     empty.connect.tap do |connection|
       connection.execute("CREATE TABLE lists (id #{integer} PRIMARY KEY, name TEXT CONSTRAINT lists_name_key UNIQUE)")
       connection.execute("INSERT INTO lists VALUES (1, 'Home'), (2, 'Work')")
-      connection.execute("CREATE TABLE drafts (id #{integer} PRIMARY KEY, body TEXT NOT NULL)")
       connection.execute(
         "CREATE TABLE todos (id #{integer} PRIMARY KEY, " \
         "list_id #{integer} CONSTRAINT todos_list_id_fkey REFERENCES lists ON DELETE RESTRICT, " \
@@ -111,7 +83,7 @@ describe Skyward::ORM::Query do
   end
 
   describe '#update' do
-    before { insert(milk, eggs, untyped_draft.new(id: 2, body: 'Cold')) }
+    before { insert(milk, eggs) }
 
     it 'refuses no values' do
       assert_raises_with_message(
@@ -119,18 +91,6 @@ describe Skyward::ORM::Query do
         'TablesFixtures::Todo update needs a column to set, such as update(done: true)'
       ) do
         query.where(id: 1).update
-      end
-    end
-
-    it "refuses a column the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
-        query.where(id: 1).update(dnoe: true)
-      end
-    end
-
-    it "refuses a value its column's type doesn't take" do
-      assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
-        query.where(id: 1).update(done: 'yes')
       end
     end
 
@@ -153,32 +113,66 @@ describe Skyward::ORM::Query do
       expected = "TablesFixtures::Todo can't update a query with no conditions, which would change every row. " \
                  'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
 
-      assert_raises_with_message(ArgumentError, expected) { query.update(done: true) }
+      assert_raises_with_message(ArgumentError, expected) { query.where.update(done: true) }
+    end
+
+    it "refuses a column the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
+        query.where(id: 1).update(dnoe: true).run
+      end
+    end
+
+    it "refuses a value its column's type doesn't take" do
+      assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
+        query.where(id: 1).update(done: 'yes').run
+      end
     end
 
     it 'sets the values on the rows that match, and returns how many it changed' do
-      updated = query.where(id: 2).update(title: 'Buy bread', done: false)
+      updated = query.where(id: 2).update(title: 'Buy bread', done: false).run
 
-      assert_equal [1, [milk, eggs.with(title: 'Buy bread', done: false)]], [updated, query.order(:id).to_a]
+      assert_equal [1, [milk, eggs.with(title: 'Buy bread', done: false)]], [updated, query.order(:id).run]
+    end
+
+    it 'runs nothing until run' do
+      assert_empty(traced { query.where(id: 1).update(done: true) })
     end
 
     it 'runs one UPDATE, returning nothing' do
       assert_equal(
         [empty.shown(%(UPDATE "todos" SET "done" = ? WHERE "id" = ?), [true, 1])],
-        traced { query.where(id: 1).update(done: true) }
+        traced { query.where(id: 1).update(done: true).run }
       )
     end
 
     it 'renders its SQL once for each shape' do
-      query.where(id: 1).update(done: true)
-      query.where(id: 2).update(done: false)
+      query.where(id: 1).update(done: true).run
+      query.where(id: 2).update(done: false).run
 
       assert_same sent.dig(0, 0), sent.dig(1, 0)
     end
 
+    it 'returns every column of the table class' do
+      query.where(id: 1).update(title: 'Buy bread').returning(todo).run
+      returned = %(RETURNING "id", "list_id", "title", "priority", "due_on", "done", "created_at")
+
+      assert_equal empty.shown(%(UPDATE "todos" SET "title" = ? WHERE "id" = ? #{returned}), ['Buy bread', 1]),
+                   sent.last
+    end
+
+    it 'renders its SQL apart for each row class it returns, and for none' do
+      updating = query.where(id: 1).update(title: 'Buy bread')
+      updating.run
+      updating.returning(todo).run
+      updating.returning(title).run
+      shown = empty.shown(%(UPDATE "todos" SET "title" = ? WHERE "id" = ? RETURNING "id", "title"), ['Buy bread', 1])
+
+      assert_equal shown, sent.last
+    end
+
     it 'renders its SQL apart for each set of columns' do
-      query.where(id: 1).update(done: true)
-      query.where(id: 1).update(title: 'Buy bread')
+      query.where(id: 1).update(done: true).run
+      query.where(id: 1).update(title: 'Buy bread').run
 
       assert_equal empty.shown(%(UPDATE "todos" SET "title" = ? WHERE "id" = ?), ['Buy bread', 1]), sent.last
     end
@@ -187,22 +181,22 @@ describe Skyward::ORM::Query do
       let(:adapter) { numbered }
 
       it "numbers its where's placeholders after the values it sets" do
-        query.where(id: 2, done: true).update(title: 'Buy bread')
+        query.where(id: 2, done: true).update(title: 'Buy bread').run
 
-        assert_equal [milk, eggs.with(title: 'Buy bread')], query.order(:id).to_a
+        assert_equal [milk, eggs.with(title: 'Buy bread')], query.order(:id).run
       end
 
       it "numbers an or's and a range's placeholders after the values it sets" do
-        query.where(id: 1..1).or(title: 'Buy eggs').update(title: 'Buy bread', done: false)
+        query.where(id: 1..1).or(title: 'Buy eggs').update(title: 'Buy bread', done: false).run
 
-        assert_equal [milk.with(title: 'Buy bread'), eggs.with(title: 'Buy bread', done: false)], query.order(:id).to_a
+        assert_equal [milk.with(title: 'Buy bread'), eggs.with(title: 'Buy bread', done: false)], query.order(:id).run
       end
     end
 
     it 'checks the values of an update whose SQL it has rendered' do
-      query.where(id: 1).update(done: true)
+      query.where(id: 1).update(done: true).run
       assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
-        query.where(id: 1).update(done: 'yes')
+        query.where(id: 1).update(done: 'yes').run
       end
     end
 
@@ -212,7 +206,7 @@ describe Skyward::ORM::Query do
       connection.execute("CREATE TABLE webhooks (id #{integer}, settings #{json}, payload #{json})")
       connection.execute(%(INSERT INTO webhooks VALUES (1, '{}', NULL)))
       webhooks = Skyward::ORM::Query.new(TablesFixtures::Webhook, session)
-      sent = traced { webhooks.where(id: 1).update(settings: { 'on' => [true] }, payload: nil) }
+      sent = traced { webhooks.where(id: 1).update(settings: { 'on' => [true] }, payload: nil).run }
 
       assert_equal(
         [
@@ -222,7 +216,7 @@ describe Skyward::ORM::Query do
           ),
           [TablesFixtures::Webhook.new(id: 1, settings: { 'on' => [true] }, payload: nil)]
         ],
-        [sent.first, webhooks.to_a]
+        [sent.first, webhooks.run]
       )
     end
 
@@ -237,7 +231,7 @@ describe Skyward::ORM::Query do
       )
       connection.execute('INSERT INTO arrays (id) VALUES (1)')
       arrays = Skyward::ORM::Query.new(TablesFixtures::Arrayed, session)
-      sent = traced { arrays.where(id: 1).update(strings: ['a,b', ''], weekdays: %i[mon fri], tags: nil) }
+      sent = traced { arrays.where(id: 1).update(strings: ['a,b', ''], weekdays: %i[mon fri], tags: nil).run }
       encoded = [['a,b', ''], %w[mon fri]].map { |items| adapter.encode_array(items) }
 
       assert_equal [
@@ -247,17 +241,17 @@ describe Skyward::ORM::Query do
         ),
         [[['a,b', ''], %i[mon fri], nil]]
       ],
-                   [sent.first, arrays.map { |row| [row.strings, row.weekdays, row.tags] }]
+                   [sent.first, arrays.run.map { |row| [row.strings, row.weekdays, row.tags] }]
     end
 
     describe "an Array, which isn't one value" do
       it 'refuses it' do
-        assert_raises(ArgumentError) { query.where(id: 2).update(title: ['c']) }
+        assert_raises(ArgumentError) { query.where(id: 2).update(title: ['c']).run }
       end
 
       it 'refuses it before any SQL runs' do
         statements = traced do
-          query.where(id: 2).update(title: ['c'])
+          query.where(id: 2).update(title: ['c']).run
         rescue ArgumentError
           nil
         end
@@ -273,13 +267,13 @@ describe Skyward::ORM::Query do
         assert_raises_with_message(
           ArgumentError, "TablesFixtures::Searched.search is generated by the database, so it can't be written"
         ) do
-          searches.where(id: 1).update(search: 'milk')
+          searches.where(id: 1).update(search: 'milk').run
         end
       end
 
       it 'refuses it before any SQL runs' do
         statements = traced do
-          searches.where(id: 1).update(search: 'milk')
+          searches.where(id: 1).update(search: 'milk').run
         rescue ArgumentError
           nil
         end
@@ -289,32 +283,14 @@ describe Skyward::ORM::Query do
     end
 
     it 'returns 0 when no row matches' do
-      assert_equal 0, query.where(id: 3).update(done: true)
+      assert_equal 0, query.where(id: 3).update(done: true).run
     end
 
     it "updates the rows an explicit all's exclude leaves" do
       assert_equal(
         [empty.shown(%(UPDATE "todos" SET "title" = ? WHERE NOT ("done" = ?)), ['Buy bread', true])],
-        traced { Skyward::ORM::Query.new(todo, session, scope: :all).exclude(done: true).update(title: 'Buy bread') }
+        traced { query.exclude(done: true).update(title: 'Buy bread').run }
       )
-    end
-
-    describe 'a join' do
-      let(:joined_query) { query.join(list, list_id: :id).where(id: 1) }
-
-      it 'refuses it' do
-        assert_raises(ArgumentError) { joined_query.update(done: true) }
-      end
-
-      it 'refuses it before any SQL runs' do
-        statements = traced do
-          joined_query.update(done: true)
-        rescue ArgumentError
-          nil
-        end
-
-        assert_empty statements
-      end
     end
 
     it "updates the rows a where or an or matches, grouping a range's ends" do
@@ -325,51 +301,36 @@ describe Skyward::ORM::Query do
             [false, 1, 1, 'Buy eggs']
           )
         ],
-        traced { query.where(id: 1..1).or(title: 'Buy eggs').update(done: false) }
+        traced { query.where(id: 1..1).or(title: 'Buy eggs').update(done: false).run }
       )
     end
 
     it 'changes every row of an explicit all' do
-      assert_equal [2, [milk.with(done: true), eggs]],
-                   [Skyward::ORM::Query.new(todo, session, scope: :all).update(done: true), query.order(:id).to_a]
+      assert_equal [2, [milk.with(done: true), eggs]], [query.update(done: true).run, query.order(:id).run]
     end
 
-    violations.each do |kind, (violation, sql, written)|
-      it "returns a #{kind} violation, with the database's message" do
-        table, values = breaking.fetch(kind)
-
-        assert_equal empty.violated(violation, sql, written),
-                     Skyward::ORM::Query.new(table, session).where(id: 2).update(**values)
-      end
+    it "returns a violation, with the database's message" do
+      assert_equal empty.violated(violation, 'UPDATE todos SET list_id = 9 WHERE id = 2', :todos),
+                   query.where(id: 2).update(list_id: 9).run
     end
 
     describe 'with the check on' do
       let(:check) { true }
 
       it 'checks its table class before writing' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).where(id: 1).update(id: 2) }
-      end
-    end
-  end
-
-  describe '#update!' do
-    before { insert(milk, eggs) }
-
-    it 'returns how many rows it changed' do
-      assert_equal 1, query.where(id: 1).update!(done: true)
-    end
-
-    it 'raises the violation update returns' do
-      lists = Skyward::ORM::Query.new(TablesFixtures::List, session)
-
-      assert_raises_with_violation(empty.violated(*violations.fetch(:unique))) do
-        lists.where(id: 2).update!(name: 'Home')
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).where(id: 1).update(id: 2).run }
       end
     end
   end
 
   describe '#delete' do
     before { insert(milk.with(list_id: 1), eggs) }
+
+    it 'refuses a left join' do
+      expected = "TablesFixtures::Todo can't delete a query with join, which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) { query.left_join(list, list_id: :id).where(id: 1).delete }
+    end
 
     it 'refuses a limit or offset, naming delete' do
       expected = "TablesFixtures::Todo can't delete a query with limit or offset, " \
@@ -382,52 +343,46 @@ describe Skyward::ORM::Query do
       expected = "TablesFixtures::Todo can't delete a query with no conditions, which would change every row. " \
                  'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
 
-      assert_raises_with_message(ArgumentError, expected) { query.delete }
+      assert_raises_with_message(ArgumentError, expected) { query.where.delete }
     end
 
     it 'deletes the rows that match, and returns how many it deleted' do
-      deleted = query.where(done: true).delete
+      deleted = query.where(done: true).delete.run
 
-      assert_equal [1, [milk.with(list_id: 1)]], [deleted, query.to_a]
+      assert_equal [1, [milk.with(list_id: 1)]], [deleted, query.run]
+    end
+
+    it 'runs nothing until run' do
+      assert_empty(traced { query.where(id: 2).delete })
     end
 
     it 'runs one DELETE, returning nothing' do
-      assert_equal([empty.shown(%(DELETE FROM "todos" WHERE "id" = ?), [2])], traced { query.where(id: 2).delete })
+      assert_equal([empty.shown(%(DELETE FROM "todos" WHERE "id" = ?), [2])], traced { query.where(id: 2).delete.run })
     end
 
     it 'renders its SQL once for each shape' do
-      query.where(id: 1).delete
-      query.where(id: 2).delete
+      query.where(id: 1).delete.run
+      query.where(id: 2).delete.run
 
       assert_same sent.dig(0, 0), sent.dig(1, 0)
     end
 
-    it 'returns 0 when no row matches' do
-      assert_equal 0, query.where(id: 3).delete
+    it 'renders its SQL apart for the row class it returns' do
+      deleting = query.where(id: 3).delete
+      deleting.run
+      deleting.returning(title).run
+
+      assert_equal empty.shown(%(DELETE FROM "todos" WHERE "id" = ? RETURNING "id", "title"), [3]), sent.last
     end
 
-    describe 'a left join' do
-      let(:joined_query) { query.left_join(list, list_id: :id).where(id: 1) }
-
-      it 'refuses it' do
-        assert_raises(ArgumentError) { joined_query.delete }
-      end
-
-      it 'refuses it before any SQL runs' do
-        statements = traced do
-          joined_query.delete
-        rescue ArgumentError
-          nil
-        end
-
-        assert_empty statements
-      end
+    it 'returns 0 when no row matches' do
+      assert_equal 0, query.where(id: 3).delete.run
     end
 
     it "deletes the rows an explicit all's exclude leaves" do
-      Skyward::ORM::Query.new(todo, session, scope: :all).exclude(done: false).delete
+      query.exclude(done: false).delete.run
 
-      assert_equal [milk.with(list_id: 1)], query.to_a
+      assert_equal [milk.with(list_id: 1)], query.run
     end
 
     it "deletes the rows a where or an or matches, grouping a range's ends" do
@@ -435,72 +390,42 @@ describe Skyward::ORM::Query do
         [
           empty.shown(%(DELETE FROM "todos" WHERE ("id" >= ? AND "id" <= ?) OR "title" = ?), [2, 2, 'Buy bread'])
         ],
-        traced { query.where(id: 2..2).or(title: 'Buy bread').delete }
+        traced { query.where(id: 2..2).or(title: 'Buy bread').delete.run }
       )
     end
 
     it 'deletes every row of an explicit all' do
-      assert_equal [2, []], [Skyward::ORM::Query.new(todo, session, scope: :all).delete, query.to_a]
+      assert_equal [2, []], [query.delete.run, query.run]
     end
 
     describe 'an explicit all' do
-      let(:all) { Skyward::ORM::Query.new(todo, session, scope: :all) }
-
-      it 'refuses one that a where given nothing narrowed' do
-        assert_raises(ArgumentError) { all.where.delete }
-      end
-
       it 'refuses one that an exclude given nothing narrowed' do
-        assert_raises(ArgumentError) { all.exclude.delete }
+        assert_raises(ArgumentError) { query.exclude.delete }
       end
 
       it 'refuses one merged with a where given nothing' do
-        assert_raises_with_message(ArgumentError, /no conditions/) { all.merge(all.where).delete }
+        assert_raises_with_message(ArgumentError, /no conditions/) { query.merge(query.where).delete }
       end
 
       it 'refuses a where given nothing merged with one' do
-        assert_raises_with_message(ArgumentError, /no conditions/) { all.where.merge(all).delete }
-      end
-
-      it 'refuses one merged with a query that has no scope' do
-        assert_raises_with_message(ArgumentError, /no conditions/) { all.merge(query).delete }
+        assert_raises_with_message(ArgumentError, /no conditions/) { query.where.merge(query).delete }
       end
     end
 
     it 'deletes every row of two explicit alls merged' do
-      all = Skyward::ORM::Query.new(todo, session, scope: :all)
-
-      assert_equal [2, []], [all.merge(all).delete, query.to_a]
+      assert_equal [2, []], [query.merge(query).delete.run, query.run]
     end
 
     it 'returns the violation of a row another restricts' do
-      restricted = violations.fetch(:foreign_key).fetch(0)
-
-      assert_equal empty.violated(restricted, 'DELETE FROM lists WHERE id = 1', :lists),
-                   Skyward::ORM::Query.new(TablesFixtures::List, session).where(id: 1).delete
+      assert_equal empty.violated(violation, 'DELETE FROM lists WHERE id = 1', :lists),
+                   Skyward::ORM::Query.new(TablesFixtures::List, session).where(id: 1).delete.run
     end
 
     describe 'with the check on' do
       let(:check) { true }
 
       it 'checks its table class before writing' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).where(id: 1).delete }
-      end
-    end
-  end
-
-  describe '#delete!' do
-    before { insert(milk.with(list_id: 1), eggs) }
-
-    it 'returns how many rows it deleted' do
-      assert_equal 1, query.where(done: true).delete!
-    end
-
-    it 'raises the violation delete returns' do
-      restricted = violations.fetch(:foreign_key).fetch(0)
-
-      assert_raises_with_violation(empty.violated(restricted, 'DELETE FROM lists WHERE id = 1', :lists)) do
-        Skyward::ORM::Query.new(TablesFixtures::List, session).where(id: 1).delete!
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).where(id: 1).delete.run }
       end
     end
   end

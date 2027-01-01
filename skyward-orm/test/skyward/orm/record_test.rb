@@ -70,7 +70,7 @@ describe Skyward::ORM::Record do
       end
 
       it 'asks for every row, so it can change them all' do
-        assert_equal 1, TablesFixtures::List.all.update(name: 'Work')
+        assert_equal 1, TablesFixtures::List.all.update(name: 'Work').run
       end
     end
 
@@ -118,78 +118,30 @@ describe Skyward::ORM::Record do
       end
     end
 
-    describe '.into' do
+    describe '.select' do
       title = TablesFixtures::TodoTitle
 
       it 'starts from every row' do
-        assert_equal Skyward::ORM::Query.new(todo, session).into(title).to_sql, todo.into(title).to_sql
+        assert_equal Skyward::ORM::Query.new(todo, session).select(title).to_sql, todo.select(title).to_sql
       end
 
       it 'passes expressions on' do
-        assert_equal Skyward::ORM::Query.new(todo, session).into(title, title: 'upper(title)').to_sql,
-                     todo.into(title, title: 'upper(title)').to_sql
-      end
-
-      it 'starts a query that can insert' do
-        assert_equal title.new(id: 1, title: 'Buy milk'), todo.into(title).insert(list_id: 1, title: 'Buy milk')
-      end
-
-      describe "isn't an explicit all, so" do
-        def every_row(method)
-          "TablesFixtures::Todo can't #{method} a query with no conditions, which would change every row. " \
-            'Narrow it with where or exclude, or start from TablesFixtures::Todo.all to change every row.'
-        end
-
-        it "can't update every row" do
-          assert_raises_with_message(ArgumentError, every_row('update')) { todo.into(title).update(done: true) }
-        end
-
-        it "can't delete every row" do
-          assert_raises_with_message(ArgumentError, every_row('delete')) { todo.into(title).delete }
-        end
+        assert_equal Skyward::ORM::Query.new(todo, session).select(title, title: 'upper(title)').to_sql,
+                     todo.select(title, title: 'upper(title)').to_sql
       end
     end
 
     describe '.insert' do
       it 'inserts a row, returning how many rows it inserted' do
-        inserted = todo.insert(list_id: 1, title: 'Buy milk')
+        inserted = todo.insert(list_id: 1, title: 'Buy milk').run
 
-        assert_equal [1, [milk]], [inserted, todo.all.to_a]
-      end
-    end
-
-    describe '.insert!' do
-      it 'raises the violation insert returns' do
-        assert_raises(Skyward::ORM::ViolationError) { todo.insert!(list_id: 9, title: 'Buy milk') }
+        assert_equal [1, [milk]], [inserted, todo.all.run]
       end
     end
 
     describe '.insert_all' do
       it 'inserts the rows, returning how many it inserted' do
-        assert_equal 2, todo.insert_all([{ list_id: 1, title: 'Buy milk' }, { list_id: 1, title: 'Buy eggs' }])
-      end
-    end
-
-    describe '.insert_all!' do
-      it 'raises the violation insert_all returns' do
-        assert_raises(Skyward::ORM::ViolationError) { todo.insert_all!([{ list_id: 9, title: 'Buy milk' }]) }
-      end
-    end
-
-    describe '.on_conflict_do_nothing' do
-      it 'inserts a row unless it conflicts, returning how many rows it inserted' do
-        upsert = todo.on_conflict_do_nothing(:title)
-
-        assert_equal [1, 0, 1], [*Array.new(2) { upsert.insert(list_id: 1, title: 'Buy milk') }, todo.all.count]
-      end
-    end
-
-    describe '.on_conflict_do_update' do
-      it 'inserts a row, or updates the one it conflicts with' do
-        upsert = todo.on_conflict_do_update(:title, set: [:done])
-        written = [false, true].map { |done| upsert.insert(list_id: 1, title: 'Buy milk', done:) }
-
-        assert_equal [[1, 1], [milk.with(done: true)]], [written, todo.all.to_a]
+        assert_equal 2, todo.insert_all([{ list_id: 1, title: 'Buy milk' }, { list_id: 1, title: 'Buy eggs' }]).run
       end
     end
   end

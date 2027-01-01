@@ -22,7 +22,7 @@ A JSON API built with Skyward: [Skyward API](https://github.com/bottrall/skyward
 - An endpoint is a public method on a class that subclasses `Skyward::API`, with its route directly above it: `get`, `post`, `put`, `patch` or `delete`, which declares the endpoint's `query:`, `body:` and `returns:`. The method takes those as keywords, and the path's parameters as Strings, which it converts itself.
 - Each API object is created once, at boot, and shared by every request, so per-request data arrives as arguments, never as instance state.
 - A response other than 200 comes from a helper, such as `created`, `not_found` or `unprocessable`, and the route declares it: `returns: created(Todo), or: :not_found`.
-- An expected outcome is a value, never an exception: a query returns the row or `nil`, and a write returns how many rows it changed, or the rows `into` asks for, or a `Skyward::ORM::Violation`. Match it with `case`/`when` and turn it into a response. Steep can't type-check `case`/`in`, so don't use it.
+- An expected outcome is a value, never an exception: `find_by` returns the row or `nil`, and a write's `run` returns how many rows it changed, or the rows `returning` asks for, or a `Skyward::ORM::Violation`. Match it with `case`/`when` and turn it into a response. Steep can't type-check `case`/`in`, so don't use it.
 
 ## Wiring
 
@@ -39,6 +39,7 @@ A JSON API built with Skyward: [Skyward API](https://github.com/bottrall/skyward
 
 ## Database
 
+- A query does nothing until `run`, a write included: `Todos::Record.insert(title:).returning.run`. Only `first`, `find_by`, `count` and `exists?` run themselves.
 - A table class subclasses `Skyward::ORM::Record`, and its `field`s are its columns. Its rows are frozen values, so compare them with `==`.
 - Never write a migration by hand. Change the table class, run `bundle exec skyward migration NAME`, review the SQL it writes to `db/migrate/`, run `bundle exec skyward migrate`, and commit the migration with the class.
 - The database enforces the rules, such as a title's length, and a write it refuses returns a `Skyward::ORM::Violation` to match.

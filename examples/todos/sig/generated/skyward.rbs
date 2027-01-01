@@ -38,9 +38,8 @@ class Lists::Record < ::Skyward::ORM::Record
     def order: (*(:id | :name) columns, ?id: :asc | :desc, ?name: :asc | :desc) -> self
     def group: (*(:id | :name) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?name: ::String | ::Array[::String] | ::Range[(::String)?]) -> ::Lists::Record?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def update: (?id: ::Integer, ?name: ::String) -> (::Integer | ::Skyward::ORM::Violation)
-    def update!: (?id: ::Integer, ?name: ::String) -> ::Integer
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def update: (?id: ::Integer, ?name: ::String) -> ::Skyward::ORM::Writes::Modification[::Lists::Record]
   end
   class Rows[R] < ::Skyward::ORM::Projection[R]
     def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?name: ::String | ::Array[::String] | ::Range[(::String)?]) -> self
@@ -49,17 +48,15 @@ class Lists::Record < ::Skyward::ORM::Record
     def order: (*(:id | :name) columns, ?id: :asc | :desc, ?name: :asc | :desc) -> self
     def group: (*(:id | :name) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?name: ::String | ::Array[::String] | ::Range[(::String)?]) -> R?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def insert: (?id: ::Integer, name: ::String) -> (R | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, name: ::String) -> R
-    def on_conflict_do_nothing: (*(:id | :name) columns) -> Insertion[R?, ::Array[R]]
-    def on_conflict_do_update: (*(:id | :name) columns, set: ::Array[:id | :name]) -> Insertion[R, ::Array[R]]
-    def update: (?id: ::Integer, ?name: ::String) -> (::Array[R] | ::Skyward::ORM::Violation)
-    def update!: (?id: ::Integer, ?name: ::String) -> ::Array[R]
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
   end
-  class Insertion[One, Many] < ::Skyward::ORM::Insertion[One, Many]
-    def insert: (?id: ::Integer, name: ::String) -> (One | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, name: ::String) -> One
+  class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[::Lists::Record, Skipped]
+    def on_conflict_do_nothing: (*(:id | :name) columns) -> Insertion[nil]
+    def on_conflict_do_update: (*(:id | :name) columns, set: ::Array[:id | :name]) -> Insertion[bot]
+  end
+  class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion[::Lists::Record]
+    def on_conflict_do_nothing: (*(:id | :name) columns) -> BulkInsertion
+    def on_conflict_do_update: (*(:id | :name) columns, set: ::Array[:id | :name]) -> BulkInsertion
   end
   module Table
     def all: () -> Query
@@ -69,11 +66,9 @@ class Lists::Record < ::Skyward::ORM::Record
     def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?name: ::String | ::Array[::String] | ::Range[(::String)?]) -> Query
     def order: (*(:id | :name) columns, ?id: :asc | :desc, ?name: :asc | :desc) -> Query
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?name: ::String | ::Array[::String] | ::Range[(::String)?]) -> ::Lists::Record?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def insert: (?id: ::Integer, name: ::String) -> (::Integer | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, name: ::String) -> ::Integer
-    def on_conflict_do_nothing: (*(:id | :name) columns) -> Insertion[::Integer, ::Integer]
-    def on_conflict_do_update: (*(:id | :name) columns, set: ::Array[:id | :name]) -> Insertion[::Integer, ::Integer]
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def insert: (?id: ::Integer, name: ::String) -> Insertion[bot]
+    def insert_all: (::Array[::Hash[::Symbol, untyped]] rows) -> BulkInsertion
   end
   extend Table
   def self.new: (id: ::Integer, name: ::String) -> instance
@@ -140,9 +135,8 @@ class Todos::Record < ::Skyward::ORM::Record
     def order: (*(:id | :list_id | :title | :priority | :due_on | :done) columns, ?id: :asc | :desc, ?list_id: :asc | :desc, ?title: :asc | :desc, ?priority: :asc | :desc, ?due_on: :asc | :desc, ?done: :asc | :desc) -> self
     def group: (*(:id | :list_id | :title | :priority | :due_on | :done) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?list_id: (::Integer)? | ::Array[(::Integer)?] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?priority: :low | :normal | :high | ::Array[:low | :normal | :high] | ::Range[(:low | :normal | :high)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> ::Todos::Record?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def update: (?id: ::Integer, ?list_id: (::Integer)?, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> (::Integer | ::Skyward::ORM::Violation)
-    def update!: (?id: ::Integer, ?list_id: (::Integer)?, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> ::Integer
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def update: (?id: ::Integer, ?list_id: (::Integer)?, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> ::Skyward::ORM::Writes::Modification[::Todos::Record]
   end
   class Rows[R] < ::Skyward::ORM::Projection[R]
     def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?list_id: (::Integer)? | ::Array[(::Integer)?] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?priority: :low | :normal | :high | ::Array[:low | :normal | :high] | ::Range[(:low | :normal | :high)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
@@ -151,17 +145,15 @@ class Todos::Record < ::Skyward::ORM::Record
     def order: (*(:id | :list_id | :title | :priority | :due_on | :done) columns, ?id: :asc | :desc, ?list_id: :asc | :desc, ?title: :asc | :desc, ?priority: :asc | :desc, ?due_on: :asc | :desc, ?done: :asc | :desc) -> self
     def group: (*(:id | :list_id | :title | :priority | :due_on | :done) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?list_id: (::Integer)? | ::Array[(::Integer)?] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?priority: :low | :normal | :high | ::Array[:low | :normal | :high] | ::Range[(:low | :normal | :high)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> R?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def insert: (?id: ::Integer, ?list_id: (::Integer)?, title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> (R | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, ?list_id: (::Integer)?, title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> R
-    def on_conflict_do_nothing: (*(:id | :list_id | :title | :priority | :due_on | :done) columns) -> Insertion[R?, ::Array[R]]
-    def on_conflict_do_update: (*(:id | :list_id | :title | :priority | :due_on | :done) columns, set: ::Array[:id | :list_id | :title | :priority | :due_on | :done]) -> Insertion[R, ::Array[R]]
-    def update: (?id: ::Integer, ?list_id: (::Integer)?, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> (::Array[R] | ::Skyward::ORM::Violation)
-    def update!: (?id: ::Integer, ?list_id: (::Integer)?, ?title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> ::Array[R]
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
   end
-  class Insertion[One, Many] < ::Skyward::ORM::Insertion[One, Many]
-    def insert: (?id: ::Integer, ?list_id: (::Integer)?, title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> (One | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, ?list_id: (::Integer)?, title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> One
+  class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[::Todos::Record, Skipped]
+    def on_conflict_do_nothing: (*(:id | :list_id | :title | :priority | :due_on | :done) columns) -> Insertion[nil]
+    def on_conflict_do_update: (*(:id | :list_id | :title | :priority | :due_on | :done) columns, set: ::Array[:id | :list_id | :title | :priority | :due_on | :done]) -> Insertion[bot]
+  end
+  class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion[::Todos::Record]
+    def on_conflict_do_nothing: (*(:id | :list_id | :title | :priority | :due_on | :done) columns) -> BulkInsertion
+    def on_conflict_do_update: (*(:id | :list_id | :title | :priority | :due_on | :done) columns, set: ::Array[:id | :list_id | :title | :priority | :due_on | :done]) -> BulkInsertion
   end
   module Table
     def all: () -> Query
@@ -171,11 +163,9 @@ class Todos::Record < ::Skyward::ORM::Record
     def exclude: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?list_id: (::Integer)? | ::Array[(::Integer)?] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?priority: :low | :normal | :high | ::Array[:low | :normal | :high] | ::Range[(:low | :normal | :high)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> Query
     def order: (*(:id | :list_id | :title | :priority | :due_on | :done) columns, ?id: :asc | :desc, ?list_id: :asc | :desc, ?title: :asc | :desc, ?priority: :asc | :desc, ?due_on: :asc | :desc, ?done: :asc | :desc) -> Query
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?list_id: (::Integer)? | ::Array[(::Integer)?] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?priority: :low | :normal | :high | ::Array[:low | :normal | :high] | ::Range[(:low | :normal | :high)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> ::Todos::Record?
-    def into: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def insert: (?id: ::Integer, ?list_id: (::Integer)?, title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> (::Integer | ::Skyward::ORM::Violation)
-    def insert!: (?id: ::Integer, ?list_id: (::Integer)?, title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> ::Integer
-    def on_conflict_do_nothing: (*(:id | :list_id | :title | :priority | :due_on | :done) columns) -> Insertion[::Integer, ::Integer]
-    def on_conflict_do_update: (*(:id | :list_id | :title | :priority | :due_on | :done) columns, set: ::Array[:id | :list_id | :title | :priority | :due_on | :done]) -> Insertion[::Integer, ::Integer]
+    def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
+    def insert: (?id: ::Integer, ?list_id: (::Integer)?, title: ::String, ?priority: :low | :normal | :high, ?due_on: (::Date)?, ?done: bool) -> Insertion[bot]
+    def insert_all: (::Array[::Hash[::Symbol, untyped]] rows) -> BulkInsertion
   end
   extend Table
   def self.new: (id: ::Integer, list_id: ::Integer?, title: ::String, priority: :low | :normal | :high, due_on: ::Date?, done: bool) -> instance
