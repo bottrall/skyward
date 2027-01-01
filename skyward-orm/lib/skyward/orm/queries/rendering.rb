@@ -20,6 +20,16 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String
   def placeholder = @adapter.placeholder(@placeholders += 1)
 
+  # @rbs return: String?
+  def unlimited = @adapter.unlimited
+
+  # @rbs index: Integer
+  # @rbs return: String
+  def bind(index)
+    @placeholders = [@placeholders, index].max
+    @adapter.placeholder(index)
+  end
+
   # @rbs name: Symbol
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: String
@@ -32,10 +42,12 @@ class Skyward::ORM::Queries::Rendering
   def operand(term)
     case term
     when :bound then placeholder
+    when Skyward::ORM::Queries::Terms::Bound then bind(term.index)
     when Skyward::ORM::Queries::Terms::Raw then term.sql
     when Skyward::ORM::Queries::Terms::Column then column(term)
     when Skyward::ORM::Queries::Terms::Decimal then @adapter.collate_decimal(operand(term.term))
     when Skyward::ORM::Queries::Terms::Fragment then fragment(term)
+    when Skyward::ORM::Queries::Terms::Aggregate then aggregate(term)
     else "(#{condition(term)})"
     end
   end
@@ -55,6 +67,10 @@ class Skyward::ORM::Queries::Rendering
       [clause, ("ON #{conjunction(join.conditions)}" unless join.conditions.empty?)].compact.join(' ')
     end
   end
+
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: String?
+  def having(conditions) = ("HAVING #{conjunction(conditions)}" unless conditions.empty?)
 
   private
 
@@ -103,6 +119,17 @@ class Skyward::ORM::Queries::Rendering
     prefixed(term.table, term.name)
   end
 
+  # @rbs term: Skyward::ORM::Queries::Terms::Aggregate
+  # @rbs return: String
+  def aggregate(term)
+    inner = operand(term.term)
+    decimal = Skyward::ORM::Queries::Terms.decimal?(term)
+    sql = if term.function == :sum && decimal then @adapter.decimal_sum(inner)
+          else "#{term.function}(#{inner})"
+          end
+    decimal ? @adapter.collate_decimal(sql) : sql
+  end
+
   # @rbs term: Skyward::ORM::Queries::Terms::Fragment
   # @rbs return: String
   def fragment(term)
@@ -131,7 +158,9 @@ class Skyward::ORM::Queries::Rendering
   # @rbs list: Skyward::ORM::Queries::Terms::InList
   # @rbs return: String
   def among(list)
-    "#{operand(list.term)} IN (#{list.values.map { placeholder }.join(', ')})"
+    term = operand(list.term)
+    values = list.values.map { |value| operand(value) }
+    "#{term} IN (#{values.join(', ')})"
   end
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
@@ -164,7 +193,8 @@ class Skyward::ORM::Queries::Rendering
     case term
     when Skyward::ORM::Queries::Terms::Fragment, Skyward::ORM::Queries::Terms::Null then true
     when Skyward::ORM::Queries::Terms::Comparison
-      term.left.is_a?(Skyward::ORM::Queries::Terms::Column) && term.right == :bound
+      term.left.is_a?(Skyward::ORM::Queries::Terms::Column) &&
+        (term.right == :bound || term.right.is_a?(Skyward::ORM::Queries::Terms::Bound))
     when Skyward::ORM::Queries::Terms::InList then term.term.is_a?(Skyward::ORM::Queries::Terms::Column)
     else false
     end

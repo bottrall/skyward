@@ -29,6 +29,7 @@ module Skyward::ORM
     def connect: (String location) -> _Connection
     def pool_size: (String location, Integer size) -> Integer
     def placeholder: (Integer position) -> String
+    def numbered_placeholders?: () -> bool
     def bind_limit: () -> Integer
     def unlimited: () -> String?
     def sql_type: (Tables::Column column) -> String?
@@ -43,6 +44,7 @@ module Skyward::ORM
 
     def column_type: (String sql_type) -> Tables::column_type?
     def collate_decimal: (String sql) -> String
+    def decimal_sum: (String sql) -> String
     def encode: (untyped value) -> untyped
     def encode_bytes: (String bytes) -> String
     def bytes_literal: (String bytes) -> String

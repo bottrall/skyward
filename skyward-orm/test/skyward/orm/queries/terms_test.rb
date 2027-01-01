@@ -13,11 +13,30 @@ describe Skyward::ORM::Queries::Terms do
   let(:due_on) { todo[:due_on].term }
   let(:id) { todo[:id].term }
   let(:lowered) { Skyward.fragment('lower(?)', 'MILK').term }
+  let(:price) { product[:price].term }
 
   define_method(:shape) { |term| terms.shape(adapter, term) }
 
   define_method(:bound) do |left, operator|
     terms::Comparison.new(left:, operator:, right: :bound)
+  end
+
+  describe Skyward::ORM::Queries::Terms::Bindings do
+    value = Skyward::ORM::Queries::Terms::Value.new(column: Skyward::ORM::Queries::Terms::UNTYPED, value: 1)
+
+    it 'gives each occurrence its own slot, in order' do
+      bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [])
+      slots = Array.new(2) { bindings.slot(value) }
+
+      assert_equal [[terms::Bound.new(index: 1), terms::Bound.new(index: 2)], [1, 1]], [slots, bindings.values]
+    end
+
+    it 'shares only the terms it was given' do
+      bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [id])
+      bindings.share(due_on, due_on)
+
+      assert_nil bindings.shared(due_on)
+    end
   end
 
   describe '.fragment' do
@@ -74,14 +93,25 @@ describe Skyward::ORM::Queries::Terms do
     end
 
     it "binds a value as its column's type" do
-      price = product[:price].term
-
       assert_equal [bound(price, '>'), ['9.0']], shape(terms.compare(price, '>', BigDecimal(9)))
     end
 
     it 'compares an expression with a BigDecimal as decimals' do
       assert_equal [bound(terms::Decimal.new(term: shape(lowered).first), '>'), ['MILK', '9.0']],
                    shape(terms.compare(lowered, '>', BigDecimal(9)))
+    end
+
+    it 'compares a decimal aggregate with an Integer as a decimal, without another decimal wrapper' do
+      summed = terms.aggregate(:sum, price)
+
+      assert_equal [bound(summed, '>'), ['9.0']], shape(terms.compare(summed, '>', 9))
+    end
+
+    it 'compares a count with a BigDecimal as a decimal' do
+      counted = terms.aggregate(:count, id)
+
+      assert_equal [bound(terms::Decimal.new(term: counted), '>'), ['9.0']],
+                   shape(terms.compare(counted, '>', BigDecimal(9)))
     end
   end
 
@@ -156,6 +186,34 @@ describe Skyward::ORM::Queries::Terms do
     end
   end
 
+  describe '.aggregate' do
+    it 'refuses an aggregate over another aggregate' do
+      assert_raises_with_message(
+        ArgumentError,
+        "An aggregate can't contain another aggregate, so it can't sum it"
+      ) do
+        terms.aggregate(:sum, terms.aggregate(:count, due_on))
+      end
+    end
+
+    it "refuses a sum of a column that isn't a number" do
+      assert_raises_with_message(
+        ArgumentError,
+        "TablesFixtures::Todo.due_on is date, which sum can't add"
+      ) do
+        terms.aggregate(:sum, due_on)
+      end
+    end
+
+    it 'builds an aggregate over the term' do
+      assert_equal terms::Aggregate.new(function: :min, term: due_on), terms.aggregate(:min, due_on)
+    end
+
+    it 'takes a sum of a numeric column' do
+      assert_equal terms::Aggregate.new(function: :sum, term: price), terms.aggregate(:sum, price)
+    end
+  end
+
   describe '.conditions' do
     it "refuses a column that isn't a boolean" do
       assert_raises_with_message(
@@ -163,6 +221,15 @@ describe Skyward::ORM::Queries::Terms do
         "TablesFixtures::Todo.due_on isn't a condition. Compare it with a value, such as with eq"
       ) do
         terms.conditions(due_on)
+      end
+    end
+
+    it 'refuses an aggregate on its own' do
+      assert_raises_with_message(
+        ArgumentError,
+        "An expression isn't a condition. Compare it with a value, such as with eq"
+      ) do
+        terms.conditions(terms.aggregate(:count, id))
       end
     end
 
@@ -220,10 +287,43 @@ describe Skyward::ORM::Queries::Terms do
       it 'binds nothing for an empty Array' do
         assert_empty shape(terms.match(lowered, []).first).last
       end
+
+      it 'binds numbered values into a shared list' do
+        bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [])
+        shaped, binds = terms.shape(adapter, terms.match(lowered, %w[a b]).first, bindings:)
+        inner = terms::Fragment.new(sql: 'lower(?)', terms: [terms::Bound.new(index: 1)])
+        values = [terms::Bound.new(index: 2), terms::Bound.new(index: 3)]
+
+        assert_equal [terms::InList.new(term: inner, values:, null: false), [], %w[MILK a b]],
+                     [shaped, binds, bindings.values]
+      end
+
+      it 'binds a numbered value when the Array is only nil' do
+        bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [])
+        shaped, binds = terms.shape(adapter, terms.match(lowered, [nil]).first, bindings:)
+        inner = terms::Fragment.new(sql: 'lower(?)', terms: [terms::Bound.new(index: 1)])
+
+        assert_equal [terms::InList.new(term: inner, values: [], null: true), [], ['MILK']],
+                     [shaped, binds, bindings.values]
+      end
+
+      it 'shapes an empty Array match without a binding when bindings are used' do
+        bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [])
+        shaped, binds = terms.shape(adapter, terms.match(lowered, []).first, bindings:)
+
+        assert_equal [terms::InList.new(term: shape(lowered).first, values: [], null: false), [], []],
+                     [shaped, binds, bindings.values]
+      end
     end
 
     it 'binds the values inside IS NULL' do
       assert_equal [terms::Null.new(term: shape(lowered).first), ['MILK']], shape(terms::Null.new(term: lowered))
+    end
+
+    it 'binds the values inside an aggregate' do
+      aggregated = terms.aggregate(:sum, lowered)
+
+      assert_equal [terms::Aggregate.new(function: :sum, term: shape(lowered).first), ['MILK']], shape(aggregated)
     end
 
     it 'binds the values inside a negation' do
@@ -239,6 +339,24 @@ describe Skyward::ORM::Queries::Terms do
 
     it 'leaves a column as it is' do
       assert_equal [due_on, []], shape(due_on)
+    end
+
+    it 'binds a value by a numbered slot when given bindings' do
+      bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [])
+      compared = terms.compare(id, '=', 1)
+      shaped, binds = terms.shape(adapter, compared, bindings:)
+
+      assert_equal [terms::Comparison.new(left: id, operator: '=', right: terms::Bound.new(index: 1)), [], [1]],
+                   [shaped, binds, bindings.values]
+    end
+
+    it 'reuses a shaped term it was given to share' do
+      grouped = terms.match(lowered, %w[a b]).first
+      bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [grouped])
+      first, = terms.shape(adapter, grouped, bindings:)
+      second, = terms.shape(adapter, grouped, bindings:)
+
+      assert_equal [first, first, %w[MILK a b]], [second, bindings.shared(grouped), bindings.values]
     end
   end
 
@@ -260,6 +378,34 @@ describe Skyward::ORM::Queries::Terms do
   describe '.column' do
     it "is the table class's column" do
       assert_equal todo.schema.columns.fetch(:due_on), terms.column(due_on)
+    end
+  end
+
+  describe '.decimal?' do
+    it 'is true for a decimal column' do
+      assert terms.decimal?(price)
+    end
+
+    it 'is false for another column' do
+      refute terms.decimal?(id)
+    end
+
+    it 'is true for a decimal comparison wrapper' do
+      assert terms.decimal?(terms::Decimal.new(term: due_on))
+    end
+
+    it 'is true for the aggregates that return a decimal' do
+      aggregates = %i[sum min max].map { |function| terms.aggregate(function, price) }
+
+      assert_equal([true, true, true], aggregates.map { |term| terms.decimal?(term) })
+    end
+
+    it 'is false for count, even of a decimal column' do
+      refute terms.decimal?(terms.aggregate(:count, price))
+    end
+
+    it 'is false for an aggregate of an expression whose type is unknown' do
+      refute terms.decimal?(terms.aggregate(:sum, lowered))
     end
   end
 

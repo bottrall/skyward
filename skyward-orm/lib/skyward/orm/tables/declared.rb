@@ -92,9 +92,9 @@ module Skyward::ORM::Tables::Declared
   # @rbs return: Array[String]
   def reads(klass, found)
     [
-      *%w[where exclude or].map { |name| "def #{name}: (#{conditions(klass)}) -> self" },
+      *%w[where exclude or having].map { |name| "def #{name}: (#{conditions(klass)}) -> self" },
       "def order: (#{orders(klass)}) -> self",
-      "def group: (*(#{names(klass)}) columns) -> self",
+      "def group: (*(#{names(klass)} | #{EXPRESSION}[untyped]) columns) -> self",
       "def find_by: (#{matches(klass)}) -> #{found}",
       "def select: #{ROW}"
     ]

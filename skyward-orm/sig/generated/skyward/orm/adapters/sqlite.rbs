@@ -71,6 +71,9 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs (Integer _position) -> String
   def placeholder: (Integer _position) -> String
 
+  # @rbs return: bool
+  def numbered_placeholders?: () -> bool
+
   # @rbs return: Integer
   def bind_limit: () -> Integer
 
@@ -114,6 +117,10 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs sql: String
   # @rbs return: String
   def collate_decimal: (String sql) -> String
+
+  # @rbs sql: String
+  # @rbs return: String
+  def decimal_sum: (String sql) -> String
 
   # @rbs value: untyped
   # @rbs return: untyped

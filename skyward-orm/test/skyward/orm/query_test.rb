@@ -100,12 +100,13 @@ describe Skyward::ORM::Query do
       assert_raises_with_message(ArgumentError, expected) { query.where(id: 1).order(:title).update(done: true) }
     end
 
-    it 'refuses a join, order, group, limit or offset, naming each' do
-      expected = "TablesFixtures::Todo can't update a query with join, order, group, limit or offset, " \
+    it 'refuses a join, order, group, having, limit or offset, naming each' do
+      expected = "TablesFixtures::Todo can't update a query with join, order, group, having, limit or offset, " \
                  "which PostgreSQL and SQLite don't both support"
 
       assert_raises_with_message(ArgumentError, expected) do
-        query.join(list, list_id: :id).where(id: 1).order(:title).group(:done).limit(1).offset(1).update(done: true)
+        query.join(list, list_id: :id).where(id: 1).order(:title).group(:done).having(done: false)
+             .limit(1).offset(1).update(done: true)
       end
     end
 
@@ -330,6 +331,12 @@ describe Skyward::ORM::Query do
       expected = "TablesFixtures::Todo can't delete a query with join, which PostgreSQL and SQLite don't both support"
 
       assert_raises_with_message(ArgumentError, expected) { query.left_join(list, list_id: :id).where(id: 1).delete }
+    end
+
+    it 'refuses having, naming delete' do
+      expected = "TablesFixtures::Todo can't delete a query with having, which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) { query.where(done: true).having(id: 1).delete }
     end
 
     it 'refuses a limit or offset, naming delete' do

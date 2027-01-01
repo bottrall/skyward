@@ -25,6 +25,8 @@ describe Skyward::ORM::Queries::Rendering do
   let(:other) { list[:id].eq(1) }
   let(:raw) { Skyward.fragment('a > b') }
   let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, todo, joins) }
+  let(:products) { Skyward::ORM::Queries::Rendering.new(adapter, TablesFixtures::Product, []) }
+  let(:price) { TablesFixtures::Product[:price] }
 
   define_method(:joined) do |keyword|
     [Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions: [])]
@@ -36,9 +38,21 @@ describe Skyward::ORM::Queries::Rendering do
     rendering.where(terms.shapes(adapter, expressions.flat_map(&:conditions)).first)
   end
 
+  define_method(:having) do |*expressions|
+    rendering.having(terms.shapes(adapter, expressions.flat_map(&:conditions)).first)
+  end
+
   describe '#placeholder' do
     it 'numbers each one after the last' do
       assert_equal %w[?1 ?2], [rendering.placeholder, rendering.placeholder]
+    end
+  end
+
+  describe '#bind' do
+    it 'numbers a bound by its index, and keeps the highest for the placeholders after it' do
+      assert_equal ['?2', '?1', '?3'],
+                   [rendering.operand(terms::Bound.new(index: 2)),
+                    rendering.operand(terms::Bound.new(index: 1)), rendering.placeholder]
     end
   end
 
@@ -84,6 +98,34 @@ describe Skyward::ORM::Queries::Rendering do
 
     it 'is raw SQL as it was given' do
       assert_equal 'count(*)', rendering.operand(terms::Raw.new(sql: 'count(*)'))
+    end
+
+    describe 'for an aggregate' do
+      it 'writes count, min and max, and sum of a number' do
+        assert_equal(
+          ['count("todos"."id")', 'min("todos"."due_on")', 'max("todos"."id")', 'sum("todos"."id")'],
+          [todo[:id].count, todo[:due_on].min, todo[:id].max, todo[:id].sum].map { |expression| operand(expression) }
+        )
+      end
+
+      it 'writes a sum of a decimal column with the adapter, and compares it as a decimal' do
+        summed = products.operand(terms.shape(adapter, price.sum.term).first)
+
+        compared = products.operand(terms.shape(adapter, price.sum.gt(BigDecimal(9)).term).first)
+
+        assert_equal ['CAST(decimal_sum("products"."price") AS TEXT) COLLATE decimal',
+                      '(CAST(decimal_sum("products"."price") AS TEXT) COLLATE decimal > ?1)'],
+                     [summed, compared]
+      end
+
+      it 'gives a decimal min or max the decimal collation' do
+        lowest = products.operand(terms.shape(adapter, price.min.term).first)
+        highest = products.operand(terms.shape(adapter, price.max.term).first)
+
+        assert_equal ['CAST(min("products"."price") AS TEXT) COLLATE decimal',
+                      'CAST(max("products"."price") AS TEXT) COLLATE decimal'],
+                     [lowest, highest]
+      end
     end
 
     it 'compares a fragment as a decimal the way the adapter does' do
@@ -152,6 +194,13 @@ describe Skyward::ORM::Queries::Rendering do
         assert_equal 'WHERE 1 = 0', where(todo[:id].eq([]))
       end
 
+      it 'writes each bound value by its index' do
+        bindings = Skyward::ORM::Queries::Terms::Bindings.new(adapter, grouped: [])
+        shaped, = terms.shape(adapter, terms.match(todo[:id].term, [1, 2]).first, bindings:)
+
+        assert_equal 'WHERE "todos"."id" IN (?1, ?2)', rendering.where([shaped])
+      end
+
       it 'is IS NULL for only nil' do
         assert_equal 'WHERE "todos"."due_on" IS NULL', where(todo[:due_on].eq([nil]))
       end
@@ -198,6 +247,13 @@ describe Skyward::ORM::Queries::Rendering do
 
       it "negates a column that can't be NULL with NOT" do
         assert_equal 'WHERE NOT ("todos"."id" = ?1)', where(first.not)
+      end
+
+      it 'negates a comparison with a Bound without IS TRUE' do
+        compared = terms::Comparison.new(left: todo[:id].term, operator: '=', right: terms::Bound.new(index: 1))
+        negated = Skyward::ORM::Expression.new(terms::Negation.new(conditions: [compared]))
+
+        assert_equal 'WHERE NOT ("todos"."id" = ?1)', where(negated)
       end
 
       it 'keeps the NULL rows of a nullable column' do
@@ -267,6 +323,20 @@ describe Skyward::ORM::Queries::Rendering do
 
     it 'renders a cross join without a condition' do
       assert_equal ['CROSS JOIN "lists"'], joining('CROSS JOIN', [])
+    end
+  end
+
+  describe '#having' do
+    it 'is nothing without conditions' do
+      assert_nil rendering.having([])
+    end
+
+    it 'joins conditions with AND' do
+      assert_equal %(HAVING "todos"."due_on" < ?1 AND "todos"."done"), having(overdue.and(done))
+    end
+
+    it 'groups an or beside another condition in parentheses' do
+      assert_equal 'HAVING ("todos"."done" OR "todos"."due_on" < ?1) AND "todos"."done"', having(done.or(overdue), done)
     end
   end
 end

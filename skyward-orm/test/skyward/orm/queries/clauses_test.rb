@@ -5,6 +5,36 @@ require_relative '../../../fixtures/tables/tables_fixtures'
 
 module ClausesFixtures
   Done = Skyward.data { field :done, :untyped, description: 'The done.' }
+
+  ListOpen = Skyward.data do
+    field :name, :string, description: "The list's name."
+    field :open, :integer, description: 'How many open todos.'
+  end
+
+  Totals = Skyward.data do
+    field :total, :decimal, description: 'The sum.'
+    field :lowest, :decimal, description: 'The lowest.'
+    field :highest, :decimal, description: 'The highest.'
+    field :count, :integer, description: 'How many.'
+  end
+
+  Flaggable = Skyward.data do
+    pick TablesFixtures::Todo, :done
+    field :flag, :boolean, description: 'Whether it is done.'
+  end
+
+  Flagged = Skyward.data do
+    field :flag, :boolean, description: 'Whether it is done.'
+  end
+
+  Uppered = Skyward.data do
+    field :title, :string, description: 'The uppercase title.'
+    field :count, :integer, description: 'How many.'
+  end
+
+  Spent = Skyward.data do
+    field :total, :decimal, description: 'What the products cost.'
+  end
 end
 
 describe Skyward::ORM::Queries::Clauses do
@@ -74,6 +104,7 @@ describe Skyward::ORM::Queries::Clauses do
     )
   end
   let(:eggs) { milk.with(id: 2, title: 'Buy eggs', priority: :normal, due_on: Date.new(2026, 10, 20), done: true) }
+  let(:done_expression) { todo[:done].eq(true) }
   let(:home) { list.new(id: 1, name: 'Home') }
   let(:products) do
     decimal = adapter.sql_type(TestDatabase.column(:decimal))
@@ -508,6 +539,25 @@ describe Skyward::ORM::Queries::Clauses do
         assert_equal expected, query.where(done: false, priority: %i[high normal]).where(title: 'Buy milk').to_sql
       end
 
+      it 'gives the same value its own placeholder in each condition' do
+        sql = %(#{select} WHERE (title = $1) AND "list_id" = $2)
+
+        assert_equal [sql, ['1', 1]], query.where('title = ?', '1').where(list_id: 1).to_sql
+      end
+
+      it 'gives a where value its own placeholder from a having value' do
+        sql = %(#{select} WHERE (title <> $1) GROUP BY "list_id" HAVING count("todos"."id") > $2)
+
+        assert_equal [sql, [5, 5]], query.where('title <> ?', 5).group(:list_id).having(todo[:id].count.gt(5)).to_sql
+      end
+
+      it 'gives each occurrence of a repeated fragment its own placeholder when not grouping' do
+        expression = Skyward.fragment('lower(?)', 'MILK').eq(['milk', nil])
+        sql = %(#{select} WHERE ((lower($1)) IN ($2) OR (lower($3)) IS NULL))
+
+        assert_equal [sql, %w[MILK milk MILK]], query.where(expression).to_sql
+      end
+
       it "numbers an SQL string's placeholders on from the query's other binds" do
         assert_equal [%(#{select} WHERE "done" = $1 AND (title = $2 OR title = $3)),
                       [adapter.encode(false), 'Buy milk', 'Buy eggs']],
@@ -755,6 +805,14 @@ describe Skyward::ORM::Queries::Clauses do
                    query.order(todo[:due_on], :id, todo[:title].desc, done: :desc).to_sql
     end
 
+    it 'orders by an aggregate' do
+      insert(milk.with(list_id: 1), milk.with(id: 3, list_id: 2), milk.with(id: 4, list_id: 2))
+      rows = query.where(done: false).group(:list_id).order(todo[:id].count.desc)
+                  .select(TablesFixtures::OpenCount, open: todo[:id].count).run
+
+      assert_equal [2, 1], rows.map(&:list_id)
+    end
+
     it "orders by a joined table's column" do
       connection.execute("INSERT INTO lists (id, name) VALUES (1, 'Work'), (2, 'Home')")
       insert(milk.with(list_id: 1), eggs.with(list_id: 2))
@@ -776,6 +834,148 @@ describe Skyward::ORM::Queries::Clauses do
     end
   end
 
+  describe '#having' do
+    it "refuses a column the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
+        query.having(dnoe: false)
+      end
+    end
+
+    it "refuses a value its column's type doesn't take" do
+      assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.done is bool, not "yes" (String))) do
+        query.having(done: 'yes')
+      end
+    end
+
+    it 'returns a new frozen query' do
+      assert_predicate query.having(done: false), :frozen?
+    end
+
+    it 'leaves the query it started from as it was' do
+      query.having(done: false)
+
+      assert_equal [select, []], query.to_sql
+    end
+
+    it 'joins its conditions with AND, after the groups and before the order' do
+      sql = %(#{select} GROUP BY "done" HAVING count("todos"."id") > ? ORDER BY "done" ASC)
+
+      assert_equal empty.shown(sql, [1]), query.group(:done).having(todo[:id].count.gt(1)).order(:done).to_sql
+    end
+
+    it 'takes keyword conditions' do
+      sql = %(#{select} GROUP BY "done" HAVING "done" = ?)
+
+      assert_equal empty.shown(sql, [false]), query.group(:done).having(done: false).to_sql
+    end
+
+    it 'takes SQL with bound values' do
+      sql = %(#{select} GROUP BY "done" HAVING (count(*) > ?))
+
+      assert_equal empty.shown(sql, [5]), query.group(:done).having('count(*) > ?', 5).to_sql
+    end
+
+    it 'keeps only the groups the conditions match' do
+      insert(milk.with(list_id: 1), eggs.with(list_id: 1), milk.with(id: 3, list_id: 1), milk.with(id: 4, list_id: 2))
+      rows = query.where(done: false).group(:list_id).having(todo[:id].count.gt(1))
+                  .select(TablesFixtures::OpenCount, open: todo[:id].count).run
+
+      assert_equal([[1, 2]], rows.map { |row| [row.list_id, Integer(row.open)] })
+    end
+
+    it 'groups, filters and orders by the same expression with a bound value' do
+      insert(milk, eggs)
+      projected = query.group(done_expression).having(done_expression).order(done_expression)
+                       .select(ClausesFixtures::Flagged, flag: done_expression)
+
+      assert_equal [ClausesFixtures::Flagged.new(flag: true)], projected.run
+    end
+
+    it 'compares a decimal sum in the decimal collation' do
+      total = adapter.collate_decimal(adapter.decimal_sum(%("products"."price")))
+      summed = products.where(price: 10..).group(product[:discount])
+                       .having(product[:price].sum.gt(BigDecimal(9)))
+                       .select(ClausesFixtures::Spent, total: product[:price].sum)
+      sql = %(SELECT #{total} AS "total" FROM "products" WHERE "price" >= ? ) +
+            %(GROUP BY "products"."discount" HAVING #{total} > ?)
+
+      assert_equal [empty.shown(sql, [BigDecimal(10), BigDecimal(9)]),
+                    [ClausesFixtures::Spent.new(total: BigDecimal('110.5'))]],
+                   [summed.to_sql, summed.run]
+    end
+
+    describe 'with an adapter whose placeholders are not numbered' do
+      let(:adapter) do
+        plain = empty.adapter
+        Module.new do
+          extend plain
+
+          def self.numbered_placeholders? = false
+        end
+      end
+
+      it 'gives each occurrence its own placeholder and binding' do
+        sql = %(#{select} GROUP BY ("todos"."done" = ?) HAVING "todos"."done" = ?)
+
+        assert_equal empty.shown(sql, [true, true]), query.group(done_expression).having(done_expression).to_sql
+      end
+    end
+
+    describe 'with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it 'shares a grouped expression nested inside a selected one' do
+        grouping = Skyward.fragment('coalesce(?, ?)', todo[:title], 'x')
+        nested = Skyward.fragment('upper(?)', grouping)
+        projected = query.group(grouping).select(ClausesFixtures::Uppered, title: nested, count: todo[:id].count)
+        sql = [
+          %(SELECT (upper((coalesce("todos"."title", $1)))) AS "title",),
+          %(count("todos"."id") AS "count" FROM "todos"),
+          %(GROUP BY (coalesce("todos"."title", $1)))
+        ].join(' ')
+
+        assert_equal [sql, ['x']], projected.to_sql
+      end
+
+      it 'gives a selected expression that is not grouped its own placeholder in having' do
+        compared = todo[:id].count.gt(3)
+        projected = query.group(:list_id).select(ClausesFixtures::Flagged, flag: compared).having(compared)
+        sql = %(SELECT (count("todos"."id") > $1) AS "flag" FROM "todos" ) +
+              %(GROUP BY "list_id" HAVING count("todos"."id") > $2)
+
+        assert_equal [sql, [3, 3]], projected.to_sql
+      end
+
+      it 'reuses one placeholder for the same bound expression in select, group, having and order' do
+        projected = query.group(done_expression).having(done_expression).order(done_expression)
+                         .select(ClausesFixtures::Flagged, flag: done_expression)
+        sql = [
+          %(SELECT ("todos"."done" = $1) AS "flag" FROM "todos"),
+          %(GROUP BY ("todos"."done" = $1)),
+          %(HAVING "todos"."done" = $1),
+          %(ORDER BY ("todos"."done" = $1) ASC)
+        ].join(' ')
+
+        assert_equal [sql, [adapter.encode(true)]], projected.to_sql
+      end
+
+      it 'numbers select, where, group, having and order values in SQL order' do
+        today = Date.new(2026, 10, 18)
+        sql = [
+          %(#{select} WHERE "done" = $1),
+          %(GROUP BY ("todos"."due_on" < $2)),
+          %(HAVING count("todos"."id") > $3),
+          %(ORDER BY ("todos"."title" = $4) ASC)
+        ].join(' ')
+        binds = [adapter.encode(false), adapter.encode(today), 1, 'Buy milk']
+
+        assert_equal [sql, binds],
+                     query.where(done: false).group(todo[:due_on].lt(today)).having(todo[:id].count.gt(1))
+                          .order(todo[:title].eq('Buy milk')).to_sql
+      end
+    end
+  end
+
   describe '#group' do
     it "refuses a column the table doesn't have" do
       assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column lsit_id. Did you mean list_id?') do
@@ -783,8 +983,67 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
+    it 'refuses something that is neither a column nor an expression' do
+      assert_raises_with_message(
+        ArgumentError,
+        "TablesFixtures::Todo can't group by 1, only columns or expressions"
+      ) do
+        query.group(:list_id, 1)
+      end
+    end
+
     it 'groups by the columns, appending to the groups so far' do
       assert_equal [%(#{select} GROUP BY "list_id", "done"), []], query.group(:list_id).group(:done).to_sql
+    end
+
+    it 'groups by expressions beside columns, appending to the groups so far' do
+      assert_equal [%(#{select} GROUP BY "list_id", "todos"."done", "todos"."priority"), []],
+                   query.group(:list_id, todo[:done]).group(todo[:priority]).to_sql
+    end
+
+    it "groups by a joined table's column" do
+      connection.execute("INSERT INTO lists (id, name) VALUES (1, 'Home'), (2, 'Work')")
+      insert(milk.with(list_id: 1), eggs.with(list_id: 1, done: true), milk.with(id: 3, list_id: 2))
+      projected = query.join(list, list_id: :id).where(done: false).group(list[:name])
+                       .select(ClausesFixtures::ListOpen, name: list[:name], open: todo[:id].count)
+                       .order(list[:name])
+      sql = [
+        %(SELECT "lists"."name" AS "name", count("todos"."id") AS "open" FROM "todos"),
+        %(JOIN "lists" ON "todos"."list_id" = "lists"."id"),
+        %(WHERE "todos"."done" = ?),
+        %(GROUP BY "lists"."name" ORDER BY "lists"."name" ASC)
+      ].join(' ')
+      rows = [
+        ClausesFixtures::ListOpen.new(name: 'Home', open: 1),
+        ClausesFixtures::ListOpen.new(name: 'Work', open: 1)
+      ]
+
+      assert_equal [empty.shown(sql, [false]), rows], [projected.to_sql, projected.run]
+    end
+
+    describe 'grouping by a selected expression with a bound value' do
+      it 'groups by the expression itself' do
+        projected = query.group(todo[:done], done_expression).select(ClausesFixtures::Flaggable, flag: done_expression)
+        insert(milk, eggs, eggs.with(id: 3, done: false))
+        rows = projected.run.map { |row| [row.done, row.flag] }.sort_by { |row| row[0] ? 1 : 0 }
+
+        assert_equal [[false, false], [true, true]], rows
+      end
+
+      describe 'with numbered placeholders' do
+        let(:adapter) { numbered }
+
+        it 'writes the selected grouped expression with the same placeholder in both clauses' do
+          projected = query.group(todo[:done], done_expression).select(
+            ClausesFixtures::Flaggable,
+            flag: done_expression
+          )
+          sql = %(SELECT "done", ("todos"."done" = $1) AS "flag" FROM "todos" ) +
+                %(GROUP BY "todos"."done", ("todos"."done" = $1))
+
+          assert_equal [sql, [adapter.encode(true)]], projected.to_sql
+        end
+      end
     end
   end
 
@@ -1022,6 +1281,13 @@ describe Skyward::ORM::Queries::Clauses do
                    query.order(:title).group(:list_id).merge(query.order(created_at: :desc).group(:done)).to_sql
     end
 
+    it "combines the other's having with its own, joined with AND" do
+      merged = query.group(:done).having(todo[:id].count.gt(1)).merge(query.having(todo[:id].count.lt(5)))
+      sql = %(#{select} GROUP BY "done" HAVING count("todos"."id") > ? AND count("todos"."id") < ?)
+
+      assert_equal empty.shown(sql, [1, 5]), merged.to_sql
+    end
+
     it "takes the other's limit and offset when it has them, and keeps its own otherwise" do
       page = query.limit(5).offset(10)
 
@@ -1062,7 +1328,8 @@ describe Skyward::ORM::Queries::Clauses do
       kept = [
         projected.join(list, list_id: :id),
         projected.left_join(list, list_id: :id),
-        projected.where(id: 1).exclude(done: true).or(id: 2).order(:id).group(:id).limit(1).offset(1)
+        projected.where(id: 1).exclude(done: true).or(id: 2).order(:id).group(:id).having(done: false)
+                 .limit(1).offset(1)
       ]
 
       assert_equal [Skyward::ORM::Projection] * 4, [projected, *kept].map(&:class)
@@ -1103,6 +1370,27 @@ describe Skyward::ORM::Queries::Clauses do
       it 'to group' do
         assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') { counts.group(:open) }
       end
+    end
+
+    it 'selects count, sum, min and max aggregates' do
+      totals = ClausesFixtures::Totals
+      selected = products.select(
+        totals,
+        total: product[:price].sum,
+        lowest: product[:price].min,
+        highest: product[:price].max,
+        count: product[:id].count
+      )
+      total = adapter.collate_decimal(adapter.decimal_sum(%("products"."price")))
+      sql = [
+        %(SELECT #{total} AS "total",),
+        %(#{adapter.collate_decimal(%(min("products"."price")))} AS "lowest",),
+        %(#{adapter.collate_decimal(%(max("products"."price")))} AS "highest",),
+        %(count("products"."id") AS "count" FROM "products")
+      ].join(' ')
+      expected = totals.new(total: BigDecimal('121.5'), lowest: BigDecimal('2'), highest: BigDecimal('100'), count: 4)
+
+      assert_equal [[sql, []], [expected]], [selected.to_sql, selected.run]
     end
 
     it 'selects an expression, with its values bound' do
@@ -1298,6 +1586,28 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal 2, query.group(:done).count
     end
 
+    it 'counts only the groups a having leaves' do
+      insert(milk, eggs, eggs.with(id: 3, done: false), eggs.with(id: 4, done: false))
+
+      assert_equal 1, query.group(:done).having(todo[:id].count.gt(1)).count
+    end
+
+    it 'runs the having inside the subquery that counts groups' do
+      sql = %(SELECT COUNT(*) FROM (SELECT 1 FROM "todos" GROUP BY "done" HAVING count("todos"."id") > ?) AS "counted")
+
+      assert_equal([empty.shown(sql, [1])], traced { query.group(:done).having(todo[:id].count.gt(1)).count })
+    end
+
+    it 'counts an ungrouped having query as one group when it holds, and none when it fails' do
+      insert(milk)
+      sql = %(SELECT COUNT(*) FROM (SELECT COUNT(*) FROM "todos" HAVING count("todos"."id") > ?) AS "counted")
+
+      counts = [0, 5].map { |count| query.having(todo[:id].count.gt(count)).count }
+      last = traced { query.having(todo[:id].count.gt(0)).count }.last
+
+      assert_equal [[1, 0], empty.shown(sql, [0])], [counts, last]
+    end
+
     it 'counts a page through a subquery, without the order' do
       assert_equal(
         [empty.shown(%(SELECT COUNT(*) FROM (SELECT 1 FROM "todos" LIMIT ? OFFSET ?) AS "counted"), [2, 1])],
@@ -1350,6 +1660,16 @@ describe Skyward::ORM::Queries::Clauses do
         [empty.shown(%(SELECT 1 FROM "todos" WHERE "done" = ? LIMIT ? OFFSET ?), [false, 1, 1])],
         traced { query.where(done: false).order(:title).limit(5).offset(1).exists? }
       )
+    end
+
+    it 'asks whether an ungrouped having group passes, selecting COUNT(*)' do
+      insert(milk)
+      sql = %(SELECT COUNT(*) FROM "todos" HAVING count("todos"."id") > ? LIMIT ?)
+
+      passed = [query.having(todo[:id].count.gt(0)).exists?, query.having(todo[:id].count.gt(5)).exists?]
+      last = traced { query.having(todo[:id].count.gt(5)).exists? }.last
+
+      assert_equal [[true, false], empty.shown(sql, [5, 1])], [passed, last]
     end
 
     it 'renders its SQL once for each shape' do

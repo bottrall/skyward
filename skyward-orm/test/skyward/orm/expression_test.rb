@@ -60,6 +60,31 @@ describe Skyward::ORM::Expression do
     end
   end
 
+  describe '#count' do
+    it 'is an aggregate over its term' do
+      assert_equal terms::Aggregate.new(function: :count, term: due_on.term), due_on.count.term
+    end
+  end
+
+  describe '#sum' do
+    it 'is an aggregate over its term' do
+      assert_equal terms::Aggregate.new(function: :sum, term: TablesFixtures::Product[:price].term),
+                   TablesFixtures::Product[:price].sum.term
+    end
+  end
+
+  describe '#min' do
+    it 'is an aggregate over its term' do
+      assert_equal terms::Aggregate.new(function: :min, term: due_on.term), due_on.min.term
+    end
+  end
+
+  describe '#max' do
+    it 'is an aggregate over its term' do
+      assert_equal terms::Aggregate.new(function: :max, term: due_on.term), due_on.max.term
+    end
+  end
+
   describe '#desc' do
     it 'orders by it, descending' do
       assert_equal terms::Ordering.new(term: due_on.term, direction: :desc), due_on.desc

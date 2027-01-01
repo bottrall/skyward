@@ -2,7 +2,7 @@
 
 # @rbs generic R
 module Skyward::ORM::Queries::Clauses[R]
-  type parts = [ singleton(Skyward::ORM::Record), Array[Join], bool, Array[Skyward::ORM::Queries::Terms::term], Array[Skyward::ORM::Queries::Terms::Ordering], Array[Symbol], Integer?, Integer? ]
+  type parts = [ singleton(Skyward::ORM::Record), Array[Join], bool, Array[Skyward::ORM::Queries::Terms::term], Array[Skyward::ORM::Queries::Terms::Ordering], Array[Skyward::ORM::Queries::Terms::term], Array[Skyward::ORM::Queries::Terms::term], Integer?, Integer? ]
 
   DIRECTIONS: Array[Skyward::ORM::Queries::Terms::direction]
 
@@ -27,7 +27,9 @@ module Skyward::ORM::Queries::Clauses[R]
 
   @limit: Integer?
 
-  @groups: Array[Symbol]
+  @having: Array[Skyward::ORM::Queries::Terms::term]
+
+  @groups: Array[Skyward::ORM::Queries::Terms::term]
 
   @orders: Array[Skyward::ORM::Queries::Terms::Ordering]
 
@@ -53,11 +55,12 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs narrowed: bool
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
-  # @rbs groups: Array[Symbol]
+  # @rbs groups: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs having: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
   # @rbs return: void
-  def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term], ?narrowed: bool, ?conditions: Array[Skyward::ORM::Queries::Terms::term], ?orders: Array[Skyward::ORM::Queries::Terms::Ordering], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> void
+  def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term], ?narrowed: bool, ?conditions: Array[Skyward::ORM::Queries::Terms::term], ?orders: Array[Skyward::ORM::Queries::Terms::Ordering], ?groups: Array[Skyward::ORM::Queries::Terms::term], ?having: Array[Skyward::ORM::Queries::Terms::term], ?limit: Integer?, ?offset: Integer?) -> void
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs condition: (String | Skyward::ORM::Expression[bool])?
@@ -100,9 +103,15 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs return: self
   def order: (*Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering columns, **Skyward::ORM::Queries::Terms::direction directions) -> self
 
-  # @rbs *columns: Symbol
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs *values: untyped
+  # @rbs **conditions: untyped
   # @rbs return: self
-  def group: (*Symbol columns) -> self
+  def having: (?(String | Skyward::ORM::Expression[bool])? condition, *untyped values, **untyped conditions) -> self
+
+  # @rbs *columns: Symbol | Skyward::ORM::Expression[untyped]
+  # @rbs return: self
+  def group: (*Symbol | Skyward::ORM::Expression[untyped] columns) -> self
 
   # @rbs count: Integer
   # @rbs return: self
@@ -151,11 +160,12 @@ module Skyward::ORM::Queries::Clauses[R]
   # @rbs narrowed: bool
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
-  # @rbs groups: Array[Symbol]
+  # @rbs groups: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs having: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
   # @rbs return: untyped
-  def with: (?query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection), ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term], ?narrowed: bool, ?conditions: Array[Skyward::ORM::Queries::Terms::term], ?orders: Array[Skyward::ORM::Queries::Terms::Ordering], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> untyped
+  def with: (?query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection), ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term], ?narrowed: bool, ?conditions: Array[Skyward::ORM::Queries::Terms::term], ?orders: Array[Skyward::ORM::Queries::Terms::Ordering], ?groups: Array[Skyward::ORM::Queries::Terms::term], ?having: Array[Skyward::ORM::Queries::Terms::term], ?limit: Integer?, ?offset: Integer?) -> untyped
 
   # @rbs keyword: String
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -239,21 +249,21 @@ module Skyward::ORM::Queries::Clauses[R]
   def selecting: (Skyward::ORM::Database database, Symbol | Class kind, Hash[Symbol, Skyward::ORM::Queries::Terms::term] expressions, Array[Skyward::ORM::Queries::Terms::Ordering] orders, Integer? limit) { (Skyward::ORM::Queries::Rendering rendering, Hash[Symbol, Skyward::ORM::Queries::Terms::term] shaped, ^() -> String from) -> String } -> [ String, Array[untyped] ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs bindings: Skyward::ORM::Queries::Terms::Bindings?
   # @rbs return: [Array[Join], Array[untyped]]
-  def join_shapes: (Skyward::ORM::_Adapter adapter) -> [ Array[Join], Array[untyped] ]
+  def join_shapes: (Skyward::ORM::_Adapter adapter, bindings: Skyward::ORM::Queries::Terms::Bindings?) -> [ Array[Join], Array[untyped] ]
 
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs join: Join
-  # @rbs return: [Join, Array[untyped]]
-  def join_shape: (Skyward::ORM::_Adapter adapter, Join join) -> [ Join, Array[untyped] ]
+  # @rbs return: String
+  def probe: () -> String
 
-  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs rendering: Skyward::ORM::Queries::Rendering
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs groups: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs having: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs ordering: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?
   # @rbs return: String
-  def from: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Queries::Rendering rendering, Array[Skyward::ORM::Queries::Terms::term] conditions, Array[Skyward::ORM::Queries::Terms::Ordering] ordering, Integer? limit) -> String
+  def from: (Skyward::ORM::Queries::Rendering rendering, Array[Skyward::ORM::Queries::Terms::term] conditions, Array[Skyward::ORM::Queries::Terms::term] groups, Array[Skyward::ORM::Queries::Terms::term] having, Array[Skyward::ORM::Queries::Terms::Ordering] ordering, Integer? limit) -> String
 
   # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?
