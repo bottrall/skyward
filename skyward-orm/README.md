@@ -294,9 +294,12 @@ Todo.join(List, list_id: :id).order(List[:name], Todo[:due_on].desc)
 | `Todo[:due_on].eq(nil)`                     | `due_on IS NULL`; an Array or a range works as it does in `where`  |
 | `a.and(b)`, `a.or(b)`, `a.not`              | `a AND b`, `a OR b`, and `NOT a`, which keeps `NULL`s as `exclude` does |
 | `Todo[:due_on].desc`                        | `due_on DESC`, in `order`                                          |
+| `Todo[:id].count`, `Todo[:list_id].sum`     | `count(id)`, `sum(list_id)`                                        |
+| `Todo[:due_on].min`, `Todo[:due_on].max`    | `min(due_on)`, `max(due_on)`                                       |
 | `Skyward.fragment('lower(?)', Todo[:title])` | `lower(title)`                                                    |
 
-- `where`, `exclude`, `or`, `order`, `join`, `left_join` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, or a fragment.
+- `where`, `exclude`, `or`, `having`, `group`, `order`, `join`, `left_join` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, or a fragment.
+- `count`, `sum`, `min` and `max` make aggregate expressions, which `select`, `having` and `order` take. An aggregate of an aggregate, `sum` of a column that isn't a number, or a bare aggregate used as a condition raises `ArgumentError`.
 - Use `eq`, not `==`, which Ruby answers with `false`. `where(false)` raises.
 - Use `and` and `or`, not `&&` and `||`, which Ruby answers with just one of the two conditions.
 - A column its table doesn't have raises `ArgumentError` straight away, as does a value its type doesn't take. A column of a table the query doesn't join raises when the query runs, so a scope can use it before the `join`; in a [`join`](#joins) condition it raises straight away.
@@ -370,7 +373,7 @@ Todo.open.where(list_id: 3)                # start from a scope, then narrow it
 Todo.where(list_id: 3).merge(Todo.open)    # or combine two queries with merge
 ```
 
-In a `merge`, the other query's `limit` and `offset` replace this one's.
+In a `merge`, the other query's `limit` and `offset` replace this one's, and its `where` and `having` conditions join to this one's with `AND`.
 
 ### Seeing the SQL
 
@@ -428,8 +431,26 @@ OpenCount = Skyward.data do
   field :open, :integer, description: 'How many todos are open.'
 end
 
-Todo.where(done: false).group(:list_id).select(OpenCount, open: 'count(*)').run
-# SELECT list_id, count(*) AS open FROM todos WHERE done = false GROUP BY list_id
+Todo.where(done: false).group(:list_id).select(OpenCount, open: Todo[:id].count).run
+# SELECT list_id, count(todos.id) AS open FROM todos WHERE done = false GROUP BY list_id
+```
+
+`group` takes expressions beside column names, including a joined table's columns, and `having` takes the same conditions as `where`; a `group` argument that is neither a column nor an expression raises `ArgumentError`. `count` on a grouped query counts the groups `having` leaves:
+
+```ruby
+ListOpen = Skyward.data do
+  field :name, :string, description: "The list's name."
+  field :open, :integer, description: 'How many todos are open.'
+end
+
+Todo.join(List, list_id: :id)
+    .where(done: false)
+    .group(List[:name])
+    .having(Todo[:id].count.gt(5))
+    .select(ListOpen, name: List[:name], open: Todo[:id].count).run
+# SELECT lists.name AS name, count(todos.id) AS open FROM todos
+# JOIN lists ON todos.list_id = lists.id
+# WHERE done = false GROUP BY lists.name HAVING count(todos.id) > 5
 ```
 
 An SQL string goes into the query exactly as written: never build one from user input. To bind a value, use a fragment, such as `title: Skyward.fragment('coalesce(?, ?)', Todo[:title], fallback)`.
@@ -612,7 +633,7 @@ The Hash's keys are Strings, and its values what JSON holds: `nil`, booleans, In
 
 Write a `:decimal` column a `BigDecimal` or an Integer, not a `Float`.
 
-On SQLite the column is `TEXT COLLATE decimal`, which compares and orders by value in your own SQL too. Its arithmetic and `sum` return inexact numbers, so sum with `decimal_sum`:
+On SQLite the column is `TEXT COLLATE decimal`, which compares and orders by value in your own SQL too. Its arithmetic and `sum` return inexact numbers, so a `:decimal` column's `sum` aggregate writes `decimal_sum` there and `sum` on PostgreSQL, with the decimal collation where it compares:
 
 ```ruby
 Spent = Skyward.data do
@@ -620,10 +641,11 @@ Spent = Skyward.data do
   field :total, :decimal, description: 'What the products cost.'
 end
 
-Product.where(price: 10..).group(:shop_id).select(Spent, total: 'decimal_sum(price)').run   # sum(price) on PostgreSQL
+Product.where(price: 10..).group(:shop_id).having(Product[:price].sum.gt(BigDecimal(9)))
+       .select(Spent, total: Product[:price].sum).run
 ```
 
-To compare a computed value, give it the collation back: `HAVING CAST(decimal_sum(price) AS TEXT) COLLATE decimal > ?`. A [fragment](#expressions) gets it when you compare it with a `BigDecimal` or a `:decimal` column, so give it `BigDecimal(9)`, not `9`. Two fragments, or a fragment in `order`, need it in their SQL.
+To compare a computed value written in your own SQL, give it the collation back: `HAVING CAST(decimal_sum(price) AS TEXT) COLLATE decimal > ?`. A [fragment](#expressions) gets it when you compare it with a `BigDecimal` or a `:decimal` column, so give it `BigDecimal(9)`, not `9`. Two fragments, or a fragment in `order`, need it in their SQL.
 
 ### Bytes
 

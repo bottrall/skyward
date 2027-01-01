@@ -47,6 +47,18 @@ class Skyward::ORM::Expression
   # @rbs return: Skyward::ORM::Expression[bool]
   def not = Skyward::ORM::Expression.new(Skyward::ORM::Queries::Terms::Negation.new(conditions:))
 
+  # @rbs return: Skyward::ORM::Expression[Integer]
+  def count = aggregate(:count)
+
+  # @rbs return: Skyward::ORM::Expression[T | BigDecimal]
+  def sum = aggregate(:sum)
+
+  # @rbs return: Skyward::ORM::Expression[T]
+  def min = aggregate(:min)
+
+  # @rbs return: Skyward::ORM::Expression[T]
+  def max = aggregate(:max)
+
   # @rbs return: Skyward::ORM::Queries::Terms::Ordering
   def desc = Skyward::ORM::Queries::Terms::Ordering.new(term: @term, direction: :desc)
 
@@ -54,6 +66,12 @@ class Skyward::ORM::Expression
   def conditions = Skyward::ORM::Queries::Terms.conditions(@term)
 
   private
+
+  # @rbs function: Symbol
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def aggregate(function)
+    Skyward::ORM::Expression.new(Skyward::ORM::Queries::Terms.aggregate(function, @term))
+  end
 
   # @rbs operator: String
   # @rbs other: untyped

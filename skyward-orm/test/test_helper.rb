@@ -52,6 +52,7 @@ module TestDatabase
         extend numbering
 
         def self.placeholder(position) = "$#{position}"
+        def self.numbered_placeholders? = true
       end
     end
 

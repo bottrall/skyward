@@ -18,6 +18,13 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String
   def placeholder: () -> String
 
+  # @rbs return: String?
+  def unlimited: () -> String?
+
+  # @rbs index: Integer
+  # @rbs return: String
+  def bind: (Integer index) -> String
+
   # @rbs name: Symbol
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: String
@@ -38,6 +45,10 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: Array[String]
   def joins: () -> Array[String]
 
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: String?
+  def having: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> String?
+
   private
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
@@ -56,6 +67,10 @@ class Skyward::ORM::Queries::Rendering
   # @rbs term: Skyward::ORM::Queries::Terms::Column
   # @rbs return: String
   def column: (Skyward::ORM::Queries::Terms::Column term) -> String
+
+  # @rbs term: Skyward::ORM::Queries::Terms::Aggregate
+  # @rbs return: String
+  def aggregate: (Skyward::ORM::Queries::Terms::Aggregate term) -> String
 
   # @rbs term: Skyward::ORM::Queries::Terms::Fragment
   # @rbs return: String

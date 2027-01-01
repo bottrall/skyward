@@ -3,7 +3,7 @@
 module Skyward::ORM::Queries::Terms
   type direction = :asc | :desc
 
-  type term = :bound | Raw | Value | Column | Decimal | Fragment | Comparison | Null | InList | Truth | Negation | Conjunction | Disjunction
+  type term = :bound | Raw | Bound | Value | Column | Decimal | Fragment | Aggregate | Comparison | Null | InList | Truth | Negation | Conjunction | Disjunction
 
   class Raw < Data
     attr_reader sql(): String
@@ -14,6 +14,17 @@ module Skyward::ORM::Queries::Terms
     def self.members: () -> [ :sql ]
 
     def members: () -> [ :sql ]
+  end
+
+  class Bound < Data
+    attr_reader index(): Integer
+
+    def self.new: (Integer index) -> instance
+                | (index: Integer) -> instance
+
+    def self.members: () -> [ :index ]
+
+    def members: () -> [ :index ]
   end
 
   class Value < Data
@@ -66,6 +77,19 @@ module Skyward::ORM::Queries::Terms
     def self.members: () -> [ :sql, :terms ]
 
     def members: () -> [ :sql, :terms ]
+  end
+
+  class Aggregate < Data
+    attr_reader function(): Symbol
+
+    attr_reader term(): term
+
+    def self.new: (Symbol function, term term) -> instance
+                | (function: Symbol, term: term) -> instance
+
+    def self.members: () -> [ :function, :term ]
+
+    def members: () -> [ :function, :term ]
   end
 
   class Comparison < Data
@@ -172,6 +196,37 @@ module Skyward::ORM::Queries::Terms
 
   DECIMAL: Skyward::ORM::Tables::Column
 
+  class Bindings
+    @adapter: Skyward::ORM::_Adapter
+
+    @values: Array[untyped]
+
+    @grouped: Array[term]
+
+    @shaped: Hash[term, term]
+
+    # @rbs adapter: Skyward::ORM::_Adapter
+    # @rbs grouped: Array[term]
+    # @rbs return: void
+    def initialize: (Skyward::ORM::_Adapter adapter, grouped: Array[term]) -> void
+
+    # @rbs value: Value
+    # @rbs return: Bound
+    def slot: (Value value) -> Bound
+
+    # @rbs return: Array[untyped]
+    def values: () -> Array[untyped]
+
+    # @rbs term: term
+    # @rbs return: term?
+    def shared: (term term) -> term?
+
+    # @rbs term: term
+    # @rbs shaped: term
+    # @rbs return: void
+    def share: (term term, term shaped) -> void
+  end
+
   # @rbs sql: String
   # @rbs values: Array[untyped]
   # @rbs return: Fragment
@@ -193,28 +248,40 @@ module Skyward::ORM::Queries::Terms
   # @rbs return: Array[term]
   def match: (term term, untyped value) -> Array[term]
 
+  # @rbs function: Symbol
+  # @rbs term: term
+  # @rbs return: Aggregate
+  def aggregate: (Symbol function, term term) -> Aggregate
+
   # @rbs term: term
   # @rbs return: Array[term]
   def conditions: (term term) -> Array[term]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs terms: Array[term]
+  # @rbs bindings: Bindings?
   # @rbs return: [Array[term], Array[untyped]]
-  def shapes: (Skyward::ORM::_Adapter adapter, Array[term] terms) -> [ Array[term], Array[untyped] ]
+  def shapes: (Skyward::ORM::_Adapter adapter, Array[term] terms, ?bindings: Bindings?) -> [ Array[term], Array[untyped] ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs term: term
+  # @rbs bindings: Bindings?
   # @rbs return: [term, Array[untyped]]
-  def shape: (Skyward::ORM::_Adapter adapter, term term) -> [ term, Array[untyped] ]
+  def shape: (Skyward::ORM::_Adapter adapter, term term, ?bindings: Bindings?) -> [ term, Array[untyped] ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs orders: Array[Ordering]
+  # @rbs bindings: Bindings?
   # @rbs return: [Array[Ordering], Array[untyped]]
-  def order_shapes: (Skyward::ORM::_Adapter adapter, Array[Ordering] orders) -> [ Array[Ordering], Array[untyped] ]
+  def order_shapes: (Skyward::ORM::_Adapter adapter, Array[Ordering] orders, ?bindings: Bindings?) -> [ Array[Ordering], Array[untyped] ]
 
   # @rbs term: Column
   # @rbs return: Skyward::ORM::Tables::Column
   def column: (Column term) -> Skyward::ORM::Tables::Column
+
+  # @rbs term: term
+  # @rbs return: bool
+  def decimal?: (term term) -> bool
 
   # @rbs tables: Array[singleton(Skyward::ORM::Record)]
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -249,8 +316,9 @@ module Skyward::ORM::Queries::Terms
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs term: InList
+  # @rbs bindings: Bindings?
   # @rbs return: [InList, Array[untyped]]
-  def listed: (Skyward::ORM::_Adapter adapter, InList term) -> [ InList, Array[untyped] ]
+  def listed: (Skyward::ORM::_Adapter adapter, InList term, bindings: Bindings?) -> [ InList, Array[untyped] ]
 
   # @rbs term: term
   # @rbs value: untyped

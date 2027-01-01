@@ -170,6 +170,9 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: String
   def placeholder(position) = "$#{position}"
 
+  # @rbs return: bool
+  def numbered_placeholders? = true
+
   # @rbs return: Integer
   def bind_limit = 65_535
 
@@ -249,6 +252,10 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs sql: String
   # @rbs return: String
   def collate_decimal(sql) = sql
+
+  # @rbs sql: String
+  # @rbs return: String
+  def decimal_sum(sql) = "sum(#{sql})"
 
   # @rbs value: untyped
   # @rbs return: untyped

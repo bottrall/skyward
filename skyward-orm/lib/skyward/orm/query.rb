@@ -43,6 +43,7 @@ class Skyward::ORM::Query
       ('join' unless @joins.empty?),
       ('order' unless @orders.empty?),
       ('group' unless @groups.empty?),
+      ('having' unless @having.empty?),
       ('limit' if @limit),
       ('offset' if @offset)
     ].compact

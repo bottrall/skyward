@@ -57,8 +57,9 @@ describe Skyward::ORM::Tables::Declared do
           "  def where: (#{conditions}) -> self",
           "  def exclude: (#{conditions}) -> self",
           "  def or: (#{conditions}) -> self",
+          "  def having: (#{conditions}) -> self",
           "  def order: (#{orders}) -> self",
-          "  def group: (*(#{names}) columns) -> self",
+          "  def group: (*(#{names} | ::Skyward::ORM::Expression[untyped]) columns) -> self",
           "  def find_by: (#{matches}) -> #{found}",
           "  #{select}"
         ]

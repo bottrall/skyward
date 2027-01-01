@@ -28,8 +28,9 @@ class WritesFixtures::Todo < ::Skyward::ORM::Record
     def where: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
     def exclude: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
     def or: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def having: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
     def order: (*(:id | :title | :done | ::Skyward::ORM::Expression[untyped] | ::Skyward::ORM::Queries::Terms::Ordering) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc) -> self
-    def group: (*(:id | :title | :done) columns) -> self
+    def group: (*(:id | :title | :done | ::Skyward::ORM::Expression[untyped]) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> ::WritesFixtures::Todo?
     def select: [S] (::Skyward::ORM::_Row[S] row, **::String | ::Skyward::ORM::Expression[untyped] expressions) -> Rows[S]
     def update: (?id: ::Integer, ?title: ::String, ?done: bool) -> ::Skyward::ORM::Writes::Modification[::WritesFixtures::Todo]
@@ -38,8 +39,9 @@ class WritesFixtures::Todo < ::Skyward::ORM::Record
     def where: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
     def exclude: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
     def or: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
+    def having: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
     def order: (*(:id | :title | :done | ::Skyward::ORM::Expression[untyped] | ::Skyward::ORM::Queries::Terms::Ordering) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc) -> self
-    def group: (*(:id | :title | :done) columns) -> self
+    def group: (*(:id | :title | :done | ::Skyward::ORM::Expression[untyped]) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> R?
     def select: [S] (::Skyward::ORM::_Row[S] row, **::String | ::Skyward::ORM::Expression[untyped] expressions) -> Rows[S]
   end
