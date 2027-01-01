@@ -9,6 +9,8 @@ module Skyward::API::OpenAPI::Docs
 
   SCALAR_INTEGRITY: String
 
+  SELECT_CSS: String
+
   # @rbs title: String
   # @rbs scalar_url: String
   # @rbs return: String

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'cgi/escape'
+require 'json'
 
 describe Skyward::API::OpenAPI::Docs do
   describe '.page' do
@@ -14,10 +16,14 @@ describe Skyward::API::OpenAPI::Docs do
       assert_includes page(title: '<Todos> & more'), '<title>&lt;Todos&gt; &amp; more</title>'
     end
 
-    it 'points Scalar at the document by a relative URL, found under any prefix, without its default fonts' do
-      assert_equal '<script id="api-reference" data-url="openapi.json" ' \
-                   "data-configuration='{\"withDefaultFonts\":false}'></script>",
-                   scripts(page).first
+    it 'points Scalar at the document by a relative URL, without its default fonts and with themed selects' do
+      script = scripts(page).first
+      configuration = JSON.parse(CGI.unescapeHTML(script[/data-configuration="([^"]+)"/, 1]))
+
+      assert_equal(
+        ['openapi.json', { 'withDefaultFonts' => false, 'customCss' => Skyward::API::OpenAPI::Docs::SELECT_CSS }],
+        [script[/data-url="([^"]+)"/, 1], configuration]
+      )
     end
 
     it "loads Scalar from jsDelivr at a pinned version by default, checked by the hash of that version's file" do
