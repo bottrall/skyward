@@ -296,10 +296,10 @@ Todo.join(List, list_id: :id).order(List[:name], Todo[:due_on].desc)
 | `Todo[:due_on].desc`                        | `due_on DESC`, in `order`                                          |
 | `Skyward.fragment('lower(?)', Todo[:title])` | `lower(title)`                                                    |
 
-- `where`, `exclude`, `or`, `order` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, or a fragment.
+- `where`, `exclude`, `or`, `order`, `join`, `left_join` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, or a fragment.
 - Use `eq`, not `==`, which Ruby answers with `false`. `where(false)` raises.
 - Use `and` and `or`, not `&&` and `||`, which Ruby answers with just one of the two conditions.
-- A column its table doesn't have raises `ArgumentError` straight away, as does a value its type doesn't take. A column of a table the query doesn't join raises when the query runs, so a scope can use it before the `join`.
+- A column its table doesn't have raises `ArgumentError` straight away, as does a value its type doesn't take. A column of a table the query doesn't join raises when the query runs, so a scope can use it before the `join`; in a [`join`](#joins) condition it raises straight away.
 - `Skyward.fragment` writes SQL that Skyward ORM has no method for, such as `coalesce` or `CASE`. Each `?` takes a value, which is bound, or another expression. Never build the SQL itself from user input.
 - `exclude` and `not` negate an SQL string or a fragment as SQL does, so they leave out the rows where it's `NULL`.
 
@@ -318,6 +318,34 @@ class Todo < Skyward::ORM::Record
 end
 
 Todo.where(Todo.late.or(Todo[:priority].eq(:high)))
+```
+
+### Joins
+
+`join` takes a table class and a condition joining it to the query. Give the condition as an [expression](#expressions), using columns of the starting table, any table already joined, and the one being joined, or as an SQL string with bound values:
+
+```ruby
+Todo.join(List, Todo[:list_id].eq(List[:id]))
+Todo.left_join(List, Todo[:list_id].eq(List[:id]).and(List[:name].eq('Home')))
+Todo.join(List, 'lists.name = ?', 'Home')
+```
+
+A condition naming any other table raises `ArgumentError`; that check covers an expression's columns, not an SQL string's text.
+
+As a shorthand, `list_id: :id` means the starting table's `list_id` equals the joined table's `id`:
+
+```ruby
+Todo.join(List, list_id: :id)
+```
+
+Giving both columns and a condition raises `ArgumentError`.
+
+`left_join` keeps a row that matches none of the joined table's rows, with that table's columns `NULL`, so a condition about the joined table belongs in its `ON` rather than `where`.
+
+A join with no condition raises `ArgumentError`, so a forgotten condition never becomes a cross join. Use `cross_join` to pair every row of one table with every row of another:
+
+```ruby
+Todo.cross_join(List)
 ```
 
 ### Scopes are class methods

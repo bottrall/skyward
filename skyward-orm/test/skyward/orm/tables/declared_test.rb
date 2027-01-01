@@ -50,6 +50,8 @@ describe Skyward::ORM::Tables::Declared do
         "(#{name.inspect}) -> ::Skyward::ORM::Expression[#{type}]"
       end
       any = 'singleton(::Skyward::ORM::Record)'
+      joined = "(#{any} table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, " \
+               '*untyped values, **::Symbol on) -> Query'
       reads = lambda do |found|
         [
           "  def where: (#{conditions}) -> self",
@@ -94,8 +96,9 @@ describe Skyward::ORM::Tables::Declared do
         'module Table',
         "  def []: #{expressions.join(' | ')}",
         '  def all: () -> Query',
-        "  def join: (#{any} table, **::Symbol on) -> Query",
-        "  def left_join: (#{any} table, **::Symbol on) -> Query",
+        "  def join: #{joined}",
+        "  def left_join: #{joined}",
+        "  def cross_join: (#{any} table) -> Query",
         "  def where: (#{conditions}) -> Query",
         "  def exclude: (#{conditions}) -> Query",
         "  def order: (#{orders}) -> Query",

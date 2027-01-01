@@ -90,12 +90,29 @@ describe Skyward::ORM::Record do
         assert_equal all.join(TablesFixtures::Todo, id: :list_id).to_sql,
                      TablesFixtures::List.join(TablesFixtures::Todo, id: :list_id).to_sql
       end
+
+      it 'passes a condition on' do
+        assert_equal all.join(TablesFixtures::Todo, 'todos.list_id = ?', 1).to_sql,
+                     TablesFixtures::List.join(TablesFixtures::Todo, 'todos.list_id = ?', 1).to_sql
+      end
     end
 
     describe '.left_join' do
       it 'starts from every row' do
         assert_equal all.left_join(TablesFixtures::Todo, id: :list_id).to_sql,
                      TablesFixtures::List.left_join(TablesFixtures::Todo, id: :list_id).to_sql
+      end
+
+      it 'passes a condition on' do
+        assert_equal all.left_join(TablesFixtures::Todo, 'todos.list_id = ?', 1).to_sql,
+                     TablesFixtures::List.left_join(TablesFixtures::Todo, 'todos.list_id = ?', 1).to_sql
+      end
+    end
+
+    describe '.cross_join' do
+      it 'starts from every row' do
+        assert_equal all.cross_join(TablesFixtures::Todo).to_sql,
+                     TablesFixtures::List.cross_join(TablesFixtures::Todo).to_sql
       end
     end
 

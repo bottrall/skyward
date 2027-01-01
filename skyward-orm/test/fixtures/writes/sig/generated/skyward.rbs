@@ -54,8 +54,9 @@ class WritesFixtures::Todo < ::Skyward::ORM::Record
   module Table
     def []: (:id) -> ::Skyward::ORM::Expression[::Integer] | (:title) -> ::Skyward::ORM::Expression[::String] | (:done) -> ::Skyward::ORM::Expression[bool]
     def all: () -> Query
-    def join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
-    def left_join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
+    def join: (singleton(::Skyward::ORM::Record) table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, **::Symbol on) -> Query
+    def left_join: (singleton(::Skyward::ORM::Record) table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, **::Symbol on) -> Query
+    def cross_join: (singleton(::Skyward::ORM::Record) table) -> Query
     def where: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> Query
     def exclude: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> Query
     def order: (*(:id | :title | :done | ::Skyward::ORM::Expression[untyped] | ::Skyward::ORM::Queries::Terms::Ordering) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc) -> Query

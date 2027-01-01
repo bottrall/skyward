@@ -15,7 +15,7 @@ module Skyward::ORM::Queries::Clauses
   Join = Data.define(
     :keyword, #: String
     :table, #: singleton(Skyward::ORM::Record)
-    :on #: Hash[Symbol, Symbol]
+    :conditions #: Array[Skyward::ORM::Queries::Terms::term]
   )
 
   # @rbs @table: singleton(Skyward::ORM::Record)
@@ -70,14 +70,26 @@ module Skyward::ORM::Queries::Clauses
   end
 
   # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: self
-  def join(table, **on) = with(joins: [*@joins, joined('JOIN', table, on)])
+  def join(table, condition = nil, *values, **on)
+    joining('JOIN', table) { join_conditions(table, condition, values, on) }
+  end
 
   # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: self
-  def left_join(table, **on) = with(joins: [*@joins, joined('LEFT JOIN', table, on)])
+  def left_join(table, condition = nil, *values, **on)
+    joining('LEFT JOIN', table) { join_conditions(table, condition, values, on) }
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs return: self
+  def cross_join(table) = joining('CROSS JOIN', table) { [] }
 
   # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
@@ -238,20 +250,63 @@ module Skyward::ORM::Queries::Clauses
 
   # @rbs keyword: String
   # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs on: Hash[Symbol, Symbol]
-  # @rbs return: Join
-  def joined(keyword, table, on)
+  # @rbs &: () -> Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: untyped
+  def joining(keyword, table)
+    require_joinable(table)
+    with(joins: [*@joins, Join.new(keyword:, table:, conditions: yield)])
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs return: void
+  def require_joinable(table)
     unless table.is_a?(Class) && table < Skyward::ORM::Record && table.schema.table
       raise ArgumentError, "#{@table} can't join #{table.inspect}, which isn't a table class"
     end
-    if present?(table)
-      raise ArgumentError, "#{@table} can't join #{table}, since #{table.table_name} is already in the query"
-    end
-    raise ArgumentError, "#{@table} can't join #{table} on nothing. Give it columns, such as list_id: :id" if on.empty?
+    return unless present?(table)
 
-    Skyward::ORM::Statements.require_columns(@table, on.keys)
-    Skyward::ORM::Statements.require_columns(table, on.values)
-    Join.new(keyword:, table:, on:)
+    raise ArgumentError, "#{@table} can't join #{table}, since #{table.table_name} is already in the query"
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs values: Array[untyped]
+  # @rbs on: Hash[Symbol, Symbol]
+  # @rbs return: Array[Skyward::ORM::Queries::Terms::term]
+  def join_conditions(table, condition, values, on)
+    if !on.empty? && !condition.nil?
+      raise ArgumentError, "#{@table} can't join #{table} on both columns and a condition. Give one or the other"
+    end
+    return column_conditions(table, on) unless on.empty?
+
+    built = given(condition, values)
+    if built.empty?
+      raise ArgumentError,
+            "#{@table} can't join #{table} on nothing. Give it columns, such as list_id: :id, or a condition"
+    end
+    require_joined_tables(table, built)
+    built
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs on: Hash[Symbol, Symbol]
+  # @rbs return: Array[Skyward::ORM::Queries::Terms::term]
+  def column_conditions(table, on)
+    on.sort.flat_map { |column, joined| @table[column].eq(table[joined]).conditions }
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: void
+  def require_joined_tables(table, conditions)
+    allowed = [*tables, table]
+    stranger = conditions.flat_map { |term| Skyward::ORM::Queries::Terms.column_terms(term) }
+                         .find { |column| !Skyward::ORM::Queries::Terms.among?(allowed, column.table) }
+    return unless stranger
+
+    raise ArgumentError,
+          "#{@table} can't join #{table} on #{stranger.table}.#{stranger.name}, " \
+          "since the query doesn't join #{stranger.table} yet"
   end
 
   # @rbs other: untyped
@@ -372,16 +427,31 @@ module Skyward::ORM::Queries::Clauses
   def selecting(database, kind, expressions, orders, limit)
     adapter = database.adapter
     expressed, expressed_binds = Skyward::ORM::Queries::Terms.shapes(adapter, expressions.values)
+    joins, join_binds = join_shapes(adapter)
     conditions, condition_binds = Skyward::ORM::Queries::Terms.shapes(adapter, @conditions)
     ordering, order_binds = Skyward::ORM::Queries::Terms.order_shapes(adapter, orders)
     shaped = expressions.keys.zip(expressed).to_h
-    joins = @joins.map { |join| [join.keyword, join.table, join.on.to_a] }
     key = [kind, shaped, @table, joins, ordering, @groups, limit.nil?, @offset.nil?, conditions]
     sql = database.cached_sql(key) do
-      rendering = Skyward::ORM::Queries::Rendering.new(adapter, @table, @joins)
+      rendering = Skyward::ORM::Queries::Rendering.new(adapter, @table, joins)
       yield(rendering, shaped, -> { from(adapter, rendering, conditions, ordering, limit) })
     end
-    [sql, expressed_binds + condition_binds + order_binds + [limit, @offset].compact]
+    [sql, expressed_binds + join_binds + condition_binds + order_binds + [limit, @offset].compact]
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [Array[Join], Array[untyped]]
+  def join_shapes(adapter)
+    pairs = @joins.map { |join| join_shape(adapter, join) }
+    [pairs.map { |join, _| join }, pairs.flat_map { |_, binds| binds }]
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs join: Join
+  # @rbs return: [Join, Array[untyped]]
+  def join_shape(adapter, join)
+    conditions, binds = Skyward::ORM::Queries::Terms.shapes(adapter, join.conditions)
+    [join.with(conditions:), binds]
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
@@ -393,21 +463,13 @@ module Skyward::ORM::Queries::Clauses
   def from(adapter, rendering, conditions, ordering, limit)
     [
       "FROM #{Skyward::ORM::Statements.quote(@table.table_name)}",
-      *@joins.map { |join| joining(rendering, join) },
+      *rendering.joins,
       rendering.where(conditions),
       ("GROUP BY #{@groups.map { |column| rendering.qualified(column) }.join(', ')}" unless @groups.empty?),
       ("ORDER BY #{ordering.map { |order| rendering.ordered(order) }.join(', ')}" unless ordering.empty?),
       limit ? "LIMIT #{rendering.placeholder}" : (adapter.unlimited if @offset),
       ("OFFSET #{rendering.placeholder}" if @offset)
     ].compact.join(' ')
-  end
-
-  # @rbs rendering: Skyward::ORM::Queries::Rendering
-  # @rbs join: Join
-  # @rbs return: String
-  def joining(rendering, join)
-    on = join.on.map { |column, joined| "#{rendering.qualified(column)} = #{rendering.qualified(joined, join.table)}" }
-    "#{join.keyword} #{Skyward::ORM::Statements.quote(join.table.table_name)} ON #{on.join(' AND ')}"
   end
 
   # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]

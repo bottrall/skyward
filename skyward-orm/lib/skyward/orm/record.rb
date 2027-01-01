@@ -27,14 +27,22 @@ class Skyward::ORM::Record
   def self.all = Skyward::ORM::Query.new(self, Skyward::ORM::Connection::SESSION)
 
   # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.join(table, **on) = all.join(table, **on)
+  def self.join(table, condition = nil, *values, **on) = all.join(table, condition, *values, **on)
 
   # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.left_join(table, **on) = all.left_join(table, **on)
+  def self.left_join(table, condition = nil, *values, **on) = all.left_join(table, condition, *values, **on)
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs return: Skyward::ORM::Query[instance]
+  def self.cross_join(table) = all.cross_join(table)
 
   # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped

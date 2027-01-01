@@ -27,7 +27,7 @@ describe Skyward::ORM::Queries::Rendering do
   let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, todo, joins) }
 
   define_method(:joined) do |keyword|
-    [Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, on: { list_id: :id })]
+    [Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions: [])]
   end
 
   define_method(:operand) { |expression| rendering.operand(terms.shape(adapter, expression.term).first) }
@@ -244,6 +244,29 @@ describe Skyward::ORM::Queries::Rendering do
           assert_equal 'WHERE NOT ("todos"."id" = ?1)', where(first.not)
         end
       end
+    end
+  end
+
+  describe '#joins' do
+    define_method(:joining) do |keyword, conditions|
+      join = Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions:)
+      Skyward::ORM::Queries::Rendering.new(adapter, todo, [join]).joins
+    end
+
+    it 'renders the keyword, table and condition' do
+      shaped = terms.shapes(adapter, [todo[:list_id].eq(list[:id]).term]).first
+
+      assert_equal ['JOIN "lists" ON "todos"."list_id" = "lists"."id"'], joining('JOIN', shaped)
+    end
+
+    it 'joins several conditions with AND' do
+      shaped = terms.shapes(adapter, [list[:name].eq('Home').and(other).term]).first
+
+      assert_equal ['JOIN "lists" ON "lists"."name" = ?1 AND "lists"."id" = ?2'], joining('JOIN', shaped)
+    end
+
+    it 'renders a cross join without a condition' do
+      assert_equal ['CROSS JOIN "lists"'], joining('CROSS JOIN', [])
     end
   end
 end

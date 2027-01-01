@@ -13,14 +13,14 @@ module Skyward::ORM::Queries::Clauses[R]
 
     attr_reader table(): singleton(Skyward::ORM::Record)
 
-    attr_reader on(): Hash[Symbol, Symbol]
+    attr_reader conditions(): Array[Skyward::ORM::Queries::Terms::term]
 
-    def self.new: (String keyword, singleton(Skyward::ORM::Record) table, Hash[Symbol, Symbol] on) -> instance
-                | (keyword: String, table: singleton(Skyward::ORM::Record), on: Hash[Symbol, Symbol]) -> instance
+    def self.new: (String keyword, singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Queries::Terms::term] conditions) -> instance
+                | (keyword: String, table: singleton(Skyward::ORM::Record), conditions: Array[Skyward::ORM::Queries::Terms::term]) -> instance
 
-    def self.members: () -> [ :keyword, :table, :on ]
+    def self.members: () -> [ :keyword, :table, :conditions ]
 
-    def members: () -> [ :keyword, :table, :on ]
+    def members: () -> [ :keyword, :table, :conditions ]
   end
 
   @offset: Integer?
@@ -60,14 +60,22 @@ module Skyward::ORM::Queries::Clauses[R]
   def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, ?joins: Array[Join], ?row: Class, ?expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term], ?narrowed: bool, ?conditions: Array[Skyward::ORM::Queries::Terms::term], ?orders: Array[Skyward::ORM::Queries::Terms::Ordering], ?groups: Array[Symbol], ?limit: Integer?, ?offset: Integer?) -> void
 
   # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: self
-  def join: (singleton(Skyward::ORM::Record) table, **Symbol on) -> self
+  def join: (singleton(Skyward::ORM::Record) table, ?(String | Skyward::ORM::Expression[bool])? condition, *untyped values, **Symbol on) -> self
 
   # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: self
-  def left_join: (singleton(Skyward::ORM::Record) table, **Symbol on) -> self
+  def left_join: (singleton(Skyward::ORM::Record) table, ?(String | Skyward::ORM::Expression[bool])? condition, *untyped values, **Symbol on) -> self
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs return: self
+  def cross_join: (singleton(Skyward::ORM::Record) table) -> self
 
   # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
@@ -151,9 +159,30 @@ module Skyward::ORM::Queries::Clauses[R]
 
   # @rbs keyword: String
   # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs &: () -> Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: untyped
+  def joining: (String keyword, singleton(Skyward::ORM::Record) table) { () -> Array[Skyward::ORM::Queries::Terms::term] } -> untyped
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs return: void
+  def require_joinable: (singleton(Skyward::ORM::Record) table) -> void
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
+  # @rbs values: Array[untyped]
   # @rbs on: Hash[Symbol, Symbol]
-  # @rbs return: Join
-  def joined: (String keyword, singleton(Skyward::ORM::Record) table, Hash[Symbol, Symbol] on) -> Join
+  # @rbs return: Array[Skyward::ORM::Queries::Terms::term]
+  def join_conditions: (singleton(Skyward::ORM::Record) table, (String | Skyward::ORM::Expression[bool])? condition, Array[untyped] values, Hash[Symbol, Symbol] on) -> Array[Skyward::ORM::Queries::Terms::term]
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs on: Hash[Symbol, Symbol]
+  # @rbs return: Array[Skyward::ORM::Queries::Terms::term]
+  def column_conditions: (singleton(Skyward::ORM::Record) table, Hash[Symbol, Symbol] on) -> Array[Skyward::ORM::Queries::Terms::term]
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: void
+  def require_joined_tables: (singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Queries::Terms::term] conditions) -> void
 
   # @rbs other: untyped
   # @rbs return: void
@@ -210,17 +239,21 @@ module Skyward::ORM::Queries::Clauses[R]
   def selecting: (Skyward::ORM::Database database, Symbol | Class kind, Hash[Symbol, Skyward::ORM::Queries::Terms::term] expressions, Array[Skyward::ORM::Queries::Terms::Ordering] orders, Integer? limit) { (Skyward::ORM::Queries::Rendering rendering, Hash[Symbol, Skyward::ORM::Queries::Terms::term] shaped, ^() -> String from) -> String } -> [ String, Array[untyped] ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs return: [Array[Join], Array[untyped]]
+  def join_shapes: (Skyward::ORM::_Adapter adapter) -> [ Array[Join], Array[untyped] ]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs join: Join
+  # @rbs return: [Join, Array[untyped]]
+  def join_shape: (Skyward::ORM::_Adapter adapter, Join join) -> [ Join, Array[untyped] ]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs rendering: Skyward::ORM::Queries::Rendering
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs ordering: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?
   # @rbs return: String
   def from: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Queries::Rendering rendering, Array[Skyward::ORM::Queries::Terms::term] conditions, Array[Skyward::ORM::Queries::Terms::Ordering] ordering, Integer? limit) -> String
-
-  # @rbs rendering: Skyward::ORM::Queries::Rendering
-  # @rbs join: Join
-  # @rbs return: String
-  def joining: (Skyward::ORM::Queries::Rendering rendering, Join join) -> String
 
   # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?

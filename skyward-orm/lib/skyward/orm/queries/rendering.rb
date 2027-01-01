@@ -48,6 +48,14 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String?
   def where(conditions) = ("WHERE #{conjunction(conditions)}" unless conditions.empty?)
 
+  # @rbs return: Array[String]
+  def joins
+    @joins.map do |join|
+      clause = "#{join.keyword} #{Skyward::ORM::Statements.quote(join.table.table_name)}"
+      [clause, ("ON #{conjunction(join.conditions)}" unless join.conditions.empty?)].compact.join(' ')
+    end
+  end
+
   private
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]

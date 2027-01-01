@@ -24,6 +24,10 @@ module Skyward::ORM::Tables::Declared
   # @rbs return: Array[String]
   def table: (singleton(Skyward::ORM::Record) klass, String row) -> Array[String]
 
+  # @rbs name: String
+  # @rbs return: String
+  def join_declaration: (String name) -> String
+
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: String
   def columns: (singleton(Skyward::ORM::Record) klass) -> String
