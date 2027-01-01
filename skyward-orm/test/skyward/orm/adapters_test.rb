@@ -137,4 +137,32 @@ describe Skyward::ORM::Adapters do
       assert_equal(texts, texts.map { |text| adapters.decimal_text(adapters.read_decimal(text)) })
     end
   end
+
+  describe '.read_date' do
+    it 'refuses a year BC, which PostgreSQL writes after the date, and a date with a time' do
+      ['0044-03-15 BC', '2026-12-31 10:00:00'].each do |text|
+        assert_raises(Date::Error) { adapters.read_date(text) }
+      end
+    end
+
+    it 'refuses an Integer, which a DATE column on SQLite can hold, and nil, which a JSON array can' do
+      { 20_261_231 => TypeError, nil => Date::Error }.each do |value, error|
+        assert_raises(error) { adapters.read_date(value) }
+      end
+    end
+
+    it 'reads the other ISO 8601 forms, such as a year of five digits and a date with no hyphens' do
+      assert_equal [Date.new(10_000, 1, 1), Date.new(2026, 12, 31)],
+                   [adapters.read_date('10000-01-01'), adapters.read_date('20261231')]
+    end
+
+    it 'refuses a day its month does not have' do
+      assert_raises(Date::Error) { adapters.read_date('2026-02-30') }
+    end
+
+    it 'reads a year, month and day' do
+      assert_equal [Date.new(2028, 2, 29), Date.new(44, 3, 15)],
+                   [adapters.read_date('2028-02-29'), adapters.read_date('0044-03-15')]
+    end
+  end
 end

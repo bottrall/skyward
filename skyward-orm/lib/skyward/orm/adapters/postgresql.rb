@@ -395,7 +395,7 @@ module Skyward::ORM::Adapters::PostgreSQL
     when :float then "::Skyward::ORM::Adapters::PostgreSQL::SPECIAL_FLOATS.fetch(#{value}) { Float(#{value}) }"
     when :decimal then "BigDecimal(#{value})"
     when :boolean then "#{value} == ::Skyward::ORM::Adapters::PostgreSQL::TRUE_TEXT"
-    when :date then "::Date.iso8601(#{value})"
+    when :date then "::Skyward::ORM::Adapters.read_date(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\").getutc"
     when :enum, :string_enum then Skyward::ORM::Adapters.listed(column, value)
     when :integer_enum then Skyward::ORM::Adapters.listed(column, "Integer(#{value}, 10)")

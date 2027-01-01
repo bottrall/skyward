@@ -5,6 +5,8 @@ module Skyward::ORM::Adapters
 
   SCHEME: Regexp
 
+  ISO_DATE: Regexp
+
   # @rbs url: String
   # @rbs schemes: Hash[String, Skyward::ORM::_Adapter]
   # @rbs requirer: ^(String) -> void
@@ -29,6 +31,10 @@ module Skyward::ORM::Adapters
   # @rbs text: String
   # @rbs return: BigDecimal?
   def read_decimal: (String text) -> BigDecimal?
+
+  # @rbs text: String
+  # @rbs return: Date
+  def read_date: (String text) -> Date
 
   private
 

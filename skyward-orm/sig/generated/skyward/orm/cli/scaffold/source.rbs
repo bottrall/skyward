@@ -11,8 +11,6 @@ module Skyward::ORM::CLI::Scaffold::Source
 
   QUOTED_HEX: Regexp
 
-  ISO_DATE: Regexp
-
   SQLITE_TIME: Regexp
 
   BOOLS: Hash[String, bool]

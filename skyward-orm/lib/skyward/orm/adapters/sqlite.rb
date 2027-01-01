@@ -345,7 +345,7 @@ module Skyward::ORM::Adapters::SQLite
     case column.type
     when :boolean then "#{value} != 0"
     when :decimal then "BigDecimal(#{value})"
-    when :date then "::Date.iso8601(#{value})"
+    when :date then "::Skyward::ORM::Adapters.read_date(#{value})"
     when :time then "::Time.new(#{value}, in: \"UTC\")"
     when :enum, :string_enum, :integer_enum then Skyward::ORM::Adapters.listed(column, value)
     when :bytes then "#{value}.b.freeze"

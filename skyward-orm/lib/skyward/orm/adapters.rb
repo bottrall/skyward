@@ -11,6 +11,8 @@ module Skyward::ORM::Adapters
 
   SCHEME = /\A[a-z][a-z0-9+.-]*\z/i #: Regexp
 
+  ISO_DATE = /\A(\d{4})-(\d{2})-(\d{2})\z/ #: Regexp
+
   # @rbs url: String
   # @rbs schemes: Hash[String, Skyward::ORM::_Adapter]
   # @rbs requirer: ^(String) -> void
@@ -65,6 +67,14 @@ module Skyward::ORM::Adapters
   def read_decimal(text)
     number = BigDecimal(text, exception: false)
     number unless number&.nan?
+  end
+
+  # @rbs text: String
+  # @rbs return: Date
+  def read_date(text)
+    return Date.iso8601(text) unless ISO_DATE.match?(text)
+
+    Date.new(text.byteslice(0, 4).to_i, text.byteslice(5, 2).to_i, text.byteslice(8, 2).to_i)
   end
 
   private
