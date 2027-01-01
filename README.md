@@ -41,7 +41,7 @@ class TodosAPI < Skyward::API
   def show(id:) = Todo.find_by(id: id.to_i) || not_found
 
   post '/todos', body: NewTodo, returns: created(Todo), summary: 'Create a todo.'
-  def create(body:) = created Todo.insert(**body.to_h).returning(Todo).run!
+  def create(body:) = created Todo.insert(**body.to_h).returning.run!
 end
 ```
 

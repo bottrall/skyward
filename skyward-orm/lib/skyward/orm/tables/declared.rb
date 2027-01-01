@@ -35,11 +35,11 @@ module Skyward::ORM::Tables::Declared
       *nested("class Query < ::Skyward::ORM::Query[#{row}]", reads(klass, "#{row}?") + [update(klass)]),
       *nested('class Rows[R] < ::Skyward::ORM::Projection[R]', reads(klass, 'R?')),
       *nested(
-        'class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[Skipped]',
+        "class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[#{row}, Skipped]",
         conflicts(klass, 'Insertion[nil]', 'Insertion[bot]')
       ),
       *nested(
-        'class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion',
+        "class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion[#{row}]",
         conflicts(klass, 'BulkInsertion', 'BulkInsertion')
       ),
       *nested('module Table', table(klass, row)),
@@ -83,7 +83,7 @@ module Skyward::ORM::Tables::Declared
   # @rbs return: String
   def update(klass)
     values = klass.fields.map { |field| "?#{field.name}: #{written(klass, field)}" }.join(', ')
-    "def update: (#{values}) -> ::Skyward::ORM::Writes::Modification"
+    "def update: (#{values}) -> ::Skyward::ORM::Writes::Modification[::#{klass.name}]"
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)

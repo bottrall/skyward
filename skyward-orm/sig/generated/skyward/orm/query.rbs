@@ -5,11 +5,11 @@ class Skyward::ORM::Query[R]
   include Skyward::ORM::Queries::Clauses[R]
 
   # @rbs **values: untyped
-  # @rbs return: Skyward::ORM::Writes::Modification
-  def update: (**untyped values) -> Skyward::ORM::Writes::Modification
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
+  def update: (**untyped values) -> Skyward::ORM::Writes::Modification[R]
 
-  # @rbs return: Skyward::ORM::Writes::Modification
-  def delete: () -> Skyward::ORM::Writes::Modification
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
+  def delete: () -> Skyward::ORM::Writes::Modification[R]
 
   private
 

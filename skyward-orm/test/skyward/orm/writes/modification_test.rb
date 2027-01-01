@@ -63,6 +63,10 @@ describe Skyward::ORM::Writes::Modification do
       assert_equal [list.new(id: 2, name: 'Work')], deletion.returning(list).run
     end
 
+    it 'returns rows of its table class when given no row class' do
+      assert_equal [list.new(id: 2, name: 'Work')], deletion.returning.run
+    end
+
     it 'returns no rows when the statement changes none' do
       assert_empty modification('DELETE FROM lists WHERE id = 3').returning(list).run
     end

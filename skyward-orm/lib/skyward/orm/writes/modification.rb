@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+# @rbs generic R
 class Skyward::ORM::Writes::Modification
   # @rbs!
   #   type statement = ^(Skyward::ORM::Database database, Class? returned_row) -> [String, Array[untyped]]
@@ -19,9 +20,10 @@ class Skyward::ORM::Writes::Modification
     freeze
   end
 
-  # @rbs [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
-  def returning(row)
-    returned_row = row #: Class
+  # @rbs () -> Skyward::ORM::Writes::Returning[Array[R]]
+  #    | [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
+  def returning(row = nil)
+    returned_row = row || @table #: Class
     Skyward::ORM::Statements.require_columns(@table, Skyward::ORM::Tables::Columns.names(returned_row))
     Skyward::ORM::Writes::Returning.new(-> { write(returned_row) })
   end

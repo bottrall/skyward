@@ -9,9 +9,11 @@ module WritesFixtures
     def insert_returning_row!: () -> Id
     def insert_all: () -> (Integer | Violation)
     def insert_all!: () -> Integer
+    def insert_all_returning_table: () -> (Array[Todo] | Violation)
     def insert_all_returning_row: () -> (Array[Id] | Violation)
     def insert_all_returning_row!: () -> Array[Id]
     def insert_unless_conflicting: () -> (Integer | Violation)
+    def insert_unless_conflicting_returning_table: () -> (Todo | Violation)?
     def insert_unless_conflicting_returning_row: () -> (Id | Violation)?
     def insert_all_unless_conflicting_returning_row!: () -> Array[Id]
     def upsert!: () -> Integer

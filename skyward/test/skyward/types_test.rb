@@ -65,7 +65,7 @@ describe "Skyward's types" do
       }
 
       def round_trip(values)
-        id = TypesFixtures::Everything.insert(**values).returning(TypesFixtures::Everything).run!.id
+        id = TypesFixtures::Everything.insert(**values).returning.run!.id
         shown = client.get("/everythings/#{id}")
 
         assert_equal 200, shown.status, shown.body

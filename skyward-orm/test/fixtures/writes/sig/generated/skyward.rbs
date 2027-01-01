@@ -32,7 +32,7 @@ class WritesFixtures::Todo < ::Skyward::ORM::Record
     def group: (*(:id | :title | :done) columns) -> self
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> ::WritesFixtures::Todo?
     def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
-    def update: (?id: ::Integer, ?title: ::String, ?done: bool) -> ::Skyward::ORM::Writes::Modification
+    def update: (?id: ::Integer, ?title: ::String, ?done: bool) -> ::Skyward::ORM::Writes::Modification[::WritesFixtures::Todo]
   end
   class Rows[R] < ::Skyward::ORM::Projection[R]
     def where: (?::String? sql, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> self
@@ -43,11 +43,11 @@ class WritesFixtures::Todo < ::Skyward::ORM::Record
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> R?
     def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]
   end
-  class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[Skipped]
+  class Insertion[Skipped] < ::Skyward::ORM::Writes::Insertion[::WritesFixtures::Todo, Skipped]
     def on_conflict_do_nothing: (*(:id | :title | :done) columns) -> Insertion[nil]
     def on_conflict_do_update: (*(:id | :title | :done) columns, set: ::Array[:id | :title | :done]) -> Insertion[bot]
   end
-  class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion
+  class BulkInsertion < ::Skyward::ORM::Writes::BulkInsertion[::WritesFixtures::Todo]
     def on_conflict_do_nothing: (*(:id | :title | :done) columns) -> BulkInsertion
     def on_conflict_do_update: (*(:id | :title | :done) columns, set: ::Array[:id | :title | :done]) -> BulkInsertion
   end

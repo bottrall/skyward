@@ -20,7 +20,7 @@ end
 
 Skyward.connect('sqlite://todos.db')
 
-Todo.insert(title: 'Buy milk').returning(Todo).run
+Todo.insert(title: 'Buy milk').returning.run
 # => #<Todo id=1, title="Buy milk", done=false>
 
 Todo.where(done: false).run
@@ -240,10 +240,10 @@ The execution is a `Skyward::ORM::Execution`, with the `sql` as sent, its `binds
 Build a query in the order you'd write its SQL, then `run` it:
 
 ```ruby
-Todo.where(done: false).order(:title).run                        # SELECT ... FROM todos WHERE done = false ORDER BY title
-Todo.insert(title: 'Buy milk', list_id: 1).returning(Todo).run   # INSERT INTO todos ... RETURNING ...
-Todo.where(id: 42).update(done: true).run                        # UPDATE todos SET done = true WHERE id = 42
-Todo.where(done: true).delete.run                                # DELETE FROM todos WHERE done = true
+Todo.where(done: false).order(:title).run                  # SELECT ... FROM todos WHERE done = false ORDER BY title
+Todo.insert(title: 'Buy milk', list_id: 1).returning.run   # INSERT INTO todos ... RETURNING ...
+Todo.where(id: 42).update(done: true).run                  # UPDATE todos SET done = true WHERE id = 42
+Todo.where(done: true).delete.run                          # DELETE FROM todos WHERE done = true
 ```
 
 **Nothing reaches the database until `run`**, so a write without one changes nothing. Each clause returns a new, frozen query, and each `run` runs it again.
@@ -398,17 +398,17 @@ Todo.where(id: 42).update(done: true).run                                       
 Todo.where(done: true).delete.run                                                      # => Integer, the rows deleted
 ```
 
-`returning` takes a table class or a `Skyward.data` class whose fields are all columns of the table, and comes last, just before `run`:
+`returning` gives you the table's own rows, with every column. For fewer columns, pass it a `Skyward.data` class whose fields are all columns of the table. It comes last, just before `run`:
 
 ```ruby
 Id = Skyward.data do
   pick Todo, :id
 end
 
-Todo.insert(title: 'Buy milk', list_id: 1).returning(Todo).run                                       # => Todo, every column
+Todo.insert(title: 'Buy milk', list_id: 1).returning.run                                             # => Todo, every column
 Todo.insert(title: 'Buy milk', list_id: 1).returning(Id).run                                         # => Id, RETURNING "id"
 Todo.insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }]).returning(Id).run   # => Array[Id], the inserted rows' ids
-Todo.where(id: 42).update(done: true).returning(Todo).run                                            # => Array[Todo], the updated rows
+Todo.where(id: 42).update(done: true).returning.run                                                  # => Array[Todo], the updated rows
 Todo.where(done: true).delete.returning(Id).run                                                      # => Array[Id], the deleted rows' ids
 ```
 
@@ -426,7 +426,7 @@ Todo.all.update(done: false).run   # every todo
 A write's `run` returns its count or rows, or a `Skyward::ORM::Violation`:
 
 ```ruby
-result = User.insert(email:).returning(User).run
+result = User.insert(email:).returning.run
 case result
 when User then created result
 else result.kind == :unique ? conflict('That email is already registered') : unprocessable(result.message)
@@ -455,7 +455,7 @@ With `returning`, `on_conflict_do_nothing` returns only the rows it inserted, so
 
 ```ruby
 Follow.insert(follower_id: 1, followed_id: 2).on_conflict_do_nothing.returning(Id).run         # => Id, or nil if it was there
-Tag.insert(name: 'ruby').on_conflict_do_update(:name, set: %i[name]).returning(Tag).run!       # => Tag, new or not
+Tag.insert(name: 'ruby').on_conflict_do_update(:name, set: %i[name]).returning.run!            # => Tag, new or not
 Tag.insert_all([{ name: 'ruby' }, { name: 'sql' }]).on_conflict_do_nothing.returning(Id).run   # => Array[Id], the new tags' ids
 ```
 
@@ -465,7 +465,7 @@ Tag.insert_all([{ name: 'ruby' }, { name: 'sql' }]).on_conflict_do_nothing.retur
 
 ```ruby
 Skyward.transaction do
-  list = List.insert(name: 'Groceries').returning(List).run!
+  list = List.insert(name: 'Groceries').returning.run!
   Todo.insert(title: 'Milk', list_id: list.id).run!
 end
 ```
@@ -474,7 +474,7 @@ It rolls back if the block raises, **or if it returns a `Skyward::ORM::Violation
 
 ```ruby
 result = Skyward.transaction do
-  user = User.insert(email:).returning(User).run
+  user = User.insert(email:).returning.run
   case user
   when User then Membership.insert(user_id: user.id, team_id:).run
   else user # a violation: rolls back, then returns it
@@ -581,11 +581,11 @@ Skyward.migrate('db/migrate') # runs any migration the test database hasn't had,
 describe Todo do
   include Skyward::ORM::Transactional # each test runs in a transaction that's rolled back afterwards
 
-  let(:list) { List.insert(name: 'Home').returning(List).run! }
+  let(:list) { List.insert(name: 'Home').returning.run! }
 
   describe '.overdue' do
     it 'skips todos that are done' do
-      late = Todo.insert(title: 'Milk', list_id: list.id, due_on: Date.new(2026, 10, 1)).returning(Todo).run!
+      late = Todo.insert(title: 'Milk', list_id: list.id, due_on: Date.new(2026, 10, 1)).returning.run!
       Todo.insert(title: 'Eggs', list_id: list.id, due_on: Date.new(2026, 10, 1), done: true).run!
 
       assert_equal [late], Todo.overdue(today: Date.new(2026, 10, 18)).run

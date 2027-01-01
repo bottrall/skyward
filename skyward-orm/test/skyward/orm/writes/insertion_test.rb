@@ -255,9 +255,9 @@ describe Skyward::ORM::Writes::Insertion do
                      [inserted, statements.dig(0, 0)[/RETURNING.*/]]
       end
 
-      it 'returns every column as the table class' do
+      it 'returns every column as its table class when given no row class' do
         inserted = nil
-        statements = traced { inserted = insertion(todo, list_id: 1, title: 'Buy milk').returning(todo).run }
+        statements = traced { inserted = insertion(todo, list_id: 1, title: 'Buy milk').returning.run }
         returning = 'RETURNING "id", "list_id", "title", "priority", "due_on", "done", "created_at"'
 
         assert_equal [milk, returning], [inserted, statements.dig(0, 0)[/RETURNING.*/]]

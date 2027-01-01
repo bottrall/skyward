@@ -16,7 +16,7 @@ module WritesFixtures
 
     def insert! = Todo.insert(title: 'Buy milk').run!
 
-    def insert_returning_table = Todo.insert(title: 'Buy milk').returning(Todo).run
+    def insert_returning_table = Todo.insert(title: 'Buy milk').returning.run
 
     def insert_returning_row = Todo.insert(title: 'Buy milk').returning(Id).run
 
@@ -26,11 +26,17 @@ module WritesFixtures
 
     def insert_all! = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).run!
 
+    def insert_all_returning_table = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).returning.run
+
     def insert_all_returning_row = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).returning(Id).run
 
     def insert_all_returning_row! = Todo.insert_all([{ title: 'Eggs' }, { title: 'Milk' }]).returning(Id).run!
 
     def insert_unless_conflicting = Todo.insert(title: 'Buy milk').on_conflict_do_nothing(:title).run
+
+    def insert_unless_conflicting_returning_table
+      Todo.insert(title: 'Buy milk').on_conflict_do_nothing(:title).returning.run
+    end
 
     def insert_unless_conflicting_returning_row
       Todo.insert(title: 'Buy milk').on_conflict_do_nothing(:title).returning(Id).run
@@ -52,7 +58,7 @@ module WritesFixtures
 
     def update_returning_row(id) = Todo.where(id:).update(done: true).returning(Id).run
 
-    def update_returning_table!(id) = Todo.where(id:).update(done: true).returning(Todo).run!
+    def update_returning_table!(id) = Todo.where(id:).update(done: true).returning.run!
 
     def delete = Todo.where(done: true).delete.run
 
@@ -60,7 +66,7 @@ module WritesFixtures
 
     def delete_returning_row = Todo.where(done: true).delete.returning(Id).run
 
-    def delete_returning_table! = Todo.where(done: true).delete.returning(Todo).run!
+    def delete_returning_table! = Todo.where(done: true).delete.returning.run!
   end
 
   module Reads

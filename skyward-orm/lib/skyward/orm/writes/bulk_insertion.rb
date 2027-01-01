@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+# @rbs generic R
 class Skyward::ORM::Writes::BulkInsertion
   # @rbs @table: singleton(Skyward::ORM::Record)
   # @rbs @rows: Array[Hash[Symbol, untyped]]
@@ -20,18 +21,19 @@ class Skyward::ORM::Writes::BulkInsertion
   end
 
   # @rbs *columns: Symbol
-  # @rbs return: Skyward::ORM::Writes::BulkInsertion
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion[R]
   def on_conflict_do_nothing(*columns) = resolving(Skyward::ORM::Statements.do_nothing(@table, columns))
 
   # @rbs *columns: Symbol
   # @rbs set: Array[Symbol]
-  # @rbs return: Skyward::ORM::Writes::BulkInsertion
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion[R]
   def on_conflict_do_update(*columns, set:) = resolving(Skyward::ORM::Statements.do_update(@table, columns, set))
 
-  # @rbs [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
-  def returning(row)
-    rows = modification.returning(row)
-    @rows.empty? ? Skyward::ORM::Writes::Returning.new(-> { [] }) : rows
+  # @rbs () -> Skyward::ORM::Writes::Returning[Array[R]]
+  #    | [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
+  def returning(row = nil)
+    write = modification.returning(row || @table) #: untyped
+    Skyward::ORM::Writes::Returning.new(-> { @rows.empty? ? [] : write.run })
   end
 
   # @rbs return: Integer | Skyward::ORM::Violation
@@ -43,10 +45,10 @@ class Skyward::ORM::Writes::BulkInsertion
   private
 
   # @rbs conflict: Skyward::ORM::Statements::Conflict
-  # @rbs return: Skyward::ORM::Writes::BulkInsertion
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion[R]
   def resolving(conflict) = Skyward::ORM::Writes::BulkInsertion.new(@table, @rows, session: @session, conflict:)
 
-  # @rbs return: Skyward::ORM::Writes::Modification
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
   def modification
     statement = lambda do |database, returned_row|
       Skyward::ORM::Statements.insert_all(database, @table, @rows, returned_row, conflict: @conflict)

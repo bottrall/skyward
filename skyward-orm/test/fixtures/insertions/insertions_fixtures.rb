@@ -3,10 +3,6 @@
 require_relative '../tables/tables_fixtures'
 
 module InsertionsFixtures
-  VIOLATION = Skyward::ORM::Violation.new(
-    kind: :foreign_key, constraint: 'todos_list_id_fkey', columns: [:list_id], message: nil
-  )
-
   def self.included(spec)
     spec.class_eval do
       let(:check) { false }
@@ -51,7 +47,13 @@ module InsertionsFixtures
       end
       let(:sent) { [] }
       let(:violation) do
-        empty.violated(VIOLATION, "INSERT INTO todos (list_id, title) VALUES (9, 'Buy eggs')", :todos)
+        empty.violated(
+          Skyward::ORM::Violation.new(
+            kind: :foreign_key, constraint: 'todos_list_id_fkey', columns: [:list_id], message: nil
+          ),
+          "INSERT INTO todos (list_id, title) VALUES (9, 'Buy eggs')",
+          :todos
+        )
       end
       let(:notes) do
         Class.new(Skyward::ORM::Record) do

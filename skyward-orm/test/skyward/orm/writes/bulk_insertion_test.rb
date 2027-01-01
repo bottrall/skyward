@@ -114,6 +114,10 @@ describe Skyward::ORM::Writes::BulkInsertion do
                      [inserted.sort_by(&:id), statements.dig(0, 0)[/RETURNING.*/]]
       end
 
+      it 'returns its table class when given no row class' do
+        assert_equal [milk, milk.with(id: 2, title: 'Buy eggs')], bulk_insertion(todo, both).returning.run.sort_by(&:id)
+      end
+
       it "returns a violation, with the database's message" do
         assert_equal violation, bulk_insertion(todo, [{ list_id: 9, title: 'Buy eggs' }]).returning(title).run
       end

@@ -5,7 +5,7 @@ class Skyward::ORM::Query
   include Skyward::ORM::Queries::Clauses #[R]
 
   # @rbs **values: untyped
-  # @rbs return: Skyward::ORM::Writes::Modification
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
   def update(**values)
     raise ArgumentError, "#{@table} update needs a column to set, such as update(done: true)" if values.empty?
 
@@ -13,7 +13,7 @@ class Skyward::ORM::Query
     Skyward::ORM::Writes::Modification.new(@table, @session, ->(database, row) { updating(database, values, row) })
   end
 
-  # @rbs return: Skyward::ORM::Writes::Modification
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
   def delete
     require_writable(:delete)
     Skyward::ORM::Writes::Modification.new(@table, @session, ->(database, row) { deleting(database, row) })

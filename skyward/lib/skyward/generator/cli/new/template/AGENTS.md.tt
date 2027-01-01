@@ -39,7 +39,7 @@ A JSON API built with Skyward: [Skyward API](https://github.com/bottrall/skyward
 
 ## Database
 
-- A query does nothing until `run`, a write included: `Todos::Record.insert(title:).returning(Todos::Record).run`. Only `first`, `find_by`, `count` and `exists?` run themselves.
+- A query does nothing until `run`, a write included: `Todos::Record.insert(title:).returning.run`. Only `first`, `find_by`, `count` and `exists?` run themselves.
 - A table class subclasses `Skyward::ORM::Record`, and its `field`s are its columns. Its rows are frozen values, so compare them with `==`.
 - Never write a migration by hand. Change the table class, run `bundle exec skyward migration NAME`, review the SQL it writes to `db/migrate/`, run `bundle exec skyward migrate`, and commit the migration with the class.
 - The database enforces the rules, such as a title's length, and a write it refuses returns a `Skyward::ORM::Violation` to match.

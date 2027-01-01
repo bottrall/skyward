@@ -57,12 +57,12 @@ class Skyward::ORM::Record
   def self.select: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
 
   # @rbs **values: untyped
-  # @rbs return: Skyward::ORM::Writes::Insertion[bot]
-  def self.insert: (**untyped values) -> Skyward::ORM::Writes::Insertion[bot]
+  # @rbs return: Skyward::ORM::Writes::Insertion[instance, bot]
+  def self.insert: (**untyped values) -> Skyward::ORM::Writes::Insertion[instance, bot]
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
-  # @rbs return: Skyward::ORM::Writes::BulkInsertion
-  def self.insert_all: (Array[Hash[Symbol, untyped]] rows) -> Skyward::ORM::Writes::BulkInsertion
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion[instance]
+  def self.insert_all: (Array[Hash[Symbol, untyped]] rows) -> Skyward::ORM::Writes::BulkInsertion[instance]
 
   # @rbs **columns: untyped
   # @rbs return: void

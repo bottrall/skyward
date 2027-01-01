@@ -47,7 +47,7 @@ describe Todos::API do
   end
 
   describe '#create' do
-    let(:list) { Lists::Record.insert(name: 'Home').returning(Lists::Record).run! }
+    let(:list) { Lists::Record.insert(name: 'Home').returning.run! }
     let(:created) { api.create(body: new_todo(title: 'Buy milk', due_on: Date.new(2026, 12, 1), list_id: list.id)) }
 
     it 'answers created' do

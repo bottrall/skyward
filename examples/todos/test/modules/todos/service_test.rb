@@ -64,7 +64,7 @@ describe Todos::Service do
     end
 
     it 'puts the todo on its list' do
-      list = Lists::Record.insert(name: 'Home').returning(Lists::Record).run!
+      list = Lists::Record.insert(name: 'Home').returning.run!
 
       assert_equal list.id, create(list_id: list.id).list_id
     end

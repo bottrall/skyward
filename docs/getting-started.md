@@ -116,10 +116,10 @@ class Todos::API < Skyward::API
   def show(id:) = @todos.find_by(id: id.to_i) || not_found
 
   post '/', body: NewTodo, returns: created(Todos::Record), summary: 'Create a todo.'
-  def create(body:) = created @todos.insert(**body.to_h).returning(Todos::Record).run!
+  def create(body:) = created @todos.insert(**body.to_h).returning.run!
 
   post '/:id/complete', returns: Todos::Record, or: :not_found, summary: 'Mark a todo as done.'
-  def complete(id:) = @todos.where(id: id.to_i).update(done: true).returning(Todos::Record).run!.first || not_found
+  def complete(id:) = @todos.where(id: id.to_i).update(done: true).returning.run!.first || not_found
 end
 ```
 
@@ -127,7 +127,7 @@ end
 
 The `# @rbs` comments give Steep the types of what `initialize` takes, and `# rbs_inline: enabled` turns them on for the file.
 
-A query does nothing until `run`, apart from a read such as `find_by` that runs itself. A write's `run` returns how many rows it changed, unless `returning` asks for the rows, so `returning(Todos::Record)` makes the insert return the new todo. `run!` raises if the database refuses the write.
+A query does nothing until `run`, apart from a read such as `find_by` that runs itself. A write's `run` returns how many rows it changed, unless `returning` asks for the rows, so here it makes the insert return the new todo. `run!` raises if the database refuses the write.
 
 ## 7. Mount it
 
@@ -171,7 +171,7 @@ require 'test_helper'
 describe Todos::API do
   let(:api) { Todos::API.new(todos: Todos::Record) }
 
-  def create(title = 'Ship it') = Todos::Record.insert(title:).returning(Todos::Record).run!
+  def create(title = 'Ship it') = Todos::Record.insert(title:).returning.run!
 
   describe '#index' do
     it 'lists the newest todo first' do

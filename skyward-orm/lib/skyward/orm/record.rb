@@ -54,11 +54,11 @@ class Skyward::ORM::Record
   def self.select(row, **expressions) = all.select(row, **expressions)
 
   # @rbs **values: untyped
-  # @rbs return: Skyward::ORM::Writes::Insertion[bot]
+  # @rbs return: Skyward::ORM::Writes::Insertion[instance, bot]
   def self.insert(**values) = Skyward::ORM::Writes::Insertion.new(self, values)
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
-  # @rbs return: Skyward::ORM::Writes::BulkInsertion
+  # @rbs return: Skyward::ORM::Writes::BulkInsertion[instance]
   def self.insert_all(rows) = Skyward::ORM::Writes::BulkInsertion.new(self, rows)
 
   # @rbs **columns: untyped
