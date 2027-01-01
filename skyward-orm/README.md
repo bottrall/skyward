@@ -374,7 +374,7 @@ Overdue = Skyward.data do
   field :days_late, :integer, description: 'How many days late it is.'
 end
 
-Skyward.query(Overdue, <<~SQL, Date.today)
+Skyward.query(Overdue, <<~SQL, Date.today).run
   SELECT title, current_date - due_on AS days_late
   FROM todos
   WHERE due_on < ? AND NOT done
@@ -383,7 +383,7 @@ SQL
 # => Array[Overdue]
 ```
 
-If you leave out the class, you get an array of symbol-keyed hashes.
+If you leave out the class, `run` returns an array of symbol-keyed hashes. It raises `Skyward::ORM::ViolationError` when the SQL breaks a constraint.
 
 ---
 

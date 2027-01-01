@@ -11,7 +11,7 @@ describe Bench::Queries do
     Skyward.using(POSTGRES, &)
   end
 
-  def table?(name) = !Skyward.query('SELECT to_regclass(?)::text AS name', name).fetch(0).fetch(:name).nil?
+  def table?(name) = !Skyward.query('SELECT to_regclass(?)::text AS name', name).run.fetch(0).fetch(:name).nil?
 
   def answers(scenarios) = scenarios.map { |scenario| scenario.answer.call(scenario.run.call) }
 
@@ -32,7 +32,7 @@ describe Bench::Queries do
   describe '.forget_last_run' do
     it "drops only the table on a database that's never been migrated" do
       on_postgresql do
-        Skyward.query('DROP TABLE schema_migrations')
+        Skyward.query('DROP TABLE schema_migrations').run
         queries.forget_last_run(postgresql)
 
         refute table?('schema_migrations')

@@ -32,6 +32,8 @@ module WritesFixtures
     def run: () -> Array[Todo]
     def run_selecting_row: () -> Array[Id]
     def first_selecting_row: () -> Id?
+    def raw: () -> Array[Hash[Symbol, untyped]]
+    def raw_returning_row: () -> Array[Id]
   end
 
   module Merges

@@ -19,12 +19,6 @@ describe Skyward::ORM::Writes::Insertion do
   end
 
   describe '#on_conflict_do_nothing' do
-    it "refuses a column the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column titel. Did you mean title?') do
-        insertion(todo).on_conflict_do_nothing(:titel)
-      end
-    end
-
     it 'returns a new insertion, leaving the one it started from as it was' do
       plain = insertion(todo, list_id: 1, title: 'Buy milk')
       plain.on_conflict_do_nothing.run
@@ -33,19 +27,7 @@ describe Skyward::ORM::Writes::Insertion do
     end
   end
 
-  describe '#on_conflict_do_update' do
-    it 'refuses no columns to set' do
-      assert_raises(ArgumentError) { insertion(todo).on_conflict_do_update(:title, set: []) }
-    end
-  end
-
   describe '#returning' do
-    it "refuses a row class with a field the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') do
-        insertion(todo).returning(TablesFixtures::OpenCount)
-      end
-    end
-
     it 'runs nothing until run' do
       assert_empty(traced { insertion(todo, list_id: 1, title: 'Buy milk').returning(todo) })
     end

@@ -196,7 +196,7 @@ describe Skyward::ORM::Functions do
       it 'reports raw SQL' do
         sql = 'SELECT name FROM lists WHERE id > ? AND name <> ?'
 
-        assert_equal([shown(sql, 1, 'Home')], reported { Skyward.query(sql, 1, 'Home') })
+        assert_equal([shown(sql, 1, 'Home')], reported { Skyward.query(sql, 1, 'Home').run })
       end
 
       it "reports a nested transaction's statements, in the order they're sent" do
@@ -305,17 +305,17 @@ describe Skyward::ORM::Functions do
     before do
       Skyward.connect(empty.url, check: false)
       create = "CREATE TABLE lists (id #{empty.primary_key}, name TEXT NOT NULL)"
-      Skyward.query(create)
+      Skyward.query(create).run
       switched.execute(create)
     end
 
     it "runs the block's queries, writes and raw SQL on the database, and returns the block's value" do
       read = Skyward.using(switched) do
         list.insert(name: 'Work').run
-        [list.all.run.map(&:name), Skyward.query('SELECT name FROM lists')]
+        [list.all.run.map(&:name), Skyward.query('SELECT name FROM lists').run]
       end
 
-      assert_equal [[['Work'], [{ name: 'Work' }]], []], [read, Skyward.query('SELECT name FROM lists')]
+      assert_equal [[['Work'], [{ name: 'Work' }]], []], [read, Skyward.query('SELECT name FROM lists').run]
     end
 
     it 'runs a query built outside the block on the database current when it runs' do
@@ -408,13 +408,13 @@ describe Skyward::ORM::Functions do
     before do
       Skyward.connect(empty.url, check: false)
       due_on, done = %i[date boolean].map { |type| empty.adapter.sql_type(TestDatabase.column(type)) }
-      Skyward.query("CREATE TABLE todos (title TEXT NOT NULL, due_on #{due_on}, done #{done} NOT NULL)")
-      Skyward.query('INSERT INTO todos VALUES (?, ?, ?)', 'Milk', Date.new(2026, 10, 1), false)
-      Skyward.query('INSERT INTO todos VALUES (?, ?, ?)', 'Eggs', Date.today + 1, false)
+      Skyward.query("CREATE TABLE todos (title TEXT NOT NULL, due_on #{due_on}, done #{done} NOT NULL)").run
+      Skyward.query('INSERT INTO todos VALUES (?, ?, ?)', 'Milk', Date.new(2026, 10, 1), false).run
+      Skyward.query('INSERT INTO todos VALUES (?, ?, ?)', 'Eggs', Date.today + 1, false).run
     end
 
     it "returns the README's Overdue rows, with days_late an Integer" do
-      rows = Skyward.query(TablesFixtures::Overdue, <<~SQL, Date.today)
+      rows = Skyward.query(TablesFixtures::Overdue, <<~SQL, Date.today).run
         SELECT title, current_date - due_on AS days_late
         FROM todos
         WHERE due_on < ? AND NOT done

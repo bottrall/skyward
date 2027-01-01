@@ -75,6 +75,10 @@ module WritesFixtures
     def run_selecting_row = Todo.select(Id).where(done: false).run
 
     def first_selecting_row = Todo.where(done: false).select(Id).first
+
+    def raw = Skyward.query('SELECT id FROM todos').run
+
+    def raw_returning_row = Skyward.query(Id, 'SELECT id FROM todos WHERE done = ?', false).run
   end
 
   module Merges

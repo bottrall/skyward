@@ -1,0 +1,28 @@
+# Generated from lib/skyward/orm/queries/raw.rb with RBS::Inline
+
+# @rbs generic R
+class Skyward::ORM::Queries::Raw[R]
+  @row: Class?
+
+  @sql: String
+
+  @values: Array[untyped]
+
+  @session: Skyward::ORM::Connection::Session
+
+  # @rbs row: Skyward::ORM::_Row[untyped] | String
+  # @rbs *arguments: untyped
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs return: Skyward::ORM::Queries::Raw[untyped]
+  def self.from: (Skyward::ORM::_Row[untyped] | String row, *untyped arguments, ?session: Skyward::ORM::Connection::Session) -> Skyward::ORM::Queries::Raw[untyped]
+
+  # @rbs row: Class?
+  # @rbs sql: String
+  # @rbs values: Array[untyped]
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs return: void
+  def initialize: (Class? row, String sql, Array[untyped] values, session: Skyward::ORM::Connection::Session) -> void
+
+  # @rbs return: Array[R]
+  def run: () -> Array[R]
+end

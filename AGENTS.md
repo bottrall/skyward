@@ -52,7 +52,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | orm | `Skyward::ORM::Connection` | the session that holds the current database, the pool, and the connection that reports each statement to `instrument:` |
 | orm | `Skyward::ORM::Statements` | the SQL that queries and writes share: quoted names, columns checked against a table class, the `INSERT` a table class writes, and raising the violation a write returned |
 | orm | `Skyward::ORM::Writes` | the writes a table class or `Query` builds, which wait for `run`: insertions, modifications and the rows they return |
-| orm | `Skyward::ORM::Queries` | what `Query` and `Projection` share: a query's clauses, the SQL built from them and the reads that run it |
+| orm | `Skyward::ORM::Queries` | the query `Skyward.query` builds from raw SQL, and what `Query` and `Projection` share: a query's clauses, the SQL built from them and the reads that run it |
 | orm | `Skyward::ORM::Migrations` | generating, writing, running and reporting migrations: the diff between table classes and the catalog, its edits and their SQL, and the versions table |
 | orm | `Skyward::ORM::CLI` | what the `skyward` commands run; `commands.rb` only registers them |
 | skyward | `Skyward::Generator::CLI` | what `skyward new` runs, and the app it writes; `commands.rb` only registers it |

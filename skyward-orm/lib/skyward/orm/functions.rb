@@ -58,9 +58,9 @@ module Skyward::ORM::Functions
   # @rbs return: bool
   def transaction? = Skyward::ORM::Connection::SESSION.database.transaction?
 
-  # @rbs [T] (Skyward::ORM::_Row[T] row, String sql, *untyped values) -> Array[T]
-  #    | (String sql, *untyped values) -> Array[Hash[Symbol, untyped]]
-  def query(...) = Skyward::ORM::Connection::SESSION.database.query(...)
+  # @rbs [T] (Skyward::ORM::_Row[T] row, String sql, *untyped values) -> Skyward::ORM::Queries::Raw[T]
+  #    | (String sql, *untyped values) -> Skyward::ORM::Queries::Raw[Hash[Symbol, untyped]]
+  def query(...) = Skyward::ORM::Queries::Raw.from(...)
 
   # @rbs directory: String
   # @rbs return: Array[String]

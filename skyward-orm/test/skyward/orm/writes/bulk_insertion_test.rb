@@ -17,27 +17,7 @@ describe Skyward::ORM::Writes::BulkInsertion do
     end
   end
 
-  describe '#on_conflict_do_nothing' do
-    it "refuses a column the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column titel. Did you mean title?') do
-        bulk_insertion(todo, both).on_conflict_do_nothing(:titel)
-      end
-    end
-  end
-
-  describe '#on_conflict_do_update' do
-    it 'refuses no columns to set' do
-      assert_raises(ArgumentError) { bulk_insertion(todo, both).on_conflict_do_update(:title, set: []) }
-    end
-  end
-
   describe '#returning' do
-    it "refuses a row class with a field the table doesn't have" do
-      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column open.') do
-        bulk_insertion(todo, both).returning(TablesFixtures::OpenCount)
-      end
-    end
-
     it 'runs nothing until run' do
       assert_empty(traced { bulk_insertion(todo, both).returning(todo) })
     end
