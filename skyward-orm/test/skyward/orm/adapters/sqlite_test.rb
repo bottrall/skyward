@@ -380,6 +380,14 @@ describe Skyward::ORM::Adapters::SQLite do
     end
   end
 
+  describe '.collate_decimal' do
+    it 'compares a number SQL computes by value' do
+      doubled = sqlite.collate_decimal("('9.0' * 2)")
+
+      assert_equal [[1, 0]], connection.execute("SELECT #{doubled} = '18', #{doubled} < '2'")
+    end
+  end
+
   describe '.encode' do
     it 'stores true as 1' do
       assert_equal 1, sqlite.encode(true)

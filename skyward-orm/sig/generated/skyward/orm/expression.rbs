@@ -1,0 +1,59 @@
+# Generated from lib/skyward/orm/expression.rb with RBS::Inline
+
+# @rbs generic T
+class Skyward::ORM::Expression[T]
+  # @dynamic term
+  attr_reader term: Skyward::ORM::Queries::Terms::term
+
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs return: void
+  def initialize: (Skyward::ORM::Queries::Terms::term term) -> void
+
+  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def <: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+
+  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def <=: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+
+  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def >: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+
+  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def >=: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+
+  # @rbs value: T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def eq: (T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped] value) -> Skyward::ORM::Expression[bool]
+
+  # @rbs other: Skyward::ORM::Expression[bool]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def and: (Skyward::ORM::Expression[bool] other) -> Skyward::ORM::Expression[bool]
+
+  # @rbs other: Skyward::ORM::Expression[bool]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def or: (Skyward::ORM::Expression[bool] other) -> Skyward::ORM::Expression[bool]
+
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def not: () -> Skyward::ORM::Expression[bool]
+
+  # @rbs return: Skyward::ORM::Queries::Terms::Ordering
+  def desc: () -> Skyward::ORM::Queries::Terms::Ordering
+
+  # @rbs return: Array[Skyward::ORM::Queries::Terms::term]
+  def conditions: () -> Array[Skyward::ORM::Queries::Terms::term]
+
+  private
+
+  # @rbs operator: String
+  # @rbs other: untyped
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def compare: (String operator, untyped other) -> Skyward::ORM::Expression[bool]
+
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: Skyward::ORM::Expression[bool]
+  def all: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> Skyward::ORM::Expression[bool]
+end

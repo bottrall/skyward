@@ -70,6 +70,17 @@ module Skyward::ORM::Functions
     runner.migrate(database, runner.read(directory), Skyward::ORM::Tables::Loaded.table_classes(Skyward::ORM::Record))
   end
 
+  # @rbs sql: String
+  # @rbs *values: untyped
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def fragment(sql, *values)
+    given = sql #: top
+    case given
+    when String then Skyward::ORM::Expression.new(Skyward::ORM::Queries::Terms.fragment(given.dup.freeze, values))
+    else raise ArgumentError, "Skyward.fragment takes the SQL as a String, not #{sql.inspect}"
+    end
+  end
+
   # @rbs expression: String
   # @rbs return: Skyward::ORM::Tables::SQL
   def sql(expression)

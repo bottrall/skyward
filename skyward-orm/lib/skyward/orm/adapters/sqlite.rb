@@ -181,6 +181,10 @@ module Skyward::ORM::Adapters::SQLite
     RAILS_NUMERIC_NAMES[sql_type.upcase.sub(PRECISION, '')] || AFFINITY_TYPES[affinity(sql_type)]
   end
 
+  # @rbs sql: String
+  # @rbs return: String
+  def collate_decimal(sql) = "CAST(#{sql} AS TEXT)#{COLLATE_DECIMAL}"
+
   # @rbs value: untyped
   # @rbs return: untyped
   def encode(value)

@@ -30,9 +30,9 @@ module Skyward::ORM::Tables::Values
     array: 'an Array'
   }.freeze #: Hash[Symbol, String]
 
-  UNTYPED = 'untyped, which takes any value but a Hash or a nested Array' #: String
+  UNTYPED = 'untyped, which takes any value but a Hash, an expression or a nested Array' #: String
 
-  UNTYPED_WRITE = 'untyped, which takes any one value but an Array, a Hash or a Range' #: String
+  UNTYPED_WRITE = 'untyped, which takes any one value but an Array, a Hash, an expression or a Range' #: String
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
@@ -61,6 +61,33 @@ module Skyward::ORM::Tables::Values
     return if accepts?(column, value) && !value.is_a?(Range)
 
     refusal(table, column, value, UNTYPED_WRITE)
+  end
+
+  # @rbs value: untyped
+  # @rbs return: String?
+  def uncomparable(value)
+    refused = candidates(value).find { |candidate| unbindable(candidate) }
+    "An expression compares with single values, not #{refused.inspect} (#{refused.class})" if refused
+  end
+
+  # @rbs value: untyped
+  # @rbs return: String?
+  def unbindable(value)
+    case value
+    when Array then 'an Array'
+    when Hash then 'a Hash'
+    when Skyward::ORM::Expression then 'an expression'
+    end
+  end
+
+  # @rbs value: untyped
+  # @rbs return: Array[untyped]
+  def candidates(value)
+    case value
+    when Array then value
+    when Range then [value.begin, value.end].compact
+    else [value]
+    end
   end
 
   private
@@ -129,21 +156,11 @@ module Skyward::ORM::Tables::Values
     "#{table}.#{column.name} is #{written(column, untyped)}, not #{value.inspect} (#{value.class})"
   end
 
-  # @rbs value: untyped
-  # @rbs return: Array[untyped]
-  def candidates(value)
-    case value
-    when Array then value
-    when Range then [value.begin, value.end].compact
-    else [value]
-    end
-  end
-
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
   # @rbs return: bool
   def accepts?(column, value)
-    if column.type == :untyped then !value.is_a?(Array) && !value.is_a?(Hash)
+    if column.type == :untyped then unbindable(value).nil?
     elsif value.nil? then column.nullable
     elsif Skyward::ORM::Tables::Columns::UNIONS.include?(column.type)
       Skyward::Core::Types.fits?(Skyward::Core::Types::Enum.new(values: column.union), value)

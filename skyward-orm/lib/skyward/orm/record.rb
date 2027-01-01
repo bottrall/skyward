@@ -16,6 +16,13 @@ class Skyward::ORM::Record
   # @dynamic initialize_columns, load_columns, to_h, deconstruct_keys, inspect, ==, eql?, hash
   class_eval(Skyward::ORM::Tables::Rows.source([]), __FILE__, __LINE__)
 
+  # @rbs name: Symbol
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def self.[](name)
+    Skyward::ORM::Statements.require_columns(self, [name])
+    Skyward::ORM::Expression.new(Skyward::ORM::Queries::Terms::Column.new(table: self, name:, qualified: true))
+  end
+
   # @rbs return: Skyward::ORM::Query[instance]
   def self.all = Skyward::ORM::Query.new(self, Skyward::ORM::Connection::SESSION)
 
@@ -29,20 +36,20 @@ class Skyward::ORM::Record
   # @rbs return: Skyward::ORM::Query[instance]
   def self.left_join(table, **on) = all.left_join(table, **on)
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
   # @rbs **conditions: untyped
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.where(sql = nil, *values, **conditions) = all.where(sql, *values, **conditions)
+  def self.where(condition = nil, *values, **conditions) = all.where(condition, *values, **conditions)
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
   # @rbs **conditions: untyped
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.exclude(sql = nil, *values, **conditions) = all.exclude(sql, *values, **conditions)
+  def self.exclude(condition = nil, *values, **conditions) = all.exclude(condition, *values, **conditions)
 
-  # @rbs *columns: Symbol
-  # @rbs **directions: Skyward::ORM::Queries::Clauses::direction
+  # @rbs *columns: Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering
+  # @rbs **directions: Skyward::ORM::Queries::Terms::direction
   # @rbs return: Skyward::ORM::Query[instance]
   def self.order(*columns, **directions) = all.order(*columns, **directions)
 
@@ -50,7 +57,8 @@ class Skyward::ORM::Record
   # @rbs return: instance?
   def self.find_by(**conditions) = all.find_by(**conditions)
 
-  # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
+  # @rbs [S] (Skyward::ORM::_Row[S] row, **String | Skyward::ORM::Expression[untyped] expressions)
+  #    -> Skyward::ORM::Projection[S]
   def self.select(row, **expressions) = all.select(row, **expressions)
 
   # @rbs **values: untyped

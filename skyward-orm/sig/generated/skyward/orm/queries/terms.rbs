@@ -1,0 +1,259 @@
+# Generated from lib/skyward/orm/queries/terms.rb with RBS::Inline
+
+module Skyward::ORM::Queries::Terms
+  type direction = :asc | :desc
+
+  type term = :bound | Raw | Value | Column | Decimal | Fragment | Comparison | Null | InList | Truth | Negation | Conjunction | Disjunction
+
+  class Raw < Data
+    attr_reader sql(): String
+
+    def self.new: (String sql) -> instance
+                | (sql: String) -> instance
+
+    def self.members: () -> [ :sql ]
+
+    def members: () -> [ :sql ]
+  end
+
+  class Value < Data
+    attr_reader column(): Skyward::ORM::Tables::Column
+
+    attr_reader value(): untyped
+
+    def self.new: (Skyward::ORM::Tables::Column column, untyped value) -> instance
+                | (column: Skyward::ORM::Tables::Column, value: untyped) -> instance
+
+    def self.members: () -> [ :column, :value ]
+
+    def members: () -> [ :column, :value ]
+  end
+
+  class Column < Data
+    attr_reader table(): singleton(Skyward::ORM::Record)
+
+    attr_reader name(): Symbol
+
+    attr_reader qualified(): bool
+
+    def self.new: (singleton(Skyward::ORM::Record) table, Symbol name, bool qualified) -> instance
+                | (table: singleton(Skyward::ORM::Record), name: Symbol, qualified: bool) -> instance
+
+    def self.members: () -> [ :table, :name, :qualified ]
+
+    def members: () -> [ :table, :name, :qualified ]
+  end
+
+  class Decimal < Data
+    attr_reader term(): term
+
+    def self.new: (term term) -> instance
+                | (term: term) -> instance
+
+    def self.members: () -> [ :term ]
+
+    def members: () -> [ :term ]
+  end
+
+  class Fragment < Data
+    attr_reader sql(): String
+
+    attr_reader terms(): Array[term]
+
+    def self.new: (String sql, Array[term] terms) -> instance
+                | (sql: String, terms: Array[term]) -> instance
+
+    def self.members: () -> [ :sql, :terms ]
+
+    def members: () -> [ :sql, :terms ]
+  end
+
+  class Comparison < Data
+    attr_reader left(): term
+
+    attr_reader operator(): String
+
+    attr_reader right(): term
+
+    def self.new: (term left, String operator, term right) -> instance
+                | (left: term, operator: String, right: term) -> instance
+
+    def self.members: () -> [ :left, :operator, :right ]
+
+    def members: () -> [ :left, :operator, :right ]
+  end
+
+  class Null < Data
+    attr_reader term(): term
+
+    def self.new: (term term) -> instance
+                | (term: term) -> instance
+
+    def self.members: () -> [ :term ]
+
+    def members: () -> [ :term ]
+  end
+
+  class InList < Data
+    attr_reader term(): term
+
+    attr_reader values(): Array[untyped]
+
+    attr_reader null(): bool
+
+    def self.new: (term term, Array[untyped] values, bool null) -> instance
+                | (term: term, values: Array[untyped], null: bool) -> instance
+
+    def self.members: () -> [ :term, :values, :null ]
+
+    def members: () -> [ :term, :values, :null ]
+  end
+
+  class Truth < Data
+    attr_reader term(): term
+
+    def self.new: (term term) -> instance
+                | (term: term) -> instance
+
+    def self.members: () -> [ :term ]
+
+    def members: () -> [ :term ]
+  end
+
+  class Negation < Data
+    attr_reader conditions(): Array[term]
+
+    def self.new: (Array[term] conditions) -> instance
+                | (conditions: Array[term]) -> instance
+
+    def self.members: () -> [ :conditions ]
+
+    def members: () -> [ :conditions ]
+  end
+
+  class Conjunction < Data
+    attr_reader conditions(): Array[term]
+
+    def self.new: (Array[term] conditions) -> instance
+                | (conditions: Array[term]) -> instance
+
+    def self.members: () -> [ :conditions ]
+
+    def members: () -> [ :conditions ]
+  end
+
+  class Disjunction < Data
+    attr_reader left(): Array[term]
+
+    attr_reader right(): Array[term]
+
+    def self.new: (Array[term] left, Array[term] right) -> instance
+                | (left: Array[term], right: Array[term]) -> instance
+
+    def self.members: () -> [ :left, :right ]
+
+    def members: () -> [ :left, :right ]
+  end
+
+  class Ordering < Data
+    attr_reader term(): term
+
+    attr_reader direction(): direction
+
+    def self.new: (term term, direction direction) -> instance
+                | (term: term, direction: direction) -> instance
+
+    def self.members: () -> [ :term, :direction ]
+
+    def members: () -> [ :term, :direction ]
+  end
+
+  UNTYPED: Skyward::ORM::Tables::Column
+
+  DECIMAL: Skyward::ORM::Tables::Column
+
+  # @rbs sql: String
+  # @rbs values: Array[untyped]
+  # @rbs return: Fragment
+  def fragment: (String sql, Array[untyped] values) -> Fragment
+
+  # @rbs term: term
+  # @rbs operator: String
+  # @rbs value: untyped
+  # @rbs return: Comparison
+  def compare: (term term, String operator, untyped value) -> Comparison
+
+  # @rbs term: term
+  # @rbs value: untyped
+  # @rbs return: Array[term]
+  def equal: (term term, untyped value) -> Array[term]
+
+  # @rbs term: term
+  # @rbs value: untyped
+  # @rbs return: Array[term]
+  def match: (term term, untyped value) -> Array[term]
+
+  # @rbs term: term
+  # @rbs return: Array[term]
+  def conditions: (term term) -> Array[term]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs terms: Array[term]
+  # @rbs return: [Array[term], Array[untyped]]
+  def shapes: (Skyward::ORM::_Adapter adapter, Array[term] terms) -> [ Array[term], Array[untyped] ]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs term: term
+  # @rbs return: [term, Array[untyped]]
+  def shape: (Skyward::ORM::_Adapter adapter, term term) -> [ term, Array[untyped] ]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs orders: Array[Ordering]
+  # @rbs return: [Array[Ordering], Array[untyped]]
+  def order_shapes: (Skyward::ORM::_Adapter adapter, Array[Ordering] orders) -> [ Array[Ordering], Array[untyped] ]
+
+  # @rbs term: Column
+  # @rbs return: Skyward::ORM::Tables::Column
+  def column: (Column term) -> Skyward::ORM::Tables::Column
+
+  # @rbs tables: Array[singleton(Skyward::ORM::Record)]
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs return: bool
+  def among?: (Array[singleton(Skyward::ORM::Record)] tables, singleton(Skyward::ORM::Record) table) -> bool
+
+  private
+
+  # @rbs term: term
+  # @rbs return: Skyward::ORM::Tables::Column
+  def typed: (term term) -> Skyward::ORM::Tables::Column
+
+  # @rbs term: term
+  # @rbs operator: String
+  # @rbs value: untyped
+  # @rbs return: Comparison
+  def comparison: (term term, String operator, untyped value) -> Comparison
+
+  # @rbs term: term
+  # @rbs range: Range[untyped]
+  # @rbs return: Array[term]
+  def within: (term term, Range[untyped] range) -> Array[term]
+
+  # @rbs term: term
+  # @rbs values: Array[untyped]
+  # @rbs return: term
+  def decimal: (term term, Array[untyped] values) -> term
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs term: InList
+  # @rbs return: [InList, Array[untyped]]
+  def listed: (Skyward::ORM::_Adapter adapter, InList term) -> [ InList, Array[untyped] ]
+
+  # @rbs term: term
+  # @rbs value: untyped
+  # @rbs return: void
+  def require_comparable: (term term, untyped value) -> void
+
+  # @rbs term: term
+  # @rbs return: String
+  def subject: (term term) -> String
+end

@@ -86,4 +86,16 @@ module WritesFixtures
 
     def merge_selecting_row = Todo.select(Id).merge(Todo.where(done: false))
   end
+
+  module Expressions
+    def column = Todo[:title]
+
+    def condition = (Todo[:id] > 1).and(Todo[:title].eq(['Eggs', nil])).or(Todo[:done]).not
+
+    def where = Todo.where(Todo[:id] < Skyward.fragment('abs(?)', Todo[:id]), done: false)
+
+    def order = Todo.order(Todo[:title].desc, :id)
+
+    def select = Todo.select(Id, id: Skyward.fragment('? + ?', Todo[:id], 1))
+  end
 end

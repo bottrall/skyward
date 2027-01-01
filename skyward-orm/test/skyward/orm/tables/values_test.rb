@@ -83,7 +83,7 @@ describe Skyward::ORM::Tables::Values do
     end
 
     describe 'on an untyped column' do
-      untyped = "#{todo}.value is untyped, which takes any value but a Hash or a nested Array"
+      untyped = "#{todo}.value is untyped, which takes any value but a Hash, an expression or a nested Array"
 
       it 'takes any other value, nil included' do
         assert_nil mismatch(column(:untyped), [1, 'two', :three, nil, Object.new])
@@ -436,7 +436,7 @@ describe Skyward::ORM::Tables::Values do
     end
 
     describe 'on an untyped column' do
-      untyped = "#{todo}.value is untyped, which takes any one value but an Array, a Hash or a Range"
+      untyped = "#{todo}.value is untyped, which takes any one value but an Array, a Hash, an expression or a Range"
 
       it 'takes any other value, nil included' do
         assert_nil write_mismatch(column(:untyped), nil)
@@ -444,6 +444,13 @@ describe Skyward::ORM::Tables::Values do
 
       it 'refuses an Array, which the driver would spread across placeholders' do
         assert_equal "#{untyped}, not [] (Array)", write_mismatch(column(:untyped), [])
+      end
+
+      it 'refuses an expression' do
+        expression = Skyward.fragment('now()')
+
+        assert_equal "#{untyped}, not #{expression.inspect} (Skyward::ORM::Expression)",
+                     write_mismatch(column(:untyped), expression)
       end
 
       it 'refuses a Hash' do
@@ -455,6 +462,50 @@ describe Skyward::ORM::Tables::Values do
       it "refuses a Range, which the driver can't bind" do
         assert_equal "#{untyped}, not 1..2 (Range)", write_mismatch(column(:untyped), 1..2)
       end
+    end
+  end
+
+  describe '.uncomparable' do
+    it 'is nothing for single values, in an Array or a Range or alone' do
+      assert_equal([nil, nil, nil], [1, [1, nil], 1..].map { |value| Skyward::ORM::Tables::Values.uncomparable(value) })
+    end
+
+    it 'refuses an expression in an Array or at the end of a Range' do
+      title = TablesFixtures::Todo[:title]
+      refused = "An expression compares with single values, not #{title.inspect} (Skyward::ORM::Expression)"
+
+      assert_equal(
+        [refused, refused],
+        [['milk', title], title..].map do |value|
+          Skyward::ORM::Tables::Values.uncomparable(value)
+        end
+      )
+    end
+
+    it 'names the first Array or Hash in the value' do
+      assert_equal(
+        ['An expression compares with single values, not [1] (Array)',
+         'An expression compares with single values, not {} (Hash)'],
+        [[2, [1]], {}].map { |value| Skyward::ORM::Tables::Values.uncomparable(value) }
+      )
+    end
+  end
+
+  describe '.unbindable' do
+    it 'says what kind of value a ? can\'t bind' do
+      assert_equal(
+        ['an Array', 'a Hash', 'an expression', nil],
+        [[], {}, Skyward.fragment('1'), 1].map { |value| Skyward::ORM::Tables::Values.unbindable(value) }
+      )
+    end
+  end
+
+  describe '.candidates' do
+    it "is an Array's items, a range's ends, or the value alone" do
+      assert_equal(
+        [[1, nil], [1], [5]],
+        [[1, nil], 1.., 5].map { |value| Skyward::ORM::Tables::Values.candidates(value) }
+      )
     end
   end
 end

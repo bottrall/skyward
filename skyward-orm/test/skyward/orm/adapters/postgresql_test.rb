@@ -381,6 +381,12 @@ describe Skyward::ORM::Adapters::PostgreSQL do
     end
   end
 
+  describe '.collate_decimal' do
+    it 'leaves an operand as it is, since numeric compares by value' do
+      assert_equal '(price)', postgresql.collate_decimal('(price)')
+    end
+  end
+
   describe '.encode' do
     it 'sends a symbol as its name' do
       assert_equal 'high', postgresql.encode(:high)

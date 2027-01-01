@@ -36,7 +36,7 @@ class Skyward::ORM::Query[R]
   # @rbs columns: Array[Symbol]
   # @rbs set: Array[untyped]
   # @rbs returned_row: Class?
-  # @rbs &: () -> String
+  # @rbs &: (Skyward::ORM::Queries::Rendering rendering) -> String
   # @rbs return: [String, Array[untyped]]
-  def changing: (Skyward::ORM::Database database, Symbol method, Array[Symbol] columns, Array[untyped] set, Class? returned_row) { () -> String } -> [ String, Array[untyped] ]
+  def changing: (Skyward::ORM::Database database, Symbol method, Array[Symbol] columns, Array[untyped] set, Class? returned_row) { (Skyward::ORM::Queries::Rendering rendering) -> String } -> [ String, Array[untyped] ]
 end

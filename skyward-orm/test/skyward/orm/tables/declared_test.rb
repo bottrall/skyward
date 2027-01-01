@@ -36,14 +36,19 @@ describe Skyward::ORM::Tables::Declared do
                 '?weight: (::Float | ::Integer)? | ::Array[(::Float | ::Integer)?] | ' \
                 '::Range[(::Float | ::Integer)?], ' \
                 '?tags: nil'
-      conditions = "?::String? sql, *untyped values, #{matches}"
-      orders = "*(#{names}) columns, " \
+      conditions = "?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, #{matches}"
+      orders = "*(#{names} | ::Skyward::ORM::Expression[untyped] | " \
+               '::Skyward::ORM::Queries::Terms::Ordering) columns, ' \
                '?id: :asc | :desc, ?kind: :asc | :desc, ?weight: :asc | :desc, ?tags: :asc | :desc'
       weight = 'weight: (::Float | ::Integer)?'
       values = "?id: ::Integer, ?kind: #{kind}, ?#{weight}, tags: ::Array[::String]"
       changes = "?id: ::Integer, ?kind: #{kind}, ?#{weight}, ?tags: ::Array[::String]"
       row = "id: ::Integer, kind: #{kind}, weight: ::Float?, tags: ::Array[::String]"
-      select = 'def select: [S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]'
+      select = 'def select: [S] (::Skyward::ORM::_Row[S] row, ' \
+               '**::String | ::Skyward::ORM::Expression[untyped] expressions) -> Rows[S]'
+      expressions = { id: '::Integer', kind:, weight: '::Float | ::Integer', tags: 'bot' }.map do |name, type|
+        "(#{name.inspect}) -> ::Skyward::ORM::Expression[#{type}]"
+      end
       any = 'singleton(::Skyward::ORM::Record)'
       reads = lambda do |found|
         [
@@ -87,6 +92,7 @@ describe Skyward::ORM::Tables::Declared do
         *conflicts.call('BulkInsertion', 'BulkInsertion'),
         'end',
         'module Table',
+        "  def []: #{expressions.join(' | ')}",
         '  def all: () -> Query',
         "  def join: (#{any} table, **::Symbol on) -> Query",
         "  def left_join: (#{any} table, **::Symbol on) -> Query",

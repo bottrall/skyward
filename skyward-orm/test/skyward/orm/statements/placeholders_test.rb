@@ -54,11 +54,5 @@ describe Skyward::ORM::Statements::Placeholders do
         Skyward::ORM::Statements::Placeholders.require_scalars([1, [2, 3]], 'The SQL')
       end
     end
-
-    it 'refuses a Hash, naming its position' do
-      assert_raises_with_message(ArgumentError, 'The SQL binds one value to each ?, but value 1 is a Hash') do
-        Skyward::ORM::Statements::Placeholders.require_scalars([{ a: 1 }], 'The SQL')
-      end
-    end
   end
 end

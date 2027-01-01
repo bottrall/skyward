@@ -479,6 +479,25 @@ describe Skyward::ORM::Functions do
     end
   end
 
+  describe '#fragment' do
+    it 'refuses anything but a String, which untyped code can pass' do
+      assert_raises_with_message(ArgumentError, 'Skyward.fragment takes the SQL as a String, not :now') do
+        Skyward.fragment(:now)
+      end
+    end
+
+    it 'is an expression for the SQL and its values' do
+      assert_equal Skyward::ORM::Queries::Terms.fragment('lower(?)', ['MILK']),
+                   Skyward.fragment('lower(?)', 'MILK').term
+    end
+
+    it 'keeps a frozen copy, leaving the String it was given unfrozen' do
+      sql = +'lower(title)'
+
+      assert_equal [true, false], [Skyward.fragment(sql).term.sql.frozen?, sql.frozen?]
+    end
+  end
+
   describe '#sql' do
     it 'wraps an SQL expression' do
       assert_equal Skyward::ORM::Tables::SQL.new(expression: 'now()'), Skyward.sql('now()')

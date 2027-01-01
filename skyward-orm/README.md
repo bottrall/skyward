@@ -276,6 +276,49 @@ Todo.all                  # => every row, as a query
 - `or` joins to everything before it: `where(a).where(b).or(c)` is `(a AND b) OR c`.
 - Match the contents of a `:json` or list column with an SQL string, such as `where("? = ANY(tags)", "milk")` on PostgreSQL, or `where("EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)", "milk")` on SQLite.
 
+### Expressions
+
+To compare two columns, or use a joined table's, write the column as an expression, `Todo[:due_on]`:
+
+```ruby
+Todo.join(List, list_id: :id).where(List[:name].eq('Home'))
+Todo.where(Todo[:due_on] < Todo[:created_at])
+Todo.where((Todo[:due_on] < Date.today).or(Todo[:priority].eq(:high)), done: false)
+Todo.join(List, list_id: :id).order(List[:name], Todo[:due_on].desc)
+```
+
+| Ruby                                        | SQL                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| `Todo[:due_on] < Date.today`                | `due_on < '2026-10-18'`, and `<=`, `>` and `>=` the same way       |
+| `Todo[:list_id].eq(3)`                      | `list_id = 3`                                                      |
+| `Todo[:due_on].eq(nil)`                     | `due_on IS NULL`; an Array or a range works as it does in `where`  |
+| `a.and(b)`, `a.or(b)`, `a.not`              | `a AND b`, `a OR b`, and `NOT a`, which keeps `NULL`s as `exclude` does |
+| `Todo[:due_on].desc`                        | `due_on DESC`, in `order`                                          |
+| `Skyward.fragment('lower(?)', Todo[:title])` | `lower(title)`                                                    |
+
+- `where`, `exclude`, `or`, `order` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, or a fragment.
+- Use `eq`, not `==`, which Ruby answers with `false`. `where(false)` raises.
+- A column its table doesn't have raises `ArgumentError` straight away, as does a value its type doesn't take. A column of a table the query doesn't join raises when the query runs, so a scope can use it before the `join`.
+- `Skyward.fragment` writes SQL that Skyward ORM has no method for, such as `coalesce` or `CASE`. Each `?` takes a value, which is bound, or another expression. Never build the SQL itself from user input.
+- `exclude` and `not` negate an SQL string or a fragment as SQL does, so they leave out the rows where it's `NULL`.
+
+An expression is a value, so a class method can return one to reuse. Annotate a condition as `Expression[bool]`:
+
+```ruby
+# rbs_inline: enabled
+# @rbs use Skyward::ORM::*
+
+class Todo < Skyward::ORM::Record
+  # The table and its fields, as above.
+
+  # @rbs today: Date
+  # @rbs return: Expression[bool]
+  def self.late(today: Date.today) = self[:due_on] < today
+end
+
+Todo.where(Todo.late.or(Todo[:priority].eq(:high)))
+```
+
 ### Scopes are class methods
 
 ```ruby
@@ -339,7 +382,7 @@ Todo.where(done: false).select(TodoTitle).run
 # => Array[TodoTitle]
 ```
 
-A field reads the column with the same name. Anything else takes an SQL expression:
+A field reads the column with the same name. Anything else takes an [expression](#expressions) or an SQL string:
 
 ```ruby
 TodoWithList = Skyward.data do
@@ -347,7 +390,7 @@ TodoWithList = Skyward.data do
   field :list_name, :string, description: "The list's name."
 end
 
-Todo.join(List, list_id: :id).select(TodoWithList, list_name: 'lists.name').run
+Todo.join(List, list_id: :id).select(TodoWithList, list_name: List[:name]).run
 # SELECT todos.id, todos.title, lists.name AS list_name
 # FROM todos JOIN lists ON todos.list_id = lists.id
 
@@ -360,9 +403,9 @@ Todo.where(done: false).group(:list_id).select(OpenCount, open: 'count(*)').run
 # SELECT list_id, count(*) AS open FROM todos WHERE done = false GROUP BY list_id
 ```
 
-An expression is raw SQL that goes into the query exactly as written: never build one from user input.
+An SQL string goes into the query exactly as written: never build one from user input. To bind a value, use a fragment, such as `title: Skyward.fragment('coalesce(?, ?)', Todo[:title], fallback)`.
 
-A joined table's columns always need an expression.
+A joined table's columns always need an expression or an SQL string.
 
 ---
 
@@ -551,7 +594,7 @@ end
 Product.where(price: 10..).group(:shop_id).select(Spent, total: 'decimal_sum(price)').run   # sum(price) on PostgreSQL
 ```
 
-To compare a computed value, give it the collation back: `HAVING CAST(decimal_sum(price) AS TEXT) COLLATE decimal > ?`.
+To compare a computed value, give it the collation back: `HAVING CAST(decimal_sum(price) AS TEXT) COLLATE decimal > ?`. A [fragment](#expressions) gets it when you compare it with a `BigDecimal` or a `:decimal` column, so give it `BigDecimal(9)`, not `9`. Two fragments, or a fragment in `order`, need it in their SQL.
 
 ### Bytes
 

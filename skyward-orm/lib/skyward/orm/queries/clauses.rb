@@ -3,36 +3,14 @@
 # @rbs generic R
 module Skyward::ORM::Queries::Clauses
   # @rbs!
-  #   type direction = :asc | :desc
-  #   type condition = Comparison | Fragment | Negation | Disjunction
-  #   type parts = [singleton(Skyward::ORM::Record), Array[Join], bool, Array[condition],
-  #                 Array[[Symbol, direction]], Array[Symbol], Integer?, Integer?]
+  #   type parts = [singleton(Skyward::ORM::Record), Array[Join], bool, Array[Skyward::ORM::Queries::Terms::term],
+  #                 Array[Skyward::ORM::Queries::Terms::Ordering], Array[Symbol], Integer?, Integer?]
 
-  DIRECTIONS = %i[asc desc].freeze #: Array[direction]
+  DIRECTIONS = %i[asc desc].freeze #: Array[Skyward::ORM::Queries::Terms::direction]
 
   COUNT = Skyward::ORM::Tables::Column.new(
     name: :count, type: :integer, nullable: false, union: [], element: nil
   ) #: Skyward::ORM::Tables::Column
-
-  Comparison = Data.define(
-    :column, #: Symbol
-    :operator, #: String
-    :value #: untyped
-  )
-
-  Fragment = Data.define(
-    :sql, #: String
-    :values #: Array[untyped]
-  )
-
-  Negation = Data.define(
-    :conditions #: Array[condition]
-  )
-
-  Disjunction = Data.define(
-    :left, #: Array[condition]
-    :right #: Array[condition]
-  )
 
   Join = Data.define(
     :keyword, #: String
@@ -40,19 +18,14 @@ module Skyward::ORM::Queries::Clauses
     :on #: Hash[Symbol, Symbol]
   )
 
-  InList = Data.define(
-    :placeholders, #: Integer
-    :null #: bool
-  )
-
   # @rbs @table: singleton(Skyward::ORM::Record)
   # @rbs @session: Skyward::ORM::Connection::Session
   # @rbs @joins: Array[Join]
   # @rbs @row: Class
-  # @rbs @expressions: Hash[Symbol, String]
+  # @rbs @expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term]
   # @rbs @narrowed: bool
-  # @rbs @conditions: Array[condition]
-  # @rbs @orders: Array[[Symbol, direction]]
+  # @rbs @conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs @orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs @groups: Array[Symbol]
   # @rbs @limit: Integer?
   # @rbs @offset: Integer?
@@ -61,10 +34,10 @@ module Skyward::ORM::Queries::Clauses
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs joins: Array[Join]
   # @rbs row: Class
-  # @rbs expressions: Hash[Symbol, String]
+  # @rbs expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term]
   # @rbs narrowed: bool
-  # @rbs conditions: Array[condition]
-  # @rbs orders: Array[[Symbol, direction]]
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs groups: Array[Symbol]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
@@ -106,46 +79,49 @@ module Skyward::ORM::Queries::Clauses
   # @rbs return: self
   def left_join(table, **on) = with(joins: [*@joins, joined('LEFT JOIN', table, on)])
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
   # @rbs **conditions: untyped
   # @rbs return: self
-  def where(sql = nil, *values, **conditions)
-    with(narrowed: true, conditions: @conditions + build(sql, values, conditions))
+  def where(condition = nil, *values, **conditions)
+    with(narrowed: true, conditions: @conditions + build(condition, values, conditions))
   end
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
   # @rbs **conditions: untyped
   # @rbs return: self
-  def exclude(sql = nil, *values, **conditions)
-    built = build(sql, values, conditions)
-    with(narrowed: true, conditions: built.empty? ? @conditions : [*@conditions, Negation.new(conditions: built)])
+  def exclude(condition = nil, *values, **conditions)
+    built = build(condition, values, conditions)
+    return with(narrowed: true) if built.empty?
+
+    with(narrowed: true, conditions: [*@conditions, Skyward::ORM::Queries::Terms::Negation.new(conditions: built)])
   end
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
   # @rbs **conditions: untyped
   # @rbs return: self
-  def or(sql = nil, *values, **conditions)
+  def or(condition = nil, *values, **conditions)
     raise ArgumentError, "#{@table} has no conditions to or with. Start with where or exclude." if @conditions.empty?
 
-    built = build(sql, values, conditions)
+    built = build(condition, values, conditions)
     raise ArgumentError, "#{@table} has nothing to or with. Give or conditions or SQL." if built.empty?
 
-    with(conditions: [Disjunction.new(left: @conditions, right: built)])
+    with(conditions: [Skyward::ORM::Queries::Terms::Disjunction.new(left: @conditions, right: built)])
   end
 
-  # @rbs *columns: Symbol
-  # @rbs **directions: direction
+  # @rbs *columns: Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering
+  # @rbs **directions: Skyward::ORM::Queries::Terms::direction
   # @rbs return: self
   def order(*columns, **directions)
-    Skyward::ORM::Statements.require_columns(@table, columns + directions.keys)
+    given = columns.map { |column| ordering(column) }
+    Skyward::ORM::Statements.require_columns(@table, directions.keys)
     column, direction = directions.find { |_, candidate| !DIRECTIONS.include?(candidate) }
     raise ArgumentError, "#{@table} can't order #{column} by #{direction.inspect}, only :asc or :desc" if column
 
-    ascending = columns.map { |name| [name, :asc] } #: Array[[Symbol, direction]]
-    with(orders: @orders + ascending + directions.to_a)
+    directed = directions.map { |name, direction| Skyward::ORM::Queries::Terms::Ordering.new(term: own(name), direction:) }
+    with(orders: @orders + given + directed)
   end
 
   # @rbs *columns: Symbol
@@ -181,18 +157,23 @@ module Skyward::ORM::Queries::Clauses
     )
   end
 
-  # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
+  # @rbs [S] (Skyward::ORM::_Row[S] row, **String | Skyward::ORM::Expression[untyped] expressions)
+  #    -> Skyward::ORM::Projection[S]
   def select(row, **expressions)
     klass = row #: Class
-    require_members(klass, expressions)
-    with(query: Skyward::ORM::Projection, row: klass, expressions:)
+    members = Skyward::ORM::Tables::Columns.names(klass)
+    require_members(klass, members, expressions.keys)
+    terms = expressions.slice(*members).transform_values do |given|
+      given.is_a?(Skyward::ORM::Expression) ? given.term : Skyward::ORM::Queries::Terms::Raw.new(sql: given)
+    end
+    with(query: Skyward::ORM::Projection, row: klass, expressions: terms)
   end
 
   # @rbs return: Array[R]
   def run = rows(@orders, @limit)
 
   # @rbs return: R?
-  def first = rows(@orders.empty? ? [[@table.schema.primary_key, :asc]] : @orders, 1).first
+  def first = rows(@orders.empty? ? [ordering(@table.schema.primary_key)] : @orders, 1).first
 
   # @rbs **conditions: untyped
   # @rbs return: R?
@@ -202,8 +183,8 @@ module Skyward::ORM::Queries::Clauses
   def count
     database = @session.database
     prepare(database)
-    sql, binds = selecting(database, :count, [], @limit) do |from|
-      counted = @groups.empty? && @limit.nil? && @offset.nil? ? from : %(FROM (SELECT 1 #{from}) AS "counted")
+    sql, binds = selecting(database, :count, {}, [], @limit) do |_, _, from|
+      counted = @groups.empty? && @limit.nil? && @offset.nil? ? from.call : %(FROM (SELECT 1 #{from.call}) AS "counted")
       "SELECT COUNT(*) #{counted}"
     end
     database.adapter.decode(COUNT, database.execute(sql, binds).fetch(0).fetch(0))
@@ -213,7 +194,9 @@ module Skyward::ORM::Queries::Clauses
   def exists?
     database = @session.database
     prepare(database)
-    sql, binds = selecting(database, :exists, [], [@limit, 1].compact.min) { |from| "SELECT 1 #{from}" }
+    sql, binds = selecting(database, :exists, {}, [], [@limit, 1].compact.min) do |_, _, from|
+      "SELECT 1 #{from.call}"
+    end
     !database.execute(sql, binds).empty?
   end
 
@@ -230,10 +213,10 @@ module Skyward::ORM::Queries::Clauses
   # @rbs query: singleton(Skyward::ORM::Query) | singleton(Skyward::ORM::Projection)
   # @rbs joins: Array[Join]
   # @rbs row: Class
-  # @rbs expressions: Hash[Symbol, String]
+  # @rbs expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term]
   # @rbs narrowed: bool
-  # @rbs conditions: Array[condition]
-  # @rbs orders: Array[[Symbol, direction]]
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs groups: Array[Symbol]
   # @rbs limit: Integer?
   # @rbs offset: Integer?
@@ -298,28 +281,47 @@ module Skyward::ORM::Queries::Clauses
     @joins + added
   end
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs values: Array[untyped]
   # @rbs conditions: Hash[Symbol, untyped]
-  # @rbs return: Array[condition]
-  def build(sql, values, conditions)
+  # @rbs return: Array[Skyward::ORM::Queries::Terms::term]
+  def build(condition, values, conditions)
     Skyward::ORM::Statements.require_conditions(@table, conditions)
-    [(Fragment.new(sql:, values:) if sql), *conditions.flat_map { |column, value| comparisons(column, value) }].compact
+    given(condition, values) + conditions.flat_map { |column, value| Skyward::ORM::Queries::Terms.match(own(column), value) }
   end
 
-  # @rbs column: Symbol
-  # @rbs value: untyped
-  # @rbs return: Array[Comparison]
-  def comparisons(column, value)
-    return [Comparison.new(column:, operator: '=', value:)] unless value.is_a?(Range)
+  # @rbs condition: untyped
+  # @rbs values: Array[untyped]
+  # @rbs return: Array[Skyward::ORM::Queries::Terms::term]
+  def given(condition, values)
+    case condition
+    when nil then []
+    when String then [Skyward::ORM::Queries::Terms.fragment(condition, values)]
+    when Skyward::ORM::Expression
+      return condition.conditions if values.empty?
 
-    ends = [
-      (Comparison.new(column:, operator: '>=', value: value.begin) unless value.begin.nil?),
-      (Comparison.new(column:, operator: value.exclude_end? ? '<' : '<=', value: value.end) unless value.end.nil?)
-    ].compact
-    raise ArgumentError, "#{@table} can't match #{column} to #{value.inspect}, a range with neither end" if ends.empty?
+      raise ArgumentError, "#{@table} can't bind values beside an expression, which carries its own"
+    else
+      raise ArgumentError,
+            "#{@table} can't match #{condition.inspect}, only columns, SQL or an expression. " \
+            'Compare an expression with eq, not =='
+    end
+  end
 
-    ends
+  # @rbs name: Symbol
+  # @rbs return: Skyward::ORM::Queries::Terms::Column
+  def own(name) = Skyward::ORM::Queries::Terms::Column.new(table: @table, name:, qualified: false)
+
+  # @rbs given: Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering
+  # @rbs return: Skyward::ORM::Queries::Terms::Ordering
+  def ordering(given)
+    case given
+    when Skyward::ORM::Queries::Terms::Ordering then given
+    when Skyward::ORM::Expression then Skyward::ORM::Queries::Terms::Ordering.new(term: given.term, direction: :asc)
+    else
+      Skyward::ORM::Statements.require_columns(@table, [given])
+      Skyward::ORM::Queries::Terms::Ordering.new(term: own(given), direction: :asc)
+    end
   end
 
   # @rbs method: Symbol
@@ -332,238 +334,83 @@ module Skyward::ORM::Queries::Clauses
   end
 
   # @rbs row: Class
-  # @rbs expressions: Hash[Symbol, String]
+  # @rbs members: Array[Symbol]
+  # @rbs expressed: Array[Symbol]
   # @rbs return: void
-  def require_members(row, expressions)
-    members = Skyward::ORM::Tables::Columns.names(row)
-    unknown = expressions.keys - members
+  def require_members(row, members, expressed)
+    unknown = expressed - members
     raise ArgumentError, "#{row} has no field #{unknown.join(', ')} to take an expression" unless unknown.empty?
 
-    unread = members - @table.schema.columns.keys - expressions.keys
+    unread = members - @table.schema.columns.keys - expressed
     return if unread.empty?
 
     raise ArgumentError, "#{@table} has no column #{unread.join(', ')}, so #{row} needs an expression for it"
   end
 
   # @rbs database: Skyward::ORM::Database
-  # @rbs orders: Array[[Symbol, direction]]
+  # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?
   # @rbs return: [String, Array[untyped]]
   def statement(database, orders, limit)
-    selecting(database, [:select, @row, @expressions], orders, limit) do |from|
+    selecting(database, @row, @expressions, orders, limit) do |rendering, expressions, from|
       columns = Skyward::ORM::Tables::Columns.names(@row).map do |member|
-        expression = @expressions.fetch(member, nil)
-        expression ? "#{expression} AS #{Skyward::ORM::Statements.quote(member)}" : qualified(member)
-      end.join(', ')
-      "SELECT #{columns} #{from}"
+        term = expressions.fetch(member, nil)
+        term ? "#{rendering.operand(term)} AS #{Skyward::ORM::Statements.quote(member)}" : rendering.qualified(member)
+      end
+      "SELECT #{columns.join(', ')} #{from.call}"
     end
   end
 
   # @rbs database: Skyward::ORM::Database
-  # @rbs kind: Symbol | Array[untyped]
-  # @rbs orders: Array[[Symbol, direction]]
+  # @rbs kind: Symbol | Class
+  # @rbs expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term]
+  # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?
-  # @rbs &: (String from) -> String
+  # @rbs &: (Skyward::ORM::Queries::Rendering rendering, Hash[Symbol, Skyward::ORM::Queries::Terms::term] shaped,
+  #    ^() -> String from) -> String
   # @rbs return: [String, Array[untyped]]
-  def selecting(database, kind, orders, limit)
-    shapes, binds = bound(database)
+  def selecting(database, kind, expressions, orders, limit)
+    adapter = database.adapter
+    expressed, expressed_binds = Skyward::ORM::Queries::Terms.shapes(adapter, expressions.values)
+    conditions, condition_binds = Skyward::ORM::Queries::Terms.shapes(adapter, @conditions)
+    ordering, order_binds = Skyward::ORM::Queries::Terms.order_shapes(adapter, orders)
+    shaped = expressions.keys.zip(expressed).to_h
     joins = @joins.map { |join| [join.keyword, join.table, join.on.to_a] }
-    key = [kind, @table, joins, orders, @groups, limit.nil?, @offset.nil?, shapes]
-    sql = database.cached_sql(key) { yield from(database, shapes, orders, limit) }
-    [sql, binds + [limit, @offset].compact]
-  end
-
-  # @rbs database: Skyward::ORM::Database
-  # @rbs return: [Array[condition], Array[untyped]]
-  def bound(database)
-    shaped(database.adapter, @table.schema.columns, @conditions)
-  end
-
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs columns: Hash[Symbol, Skyward::ORM::Tables::Column]
-  # @rbs conditions: Array[condition]
-  # @rbs return: [Array[condition], Array[untyped]]
-  def shaped(adapter, columns, conditions)
-    pairs = conditions.map { |condition| shape(adapter, columns, condition) }
-    [pairs.map { |shape, _| shape }, pairs.flat_map { |_, binds| binds }]
-  end
-
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs columns: Hash[Symbol, Skyward::ORM::Tables::Column]
-  # @rbs condition: condition
-  # @rbs return: [condition, Array[untyped]]
-  def shape(adapter, columns, condition)
-    case condition
-    when Comparison then compared(adapter, columns.fetch(condition.column), condition)
-    when Fragment
-      binds = condition.values.map { |value| adapter.encode(value) }
-      Skyward::ORM::Statements::Placeholders.require_scalars(binds, 'An SQL condition')
-      [condition.with(values: binds.map { :bound }), binds]
-    when Negation
-      shapes, binds = shaped(adapter, columns, condition.conditions)
-      [Negation.new(conditions: shapes), binds]
-    else
-      left, left_binds = shaped(adapter, columns, condition.left)
-      right, right_binds = shaped(adapter, columns, condition.right)
-      [Disjunction.new(left:, right:), left_binds + right_binds]
+    key = [kind, shaped, @table, joins, ordering, @groups, limit.nil?, @offset.nil?, conditions]
+    sql = database.cached_sql(key) do
+      rendering = Skyward::ORM::Queries::Rendering.new(adapter, @table, @joins)
+      yield(rendering, shaped, -> { from(adapter, rendering, conditions, ordering, limit) })
     end
+    [sql, expressed_binds + condition_binds + order_binds + [limit, @offset].compact]
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs column: Skyward::ORM::Tables::Column
-  # @rbs comparison: Comparison
-  # @rbs return: [Comparison, Array[untyped]]
-  def compared(adapter, column, comparison)
-    value = comparison.value
-    case value
-    when nil then [comparison, []]
-    when Array
-      present = value.compact
-      [
-        comparison.with(value: InList.new(placeholders: present.size, null: value.include?(nil))),
-        present.map { |item| Skyward::ORM::Statements.encode(adapter, column, item) }
-      ]
-    else [comparison.with(value: :bound), [Skyward::ORM::Statements.encode(adapter, column, value)]]
-    end
-  end
-
-  # @rbs database: Skyward::ORM::Database
-  # @rbs shapes: Array[condition]
-  # @rbs orders: Array[[Symbol, direction]]
+  # @rbs rendering: Skyward::ORM::Queries::Rendering
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs ordering: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?
   # @rbs return: String
-  def from(database, shapes, orders, limit)
-    adapter = database.adapter
-    where, count = filter(database, shapes, 1)
-    ordered = orders.map { |column, direction| "#{qualified(column)} #{direction.upcase}" }
-    paging = [limit, @offset].compact
+  def from(adapter, rendering, conditions, ordering, limit)
     [
       "FROM #{Skyward::ORM::Statements.quote(@table.table_name)}",
-      *@joins.map { |join| joining(join) },
-      where,
-      ("GROUP BY #{@groups.map { |column| qualified(column) }.join(', ')}" unless @groups.empty?),
-      ("ORDER BY #{ordered.join(', ')}" unless orders.empty?),
-      limit ? "LIMIT #{adapter.placeholder(count + 1)}" : (adapter.unlimited if @offset),
-      ("OFFSET #{adapter.placeholder(count + paging.size)}" if @offset)
+      *@joins.map { |join| joining(rendering, join) },
+      rendering.where(conditions),
+      ("GROUP BY #{@groups.map { |column| rendering.qualified(column) }.join(', ')}" unless @groups.empty?),
+      ("ORDER BY #{ordering.map { |order| rendering.ordered(order) }.join(', ')}" unless ordering.empty?),
+      limit ? "LIMIT #{rendering.placeholder}" : (adapter.unlimited if @offset),
+      ("OFFSET #{rendering.placeholder}" if @offset)
     ].compact.join(' ')
   end
 
+  # @rbs rendering: Skyward::ORM::Queries::Rendering
   # @rbs join: Join
   # @rbs return: String
-  def joining(join)
-    on = join.on.map { |column, joined| "#{qualified(column)} = #{qualified(joined, join.table)}" }.join(' AND ')
-    "#{join.keyword} #{Skyward::ORM::Statements.quote(join.table.table_name)} ON #{on}"
+  def joining(rendering, join)
+    on = join.on.map { |column, joined| "#{rendering.qualified(column)} = #{rendering.qualified(joined, join.table)}" }
+    "#{join.keyword} #{Skyward::ORM::Statements.quote(join.table.table_name)} ON #{on.join(' AND ')}"
   end
 
-  # @rbs database: Skyward::ORM::Database
-  # @rbs shapes: Array[condition]
-  # @rbs position: Integer
-  # @rbs return: [String?, Integer]
-  def filter(database, shapes, position)
-    clauses, count = conjunction(database, shapes, position)
-    [("WHERE #{clauses}" unless shapes.empty?), count]
-  end
-
-  # @rbs database: Skyward::ORM::Database
-  # @rbs shapes: Array[condition]
-  # @rbs position: Integer
-  # @rbs return: [String, Integer]
-  def conjunction(database, shapes, position)
-    none = [[], 0] #: [Array[String], Integer]
-    clauses, count = shapes.reduce(none) do |(sqls, taken), shape|
-      sql, placeholders = render(database, shape, position + taken)
-      [[*sqls, shape.is_a?(Disjunction) && shapes.size > 1 ? "(#{sql})" : sql], taken + placeholders]
-    end
-    [clauses.join(' AND '), count]
-  end
-
-  # @rbs database: Skyward::ORM::Database
-  # @rbs shape: condition
-  # @rbs position: Integer
-  # @rbs return: [String, Integer]
-  def render(database, shape, position)
-    case shape
-    when Comparison then comparison(database.adapter, shape, position)
-    when Fragment then fragment(database.adapter, shape, position)
-    when Negation then negation(database, shape.conditions, position)
-    else
-      left, left_count = alternative(database, shape.left, position)
-      right, right_count = alternative(database, shape.right, position + left_count)
-      ["#{left} OR #{right}", left_count + right_count]
-    end
-  end
-
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs comparison: Comparison
-  # @rbs position: Integer
-  # @rbs return: [String, Integer]
-  def comparison(adapter, comparison, position)
-    name = qualified(comparison.column)
-    value = comparison.value
-    case value
-    when nil then ["#{name} IS NULL", 0]
-    when InList then within(adapter, name, value, position)
-    else ["#{name} #{comparison.operator} #{adapter.placeholder(position)}", 1]
-    end
-  end
-
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs fragment: Fragment
-  # @rbs position: Integer
-  # @rbs return: [String, Integer]
-  def fragment(adapter, fragment, position)
-    count = fragment.values.size
-    sql = Skyward::ORM::Statements::Placeholders.replace(fragment.sql, count) do |index|
-      adapter.placeholder(position + index - 1)
-    end
-    ["(#{sql}#{"\n" if sql.include?('--')})", count]
-  end
-
-  # @rbs database: Skyward::ORM::Database
-  # @rbs shapes: Array[condition]
-  # @rbs position: Integer
-  # @rbs return: [String, Integer]
-  def negation(database, shapes, position)
-    sql, count = conjunction(database, shapes, position)
-    nullable = @table.schema.columns.each_value.filter_map do |column|
-      column.name if column.nullable || column.type == :untyped
-    end
-    unknowable = shapes.filter_map do |shape|
-      next unless shape.is_a?(Comparison) && nullable.include?(shape.column)
-
-      value = shape.value
-      shape.column unless value.nil? || (value.is_a?(InList) && value.null)
-    end
-    kept = unknowable.uniq.map { |column| " OR #{qualified(column)} IS NULL" }.join
-    [kept.empty? ? "NOT (#{sql})" : "(NOT (#{sql})#{kept})", count]
-  end
-
-  # @rbs database: Skyward::ORM::Database
-  # @rbs shapes: Array[condition]
-  # @rbs position: Integer
-  # @rbs return: [String, Integer]
-  def alternative(database, shapes, position)
-    sql, count = conjunction(database, shapes, position)
-    [shapes.size > 1 ? "(#{sql})" : sql, count]
-  end
-
-  # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs name: String
-  # @rbs list: InList
-  # @rbs position: Integer
-  # @rbs return: [String, Integer]
-  def within(adapter, name, list, position)
-    placeholders = Array.new(list.placeholders) { |index| adapter.placeholder(position + index) }
-    listed = "#{name} IN (#{placeholders.join(', ')})"
-    sql = if list.placeholders.zero? && !list.null then '1 = 0'
-          elsif list.placeholders.zero? then "#{name} IS NULL"
-          elsif list.null then "(#{listed} OR #{name} IS NULL)"
-          else listed
-          end
-    [sql, list.placeholders]
-  end
-
-  # @rbs orders: Array[[Symbol, direction]]
+  # @rbs orders: Array[Skyward::ORM::Queries::Terms::Ordering]
   # @rbs limit: Integer?
   # @rbs return: Array[untyped]
   def rows(orders, limit)
@@ -579,17 +426,9 @@ module Skyward::ORM::Queries::Clauses
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: bool
-  def present?(table) = tables.any? { |present| present.table_name == table.table_name }
+  def present?(table) = Skyward::ORM::Queries::Terms.among?(tables, table)
 
   # @rbs database: Skyward::ORM::Database
   # @rbs return: void
   def prepare(database) = tables.each { |table| database.prepare(table) }
-
-  # @rbs name: Symbol
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs return: String
-  def qualified(name, table = @table)
-    quoted = Skyward::ORM::Statements.quote(name)
-    @joins.empty? ? quoted : "#{Skyward::ORM::Statements.quote(table.table_name)}.#{quoted}"
-  end
 end
