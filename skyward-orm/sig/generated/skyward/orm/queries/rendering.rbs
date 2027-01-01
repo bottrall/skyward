@@ -35,6 +35,9 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String?
   def where: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> String?
 
+  # @rbs return: Array[String]
+  def joins: () -> Array[String]
+
   private
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]

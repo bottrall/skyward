@@ -55,6 +55,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
   end
   let(:query) { Skyward::ORM::Query.new(todo, session) }
+  let(:on_list) { todo[:list_id].eq(list[:id]) }
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
@@ -138,6 +139,47 @@ describe Skyward::ORM::Queries::Clauses do
     it 'joins on each pair, with AND' do
       assert_equal [%(#{joined} AND "todos"."title" = "lists"."name"), []],
                    query.join(list, list_id: :id, title: :name).to_sql
+    end
+
+    it 'joins on the columns in the same order whatever their order' do
+      reversed = query.join(list, title: :name, list_id: :id)
+
+      assert_equal [%(#{joined} AND "todos"."title" = "lists"."name"), []], reversed.to_sql
+    end
+
+    it 'joins on an expression of both tables' do
+      assert_equal [joined, []], query.join(list, on_list).to_sql
+    end
+
+    it 'binds a value in the condition before those in where' do
+      sql = %(#{joined.sub('ON "todos"."list_id" = "lists"."id"', 'ON "lists"."name" = ?')} WHERE "todos"."done" = ?)
+
+      assert_equal empty.shown(sql, ['Home', false]), query.join(list, list[:name].eq('Home')).where(done: false).to_sql
+    end
+
+    it 'joins on SQL, binding its values' do
+      sql = joined.sub('ON "todos"."list_id" = "lists"."id"', 'ON (lists.name = ?)')
+
+      assert_equal empty.shown(sql, ['Home']), query.join(list, 'lists.name = ?', 'Home').to_sql
+    end
+
+    it 'joins a table on a condition using one already joined' do
+      joining = query.join(list, on_list)
+      sql = %(#{joined} JOIN "notes" ON "lists"."id" = "notes"."id")
+
+      assert_equal [sql, []], joining.join(notes, list[:id].eq(notes[:id])).to_sql
+    end
+
+    describe 'with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it 'numbers a value in the condition before one in where' do
+        condition = joined.sub('ON "todos"."list_id" = "lists"."id"', 'ON "lists"."name" = $1')
+        sql = %(#{condition} WHERE "todos"."done" = $2)
+
+        assert_equal [sql, ['Home', adapter.encode(false)]],
+                     query.join(list, list[:name].eq('Home')).where(done: false).to_sql
+      end
     end
 
     it "selects the README's TodoWithList, reading the joined table's column through its expression" do
@@ -249,11 +291,13 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'refuses nothing to join on' do
-      expected = "TablesFixtures::Todo can't join TablesFixtures::List on nothing. Give it columns, such as " \
-                 'list_id: :id'
+    it 'refuses both columns and a condition' do
+      expected = "TablesFixtures::Todo can't join TablesFixtures::List on both columns and a condition. " \
+                 'Give one or the other'
 
-      assert_raises_with_message(ArgumentError, expected) { query.join(list) }
+      assert_raises_with_message(ArgumentError, expected) do
+        query.join(list, on_list, list_id: :id)
+      end
     end
 
     it "refuses a column the starting table doesn't have" do
@@ -265,6 +309,22 @@ describe Skyward::ORM::Queries::Clauses do
     it "refuses a column the joined table doesn't have" do
       assert_raises_with_message(ArgumentError, 'TablesFixtures::List has no column nmae. Did you mean name?') do
         query.join(list, list_id: :nmae)
+      end
+    end
+
+    it 'refuses nothing to join on' do
+      expected = "TablesFixtures::Todo can't join TablesFixtures::List on nothing. Give it columns, " \
+                 'such as list_id: :id, or a condition'
+
+      assert_raises_with_message(ArgumentError, expected) { query.join(list) }
+    end
+
+    it "refuses a condition naming a table the query doesn't join" do
+      expected = "TablesFixtures::Todo can't join TablesFixtures::List on TablesFixtures::Product.id, " \
+                 "since the query doesn't join TablesFixtures::Product yet"
+
+      assert_raises_with_message(ArgumentError, expected) do
+        query.join(list, todo[:id].eq(product[:id]))
       end
     end
   end
@@ -283,6 +343,40 @@ describe Skyward::ORM::Queries::Clauses do
 
       assert_equal expected,
                    query.left_join(list, list_id: :id).order(:id).select(with_list, list_name: 'lists.name').run
+    end
+
+    it 'joins on an expression, keeping rows that match no row of the joined table' do
+      insert(home, list.new(id: 2, name: 'Work'), milk.with(list_id: 1), eggs.with(list_id: 2))
+      expected = [
+        with_list.new(id: 1, title: 'Buy milk', list_name: 'Home'),
+        with_list.new(id: 2, title: 'Buy eggs', list_name: nil)
+      ]
+      joining = query.left_join(list, on_list.and(list[:name].eq('Home')))
+
+      assert_equal expected, joining.order(:id).select(with_list, list_name: 'lists.name').run
+    end
+  end
+
+  describe '#cross_join' do
+    it "refuses something that isn't a table class" do
+      assert_raises_with_message(ArgumentError, "TablesFixtures::Todo can't join :lists, which isn't a table class") do
+        query.cross_join(:lists)
+      end
+    end
+
+    it 'refuses a table already in the query' do
+      assert_raises_with_message(
+        ArgumentError,
+        "TablesFixtures::Todo can't join TablesFixtures::List, since lists is already in the query"
+      ) do
+        query.cross_join(list).cross_join(list)
+      end
+    end
+
+    it 'joins without a condition' do
+      sql = joined.sub('JOIN "lists" ON "todos"."list_id" = "lists"."id"', 'CROSS JOIN "lists"')
+
+      assert_equal [sql, []], query.cross_join(list).to_sql
     end
   end
 
@@ -846,6 +940,24 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal [joined, []], query.join(list, list_id: :id).merge(query.join(list, list_id: :id)).to_sql
     end
 
+    it 'keeps a join on the same expression once' do
+      same = query.join(list, on_list).merge(query.join(list, on_list))
+
+      assert_equal [joined, []], same.to_sql
+    end
+
+    it 'keeps a join by columns and the same condition once' do
+      same = query.join(list, list_id: :id).merge(query.join(list, on_list))
+
+      assert_equal [joined, []], same.to_sql
+    end
+
+    it 'keeps the same columns joined in another order once' do
+      same = query.join(list, list_id: :id, title: :name).merge(query.join(list, title: :name, list_id: :id))
+
+      assert_equal [%(#{joined} AND "todos"."title" = "lists"."name"), []], same.to_sql
+    end
+
     describe 'a different join of a table already in the query' do
       different = "TablesFixtures::Todo can't merge a different join of TablesFixtures::List, " \
                   'since lists is already in the query'
@@ -859,6 +971,12 @@ describe Skyward::ORM::Queries::Clauses do
       it 'refuses one on other columns' do
         assert_raises_with_message(ArgumentError, different) do
           query.join(list, list_id: :id).merge(query.join(list, title: :name))
+        end
+      end
+
+      it 'refuses one on another expression' do
+        assert_raises_with_message(ArgumentError, different) do
+          query.join(list, on_list).merge(query.join(list, list[:name].eq('Home')))
         end
       end
     end
@@ -1363,16 +1481,6 @@ describe Skyward::ORM::Queries::Clauses do
                      rendered(
                        query.where(done: true).where(id: 1).or(title: 'Buy milk'),
                        query.where(done: true).or(id: 1).where(title: 'Buy milk')
-                     )
-      end
-
-      it "renders a join's columns apart from the same ones in another order, which a Hash's == ignores" do
-        on = %("todos"."title" = "lists"."name" AND "todos"."list_id" = "lists"."id")
-
-        assert_equal empty.shown(joined.sub(/ON .*/, "ON #{on}"), []),
-                     rendered(
-                       query.join(list, list_id: :id, title: :name),
-                       query.join(list, title: :name, list_id: :id)
                      )
       end
 

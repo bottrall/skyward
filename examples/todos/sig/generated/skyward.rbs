@@ -61,8 +61,9 @@ class Lists::Record < ::Skyward::ORM::Record
   module Table
     def []: (:id) -> ::Skyward::ORM::Expression[::Integer] | (:name) -> ::Skyward::ORM::Expression[::String]
     def all: () -> Query
-    def join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
-    def left_join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
+    def join: (singleton(::Skyward::ORM::Record) table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, **::Symbol on) -> Query
+    def left_join: (singleton(::Skyward::ORM::Record) table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, **::Symbol on) -> Query
+    def cross_join: (singleton(::Skyward::ORM::Record) table) -> Query
     def where: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?name: ::String | ::Array[::String] | ::Range[(::String)?]) -> Query
     def exclude: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?name: ::String | ::Array[::String] | ::Range[(::String)?]) -> Query
     def order: (*(:id | :name | ::Skyward::ORM::Expression[untyped] | ::Skyward::ORM::Queries::Terms::Ordering) columns, ?id: :asc | :desc, ?name: :asc | :desc) -> Query
@@ -159,8 +160,9 @@ class Todos::Record < ::Skyward::ORM::Record
   module Table
     def []: (:id) -> ::Skyward::ORM::Expression[::Integer] | (:list_id) -> ::Skyward::ORM::Expression[::Integer] | (:title) -> ::Skyward::ORM::Expression[::String] | (:priority) -> ::Skyward::ORM::Expression[:low | :normal | :high] | (:due_on) -> ::Skyward::ORM::Expression[::Date] | (:done) -> ::Skyward::ORM::Expression[bool]
     def all: () -> Query
-    def join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
-    def left_join: (singleton(::Skyward::ORM::Record) table, **::Symbol on) -> Query
+    def join: (singleton(::Skyward::ORM::Record) table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, **::Symbol on) -> Query
+    def left_join: (singleton(::Skyward::ORM::Record) table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, **::Symbol on) -> Query
+    def cross_join: (singleton(::Skyward::ORM::Record) table) -> Query
     def where: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?list_id: (::Integer)? | ::Array[(::Integer)?] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?priority: :low | :normal | :high | ::Array[:low | :normal | :high] | ::Range[(:low | :normal | :high)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> Query
     def exclude: (?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ?list_id: (::Integer)? | ::Array[(::Integer)?] | ::Range[(::Integer)?], ?title: ::String | ::Array[::String] | ::Range[(::String)?], ?priority: :low | :normal | :high | ::Array[:low | :normal | :high] | ::Range[(:low | :normal | :high)?], ?due_on: (::Date)? | ::Array[(::Date)?] | ::Range[(::Date)?], ?done: bool | ::Array[bool] | ::Range[(bool)?]) -> Query
     def order: (*(:id | :list_id | :title | :priority | :due_on | :done | ::Skyward::ORM::Expression[untyped] | ::Skyward::ORM::Queries::Terms::Ordering) columns, ?id: :asc | :desc, ?list_id: :asc | :desc, ?title: :asc | :desc, ?priority: :asc | :desc, ?due_on: :asc | :desc, ?done: :asc | :desc) -> Query

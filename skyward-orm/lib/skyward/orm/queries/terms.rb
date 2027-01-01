@@ -197,6 +197,20 @@ module Skyward::ORM::Queries::Terms
   # @rbs return: bool
   def among?(tables, table) = tables.any? { |candidate| candidate.table_name == table.table_name }
 
+  # @rbs term: term
+  # @rbs return: Array[Column]
+  def column_terms(term)
+    case term
+    when Column then [term]
+    when Decimal, Null, InList then column_terms(term.term)
+    when Comparison then column_terms(term.left) + column_terms(term.right)
+    when Fragment then term.terms.flat_map { |inner| column_terms(inner) }
+    when Negation, Conjunction then term.conditions.flat_map { |inner| column_terms(inner) }
+    when Disjunction then (term.left + term.right).flat_map { |inner| column_terms(inner) }
+    else []
+    end
+  end
+
   private
 
   # @rbs term: term

@@ -221,6 +221,10 @@ module Skyward::ORM::Queries::Terms
   # @rbs return: bool
   def among?: (Array[singleton(Skyward::ORM::Record)] tables, singleton(Skyward::ORM::Record) table) -> bool
 
+  # @rbs term: term
+  # @rbs return: Array[Column]
+  def column_terms: (term term) -> Array[Column]
+
   private
 
   # @rbs term: term

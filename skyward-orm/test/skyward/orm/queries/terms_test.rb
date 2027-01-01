@@ -270,4 +270,52 @@ describe Skyward::ORM::Queries::Terms do
       assert_equal([true, false], [reloaded, TablesFixtures::List].map { |table| terms.among?([todo], table) })
     end
   end
+
+  describe '.column_terms' do
+    list = TablesFixtures::List
+
+    it 'is a column itself' do
+      assert_equal [id], terms.column_terms(id)
+    end
+
+    it 'is the columns on both sides of a comparison' do
+      compared = todo[:id].eq(list[:id]).term
+
+      assert_equal [id, list[:id].term], terms.column_terms(compared)
+    end
+
+    it 'is the columns inside IS NULL, an IN list or a decimal comparison' do
+      wrapped = [todo[:due_on].eq(nil).term, todo[:id].eq([1, 2]).term, product[:price].gt(BigDecimal(9)).term]
+
+      assert_equal([[due_on], [id], [product[:price].term]], wrapped.map { |term| terms.column_terms(term) })
+    end
+
+    it 'is the columns inside a fragment' do
+      fragment = Skyward.fragment('coalesce(?, ?)', todo[:id], list[:id]).term
+
+      assert_equal [id, list[:id].term], terms.column_terms(fragment)
+    end
+
+    it 'is the columns inside a negation or conjunction' do
+      negated = terms::Negation.new(conditions: [todo[:done].eq(true).term])
+      conjunction = terms::Conjunction.new(conditions: [todo[:id].eq(1).term, list[:id].eq(1).term])
+
+      assert_equal(
+        [[todo[:done].term], [id, list[:id].term]],
+        [negated, conjunction].map { |term| terms.column_terms(term) }
+      )
+    end
+
+    it 'is the columns on both sides of a disjunction' do
+      either = terms::Disjunction.new(left: [todo[:id].eq(1).term], right: [list[:name].eq('Home').term])
+
+      assert_equal [id, list[:name].term], terms.column_terms(either)
+    end
+
+    it 'is nothing for raw SQL and a bound value' do
+      leaves = [terms::Raw.new(sql: '1'), :bound]
+
+      assert_equal([[], []], leaves.map { |term| terms.column_terms(term) })
+    end
+  end
 end

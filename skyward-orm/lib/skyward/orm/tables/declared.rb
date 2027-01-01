@@ -57,8 +57,9 @@ module Skyward::ORM::Tables::Declared
     [
       "def []: #{columns(klass)}",
       'def all: () -> Query',
-      "def join: (#{ANY_TABLE} table, **::Symbol on) -> Query",
-      "def left_join: (#{ANY_TABLE} table, **::Symbol on) -> Query",
+      join_declaration('join'),
+      join_declaration('left_join'),
+      "def cross_join: (#{ANY_TABLE} table) -> Query",
       "def where: (#{conditions(klass)}) -> Query",
       "def exclude: (#{conditions(klass)}) -> Query",
       "def order: (#{orders(klass)}) -> Query",
@@ -67,6 +68,13 @@ module Skyward::ORM::Tables::Declared
       insert(klass),
       'def insert_all: (::Array[::Hash[::Symbol, untyped]] rows) -> BulkInsertion'
     ]
+  end
+
+  # @rbs name: String
+  # @rbs return: String
+  def join_declaration(name)
+    "def #{name}: (#{ANY_TABLE} table, ?(::String | #{EXPRESSION}[bool])? condition, *untyped values, " \
+      '**::Symbol on) -> Query'
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
