@@ -19,6 +19,10 @@ class Skyward::ORM::Record
 
   def hash: () -> Integer
 
+  # @rbs name: Symbol
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def self.[]: (Symbol name) -> Skyward::ORM::Expression[untyped]
+
   # @rbs return: Skyward::ORM::Query[instance]
   def self.all: () -> Skyward::ORM::Query[instance]
 
@@ -32,29 +36,30 @@ class Skyward::ORM::Record
   # @rbs return: Skyward::ORM::Query[instance]
   def self.left_join: (singleton(Skyward::ORM::Record) table, **Symbol on) -> Skyward::ORM::Query[instance]
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
   # @rbs **conditions: untyped
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.where: (?String? sql, *untyped values, **untyped conditions) -> Skyward::ORM::Query[instance]
+  def self.where: (?(String | Skyward::ORM::Expression[bool])? condition, *untyped values, **untyped conditions) -> Skyward::ORM::Query[instance]
 
-  # @rbs sql: String?
+  # @rbs condition: (String | Skyward::ORM::Expression[bool])?
   # @rbs *values: untyped
   # @rbs **conditions: untyped
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.exclude: (?String? sql, *untyped values, **untyped conditions) -> Skyward::ORM::Query[instance]
+  def self.exclude: (?(String | Skyward::ORM::Expression[bool])? condition, *untyped values, **untyped conditions) -> Skyward::ORM::Query[instance]
 
-  # @rbs *columns: Symbol
-  # @rbs **directions: Skyward::ORM::Queries::Clauses::direction
+  # @rbs *columns: Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering
+  # @rbs **directions: Skyward::ORM::Queries::Terms::direction
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.order: (*Symbol columns, **Skyward::ORM::Queries::Clauses::direction directions) -> Skyward::ORM::Query[instance]
+  def self.order: (*Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering columns, **Skyward::ORM::Queries::Terms::direction directions) -> Skyward::ORM::Query[instance]
 
   # @rbs **conditions: untyped
   # @rbs return: instance?
   def self.find_by: (**untyped conditions) -> instance?
 
-  # @rbs [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
-  def self.select: [S] (Skyward::ORM::_Row[S] row, **String expressions) -> Skyward::ORM::Projection[S]
+  # @rbs [S] (Skyward::ORM::_Row[S] row, **String | Skyward::ORM::Expression[untyped] expressions)
+  #    -> Skyward::ORM::Projection[S]
+  def self.select: [S] (Skyward::ORM::_Row[S] row, **String | Skyward::ORM::Expression[untyped] expressions) -> Skyward::ORM::Projection[S]
 
   # @rbs **values: untyped
   # @rbs return: Skyward::ORM::Writes::Insertion[instance, bot]

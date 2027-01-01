@@ -23,6 +23,18 @@ module Skyward::ORM::Tables::Values
   # @rbs return: String?
   def write_mismatch: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value) -> String?
 
+  # @rbs value: untyped
+  # @rbs return: String?
+  def uncomparable: (untyped value) -> String?
+
+  # @rbs value: untyped
+  # @rbs return: String?
+  def unbindable: (untyped value) -> String?
+
+  # @rbs value: untyped
+  # @rbs return: Array[untyped]
+  def candidates: (untyped value) -> Array[untyped]
+
   private
 
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -52,10 +64,6 @@ module Skyward::ORM::Tables::Values
   # @rbs untyped: String
   # @rbs return: String
   def refusal: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value, String untyped) -> String
-
-  # @rbs value: untyped
-  # @rbs return: Array[untyped]
-  def candidates: (untyped value) -> Array[untyped]
 
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped

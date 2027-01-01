@@ -42,6 +42,7 @@ module Skyward::ORM
     def compatible?: (Tables::Column column, String sql_type) -> bool
 
     def column_type: (String sql_type) -> Tables::column_type?
+    def collate_decimal: (String sql) -> String
     def encode: (untyped value) -> untyped
     def encode_bytes: (String bytes) -> String
     def bytes_literal: (String bytes) -> String

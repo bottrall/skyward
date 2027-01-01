@@ -111,6 +111,10 @@ module Skyward::ORM::Adapters::SQLite
   # @rbs return: Skyward::ORM::Tables::column_type?
   def column_type: (String sql_type) -> Skyward::ORM::Tables::column_type?
 
+  # @rbs sql: String
+  # @rbs return: String
+  def collate_decimal: (String sql) -> String
+
   # @rbs value: untyped
   # @rbs return: untyped
   def encode: (untyped value) -> untyped

@@ -56,10 +56,8 @@ class Skyward::ORM::Query
     Skyward::ORM::Statements.require_values(database.tables, @table, values)
     columns = values.keys
     set = Skyward::ORM::Statements.binds(database.adapter, @table, values)
-    changing(database, :update, columns, set, returned_row) do
-      assignments = columns.map.with_index(1) do |column, position|
-        "#{Skyward::ORM::Statements.quote(column)} = #{database.adapter.placeholder(position)}"
-      end
+    changing(database, :update, columns, set, returned_row) do |rendering|
+      assignments = columns.map { |column| "#{Skyward::ORM::Statements.quote(column)} = #{rendering.placeholder}" }
       "UPDATE #{Skyward::ORM::Statements.quote(@table.table_name)} SET #{assignments.join(', ')}"
     end
   end
@@ -78,13 +76,17 @@ class Skyward::ORM::Query
   # @rbs columns: Array[Symbol]
   # @rbs set: Array[untyped]
   # @rbs returned_row: Class?
-  # @rbs &: () -> String
+  # @rbs &: (Skyward::ORM::Queries::Rendering rendering) -> String
   # @rbs return: [String, Array[untyped]]
   def changing(database, method, columns, set, returned_row)
-    shapes, binds = bound(database)
-    sql = database.cached_sql([method, @table, columns, returned_row, shapes]) do
-      where, = filter(database, shapes, set.size + 1)
-      [yield, where, (Skyward::ORM::Statements.returning(returned_row) if returned_row)].compact.join(' ')
+    conditions, binds = Skyward::ORM::Queries::Terms.shapes(database.adapter, @conditions)
+    sql = database.cached_sql([method, @table, columns, returned_row, conditions]) do
+      rendering = Skyward::ORM::Queries::Rendering.new(database.adapter, @table, [])
+      [
+        yield(rendering),
+        rendering.where(conditions),
+        (Skyward::ORM::Statements.returning(returned_row) if returned_row)
+      ].compact.join(' ')
     end
     [sql, set + binds]
   end

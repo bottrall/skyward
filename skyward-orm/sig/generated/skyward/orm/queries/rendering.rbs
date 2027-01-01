@@ -1,0 +1,92 @@
+# Generated from lib/skyward/orm/queries/rendering.rb with RBS::Inline
+
+class Skyward::ORM::Queries::Rendering
+  @placeholders: Integer
+
+  @joins: Array[Skyward::ORM::Queries::Clauses::Join]
+
+  @table: singleton(Skyward::ORM::Record)
+
+  @adapter: Skyward::ORM::_Adapter
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
+  # @rbs return: void
+  def initialize: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Queries::Clauses::Join] joins) -> void
+
+  # @rbs return: String
+  def placeholder: () -> String
+
+  # @rbs name: Symbol
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs return: String
+  def qualified: (Symbol name, ?singleton(Skyward::ORM::Record) table) -> String
+
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs return: String
+  def operand: (Skyward::ORM::Queries::Terms::term term) -> String
+
+  # @rbs order: Skyward::ORM::Queries::Terms::Ordering
+  # @rbs return: String
+  def ordered: (Skyward::ORM::Queries::Terms::Ordering order) -> String
+
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: String?
+  def where: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> String?
+
+  private
+
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: String
+  def conjunction: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> String
+
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs return: String
+  def condition: (Skyward::ORM::Queries::Terms::term term) -> String
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs name: Symbol
+  # @rbs return: String
+  def prefixed: (singleton(Skyward::ORM::Record) table, Symbol name) -> String
+
+  # @rbs term: Skyward::ORM::Queries::Terms::Column
+  # @rbs return: String
+  def column: (Skyward::ORM::Queries::Terms::Column term) -> String
+
+  # @rbs term: Skyward::ORM::Queries::Terms::Fragment
+  # @rbs return: String
+  def fragment: (Skyward::ORM::Queries::Terms::Fragment term) -> String
+
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: String
+  def alternative: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> String
+
+  # @rbs list: Skyward::ORM::Queries::Terms::InList
+  # @rbs return: String
+  def listed: (Skyward::ORM::Queries::Terms::InList list) -> String
+
+  # @rbs list: Skyward::ORM::Queries::Terms::InList
+  # @rbs return: String
+  def among: (Skyward::ORM::Queries::Terms::InList list) -> String
+
+  # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
+  # @rbs return: String
+  def negation: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> String
+
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs return: Skyward::ORM::Queries::Terms::term
+  def settled: (Skyward::ORM::Queries::Terms::term term) -> Skyward::ORM::Queries::Terms::term
+
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs return: bool
+  def plain?: (Skyward::ORM::Queries::Terms::term term) -> bool
+
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs return: Skyward::ORM::Queries::Terms::Column?
+  def unknowable: (Skyward::ORM::Queries::Terms::term term) -> Skyward::ORM::Queries::Terms::Column?
+
+  # @rbs term: Skyward::ORM::Queries::Terms::Column
+  # @rbs return: bool
+  def nullable?: (Skyward::ORM::Queries::Terms::Column term) -> bool
+end

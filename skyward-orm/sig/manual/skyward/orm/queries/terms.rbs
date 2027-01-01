@@ -1,0 +1,3 @@
+module Skyward::ORM::Queries::Terms
+  extend ::Skyward::ORM::Queries::Terms
+end

@@ -40,4 +40,12 @@ module WritesFixtures
     def merge: () -> Query[Todo]
     def merge_selecting_row: () -> Projection[Id]
   end
+
+  module Expressions
+    def column: () -> Expression[String]
+    def condition: () -> Expression[bool]
+    def where: () -> Query[Todo]
+    def order: () -> Query[Todo]
+    def select: () -> Projection[Id]
+  end
 end

@@ -3,6 +3,8 @@
 module Skyward::ORM::Tables::Declared
   ANY_TABLE: String
 
+  EXPRESSION: String
+
   ROW: String
 
   NUMBERS: Hash[Symbol, String]
@@ -21,6 +23,10 @@ module Skyward::ORM::Tables::Declared
   # @rbs row: String
   # @rbs return: Array[String]
   def table: (singleton(Skyward::ORM::Record) klass, String row) -> Array[String]
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: String
+  def columns: (singleton(Skyward::ORM::Record) klass) -> String
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs found: String

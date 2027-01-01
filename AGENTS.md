@@ -45,14 +45,14 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | api | `Skyward::API::Middleware` | the Rack middleware `Skyward.app` wraps every app in, the logger they write to and the reporter of exceptions |
 | api | `Skyward::API::Assembly` | the parts `Skyward.app` builds the Rack app from, and the app it returns |
 | api | `Skyward::API::CLI` | what the `skyward` commands run; `commands.rb` only registers them |
-| orm | `Skyward::ORM::Functions` | the functions skyward-orm adds to `Skyward`, which `Skyward` extends: `Skyward.connect`, `using`, `transaction`, `query`, `migrate` and `sql` |
+| orm | `Skyward::ORM::Functions` | the functions skyward-orm adds to `Skyward`, which `Skyward` extends: `Skyward.connect`, `using`, `transaction`, `query`, `migrate`, `fragment` and `sql` |
 | orm | `Skyward::ORM::Tables` | what a table class declares and the rows it builds: its schema, its column types, its signatures and its rows' methods |
 | orm | `Skyward::ORM::Catalog` | the database's schema as an adapter reads it: its tables, columns, indexes and constraints |
 | orm | `Skyward::ORM::Adapters` | what differs between databases: each adapter's connection, SQL types, codec, schema reads and violations |
 | orm | `Skyward::ORM::Connection` | the session that holds the current database, the pool, and the connection that reports each statement to `instrument:` |
 | orm | `Skyward::ORM::Statements` | the SQL that queries and writes share: quoted names, columns checked against a table class, the `INSERT` a table class writes, and raising the violation a write returned |
 | orm | `Skyward::ORM::Writes` | the writes a table class or `Query` builds, which wait for `run`: insertions, modifications and the rows they return |
-| orm | `Skyward::ORM::Queries` | the query `Skyward.query` builds from raw SQL, and what `Query` and `Projection` share: a query's clauses, the SQL built from them and the reads that run it |
+| orm | `Skyward::ORM::Queries` | the query `Skyward.query` builds from raw SQL, and what `Query` and `Projection` share: a query's clauses, the terms expressions are made of, the SQL built from them and the reads that run it |
 | orm | `Skyward::ORM::Migrations` | generating, writing, running and reporting migrations: the diff between table classes and the catalog, its edits and their SQL, and the versions table |
 | orm | `Skyward::ORM::CLI` | what the `skyward` commands run; `commands.rb` only registers them |
 | skyward | `Skyward::Generator::CLI` | what `skyward new` runs, and the app it writes; `commands.rb` only registers it |

@@ -119,7 +119,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     it "leaves the arrays it's given unfrozen" do
-      conditions = [Skyward::ORM::Queries::Clauses::Comparison.new(column: :done, operator: '=', value: false)]
+      conditions = [Skyward::ORM::Queries::Terms::Raw.new(sql: 'done')]
       Skyward::ORM::Query.new(todo, session, conditions:)
 
       refute_predicate conditions, :frozen?
@@ -328,23 +328,10 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'matches nothing with an empty array, without the IN () PostgreSQL refuses' do
-      assert_equal [%(#{select} WHERE 1 = 0), []], query.where(id: []).to_sql
-    end
-
     it 'returns no rows for an empty array' do
       insert(milk)
 
       assert_empty query.where(id: []).run
-    end
-
-    it 'matches an array of only nil with IS NULL' do
-      assert_equal [%(#{select} WHERE "due_on" IS NULL), []], query.where(due_on: [nil]).to_sql
-    end
-
-    it 'matches an array holding nil with IN or IS NULL' do
-      assert_equal empty.shown(%(#{select} WHERE ("due_on" IN (?) OR "due_on" IS NULL)), [eggs.due_on]),
-                   query.where(due_on: [nil, eggs.due_on]).to_sql
     end
 
     it 'returns the rows that are NULL and the rows in the array' do
@@ -357,28 +344,6 @@ describe Skyward::ORM::Queries::Clauses do
       today = Date.new(2026, 10, 18)
       later = Date.new(2026, 10, 25)
 
-      it 'matches a..b with >= and <=' do
-        assert_equal empty.shown(%(#{select} WHERE "due_on" >= ? AND "due_on" <= ?), [today, later]),
-                     query.where(due_on: today..later).to_sql
-      end
-
-      it 'matches a...b with >= and <' do
-        assert_equal empty.shown(%(#{select} WHERE "due_on" >= ? AND "due_on" < ?), [today, later]),
-                     query.where(due_on: today...later).to_sql
-      end
-
-      it 'matches ..b with <=' do
-        assert_equal empty.shown(%(#{select} WHERE "due_on" <= ?), [today]), query.where(due_on: ..today).to_sql
-      end
-
-      it 'matches ...b with <' do
-        assert_equal empty.shown(%(#{select} WHERE "due_on" < ?), [today]), query.where(due_on: ...today).to_sql
-      end
-
-      it 'matches a.. with >=' do
-        assert_equal empty.shown(%(#{select} WHERE "due_on" >= ?), [today]), query.where(due_on: today..).to_sql
-      end
-
       it 'returns the rows in the range' do
         insert(milk, eggs, eggs.with(id: 3, due_on: later))
 
@@ -388,15 +353,6 @@ describe Skyward::ORM::Queries::Clauses do
       it "refuses an end its column's type doesn't take" do
         assert_raises_with_message(ArgumentError, %(TablesFixtures::Todo.due_on is Date?, not "2026-10-25" (String))) do
           query.where(due_on: '2026-10-25'..)
-        end
-      end
-
-      it 'refuses a range with neither end' do
-        assert_raises_with_message(
-          ArgumentError,
-          "TablesFixtures::Todo can't match due_on to nil..nil, a range with neither end"
-        ) do
-          query.where(due_on: nil..nil)
         end
       end
     end
@@ -446,21 +402,6 @@ describe Skyward::ORM::Queries::Clauses do
         assert_equal [%(#{select} WHERE (title <> 'why?' AND id = #{adapter.placeholder(1)})), [1]],
                      query.where("title <> 'why?' AND id = ?", 1).to_sql
       end
-
-      it 'puts the closing parenthesis after a -- comment on a line of its own' do
-        insert(milk, eggs)
-
-        assert_equal [milk], query.where('title = ? -- exact', 'Buy milk').where(done: false).run
-      end
-
-      it 'refuses an Array value, which the driver would spread across several ?' do
-        assert_raises_with_message(
-          ArgumentError,
-          'An SQL condition binds one value to each ?, but value 1 is an Array'
-        ) do
-          query.where('id IN (?) AND title = ?', [1, 2], 'Buy milk').to_sql
-        end
-      end
     end
 
     describe 'with numbered placeholders' do
@@ -477,6 +418,79 @@ describe Skyward::ORM::Queries::Clauses do
         assert_equal [%(#{select} WHERE "done" = $1 AND (title = $2 OR title = $3)),
                       [adapter.encode(false), 'Buy milk', 'Buy eggs']],
                      query.where(done: false).where('title = ? OR title = ?', 'Buy milk', 'Buy eggs').to_sql
+      end
+    end
+
+    describe 'with an expression' do
+      it 'refuses values beside it' do
+        assert_raises_with_message(
+          ArgumentError,
+          "TablesFixtures::Todo can't bind values beside an expression, which carries its own"
+        ) do
+          query.where(todo[:done], true)
+        end
+      end
+
+      it 'refuses the false that comparing an expression with == gives, which would match every row' do
+        assert_raises_with_message(
+          ArgumentError,
+          "TablesFixtures::Todo can't match false, only columns, SQL or an expression. " \
+          'Compare an expression with eq, not =='
+        ) do
+          query.where(false)
+        end
+      end
+
+      it 'joins its conditions with the others, binding the values of each in order' do
+        sql = %(#{select} WHERE "todos"."id" = ? AND "todos"."title" = ? AND "done" = ?)
+
+        assert_equal empty.shown(sql, [1, 'Buy milk', false]),
+                     query.where(todo[:id].eq(1).and(todo[:title].eq('Buy milk')), done: false).to_sql
+      end
+
+      it 'takes expressions among the values of an SQL string' do
+        insert(milk, eggs)
+
+        assert_equal [milk], query.where('lower(?) = ?', todo[:title], 'buy milk').run
+      end
+
+      it "compares two columns, and a joined table's column with a value" do
+        connection.execute("INSERT INTO lists (id, name) VALUES (1, 'Buy eggs')")
+        insert(milk.with(list_id: 1), eggs.with(list_id: 1))
+        joining = query.join(list, list_id: :id)
+
+        assert_equal(
+          [[2], [1, 2], []],
+          [todo[:title].eq(list[:name]), list[:name].eq('Buy eggs'), list[:name].lt('B')]
+            .map { |expression| joining.where(expression).run.map(&:id).sort }
+        )
+      end
+
+      it 'finds the rows a left join matched nothing for' do
+        connection.execute("INSERT INTO lists (id, name) VALUES (1, 'Home')")
+        insert(milk.with(list_id: 1), eggs.with(list_id: 2))
+
+        assert_equal [2], query.left_join(list, list_id: :id).where(list[:id].eq(nil)).run.map(&:id)
+      end
+
+      it 'compares a fragment with a BigDecimal by value, across 9 and 10' do
+        price = Skyward.fragment('coalesce(?, ?)', product[:price], BigDecimal(0))
+
+        assert_equal(
+          [[1, 3], [1, 4], [1, 2]],
+          [price.gt(BigDecimal(9)), price.eq([2, BigDecimal('10.50')]), price.eq(BigDecimal(9)..11)]
+            .map { |expression| products.where(expression).run.map(&:id).sort }
+        )
+      end
+
+      it 'compares a fragment with a decimal column by value, on either side' do
+        nine = Skyward.fragment("coalesce(?, '9')", product[:discount])
+
+        assert_equal(
+          [[1, 3], [1, 3]],
+          [nine.lt(product[:price]), product[:price].gt(nine)]
+            .map { |expression| products.where(expression).run.map(&:id).sort }
+        )
       end
     end
 
@@ -518,12 +532,12 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'negates the conditions with NOT' do
-      assert_equal empty.shown(%(#{select} WHERE NOT ("done" = ?)), [true]), query.exclude(done: true).to_sql
+    it 'returns the query as it is when there is nothing to exclude' do
+      assert_equal empty.shown(%(#{select} WHERE "done" = ?), [true]), query.where(done: true).exclude.to_sql
     end
 
-    it 'negates IS NULL, leaving out only the NULL rows' do
-      assert_equal [%(#{select} WHERE NOT ("due_on" IS NULL)), []], query.exclude(due_on: nil).to_sql
+    it 'negates the conditions with NOT' do
+      assert_equal empty.shown(%(#{select} WHERE NOT ("done" = ?)), [true]), query.exclude(done: true).to_sql
     end
 
     it 'negates several conditions together, joined with AND to the conditions before it' do
@@ -531,35 +545,6 @@ describe Skyward::ORM::Queries::Clauses do
 
       assert_equal empty.shown(sql, [3, true, 'high']),
                    query.where(list_id: 3).exclude(done: true, priority: :high).to_sql
-    end
-
-    it 'keeps the NULL rows of a nullable column' do
-      assert_equal empty.shown(%(#{select} WHERE (NOT ("due_on" = ?) OR "due_on" IS NULL)), [eggs.due_on]),
-                   query.exclude(due_on: eggs.due_on).to_sql
-    end
-
-    it 'keeps the NULL rows of a nullable column matched with an array' do
-      assert_equal empty.shown(%(#{select} WHERE (NOT ("due_on" IN (?)) OR "due_on" IS NULL)), [eggs.due_on]),
-                   query.exclude(due_on: [eggs.due_on]).to_sql
-    end
-
-    it 'keeps the NULL rows of a nullable column matched with a range, once' do
-      assert_equal empty.shown(
-        %(#{select} WHERE (NOT ("due_on" >= ? AND "due_on" < ?) OR "due_on" IS NULL)),
-        [eggs.due_on, Date.new(2026, 10, 25)]
-      ),
-                   query.exclude(due_on: eggs.due_on...Date.new(2026, 10, 25)).to_sql
-    end
-
-    it 'keeps the NULL rows of an untyped column' do
-      memos = Class.new(Skyward::ORM::Record) do
-        table :memos
-        field :id, :untyped, description: 'The id.'
-        field :body, :untyped, description: 'The body.'
-      end
-
-      assert_equal empty.shown(%(SELECT "id", "body" FROM "memos" WHERE (NOT ("body" = ?) OR "body" IS NULL)), ['a']),
-                   Skyward::ORM::Query.new(memos, session).exclude(body: 'a').to_sql
     end
 
     it "returns the rows that don't match, including those whose column is NULL" do
@@ -576,13 +561,15 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal [later], query.exclude(due_on: [nil, eggs.due_on]).run
     end
 
-    it "negates SQL as it is, since its columns can't be known" do
-      assert_equal empty.shown(%(#{select} WHERE NOT ((title LIKE ?))), ['%milk%']),
-                   query.exclude('title LIKE ?', '%milk%').to_sql
-    end
+    it 'keeps the rows where an expression is NULL' do
+      insert(milk, eggs)
+      late = todo[:due_on].lt(todo[:created_at])
 
-    it 'returns the query as it is when there is nothing to exclude' do
-      assert_equal empty.shown(%(#{select} WHERE "done" = ?), [true]), query.where(done: true).exclude.to_sql
+      assert_equal(
+        [[1, 2], [1, 2], [1]],
+        [query.exclude(late), query.where(late.not), query.exclude(todo[:done])]
+          .map { |excluding| excluding.run.map(&:id).sort }
+      )
     end
   end
 
@@ -616,16 +603,6 @@ describe Skyward::ORM::Queries::Clauses do
                    query.where(done: false).or(priority: :high).to_sql
     end
 
-    it 'groups several conditions on either side in parentheses' do
-      due = Date.new(2026, 10, 18)..Date.new(2026, 10, 25)
-
-      assert_equal empty.shown(
-        %(#{select} WHERE ("done" = ? AND "list_id" = ?) OR ("due_on" >= ? AND "due_on" <= ?)),
-        [false, 3, Date.new(2026, 10, 18), Date.new(2026, 10, 25)]
-      ),
-                   query.where(done: false, list_id: 3).or(due_on: due).to_sql
-    end
-
     it 'is grouped in parentheses by a later where' do
       assert_equal empty.shown(
         %(#{select} WHERE (("done" = ? AND "list_id" = ?) OR "priority" = ?) AND "title" = ?),
@@ -644,14 +621,14 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
-    it 'chains without parentheses' do
-      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR "priority" = ? OR "list_id" = ?), [false, 'high', 3]),
-                   query.where(done: false).or(priority: :high).or(list_id: 3).to_sql
-    end
-
     it 'takes SQL' do
       assert_equal empty.shown(%(#{select} WHERE "done" = ? OR (title LIKE ?)), [false, '%milk%']),
                    query.where(done: false).or('title LIKE ?', '%milk%').to_sql
+    end
+
+    it 'takes an expression' do
+      assert_equal empty.shown(%(#{select} WHERE "done" = ? OR "todos"."id" = ?), [true, 1]),
+                   query.where(done: true).or(todo[:id].eq(1)).to_sql
     end
 
     it 'returns the rows that match either' do
@@ -677,6 +654,18 @@ describe Skyward::ORM::Queries::Clauses do
     it 'orders by a column ascending, or in the direction given' do
       assert_equal [%(#{select} ORDER BY "title" ASC, "created_at" DESC), []],
                    query.order(:title, created_at: :desc).to_sql
+    end
+
+    it 'orders by expressions beside columns, ascending unless they say desc' do
+      assert_equal [%(#{select} ORDER BY "todos"."due_on" ASC, "id" ASC, "todos"."title" DESC, "done" DESC), []],
+                   query.order(todo[:due_on], :id, todo[:title].desc, done: :desc).to_sql
+    end
+
+    it "orders by a joined table's column" do
+      connection.execute("INSERT INTO lists (id, name) VALUES (1, 'Work'), (2, 'Home')")
+      insert(milk.with(list_id: 1), eggs.with(list_id: 2))
+
+      assert_equal [2, 1], query.join(list, list_id: :id).order(list[:name]).run.map(&:id)
     end
 
     it 'appends to the order so far' do
@@ -998,6 +987,33 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
+    it 'selects an expression, with its values bound' do
+      insert(milk, eggs)
+      shouted = Skyward.fragment('? || ?', todo[:title], '!')
+
+      assert_equal ['Buy milk!', 'Buy eggs!'],
+                   query.order(:id).select(TablesFixtures::TodoTitle, title: shouted).run.map(&:title)
+    end
+
+    describe 'with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it "numbers every clause's values in the order the SQL has them, whatever order the expressions came in" do
+        sql = 'SELECT (? || id) AS "id", (? || title) AS "title" FROM "todos" ' \
+              'WHERE "done" = ? ORDER BY (coalesce("todos"."due_on", ?)) DESC LIMIT ? OFFSET ?'
+        due = Skyward.fragment('coalesce(?, ?)', todo[:due_on], eggs.due_on)
+
+        assert_equal empty.shown(sql, ['#', '- ', false, eggs.due_on, 5, 10]).then { |_, binds|
+                       [sql.gsub('?').with_index(1) { |_, position| "$#{position}" }, binds]
+                     },
+                     query.limit(5).offset(10).order(due.desc).where(done: false).select(
+                       TablesFixtures::TodoTitle,
+                       title: Skyward.fragment('? || title', '- '),
+                       id: Skyward.fragment('? || id', '#')
+                     ).to_sql
+      end
+    end
+
     it 'keeps the clauses before it, and takes more after it' do
       projected = query.where(done: false).order(:id).limit(20).offset(40).select(title)
                        .where(title: 'Buy milk').order(created_at: :desc)
@@ -1268,18 +1284,14 @@ describe Skyward::ORM::Queries::Clauses do
       assert_same query.where(id: 1).to_sql.first, query.where(id: 2).to_sql.first
     end
 
-    it 'returns the SQL frozen' do
-      assert_predicate query.where(id: 1).to_sql.first, :frozen?
+    it 'returns the same SQL for an expression whatever its values' do
+      first, second = [1, 2].map { |id| query.where(todo[:id].lt(id)).to_sql.first }
+
+      assert_same first, second
     end
 
-    it 'refuses an Array value for an SQL string whose shape it has rendered' do
-      query.where('id = ?', 1).to_sql
-      assert_raises_with_message(
-        ArgumentError,
-        'An SQL condition binds one value to each ?, but value 1 is an Array'
-      ) do
-        query.where('id = ?', [1, 2]).to_sql
-      end
+    it 'returns the SQL frozen' do
+      assert_predicate query.where(id: 1).to_sql.first, :frozen?
     end
 
     describe "a count of ? that doesn't match an SQL string's values" do
@@ -1369,6 +1381,24 @@ describe Skyward::ORM::Queries::Clauses do
                      rendered(
                        query.select(TablesFixtures::TodoTitle, title: 'upper(title)'),
                        query.select(TablesFixtures::TodoTitle, title: 'lower(title)')
+                     )
+      end
+
+      it 'renders an expression apart from another' do
+        assert_equal empty.shown(%(#{select} WHERE "todos"."id" > ?), [1]),
+                     rendered(query.where(todo[:id].lt(1)), query.where(todo[:id].gt(1)))
+      end
+
+      it 'renders an order by an expression apart from another' do
+        assert_equal [%(#{select} ORDER BY "todos"."id" DESC), []],
+                     rendered(query.order(todo[:id]), query.order(todo[:id].desc))
+      end
+
+      it 'renders a select expression apart from the same one for another member' do
+        assert_equal empty.shown(%(SELECT "id", (1) AS "title" FROM "todos"), []),
+                     rendered(
+                       query.select(TablesFixtures::TodoTitle, id: Skyward.fragment('1')),
+                       query.select(TablesFixtures::TodoTitle, title: Skyward.fragment('1'))
                      )
       end
 

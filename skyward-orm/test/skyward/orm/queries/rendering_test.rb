@@ -1,0 +1,249 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+require_relative '../../../fixtures/tables/tables_fixtures'
+
+describe Skyward::ORM::Queries::Rendering do
+  terms = Skyward::ORM::Queries::Terms
+  todo = TablesFixtures::Todo
+  list = TablesFixtures::List
+  today = Date.new(2026, 10, 18)
+  late = '"todos"."due_on" < ?1'
+
+  let(:adapter) do
+    Module.new do
+      extend Skyward::ORM::Adapters::SQLite
+
+      def self.placeholder(position) = "?#{position}"
+    end
+  end
+  let(:joins) { [] }
+  let(:done) { todo[:done] }
+  let(:overdue) { todo[:due_on].lt(today) }
+  let(:unordered) { todo[:due_on].lt(todo[:created_at]) }
+  let(:first) { todo[:id].eq(1) }
+  let(:other) { list[:id].eq(1) }
+  let(:raw) { Skyward.fragment('a > b') }
+  let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, todo, joins) }
+
+  define_method(:joined) do |keyword|
+    [Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, on: { list_id: :id })]
+  end
+
+  define_method(:operand) { |expression| rendering.operand(terms.shape(adapter, expression.term).first) }
+
+  define_method(:where) do |*expressions|
+    rendering.where(terms.shapes(adapter, expressions.flat_map(&:conditions)).first)
+  end
+
+  describe '#placeholder' do
+    it 'numbers each one after the last' do
+      assert_equal %w[?1 ?2], [rendering.placeholder, rendering.placeholder]
+    end
+  end
+
+  describe '#qualified' do
+    it 'is the quoted name alone without a join' do
+      assert_equal '"title"', rendering.qualified(:title)
+    end
+
+    describe 'with a join' do
+      let(:joins) { joined('JOIN') }
+
+      it "has the table's name before it" do
+        assert_equal ['"todos"."title"', '"lists"."name"'],
+                     [rendering.qualified(:title), rendering.qualified(:name, list)]
+      end
+    end
+  end
+
+  describe '#operand' do
+    describe 'for a column' do
+      it "refuses one of a table the query doesn't join" do
+        assert_raises_with_message(
+          ArgumentError,
+          "TablesFixtures::Todo can't use TablesFixtures::List.name, since the query doesn't join TablesFixtures::List"
+        ) do
+          operand(list[:name])
+        end
+      end
+
+      it "names its table, so a subquery's own column of that name can't take its place" do
+        assert_equal '(EXISTS (SELECT 1 FROM steps WHERE todo_id = "todos"."id"))',
+                     operand(Skyward.fragment('EXISTS (SELECT 1 FROM steps WHERE todo_id = ?)', todo[:id]))
+      end
+
+      describe 'of a joined table' do
+        let(:joins) { joined('JOIN') }
+
+        it 'names that table' do
+          assert_equal '"lists"."name"', operand(list[:name])
+        end
+      end
+    end
+
+    it 'is raw SQL as it was given' do
+      assert_equal 'count(*)', rendering.operand(terms::Raw.new(sql: 'count(*)'))
+    end
+
+    it 'compares a fragment as a decimal the way the adapter does' do
+      price = Skyward.fragment('coalesce(price, 0)')
+
+      assert_equal '(CAST((coalesce(price, 0)) AS TEXT) COLLATE decimal > ?1)', operand(price.gt(BigDecimal(9)))
+    end
+
+    describe 'for a fragment' do
+      it 'puts its closing parenthesis after a -- comment on a line of its own' do
+        assert_equal "(1 -- one\n)", operand(Skyward.fragment('1 -- one'))
+      end
+
+      it 'writes the expressions in it where their ? was, numbering its values around them' do
+        inner = Skyward.fragment('coalesce(?, ?)', todo[:due_on], today)
+
+        assert_equal '(?1, (coalesce("todos"."due_on", ?2)), ?3)', operand(Skyward.fragment('?, ?, ?', 1, inner, 2))
+      end
+    end
+
+    it 'groups a condition in parentheses' do
+      assert_equal "(#{late})", operand(overdue)
+    end
+  end
+
+  describe '#ordered' do
+    it 'is the operand and its direction' do
+      assert_equal '"todos"."title" DESC', rendering.ordered(todo[:title].desc)
+    end
+  end
+
+  describe '#where' do
+    it 'is nothing without conditions' do
+      assert_nil rendering.where([])
+    end
+
+    it 'joins conditions with AND' do
+      assert_equal %(WHERE #{late} AND "todos"."done"), where(overdue.and(done))
+    end
+
+    it 'groups an or beside another condition in parentheses' do
+      either = done.or(overdue)
+
+      assert_equal [%(WHERE "todos"."done" OR #{late}),
+                    'WHERE ("todos"."done" OR "todos"."due_on" < ?2) AND "todos"."done"'],
+                   [where(either), where(either, done)]
+    end
+
+    it 'groups several conditions on either side of an or in parentheses' do
+      pair = done.and(todo[:title].eq('Buy milk'))
+
+      assert_equal 'WHERE ("todos"."done" AND "todos"."title" = ?1) OR ("todos"."done" AND "todos"."title" = ?2)',
+                   where(pair.or(pair))
+    end
+
+    it 'chains ors without parentheses' do
+      assert_equal 'WHERE "todos"."done" OR "todos"."done" OR "todos"."done"', where(done.or(done).or(done))
+    end
+
+    it 'compares a group of conditions in parentheses' do
+      assert_equal 'WHERE ("todos"."done" AND "todos"."id" = ?1) = ?2', where(done.and(first).eq(true))
+    end
+
+    describe 'with an Array match' do
+      it 'matches nothing for an empty Array' do
+        assert_equal 'WHERE 1 = 0', where(todo[:id].eq([]))
+      end
+
+      it 'is IS NULL for only nil' do
+        assert_equal 'WHERE "todos"."due_on" IS NULL', where(todo[:due_on].eq([nil]))
+      end
+
+      it 'numbers the values of a fragment again for its IS NULL' do
+        assert_equal 'WHERE ((lower(?1)) IN (?2) OR (lower(?3)) IS NULL)',
+                     where(Skyward.fragment('lower(?)', 'MILK').eq(['milk', nil]))
+      end
+
+      it 'is IN otherwise' do
+        assert_equal 'WHERE "todos"."id" IN (?1, ?2)', where(todo[:id].eq([1, 2]))
+      end
+    end
+
+    describe 'with a negation' do
+      it 'negates a fragment with NOT alone' do
+        assert_equal 'WHERE NOT ((a > b))', where(raw.not)
+      end
+
+      it 'keeps the rows where two compared columns are NULL, with IS TRUE' do
+        assert_equal 'WHERE NOT (("todos"."due_on" < "todos"."created_at") IS TRUE)', where(unordered.not)
+      end
+
+      it 'keeps the rows where a compared fragment is NULL, with IS TRUE' do
+        assert_equal(
+          ['WHERE NOT (((lower(title)) = ?1) IS TRUE)', 'WHERE NOT (((lower(title)) IN (?2)) IS TRUE)'],
+          ['milk', ['milk']].map { |value| where(Skyward.fragment('lower(title)').eq(value).not) }
+        )
+      end
+
+      it 'keeps the rows where a boolean column is NULL, with IS TRUE' do
+        assert_equal 'WHERE NOT (("todos"."done") IS TRUE)', where(done.not)
+      end
+
+      it 'negates a fragment as SQL does whatever is beside it' do
+        assert_equal(
+          ['WHERE NOT (NOT ((a > b)))',
+           'WHERE NOT ((a > b) OR "todos"."id" = ?1)',
+           'WHERE NOT ((a > b) OR ("todos"."due_on" < ?2) IS TRUE)',
+           'WHERE NOT ((a > b) AND ("todos"."due_on" < "todos"."created_at") IS TRUE)'],
+          [raw.not, raw.or(first), raw.or(overdue), raw.and(unordered)].map { |expression| where(expression.not) }
+        )
+      end
+
+      it "negates a column that can't be NULL with NOT" do
+        assert_equal 'WHERE NOT ("todos"."id" = ?1)', where(first.not)
+      end
+
+      it 'keeps the NULL rows of a nullable column' do
+        assert_equal 'WHERE (NOT ("todos"."due_on" IN (?1)) OR "todos"."due_on" IS NULL)',
+                     where(todo[:due_on].eq([today]).not)
+      end
+
+      it 'keeps the NULL rows of a nullable column matched with a range, once' do
+        assert_equal 'WHERE (NOT ("todos"."due_on" >= ?1 AND "todos"."due_on" < ?2) OR "todos"."due_on" IS NULL)',
+                     where(todo[:due_on].eq(today...(today + 1)).not)
+      end
+
+      it 'keeps the NULL rows of an untyped column' do
+        column = terms::Column.new(table: TablesFixtures::Typed, name: :untyped, qualified: false)
+        negated = Skyward::ORM::Expression.new(column).eq('a').not
+
+        assert_equal 'WHERE (NOT ("untyped" = ?1) OR "untyped" IS NULL)', where(negated)
+      end
+
+      it 'leaves out the NULL rows it matched' do
+        assert_equal(
+          ['WHERE NOT ("todos"."due_on" IS NULL)',
+           'WHERE NOT (("todos"."due_on" IN (?1) OR "todos"."due_on" IS NULL))'],
+          [nil, [today, nil]].map { |value| where(todo[:due_on].eq(value).not) }
+        )
+      end
+
+      describe 'on a joined table' do
+        let(:joins) { joined('JOIN') }
+
+        it "negates a column that can't be NULL with NOT" do
+          assert_equal 'WHERE NOT ("lists"."id" = ?1)', where(other.not)
+        end
+      end
+
+      describe 'on a left joined table' do
+        let(:joins) { joined('LEFT JOIN') }
+
+        it 'keeps the rows that matched none of its rows' do
+          assert_equal 'WHERE (NOT ("lists"."id" = ?1) OR "lists"."id" IS NULL)', where(other.not)
+        end
+
+        it "leaves the starting table's columns as they are" do
+          assert_equal 'WHERE NOT ("todos"."id" = ?1)', where(first.not)
+        end
+      end
+    end
+  end
+end

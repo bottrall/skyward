@@ -26,10 +26,7 @@ module Skyward::ORM::Statements::Placeholders
   # @rbs return: void
   def require_scalars(binds, subject)
     binds.each.with_index(1) do |bind, index|
-      kind = case bind
-             when Array then 'an Array'
-             when Hash then 'a Hash'
-             end
+      kind = Skyward::ORM::Tables::Values.unbindable(bind)
       raise ArgumentError, "#{subject} binds one value to each ?, but value #{index} is #{kind}" if kind
     end
   end

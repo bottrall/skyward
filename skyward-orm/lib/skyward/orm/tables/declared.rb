@@ -5,7 +5,9 @@ module Skyward::ORM::Tables::Declared
 
   ANY_TABLE = 'singleton(::Skyward::ORM::Record)' #: String
 
-  ROW = '[S] (::Skyward::ORM::_Row[S] row, **::String expressions) -> Rows[S]' #: String
+  EXPRESSION = '::Skyward::ORM::Expression' #: String
+
+  ROW = "[S] (::Skyward::ORM::_Row[S] row, **::String | #{EXPRESSION}[untyped] expressions) -> Rows[S]".freeze #: String
 
   NUMBERS = { float: '::Float | ::Integer', decimal: '::BigDecimal | ::Integer' }.freeze #: Hash[Symbol, String]
 
@@ -53,6 +55,7 @@ module Skyward::ORM::Tables::Declared
   # @rbs return: Array[String]
   def table(klass, row)
     [
+      "def []: #{columns(klass)}",
       'def all: () -> Query',
       "def join: (#{ANY_TABLE} table, **::Symbol on) -> Query",
       "def left_join: (#{ANY_TABLE} table, **::Symbol on) -> Query",
@@ -64,6 +67,16 @@ module Skyward::ORM::Tables::Declared
       insert(klass),
       'def insert_all: (::Array[::Hash[::Symbol, untyped]] rows) -> BulkInsertion'
     ]
+  end
+
+  # @rbs klass: singleton(Skyward::ORM::Record)
+  # @rbs return: String
+  def columns(klass)
+    klass.fields.map do |field|
+      column = klass.schema.columns.fetch(field.name)
+      type = Skyward::ORM::Tables::Values::WHOLE.key?(column.type) ? 'bot' : present(column, field)
+      "(#{field.name.inspect}) -> #{EXPRESSION}[#{type}]"
+    end.join(' | ')
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -111,7 +124,7 @@ module Skyward::ORM::Tables::Declared
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: String
-  def conditions(klass) = "?::String? sql, *untyped values, #{matches(klass)}"
+  def conditions(klass) = "?(::String | #{EXPRESSION}[bool])? condition, *untyped values, #{matches(klass)}"
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: String
@@ -122,7 +135,7 @@ module Skyward::ORM::Tables::Declared
   # @rbs return: String
   def matched(klass, field)
     column = klass.schema.columns.fetch(field.name)
-    return 'nil' if %i[array json].include?(column.type)
+    return 'nil' if Skyward::ORM::Tables::Values::WHOLE.key?(column.type)
 
     item = written(klass, field)
     [item, "::Array[#{item}]", "::Range[(#{present(column, field)})?]"].join(' | ')
@@ -149,7 +162,8 @@ module Skyward::ORM::Tables::Declared
   # @rbs return: String
   def orders(klass)
     directions = klass.fields.map { |field| "?#{field.name}: :asc | :desc" }
-    "*(#{names(klass)}) columns, #{directions.join(', ')}"
+    given = "#{names(klass)} | #{EXPRESSION}[untyped] | ::Skyward::ORM::Queries::Terms::Ordering"
+    "*(#{given}) columns, #{directions.join(', ')}"
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)

@@ -28,6 +28,11 @@ module Skyward::ORM::Functions
   # @rbs return: Array[String]
   def migrate: (String directory) -> Array[String]
 
+  # @rbs sql: String
+  # @rbs *values: untyped
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def fragment: (String sql, *untyped values) -> Skyward::ORM::Expression[untyped]
+
   # @rbs expression: String
   # @rbs return: Skyward::ORM::Tables::SQL
   def sql: (String expression) -> Skyward::ORM::Tables::SQL

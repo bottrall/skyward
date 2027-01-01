@@ -246,6 +246,10 @@ module Skyward::ORM::Adapters::PostgreSQL
   # @rbs return: Skyward::ORM::Tables::column_type?
   def column_type(sql_type) = NARROWEST_COLUMN_TYPES[sql_type.sub(LENGTH_OR_PRECISION, '')]
 
+  # @rbs sql: String
+  # @rbs return: String
+  def collate_decimal(sql) = sql
+
   # @rbs value: untyped
   # @rbs return: untyped
   def encode(value)
