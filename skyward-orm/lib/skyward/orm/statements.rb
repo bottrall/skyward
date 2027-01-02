@@ -115,7 +115,7 @@ module Skyward::ORM::Statements
     end
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs columns: Array[Symbol]
   # @rbs return: void
   def require_columns(table, columns)
@@ -123,7 +123,7 @@ module Skyward::ORM::Statements
     raise ArgumentError, refused if refused
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs conditions: Hash[Symbol, untyped]
   # @rbs return: void
   def require_conditions(table, conditions)
@@ -150,16 +150,16 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def quote(name) = %("#{name.to_s.gsub('"', '""')}")
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: Symbol
   def sql_name(table, alias_name) = alias_name || table.table_name
 
   # @rbs join: Skyward::ORM::Queries::Clauses::Join
   # @rbs return: Symbol
-  def join_name(join) = sql_name(join.table, join.alias_name)
+  def join_name(join) = sql_name(join.source.table, join.source.alias_name)
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
   # @rbs return: Array[Symbol]
@@ -167,12 +167,12 @@ module Skyward::ORM::Statements
     [sql_name(table, alias_name), *joins.map { |join| join_name(join) }]
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: String
   def described(table, alias_name) = alias_name ? "#{table} as #{alias_name.inspect}" : table.to_s
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: String
   def aliased(table, alias_name)
@@ -180,7 +180,7 @@ module Skyward::ORM::Statements
     alias_name ? "#{quoted} AS #{quote(alias_name)}" : quoted
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs name: Symbol
   # @rbs alias_name: Symbol?
   # @rbs return: Skyward::ORM::Expression[untyped]
@@ -305,7 +305,7 @@ module Skyward::ORM::Statements
     raise ArgumentError, "#{subject} has no columns, and SQLite doesn't support ON CONFLICT for a row of defaults"
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs columns: Array[Symbol]
   # @rbs return: String?
   def unknown(table, columns)
@@ -338,7 +338,7 @@ module Skyward::ORM::Statements
     end
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs values: Hash[Symbol, untyped]
   # @rbs &: (Skyward::ORM::Tables::Column column, untyped value) -> String?
   # @rbs return: String?

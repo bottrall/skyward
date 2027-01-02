@@ -25,29 +25,30 @@ describe Skyward::ORM::Queries::Rendering do
   let(:first) { todo[:id].eq(1) }
   let(:other) { list[:id].eq(1) }
   let(:raw) { Skyward.fragment('a > b') }
-  let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, todo, joins) }
-  let(:products) { Skyward::ORM::Queries::Rendering.new(adapter, TablesFixtures::Product, []) }
+  let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(todo), joins) }
+  let(:products) { Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(TablesFixtures::Product), []) }
   let(:price) { TablesFixtures::Product[:price] }
 
   let(:plan) do
     Skyward::ORM::Queries::Plan.new(
-      table: todo,
-      alias_name: nil,
+      source: TestDatabase.source(todo),
       joins: [],
       row: todo,
       expressions: {},
+      distinct: false,
       conditions: [],
       orders: [],
       groups: [],
       having: [],
       limit: nil,
-      offset: nil
+      offset: nil,
+      ctes: []
     )
   end
   let(:scalar_plan) { plan.with(row: TablesFixtures::TodoId) }
 
   define_method(:joined) do |keyword|
-    [Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions: [], alias_name: nil)]
+    [Skyward::ORM::Queries::Clauses::Join.new(keyword:, source: TestDatabase.source(list), conditions: [])]
   end
 
   define_method(:operand) { |expression| rendering.operand(terms.shape(adapter, expression.term).first) }
@@ -104,8 +105,8 @@ describe Skyward::ORM::Queries::Rendering do
       end
 
       it 'finds a column of the query around it' do
-        outer = Skyward::ORM::Queries::Rendering.new(adapter, todo, [])
-        inner = Skyward::ORM::Queries::Rendering.new(adapter, list, [], outer:)
+        outer = Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(todo), [])
+        inner = Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(list), [], outer:)
 
         assert_equal '"todos"."id"', inner.operand(todo[:id].term)
       end
@@ -222,18 +223,17 @@ describe Skyward::ORM::Queries::Rendering do
   describe 'with an alias' do
     it 'names an aliased table in FROM' do
       assert_equal 'FROM "todos" AS "t"',
-                   Skyward::ORM::Queries::Rendering.new(adapter, todo, [], alias_name: :t)
-                                                   .from(plan)
+                   Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(todo, alias_name: :t), [])
+                                                   .from(plan.with(source: TestDatabase.source(todo, alias_name: :t)))
     end
 
     it "qualifies a joined table's column with its alias" do
       joins = [Skyward::ORM::Queries::Clauses::Join.new(
         keyword: 'JOIN',
-        table: list,
-        conditions: [terms::Comparison.new(left: todo[:list_id].term, operator: '=', right: list.as(:l)[:id].term)],
-        alias_name: :l
+        source: TestDatabase.source(list, alias_name: :l),
+        conditions: [terms::Comparison.new(left: todo[:list_id].term, operator: '=', right: list.as(:l)[:id].term)]
       )]
-      aliased_rendering = Skyward::ORM::Queries::Rendering.new(adapter, todo, joins)
+      aliased_rendering = Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(todo), joins)
 
       assert_equal ['"l"."name"', %(FROM "todos" JOIN "lists" AS "l" ON "todos"."list_id" = "l"."id")],
                    [aliased_rendering.operand(list.as(:l)[:name].term), aliased_rendering.from(plan)]
@@ -262,8 +262,8 @@ describe Skyward::ORM::Queries::Rendering do
   end
 
   describe 'for a decimal scalar query' do
-    let(:scalar) { terms::Scalar.new(plan: plan.with(table: product, row: TablesFixtures::ProductPrice)) }
-    let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, product, []) }
+    let(:scalar) { terms::Scalar.new(plan: plan.with(source: TestDatabase.source(product), row: TablesFixtures::ProductPrice)) }
+    let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(product), []) }
 
     it 'writes the query alone' do
       assert_equal '(SELECT "price" FROM "products")', rendering.operand(scalar)
@@ -432,11 +432,10 @@ describe Skyward::ORM::Queries::Rendering do
         it 'keeps the NULL rows of a left joined alias when negating it' do
           join = Skyward::ORM::Queries::Clauses::Join.new(
             keyword: 'LEFT JOIN',
-            table: list,
-            conditions: [],
-            alias_name: :l
+            source: TestDatabase.source(list, alias_name: :l),
+            conditions: []
           )
-          aliased_rendering = Skyward::ORM::Queries::Rendering.new(adapter, todo, [join])
+          aliased_rendering = Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(todo), [join])
           column = terms::Column.new(table: list, name: :id, qualified: true, alias_name: :l)
           negated = terms::Negation.new(conditions: [terms::Comparison.new(left: column, operator: '=', right: :bound)])
 
@@ -456,8 +455,8 @@ describe Skyward::ORM::Queries::Rendering do
 
   describe '#joins' do
     define_method(:joining) do |keyword, conditions|
-      join = Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions:, alias_name: nil)
-      Skyward::ORM::Queries::Rendering.new(adapter, todo, [join]).joins
+      join = Skyward::ORM::Queries::Clauses::Join.new(keyword:, source: TestDatabase.source(list), conditions:)
+      Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(todo), [join]).joins
     end
 
     it 'renders the keyword, table and condition' do
@@ -503,7 +502,81 @@ describe Skyward::ORM::Queries::Rendering do
     end
   end
 
+  describe '#select' do
+    it "writes each member, then the plan's clauses" do
+      assert_equal 'SELECT "id" FROM "todos"', rendering.select(scalar_plan)
+    end
+
+    it 'names a member after the expression it reads' do
+      given = scalar_plan.with(expressions: { id: terms::Raw.new(sql: '1') })
+
+      assert_equal 'SELECT 1 AS "id" FROM "todos"', rendering.select(given)
+    end
+
+    it 'selects DISTINCT for a distinct plan' do
+      assert_equal 'SELECT DISTINCT "id" FROM "todos"', rendering.select(scalar_plan.with(distinct: true))
+    end
+
+    it 'declares the queries of its WITH first, numbering their placeholders first' do
+      bound = terms::Comparison.new(left: done.term, operator: '=', right: :bound)
+      given = scalar_plan.with(ctes: [[:open, scalar_plan.with(conditions: [bound])]], conditions: [bound])
+
+      assert_equal 'WITH "open" AS (SELECT "id" FROM "todos" WHERE "todos"."done" = ?1) ' \
+                   'SELECT "id" FROM "todos" WHERE "todos"."done" = ?2',
+                   rendering.select(given)
+    end
+
+    it 'writes the query a table reads inline, under its name' do
+      source = Skyward::ORM::Queries::Derived.new(:ids, TablesFixtures::TodoId)
+      given = scalar_plan.with(source: TestDatabase.source(source, definition: scalar_plan))
+
+      assert_equal 'SELECT "id" FROM (SELECT "id" FROM "todos") AS "ids"',
+                   Skyward::ORM::Queries::Rendering.new(adapter, TestDatabase.source(source), []).select(given)
+    end
+
+    describe 'with a decimal expression' do
+      let(:source) { Skyward::ORM::Queries::Derived.new(:prices, TablesFixtures::ProductPrice) }
+      let(:outer) { plan.with(source: TestDatabase.source(source), row: TablesFixtures::ProductPrice) }
+      let(:outer_rendering) { Skyward::ORM::Queries::Rendering.new(adapter, outer.source, []) }
+      let(:collated) { 'SELECT CAST(1 AS TEXT) COLLATE decimal AS "price" FROM "products"' }
+      let(:decimal_plan) do
+        plan.with(
+          source: TestDatabase.source(product),
+          row: TablesFixtures::ProductPrice,
+          expressions: { price: terms::Raw.new(sql: '1') }
+        )
+      end
+
+      it 'leaves it as it is in the outermost query' do
+        assert_equal 'SELECT 1 AS "price" FROM "products"', products.select(decimal_plan)
+      end
+
+      it 'leaves a collated expression of another type as it is' do
+        given = scalar_plan.with(expressions: { id: terms::Raw.new(sql: '1') })
+
+        assert_equal 'SELECT 1 AS "id" FROM "todos"', rendering.select(given, collated: true)
+      end
+
+      it 'collates it for a query another one reads' do
+        assert_equal collated, products.select(decimal_plan, collated: true)
+      end
+
+      it 'collates it for a query read inline' do
+        given = outer.with(source: TestDatabase.source(source, definition: decimal_plan))
+
+        assert_includes outer_rendering.select(given), "(#{collated}) AS \"prices\""
+      end
+
+      it 'collates it for a query a WITH declares' do
+        assert_includes outer_rendering.select(outer.with(ctes: [[:prices, decimal_plan]])), "AS (#{collated})"
+      end
+    end
+  end
+
   describe '#probe' do
+    it 'selects the rows of a distinct plan' do
+      assert_equal 'SELECT DISTINCT "id" FROM "todos"', rendering.probe(scalar_plan.with(distinct: true))
+    end
     it 'counts for a having without a group, which has to be an aggregate query' do
       having = plan.with(having: [terms::Raw.new(sql: 'count(*) > 1')])
 
@@ -518,6 +591,26 @@ describe Skyward::ORM::Queries::Rendering do
 
     it 'selects 1 without a having' do
       assert_equal 'SELECT 1 FROM "todos"', rendering.probe(plan)
+    end
+  end
+
+  describe '#count' do
+    it 'counts the rows with COUNT(*)' do
+      assert_equal 'SELECT COUNT(*) FROM "todos"', rendering.count(plan)
+    end
+
+    it 'counts distinct rows through a subquery' do
+      assert_equal 'SELECT COUNT(*) FROM (SELECT DISTINCT "id" FROM "todos") AS "counted"',
+                   rendering.count(scalar_plan.with(distinct: true))
+    end
+
+    it 'counts groups, a having or a page through a subquery' do
+      clauses = [
+        { groups: [terms::Raw.new(sql: 'done')] }, { having: [terms::Raw.new(sql: 'count(*) > 1')] },
+        { limit: :bound }, { offset: :bound }
+      ]
+
+      assert(clauses.all? { |clause| rendering.count(plan.with(**clause)).end_with?(') AS "counted"') })
     end
   end
 end

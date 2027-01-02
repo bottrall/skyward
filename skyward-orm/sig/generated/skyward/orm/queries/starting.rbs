@@ -1,0 +1,55 @@
+# Generated from lib/skyward/orm/queries/starting.rb with RBS::Inline
+
+# @rbs generic R
+module Skyward::ORM::Queries::Starting[R]
+  def all: () -> Skyward::ORM::Query[R]
+
+  # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
+  # @rbs *values: untyped
+  # @rbs **conditions: untyped
+  # @rbs return: Skyward::ORM::Query[R]
+  def where: (?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **untyped conditions) -> Skyward::ORM::Query[R]
+
+  # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
+  # @rbs *values: untyped
+  # @rbs **conditions: untyped
+  # @rbs return: Skyward::ORM::Query[R]
+  def exclude: (?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **untyped conditions) -> Skyward::ORM::Query[R]
+
+  # @rbs table: Skyward::ORM::Queries::joinable
+  # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
+  # @rbs *values: untyped
+  # @rbs **on: Symbol
+  # @rbs return: Skyward::ORM::Query[R]
+  def join: (Skyward::ORM::Queries::joinable table, ?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **Symbol on) -> Skyward::ORM::Query[R]
+
+  # @rbs table: Skyward::ORM::Queries::joinable
+  # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
+  # @rbs *values: untyped
+  # @rbs **on: Symbol
+  # @rbs return: Skyward::ORM::Query[R]
+  def left_join: (Skyward::ORM::Queries::joinable table, ?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **Symbol on) -> Skyward::ORM::Query[R]
+
+  # @rbs table: Skyward::ORM::Queries::joinable
+  # @rbs return: Skyward::ORM::Query[R]
+  def cross_join: (Skyward::ORM::Queries::joinable table) -> Skyward::ORM::Query[R]
+
+  # @rbs *columns: Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering |
+  #              Skyward::ORM::Queries::Clauses[untyped]
+  # @rbs **directions: Skyward::ORM::Queries::Terms::direction
+  # @rbs return: Skyward::ORM::Query[R]
+  def order: (*Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering | Skyward::ORM::Queries::Clauses[untyped] columns, **Skyward::ORM::Queries::Terms::direction directions) -> Skyward::ORM::Query[R]
+
+  # @rbs *queries: Skyward::ORM::Queries::Named[untyped]
+  # @rbs return: Skyward::ORM::Query[R]
+  def with: (*Skyward::ORM::Queries::Named[untyped] queries) -> Skyward::ORM::Query[R]
+
+  # @rbs [S] (Skyward::ORM::_Row[S] row, **String | Skyward::ORM::Expression[untyped] |
+  #    Skyward::ORM::Queries::Clauses[untyped] expressions)
+  #    -> Skyward::ORM::Projection[S]
+  def select: [S] (Skyward::ORM::_Row[S] row, **String | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped] expressions) -> Skyward::ORM::Projection[S]
+
+  # @rbs **conditions: untyped
+  # @rbs return: R?
+  def find_by: (**untyped conditions) -> R?
+end

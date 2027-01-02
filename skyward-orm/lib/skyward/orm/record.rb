@@ -25,23 +25,26 @@ class Skyward::ORM::Record
   def self.as(name) = Skyward::ORM::Tables::Alias.new(self, name)
 
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.all = Skyward::ORM::Query.new(self, Skyward::ORM::Connection::SESSION)
+  def self.all
+    source = Skyward::ORM::Queries::Source.new(table: self, alias_name: nil, definition: nil)
+    Skyward::ORM::Query.new(source, Skyward::ORM::Connection::SESSION)
+  end
 
-  # @rbs table: singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias
+  # @rbs table: Skyward::ORM::Queries::joinable
   # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
   # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: Skyward::ORM::Query[instance]
   def self.join(table, condition = nil, *values, **on) = all.join(table, condition, *values, **on)
 
-  # @rbs table: singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias
+  # @rbs table: Skyward::ORM::Queries::joinable
   # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
   # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: Skyward::ORM::Query[instance]
   def self.left_join(table, condition = nil, *values, **on) = all.left_join(table, condition, *values, **on)
 
-  # @rbs table: singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias
+  # @rbs table: Skyward::ORM::Queries::joinable
   # @rbs return: Skyward::ORM::Query[instance]
   def self.cross_join(table) = all.cross_join(table)
 
@@ -62,6 +65,10 @@ class Skyward::ORM::Record
   # @rbs **directions: Skyward::ORM::Queries::Terms::direction
   # @rbs return: Skyward::ORM::Query[instance]
   def self.order(*columns, **directions) = all.order(*columns, **directions)
+
+  # @rbs *queries: Skyward::ORM::Queries::Named[untyped]
+  # @rbs return: Skyward::ORM::Query[instance]
+  def self.with(*queries) = all.with(*queries)
 
   # @rbs **conditions: untyped
   # @rbs return: instance?

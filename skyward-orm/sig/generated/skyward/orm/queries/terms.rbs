@@ -41,7 +41,7 @@ module Skyward::ORM::Queries::Terms
   end
 
   class Column < Data
-    attr_reader table(): singleton(Skyward::ORM::Record)
+    attr_reader table(): Skyward::ORM::Queries::table
 
     attr_reader name(): Symbol
 
@@ -49,8 +49,8 @@ module Skyward::ORM::Queries::Terms
 
     attr_reader alias_name(): Symbol?
 
-    def self.new: (singleton(Skyward::ORM::Record) table, Symbol name, bool qualified, Symbol? alias_name) -> instance
-                | (table: singleton(Skyward::ORM::Record), name: Symbol, qualified: bool, alias_name: Symbol?) -> instance
+    def self.new: (Skyward::ORM::Queries::table table, Symbol name, bool qualified, Symbol? alias_name) -> instance
+                | (table: Skyward::ORM::Queries::table, name: Symbol, qualified: bool, alias_name: Symbol?) -> instance
 
     def self.members: () -> [ :table, :name, :qualified, :alias_name ]
 
@@ -266,6 +266,10 @@ module Skyward::ORM::Queries::Terms
   # @rbs return: Array[term]
   def grouped: (Skyward::ORM::Queries::Plan plan) -> Array[term]
 
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Array[singleton(Skyward::ORM::Record)]
+  def tables: (Skyward::ORM::Queries::Plan plan) -> Array[singleton(Skyward::ORM::Record)]
+
   # @rbs terms: Array[term]
   # @rbs return: Array[term]
   def nested_groups: (Array[term] terms) -> Array[term]
@@ -312,26 +316,30 @@ module Skyward::ORM::Queries::Terms
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs terms: Array[term]
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Array[term], Array[untyped]]
-  def shapes: (Skyward::ORM::_Adapter adapter, Array[term] terms, ?bindings: Bindings?) -> [ Array[term], Array[untyped] ]
+  def shapes: (Skyward::ORM::_Adapter adapter, Array[term] terms, ?bindings: Bindings?, ?declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ Array[term], Array[untyped] ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs term: term
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [term, Array[untyped]]
-  def shape: (Skyward::ORM::_Adapter adapter, term term, ?bindings: Bindings?) -> [ term, Array[untyped] ]
+  def shape: (Skyward::ORM::_Adapter adapter, term term, ?bindings: Bindings?, ?declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ term, Array[untyped] ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs orders: Array[Ordering]
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Array[Ordering], Array[untyped]]
-  def order_shapes: (Skyward::ORM::_Adapter adapter, Array[Ordering] orders, ?bindings: Bindings?) -> [ Array[Ordering], Array[untyped] ]
+  def order_shapes: (Skyward::ORM::_Adapter adapter, Array[Ordering] orders, ?bindings: Bindings?, ?declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ Array[Ordering], Array[untyped] ]
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Skyward::ORM::Queries::Plan, Array[untyped]]
-  def shape_plan: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Queries::Plan plan, ?bindings: Bindings?) -> [ Skyward::ORM::Queries::Plan, Array[untyped] ]
+  def shape_plan: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Queries::Plan plan, ?bindings: Bindings?, ?declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ Skyward::ORM::Queries::Plan, Array[untyped] ]
 
   # @rbs term: Column
   # @rbs return: Skyward::ORM::Tables::Column
@@ -359,6 +367,24 @@ module Skyward::ORM::Queries::Terms
 
   private
 
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Array[Skyward::ORM::Queries::Plan]
+  def subplans: (Skyward::ORM::Queries::Plan plan) -> Array[Skyward::ORM::Queries::Plan]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs ctes: Array[[Symbol, Skyward::ORM::Queries::Plan]]
+  # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
+  # @rbs return: [Array[[Symbol, Skyward::ORM::Queries::Plan]], Array[untyped], Hash[Symbol, Skyward::ORM::Queries::Plan?]]
+  def shape_ctes: (Skyward::ORM::_Adapter adapter, Array[[ Symbol, Skyward::ORM::Queries::Plan ]] ctes, bindings: Bindings?, declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ Array[[ Symbol, Skyward::ORM::Queries::Plan ]], Array[untyped], Hash[Symbol, Skyward::ORM::Queries::Plan?] ]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs source: Skyward::ORM::Queries::Source
+  # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
+  # @rbs return: [Skyward::ORM::Queries::Source, Array[untyped]]
+  def shape_source: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Queries::Source source, bindings: Bindings?, declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ Skyward::ORM::Queries::Source, Array[untyped] ]
+
   # @rbs term: term
   # @rbs return: Array[term]
   def children: (term term) -> Array[term]
@@ -370,8 +396,9 @@ module Skyward::ORM::Queries::Terms
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Array[Skyward::ORM::Queries::Clauses::Join], Array[untyped]]
-  def shape_joins: (Skyward::ORM::_Adapter adapter, Array[Skyward::ORM::Queries::Clauses::Join] joins, bindings: Bindings?) -> [ Array[Skyward::ORM::Queries::Clauses::Join], Array[untyped] ]
+  def shape_joins: (Skyward::ORM::_Adapter adapter, Array[Skyward::ORM::Queries::Clauses::Join] joins, bindings: Bindings?, declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ Array[Skyward::ORM::Queries::Clauses::Join], Array[untyped] ]
 
   # @rbs count: Integer | Symbol | Bound | nil
   # @rbs bindings: Bindings?
@@ -396,8 +423,9 @@ module Skyward::ORM::Queries::Terms
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs term: InList
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [InList, Array[untyped]]
-  def listed: (Skyward::ORM::_Adapter adapter, InList term, bindings: Bindings?) -> [ InList, Array[untyped] ]
+  def listed: (Skyward::ORM::_Adapter adapter, InList term, bindings: Bindings?, declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]) -> [ InList, Array[untyped] ]
 
   # @rbs term: term
   # @rbs value: untyped

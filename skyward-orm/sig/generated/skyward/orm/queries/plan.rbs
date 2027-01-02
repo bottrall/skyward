@@ -2,15 +2,15 @@
 
 module Skyward::ORM::Queries
   class Plan < Data
-    attr_reader table(): singleton(Skyward::ORM::Record)
-
-    attr_reader alias_name(): Symbol?
+    attr_reader source(): Skyward::ORM::Queries::Source
 
     attr_reader joins(): Array[Skyward::ORM::Queries::Clauses::Join]
 
     attr_reader row(): Class
 
     attr_reader expressions(): Hash[Symbol, Skyward::ORM::Queries::Terms::term]
+
+    attr_reader distinct(): bool
 
     attr_reader conditions(): Array[Skyward::ORM::Queries::Terms::term]
 
@@ -24,11 +24,13 @@ module Skyward::ORM::Queries
 
     attr_reader offset(): Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil
 
-    def self.new: (singleton(Skyward::ORM::Record) table, Symbol? alias_name, Array[Skyward::ORM::Queries::Clauses::Join] joins, Class row, Hash[Symbol, Skyward::ORM::Queries::Terms::term] expressions, Array[Skyward::ORM::Queries::Terms::term] conditions, Array[Skyward::ORM::Queries::Terms::Ordering] orders, Array[Skyward::ORM::Queries::Terms::term] groups, Array[Skyward::ORM::Queries::Terms::term] having, Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil limit, Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil offset) -> instance
-                | (table: singleton(Skyward::ORM::Record), alias_name: Symbol?, joins: Array[Skyward::ORM::Queries::Clauses::Join], row: Class, expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term], conditions: Array[Skyward::ORM::Queries::Terms::term], orders: Array[Skyward::ORM::Queries::Terms::Ordering], groups: Array[Skyward::ORM::Queries::Terms::term], having: Array[Skyward::ORM::Queries::Terms::term], limit: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil, offset: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil) -> instance
+    attr_reader ctes(): Array[[ Symbol, Skyward::ORM::Queries::Plan ]]
 
-    def self.members: () -> [ :table, :alias_name, :joins, :row, :expressions, :conditions, :orders, :groups, :having, :limit, :offset ]
+    def self.new: (Skyward::ORM::Queries::Source source, Array[Skyward::ORM::Queries::Clauses::Join] joins, Class row, Hash[Symbol, Skyward::ORM::Queries::Terms::term] expressions, bool distinct, Array[Skyward::ORM::Queries::Terms::term] conditions, Array[Skyward::ORM::Queries::Terms::Ordering] orders, Array[Skyward::ORM::Queries::Terms::term] groups, Array[Skyward::ORM::Queries::Terms::term] having, Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil limit, Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil offset, Array[[ Symbol, Skyward::ORM::Queries::Plan ]] ctes) -> instance
+                | (source: Skyward::ORM::Queries::Source, joins: Array[Skyward::ORM::Queries::Clauses::Join], row: Class, expressions: Hash[Symbol, Skyward::ORM::Queries::Terms::term], distinct: bool, conditions: Array[Skyward::ORM::Queries::Terms::term], orders: Array[Skyward::ORM::Queries::Terms::Ordering], groups: Array[Skyward::ORM::Queries::Terms::term], having: Array[Skyward::ORM::Queries::Terms::term], limit: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil, offset: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil, ctes: Array[[ Symbol, Skyward::ORM::Queries::Plan ]]) -> instance
 
-    def members: () -> [ :table, :alias_name, :joins, :row, :expressions, :conditions, :orders, :groups, :having, :limit, :offset ]
+    def self.members: () -> [ :source, :joins, :row, :expressions, :distinct, :conditions, :orders, :groups, :having, :limit, :offset, :ctes ]
+
+    def members: () -> [ :source, :joins, :row, :expressions, :distinct, :conditions, :orders, :groups, :having, :limit, :offset, :ctes ]
   end
 end

@@ -1,0 +1,18 @@
+# Generated from lib/skyward/orm/queries/source.rb with RBS::Inline
+
+module Skyward::ORM::Queries
+  class Source < Data
+    attr_reader table(): Skyward::ORM::Queries::table
+
+    attr_reader alias_name(): Symbol?
+
+    attr_reader definition(): Skyward::ORM::Queries::Plan?
+
+    def self.new: (Skyward::ORM::Queries::table table, Symbol? alias_name, Skyward::ORM::Queries::Plan? definition) -> instance
+                | (table: Skyward::ORM::Queries::table, alias_name: Symbol?, definition: Skyward::ORM::Queries::Plan?) -> instance
+
+    def self.members: () -> [ :table, :alias_name, :definition ]
+
+    def members: () -> [ :table, :alias_name, :definition ]
+  end
+end

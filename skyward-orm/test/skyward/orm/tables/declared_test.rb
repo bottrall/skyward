@@ -50,8 +50,7 @@ describe Skyward::ORM::Tables::Declared do
       expressions = { id: '::Integer', kind:, weight: '::Float | ::Integer', tags: 'bot' }.map do |name, type|
         "(#{name.inspect}) -> ::Skyward::ORM::Expression[#{type}]"
       end
-      any = 'singleton(::Skyward::ORM::Record)'
-      joined = "(#{any} | ::Skyward::ORM::Tables::Alias table, " \
+      joined = '(::Skyward::ORM::Queries::joinable table, ' \
                "?(::String | ::Skyward::ORM::Expression[bool] | #{query})? condition, " \
                '*untyped values, **::Symbol on) -> Query'
       reads = lambda do |found|
@@ -101,10 +100,11 @@ describe Skyward::ORM::Tables::Declared do
         '  def all: () -> Query',
         "  def join: #{joined}",
         "  def left_join: #{joined}",
-        "  def cross_join: (#{any} | ::Skyward::ORM::Tables::Alias table) -> Query",
+        '  def cross_join: (::Skyward::ORM::Queries::joinable table) -> Query',
         "  def where: (#{conditions}) -> Query",
         "  def exclude: (#{conditions}) -> Query",
         "  def order: (#{orders}) -> Query",
+        '  def with: (*::Skyward::ORM::Queries::Named[untyped] queries) -> Query',
         "  def find_by: (#{matches}) -> #{note}?",
         "  #{select}",
         "  def insert: (#{values}) -> Insertion[bot]",

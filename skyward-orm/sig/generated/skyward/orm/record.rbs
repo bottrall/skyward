@@ -30,23 +30,23 @@ class Skyward::ORM::Record
   # @rbs return: Skyward::ORM::Query[instance]
   def self.all: () -> Skyward::ORM::Query[instance]
 
-  # @rbs table: singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias
+  # @rbs table: Skyward::ORM::Queries::joinable
   # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
   # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.join: (singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias table, ?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **Symbol on) -> Skyward::ORM::Query[instance]
+  def self.join: (Skyward::ORM::Queries::joinable table, ?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **Symbol on) -> Skyward::ORM::Query[instance]
 
-  # @rbs table: singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias
+  # @rbs table: Skyward::ORM::Queries::joinable
   # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
   # @rbs *values: untyped
   # @rbs **on: Symbol
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.left_join: (singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias table, ?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **Symbol on) -> Skyward::ORM::Query[instance]
+  def self.left_join: (Skyward::ORM::Queries::joinable table, ?(String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **Symbol on) -> Skyward::ORM::Query[instance]
 
-  # @rbs table: singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias
+  # @rbs table: Skyward::ORM::Queries::joinable
   # @rbs return: Skyward::ORM::Query[instance]
-  def self.cross_join: (singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias table) -> Skyward::ORM::Query[instance]
+  def self.cross_join: (Skyward::ORM::Queries::joinable table) -> Skyward::ORM::Query[instance]
 
   # @rbs condition: (String | Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped])?
   # @rbs *values: untyped
@@ -65,6 +65,10 @@ class Skyward::ORM::Record
   # @rbs **directions: Skyward::ORM::Queries::Terms::direction
   # @rbs return: Skyward::ORM::Query[instance]
   def self.order: (*Symbol | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Terms::Ordering | Skyward::ORM::Queries::Clauses[untyped] columns, **Skyward::ORM::Queries::Terms::direction directions) -> Skyward::ORM::Query[instance]
+
+  # @rbs *queries: Skyward::ORM::Queries::Named[untyped]
+  # @rbs return: Skyward::ORM::Query[instance]
+  def self.with: (*Skyward::ORM::Queries::Named[untyped] queries) -> Skyward::ORM::Query[instance]
 
   # @rbs **conditions: untyped
   # @rbs return: instance?

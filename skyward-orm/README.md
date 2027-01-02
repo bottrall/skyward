@@ -276,6 +276,19 @@ Todo.all                  # => every row, as a query
 - `or` joins to everything before it: `where(a).where(b).or(c)` is `(a AND b) OR c`.
 - Match the contents of a `:json` or list column with an SQL string, such as `where("? = ANY(tags)", "milk")` on PostgreSQL, or `where("EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)", "milk")` on SQLite.
 
+`distinct` reads each different row once, so it's mostly used with a [projection](#projections-joins-and-aggregates):
+
+```ruby
+TodoTitle = Skyward.data do
+  pick Todo, :title
+end
+
+Todo.select(TodoTitle).distinct.run      # SELECT DISTINCT title FROM todos
+Todo.select(TodoTitle).distinct.count    # SELECT COUNT(*) FROM (SELECT DISTINCT title FROM todos) AS counted
+```
+
+A distinct query can be ordered only by what it selects, which PostgreSQL enforces, and its `first` has no order of its own unless it selects the primary key. A write refuses it.
+
 ### Expressions
 
 To compare two columns, or use a joined table's, write the column as an expression, `Todo[:due_on]`:
@@ -325,7 +338,7 @@ Todo.where(Todo.late.or(Todo[:priority].eq(:high)))
 
 ### Joins
 
-`join` takes a table class or a [table alias](#table-aliases), and a condition joining it to the query. Give the condition as an [expression](#expressions), using columns of the starting table, any table already joined, and the one being joined, or as an SQL string with bound values:
+`join` takes a table class, a [table alias](#table-aliases) or a [named query](#a-query-as-a-table), and a condition joining it to the query. Give the condition as an [expression](#expressions), using columns of the starting table, any table already joined, and the one being joined, or as an SQL string with bound values:
 
 ```ruby
 Todo.join(List, Todo[:list_id].eq(List[:id]))
@@ -420,7 +433,7 @@ Todo.open.where(list_id: 3)                # start from a scope, then narrow it
 Todo.where(list_id: 3).merge(Todo.open)    # or combine two queries with merge
 ```
 
-In a `merge`, the other query's `limit` and `offset` replace this one's, and its `where` and `having` conditions join to this one's with `AND`. The other query's table alias is ignored, so merging raises `ArgumentError` when the two aliases differ and the other query names its own table's columns, as `Todo[:done]` or a `join` on columns does.
+In a `merge`, the other query's `limit` and `offset` replace this one's, and its `where` and `having` conditions join to this one's with `AND`. The other query's table alias is ignored, so merging raises `ArgumentError` when the two aliases differ and the other query names its own table's columns, as `Todo[:done]` or a `join` on columns does. Merging queries that start from two different [named queries](#a-query-as-a-table) of one name raises `ArgumentError` too.
 
 ### Seeing the SQL
 
@@ -503,6 +516,46 @@ Todo.join(List, list_id: :id)
 An SQL string goes into the query exactly as written: never build one from user input. To bind a value, use a fragment, such as `title: Skyward.fragment('coalesce(?, ?)', Todo[:title], fallback)`.
 
 A joined table's columns always need an expression or an SQL string.
+
+### A query as a table
+
+`as` names a query that has a `select`, which you can then start from or join like a table. Its columns are the fields of its row class, with their types:
+
+```ruby
+open_counts = Todo.where(done: false).group(:list_id).select(OpenCount, open: Todo[:id].count).as(:open_counts)
+
+open_counts.where(open_counts[:open].gt(5)).run    # => Array[OpenCount]
+
+List.join(open_counts, id: :list_id).select(ListOpen, name: List[:name], open: open_counts[:open]).run
+# SELECT lists.name AS name, open_counts.open AS open FROM lists
+# JOIN (SELECT list_id, count(todos.id) AS open FROM todos WHERE done = false GROUP BY list_id) AS open_counts
+# ON lists.id = open_counts.list_id
+```
+
+`with` writes the named query's SQL in a `WITH` clause instead, so more than one part of the query can read it:
+
+```ruby
+Average = Skyward.data do
+  field :average, :float, description: 'The average number of open todos in a list.'
+end
+
+average = open_counts.select(Average, average: Skyward.fragment('avg(?)', open_counts[:open]))
+
+List.with(open_counts)
+    .join(open_counts, id: :list_id)
+    .where(open_counts[:open].gt(average))
+    .select(ListOpen, name: List[:name], open: open_counts[:open]).run
+# WITH open_counts AS (SELECT list_id, count(todos.id) AS open FROM todos WHERE done = false GROUP BY list_id)
+# SELECT lists.name AS name, open_counts.open AS open FROM lists
+# JOIN open_counts ON lists.id = open_counts.list_id
+# WHERE open_counts.open > (SELECT avg(open_counts.open) FROM open_counts)
+```
+
+- `with` only declares the query: still start from it or join it. It takes several, and each can read the ones before it.
+- Giving two different queries one name in `with`, or also reading a table or another query by a name it declares, raises `ArgumentError`.
+- A named query has no primary key, so its `first` has no order unless you give one.
+- A named query is only read: `update`, `update_each` and `delete` refuse it, as they refuse a query with `with`.
+- The name must be a Symbol.
 
 ---
 

@@ -7,19 +7,16 @@ class Skyward::ORM::Queries::Rendering
 
   @joins: Array[Skyward::ORM::Queries::Clauses::Join]
 
-  @alias_name: Symbol?
-
-  @table: singleton(Skyward::ORM::Record)
+  @source: Skyward::ORM::Queries::Source
 
   @adapter: Skyward::ORM::_Adapter
 
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs source: Skyward::ORM::Queries::Source
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
-  # @rbs alias_name: Symbol?
   # @rbs outer: Skyward::ORM::Queries::Rendering?
   # @rbs return: void
-  def initialize: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Queries::Clauses::Join] joins, ?alias_name: Symbol?, ?outer: Skyward::ORM::Queries::Rendering?) -> void
+  def initialize: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Queries::Source source, Array[Skyward::ORM::Queries::Clauses::Join] joins, ?outer: Skyward::ORM::Queries::Rendering?) -> void
 
   # @rbs return: String
   def placeholder: () -> String
@@ -32,9 +29,9 @@ class Skyward::ORM::Queries::Rendering
   def bind: (Integer index) -> String
 
   # @rbs name: Symbol
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs return: String
-  def qualified: (Symbol name, ?singleton(Skyward::ORM::Record) table) -> String
+  def qualified: (Symbol name, ?Skyward::ORM::Queries::table table) -> String
 
   # @rbs term: Skyward::ORM::Queries::Terms::term
   # @rbs return: String
@@ -60,19 +57,55 @@ class Skyward::ORM::Queries::Rendering
   def from: (Skyward::ORM::Queries::Plan plan) -> String
 
   # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs collated: bool
+  # @rbs return: String
+  def select: (Skyward::ORM::Queries::Plan plan, ?collated: bool) -> String
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs return: String
   def probe: (Skyward::ORM::Queries::Plan plan) -> String
 
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs return: String
-  def selected: (Skyward::ORM::Queries::Plan plan) -> String
+  def count: (Skyward::ORM::Queries::Plan plan) -> String
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def scalar_select: (Skyward::ORM::Queries::Plan plan) -> String
+
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: :left_joined | :present | nil
-  def join_kind: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> (:left_joined | :present | nil)
+  def join_kind: (Skyward::ORM::Queries::table table, Symbol? alias_name) -> (:left_joined | :present | nil)
 
   private
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String?
+  def with: (Skyward::ORM::Queries::Plan plan) -> String?
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String?
+  def distinct: (Skyward::ORM::Queries::Plan plan) -> String?
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs collated: bool
+  # @rbs return: String
+  def columns: (Skyward::ORM::Queries::Plan plan, bool collated) -> String
+
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs collated: bool
+  # @rbs return: String
+  def named: (Skyward::ORM::Tables::Column column, Skyward::ORM::Queries::Terms::term term, bool collated) -> String
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def selected: (Skyward::ORM::Queries::Plan plan) -> String
+
+  # @rbs source: Skyward::ORM::Queries::Source
+  # @rbs return: String
+  def relation: (Skyward::ORM::Queries::Source source) -> String
 
   # @rbs given: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil
   # @rbs return: String

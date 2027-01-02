@@ -22,7 +22,7 @@ module Skyward::ORM::Queries::Terms
   )
 
   Column = Data.define(
-    :table, #: singleton(Skyward::ORM::Record)
+    :table, #: Skyward::ORM::Queries::table
     :name, #: Symbol
     :qualified, #: bool
     :alias_name #: Symbol?
@@ -153,7 +153,17 @@ module Skyward::ORM::Queries::Terms
 
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs return: Array[term]
-  def grouped(plan) = plan.groups + nested_groups(plan_terms(plan))
+  def grouped(plan)
+    ordered = plan.distinct ? plan.orders.map(&:term) : [] #: Array[term]
+    plan.groups + ordered + nested_groups(plan_terms(plan)) + subplans(plan).flat_map { |inner| grouped(inner) }
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Array[singleton(Skyward::ORM::Record)]
+  def tables(plan)
+    read = [plan.source, *plan.joins.map(&:source)].map(&:table).grep(Class) #: Array[singleton(Skyward::ORM::Record)]
+    subplans(plan).flat_map { |inner| tables(inner) } + read
+  end
 
   # @rbs terms: Array[term]
   # @rbs return: Array[term]
@@ -266,19 +276,21 @@ module Skyward::ORM::Queries::Terms
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs terms: Array[term]
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Array[term], Array[untyped]]
-  def shapes(adapter, terms, bindings: nil)
+  def shapes(adapter, terms, bindings: nil, declared: {})
     return [terms, []] if terms.empty?
 
-    pairs = terms.map { |term| shape(adapter, term, bindings:) }
+    pairs = terms.map { |term| shape(adapter, term, bindings:, declared:) }
     [pairs.map { |shape, _| shape }, pairs.flat_map { |_, binds| binds }]
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs term: term
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [term, Array[untyped]]
-  def shape(adapter, term, bindings: nil)
+  def shape(adapter, term, bindings: nil, declared: {})
     if bindings
       found = bindings.shared(term)
       return [found, []] if found
@@ -290,25 +302,25 @@ module Skyward::ORM::Queries::Terms
                else [:bound, [Skyward::ORM::Statements.encode(adapter, term.column, term.value)]]
                end
              when Comparison
-               left, left_binds = shape(adapter, term.left, bindings:)
-               right, right_binds = shape(adapter, term.right, bindings:)
+               left, left_binds = shape(adapter, term.left, bindings:, declared:)
+               right, right_binds = shape(adapter, term.right, bindings:, declared:)
                [term.with(left:, right:), left_binds + right_binds]
-             when InList then listed(adapter, term, bindings:)
+             when InList then listed(adapter, term, bindings:, declared:)
              when Fragment
-               terms, binds = shapes(adapter, term.terms, bindings:)
+               terms, binds = shapes(adapter, term.terms, bindings:, declared:)
                [term.with(terms:), binds]
              when Decimal, Null, Aggregate
-               inner, binds = shape(adapter, term.term, bindings:)
+               inner, binds = shape(adapter, term.term, bindings:, declared:)
                [term.with(term: inner), binds]
              when Negation, Conjunction
-               conditions, binds = shapes(adapter, term.conditions, bindings:)
+               conditions, binds = shapes(adapter, term.conditions, bindings:, declared:)
                [term.with(conditions:), binds]
              when Disjunction
-               left, left_binds = shapes(adapter, term.left, bindings:)
-               right, right_binds = shapes(adapter, term.right, bindings:)
+               left, left_binds = shapes(adapter, term.left, bindings:, declared:)
+               right, right_binds = shapes(adapter, term.right, bindings:, declared:)
                [term.with(left:, right:), left_binds + right_binds]
              when Scalar, Exists
-               plan, binds = shape_plan(adapter, term.plan, bindings:)
+               plan, binds = shape_plan(adapter, term.plan, bindings:, declared:)
                [term.with(plan:), binds]
              else [term, []]
              end #: [term, Array[untyped]]
@@ -319,29 +331,35 @@ module Skyward::ORM::Queries::Terms
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs orders: Array[Ordering]
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Array[Ordering], Array[untyped]]
-  def order_shapes(adapter, orders, bindings: nil)
+  def order_shapes(adapter, orders, bindings: nil, declared: {})
     return [orders, []] if orders.all? { |order| order.term.is_a?(Column) }
 
-    terms, binds = shapes(adapter, orders.map(&:term), bindings:)
+    terms, binds = shapes(adapter, orders.map(&:term), bindings:, declared:)
     [orders.map.with_index { |order, index| order.with(term: terms.fetch(index)) }, binds]
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Skyward::ORM::Queries::Plan, Array[untyped]]
-  def shape_plan(adapter, plan, bindings: nil)
-    expressions, expression_binds = shapes(adapter, plan.expressions.values, bindings:)
-    joins, join_binds = shape_joins(adapter, plan.joins, bindings:)
-    conditions, condition_binds = shapes(adapter, plan.conditions, bindings:)
-    groups, group_binds = shapes(adapter, plan.groups, bindings:)
-    having, having_binds = shapes(adapter, plan.having, bindings:)
-    orders, order_binds = order_shapes(adapter, plan.orders, bindings:)
+  def shape_plan(adapter, plan, bindings: nil, declared: {})
+    ctes, cte_binds, declared = shape_ctes(adapter, plan.ctes, bindings:, declared:)
+    expressions, expression_binds = shapes(adapter, plan.expressions.values, bindings:, declared:)
+    source, source_binds = shape_source(adapter, plan.source, bindings:, declared:)
+    joins, join_binds = shape_joins(adapter, plan.joins, bindings:, declared:)
+    conditions, condition_binds = shapes(adapter, plan.conditions, bindings:, declared:)
+    groups, group_binds = shapes(adapter, plan.groups, bindings:, declared:)
+    having, having_binds = shapes(adapter, plan.having, bindings:, declared:)
+    orders, order_binds = order_shapes(adapter, plan.orders, bindings:, declared:)
     limit, limit_binds = shape_count(plan.limit, bindings:)
     offset, offset_binds = shape_count(plan.offset, bindings:)
     shaped = plan.with(
+      ctes:,
       expressions: plan.expressions.keys.zip(expressions).to_h,
+      source:,
       joins:,
       conditions:,
       groups:,
@@ -351,7 +369,8 @@ module Skyward::ORM::Queries::Terms
       offset:
     )
     binds = [
-      expression_binds, join_binds, condition_binds, group_binds, having_binds, order_binds, limit_binds, offset_binds
+      cte_binds, expression_binds, source_binds, join_binds, condition_binds, group_binds, having_binds,
+      order_binds, limit_binds, offset_binds
     ].flatten(1)
     [shaped, binds]
   end
@@ -374,7 +393,7 @@ module Skyward::ORM::Queries::Terms
     return if members.one?
 
     raise ArgumentError,
-          "#{plan.table} can't be a value, since it selects #{members.size} columns, not one. " \
+          "#{plan.source.table} can't be a value, since it selects #{members.size} columns, not one. " \
           'Select one column with select'
   end
 
@@ -382,7 +401,7 @@ module Skyward::ORM::Queries::Terms
   # @rbs return: Skyward::ORM::Tables::Column
   def scalar_column(plan)
     member, term = selection(plan)
-    selected = term ? typed(term) : plan.table.schema.columns.fetch(member)
+    selected = term ? typed(term) : plan.source.table.schema.columns.fetch(member)
     selected.with(nullable: true)
   end
 
@@ -409,6 +428,49 @@ module Skyward::ORM::Queries::Terms
 
   private
 
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Array[Skyward::ORM::Queries::Plan]
+  def subplans(plan)
+    plan.ctes.map { |_, cte| cte } + [plan.source, *plan.joins.map(&:source)].filter_map(&:definition)
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs ctes: Array[[Symbol, Skyward::ORM::Queries::Plan]]
+  # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
+  # @rbs return: [Array[[Symbol, Skyward::ORM::Queries::Plan]], Array[untyped], Hash[Symbol, Skyward::ORM::Queries::Plan?]]
+  def shape_ctes(adapter, ctes, bindings:, declared:)
+    unread = ctes.to_h { |name, _| [name, nil] } #: Hash[Symbol, Skyward::ORM::Queries::Plan?]
+    pairs = ctes.map.with_index do |(name, cte), index|
+      readable = declared.merge(unread, ctes.first(index + 1).to_h)
+      inner, binds = shape_plan(adapter, cte, bindings:, declared: readable)
+      [[name, inner], binds]
+    end #: Array[[[Symbol, Skyward::ORM::Queries::Plan], Array[untyped]]]
+    [pairs.map { |cte, _| cte }, pairs.flat_map { |_, binds| binds }, declared.merge(ctes.to_h)]
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs source: Skyward::ORM::Queries::Source
+  # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
+  # @rbs return: [Skyward::ORM::Queries::Source, Array[untyped]]
+  def shape_source(adapter, source, bindings:, declared:)
+    name = source.table.table_name
+    definition = source.definition
+    named = declared.fetch(name, nil)
+    return [source.with(definition: nil), []] if named && named == definition
+
+    if named || (declared.key?(name) && !definition)
+      raise ArgumentError,
+            "with names a query #{name.inspect}, but the query also reads something else by that name. " \
+            'Rename one of them'
+    end
+    return [source, []] unless definition
+
+    shaped, binds = shape_plan(adapter, definition, bindings:, declared:)
+    [source.with(definition: shaped), binds]
+  end
+
   # @rbs term: term
   # @rbs return: Array[term]
   def children(term)
@@ -425,7 +487,7 @@ module Skyward::ORM::Queries::Terms
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs return: Array[Column]
   def outer_columns(plan)
-    own = Skyward::ORM::Statements.sql_names(plan.table, plan.alias_name, plan.joins)
+    own = Skyward::ORM::Statements.sql_names(plan.source.table, plan.source.alias_name, plan.joins)
     plan_terms(plan).flat_map { |term| column_terms(term) }.select do |column|
       column.qualified && !own.include?(Skyward::ORM::Statements.sql_name(column.table, column.alias_name))
     end
@@ -434,11 +496,13 @@ module Skyward::ORM::Queries::Terms
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [Array[Skyward::ORM::Queries::Clauses::Join], Array[untyped]]
-  def shape_joins(adapter, joins, bindings:)
+  def shape_joins(adapter, joins, bindings:, declared:)
     pairs = joins.map do |join|
-      conditions, binds = shapes(adapter, join.conditions, bindings:)
-      [join.with(conditions:), binds]
+      source, source_binds = shape_source(adapter, join.source, bindings:, declared:)
+      conditions, binds = shapes(adapter, join.conditions, bindings:, declared:)
+      [join.with(source:, conditions:), source_binds + binds]
     end #: Array[[Skyward::ORM::Queries::Clauses::Join, Array[untyped]]]
     [pairs.map { |join, _| join }, pairs.flat_map { |_, binds| binds }]
   end
@@ -486,11 +550,12 @@ module Skyward::ORM::Queries::Terms
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs term: InList
   # @rbs bindings: Bindings?
+  # @rbs declared: Hash[Symbol, Skyward::ORM::Queries::Plan?]
   # @rbs return: [InList, Array[untyped]]
-  def listed(adapter, term, bindings:)
+  def listed(adapter, term, bindings:, declared:)
     column = typed(term.term)
     inner_bindings = bindings unless term.values.empty? && !term.null
-    inner, binds = shape(adapter, term.term, bindings: inner_bindings)
+    inner, binds = shape(adapter, term.term, bindings: inner_bindings, declared:)
     items, item_binds = shapes(adapter, term.values.map { |value| Value.new(column:, value:) }, bindings:)
     [
       term.with(term: inner, values: items),

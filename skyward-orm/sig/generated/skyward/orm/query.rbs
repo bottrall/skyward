@@ -17,6 +17,12 @@ class Skyward::ORM::Query[R]
 
   private
 
+  # @rbs return: singleton(Skyward::ORM::Record)
+  def table_class: () -> singleton(Skyward::ORM::Record)
+
+  # @rbs return: String
+  def target: () -> String
+
   # @rbs method: Symbol
   # @rbs return: void
   def require_writable: (Symbol method) -> void

@@ -2,22 +2,19 @@
 
 class Skyward::ORM::Queries::Rendering
   # @rbs @adapter: Skyward::ORM::_Adapter
-  # @rbs @table: singleton(Skyward::ORM::Record)
-  # @rbs @alias_name: Symbol?
+  # @rbs @source: Skyward::ORM::Queries::Source
   # @rbs @joins: Array[Skyward::ORM::Queries::Clauses::Join]
   # @rbs @outer: Skyward::ORM::Queries::Rendering?
   # @rbs @placeholders: Integer
 
   # @rbs adapter: Skyward::ORM::_Adapter
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs source: Skyward::ORM::Queries::Source
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
-  # @rbs alias_name: Symbol?
   # @rbs outer: Skyward::ORM::Queries::Rendering?
   # @rbs return: void
-  def initialize(adapter, table, joins, alias_name: nil, outer: nil)
+  def initialize(adapter, source, joins, outer: nil)
     @adapter = adapter
-    @table = table
-    @alias_name = alias_name
+    @source = source
     @joins = joins
     @outer = outer
     @placeholders = 0
@@ -43,12 +40,12 @@ class Skyward::ORM::Queries::Rendering
   end
 
   # @rbs name: Symbol
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs return: String
-  def qualified(name, table = @table)
+  def qualified(name, table = @source.table)
     return Skyward::ORM::Statements.quote(name) if @joins.empty?
 
-    prefixed(Skyward::ORM::Statements.sql_name(table, @alias_name), name)
+    prefixed(Skyward::ORM::Statements.sql_name(table, @source.alias_name), name)
   end
 
   # @rbs term: Skyward::ORM::Queries::Terms::term
@@ -81,7 +78,7 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: Array[String]
   def joins
     @joins.map do |join|
-      clause = "#{join.keyword} #{Skyward::ORM::Statements.aliased(join.table, join.alias_name)}"
+      clause = "#{join.keyword} #{relation(join.source)}"
       [clause, ("ON #{conjunction(join.conditions)}" unless join.conditions.empty?)].compact.join(' ')
     end
   end
@@ -94,7 +91,7 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String
   def from(plan)
     [
-      "FROM #{Skyward::ORM::Statements.aliased(@table, @alias_name)}",
+      "FROM #{relation(plan.source)}",
       *joins,
       where(plan.conditions),
       ("GROUP BY #{plan.groups.map { |term| operand(term) }.join(', ')}" unless plan.groups.empty?),
@@ -106,19 +103,36 @@ class Skyward::ORM::Queries::Rendering
   end
 
   # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs collated: bool
   # @rbs return: String
-  def probe(plan) = "SELECT #{plan.groups.empty? && !plan.having.empty? ? 'COUNT(*)' : '1'} #{from(plan)}"
+  def select(plan, collated: false)
+    "#{with(plan)}SELECT #{distinct(plan)}#{columns(plan, collated)} #{from(plan)}"
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def probe(plan)
+    return select(plan) if plan.distinct
+
+    "#{with(plan)}SELECT #{plan.groups.empty? && !plan.having.empty? ? 'COUNT(*)' : '1'} #{from(plan)}"
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def count(plan)
+    whole = !plan.distinct && plan.groups.empty? && plan.having.empty? && plan.limit.nil? && plan.offset.nil?
+    return "#{with(plan)}SELECT COUNT(*) #{from(plan)}" if whole
+
+    %(SELECT COUNT(*) FROM (#{probe(plan)}) AS "counted")
+  end
 
   protected
 
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs return: String
-  def selected(plan)
-    member, term = Skyward::ORM::Queries::Terms.selection(plan)
-    term ? operand(term) : qualified(member)
-  end
+  def scalar_select(plan) = "#{with(plan)}SELECT #{distinct(plan)}#{selected(plan)} #{from(plan)}"
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: :left_joined | :present | nil
   def join_kind(table, alias_name)
@@ -127,6 +141,58 @@ class Skyward::ORM::Queries::Rendering
 
   private
 
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String?
+  def with(plan)
+    return if plan.ctes.empty?
+
+    written = plan.ctes.map do |name, cte|
+      "#{Skyward::ORM::Statements.quote(name)} AS (#{nested(cte).select(cte, collated: true)})"
+    end
+    "WITH #{written.join(', ')} "
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String?
+  def distinct(plan) = ('DISTINCT ' if plan.distinct)
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs collated: bool
+  # @rbs return: String
+  def columns(plan, collated)
+    Skyward::ORM::Tables::Columns.of(plan.row).map do |column|
+      term = plan.expressions.fetch(column.name, nil)
+      term ? named(column, term, collated) : qualified(column.name)
+    end.join(', ')
+  end
+
+  # @rbs column: Skyward::ORM::Tables::Column
+  # @rbs term: Skyward::ORM::Queries::Terms::term
+  # @rbs collated: bool
+  # @rbs return: String
+  def named(column, term, collated)
+    sql = operand(term)
+    sql = @adapter.collate_decimal(sql) if collated && column.type == :decimal
+    "#{sql} AS #{Skyward::ORM::Statements.quote(column.name)}"
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def selected(plan)
+    member, term = Skyward::ORM::Queries::Terms.selection(plan)
+    term ? operand(term) : qualified(member)
+  end
+
+  # @rbs source: Skyward::ORM::Queries::Source
+  # @rbs return: String
+  def relation(source)
+    definition = source.definition
+    return Skyward::ORM::Statements.aliased(source.table, source.alias_name) unless definition
+
+    "(#{nested(definition).select(definition, collated: true)}) AS " \
+      "#{Skyward::ORM::Statements.quote(source.table.table_name)}"
+  end
+
   # @rbs given: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil
   # @rbs return: String
   def row_count_placeholder(given) = given.is_a?(Skyward::ORM::Queries::Terms::Bound) ? bind(given.index) : placeholder
@@ -134,15 +200,12 @@ class Skyward::ORM::Queries::Rendering
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs return: Skyward::ORM::Queries::Rendering
   def nested(plan)
-    Skyward::ORM::Queries::Rendering.new(@adapter, plan.table, plan.joins, alias_name: plan.alias_name, outer: self)
+    Skyward::ORM::Queries::Rendering.new(@adapter, plan.source, plan.joins, outer: self)
   end
 
   # @rbs plan: Skyward::ORM::Queries::Plan
   # @rbs return: String
-  def scalar(plan)
-    inner = nested(plan)
-    "(SELECT #{inner.selected(plan)} #{inner.from(plan)})"
-  end
+  def scalar(plan) = "(#{nested(plan).scalar_select(plan)})"
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs return: String
@@ -185,7 +248,7 @@ class Skyward::ORM::Queries::Rendering
 
     if join_kind(term.table, term.alias_name).nil?
       raise ArgumentError,
-            "#{@table} can't use #{term.table}.#{term.name}, since the query doesn't join " \
+            "#{@source.table} can't use #{term.table}.#{term.name}, since the query doesn't join " \
             "#{Skyward::ORM::Statements.described(term.table, term.alias_name)}"
     end
 
@@ -294,9 +357,9 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: Hash[[Symbol, Symbol?], :left_joined | :present]
   def refs
     {
-      [@table.table_name, @alias_name] => :present,
+      [@source.table.table_name, @source.alias_name] => :present,
       **@joins.to_h do |join|
-        [[join.table.table_name, join.alias_name], join.keyword == 'LEFT JOIN' ? :left_joined : :present]
+        [[join.source.table.table_name, join.source.alias_name], join.keyword == 'LEFT JOIN' ? :left_joined : :present]
       end
     }
   end

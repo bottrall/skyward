@@ -762,6 +762,13 @@ describe Skyward::ORM::Database do
       assert_raises_with_message(Skyward::ORM::SchemaMismatch, mismatch(list)) { database.decoder(list, list, []) }
     end
 
+    it "doesn't check a named query" do
+      source = Skyward::ORM::Queries::Derived.new(:names, TablesFixtures::ListName)
+      decode = database.decoder(source, TablesFixtures::ListName, [])
+
+      assert_equal TablesFixtures::ListName.new(name: 'Home'), decode.call(['Home'])
+    end
+
     it "reads each value by its table's column type, into a row" do
       assert_equal milk, database.decoder(todo, todo, []).call(milk_from_driver)
     end

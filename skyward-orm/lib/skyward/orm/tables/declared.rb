@@ -3,7 +3,7 @@
 module Skyward::ORM::Tables::Declared
   extend self
 
-  ANY_TABLE = 'singleton(::Skyward::ORM::Record) | ::Skyward::ORM::Tables::Alias' #: String
+  ANY_TABLE = '::Skyward::ORM::Queries::joinable' #: String
 
   EXPRESSION = '::Skyward::ORM::Expression' #: String
 
@@ -65,6 +65,7 @@ module Skyward::ORM::Tables::Declared
       "def where: (#{conditions(klass)}) -> Query",
       "def exclude: (#{conditions(klass)}) -> Query",
       "def order: (#{orders(klass)}) -> Query",
+      'def with: (*::Skyward::ORM::Queries::Named[untyped] queries) -> Query',
       "def find_by: (#{matches(klass)}) -> #{row}?",
       "def select: #{ROW}",
       insert(klass),

@@ -122,6 +122,10 @@ module TestDatabase
     CREATE SCHEMA public;
   SQL
 
+  def source(table, alias_name: nil, definition: nil)
+    Skyward::ORM::Queries::Source.new(table:, alias_name:, definition:)
+  end
+
   def column(type, element: nil, nullable: false, union: [])
     Skyward::ORM::Tables::Column.new(name: :value, type:, nullable:, union:, element:)
   end

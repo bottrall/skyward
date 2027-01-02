@@ -24,7 +24,7 @@ class Skyward::ORM::Database
   # @rbs @check: bool
   # @rbs @checked: Set[singleton(Skyward::ORM::Record)]
   # @rbs @lock: Thread::Mutex
-  # @rbs @decoders: Hash[[singleton(Skyward::ORM::Record), Class, Array[Symbol]], ^(Array[untyped]) -> untyped]
+  # @rbs @decoders: Hash[[Skyward::ORM::Queries::table, Class, Array[Symbol]], ^(Array[untyped]) -> untyped]
   # @rbs @sql: Hash[untyped, String]
   # @rbs @query_decoders: Hash[[Class, Array[Symbol]], ^(Array[untyped]) -> untyped]
   # @rbs @held_key: Symbol
@@ -130,7 +130,7 @@ class Skyward::ORM::Database
     end
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs row: Class
   # @rbs expressed: Array[Symbol]
   # @rbs return: ^(Array[untyped]) -> untyped
@@ -302,12 +302,12 @@ class Skyward::ORM::Database
     raise if started
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs row: Class
   # @rbs expressed: Array[Symbol]
   # @rbs return: ^(Array[untyped]) -> untyped
   def build(table, row, expressed)
-    prepare(table)
+    prepare(table) unless table.is_a?(Skyward::ORM::Queries::Derived)
     columns = table.schema.columns.except(*expressed)
     members = Skyward::ORM::Tables::Columns.of(row).map do |member|
       member.type == :untyped ? columns.fetch(member.name, member) : member

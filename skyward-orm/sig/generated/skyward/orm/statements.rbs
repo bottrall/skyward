@@ -60,15 +60,15 @@ module Skyward::ORM::Statements
   # @rbs return: untyped
   def encode: (Skyward::ORM::_Adapter adapter, Skyward::ORM::Tables::Column column, untyped value) -> untyped
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs columns: Array[Symbol]
   # @rbs return: void
-  def require_columns: (singleton(Skyward::ORM::Record) table, Array[Symbol] columns) -> void
+  def require_columns: (Skyward::ORM::Queries::table table, Array[Symbol] columns) -> void
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs conditions: Hash[Symbol, untyped]
   # @rbs return: void
-  def require_conditions: (singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] conditions) -> void
+  def require_conditions: (Skyward::ORM::Queries::table table, Hash[Symbol, untyped] conditions) -> void
 
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -84,36 +84,36 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def quote: (Symbol | String name) -> String
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: Symbol
-  def sql_name: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> Symbol
+  def sql_name: (Skyward::ORM::Queries::table table, Symbol? alias_name) -> Symbol
 
   # @rbs join: Skyward::ORM::Queries::Clauses::Join
   # @rbs return: Symbol
   def join_name: (Skyward::ORM::Queries::Clauses::Join join) -> Symbol
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
   # @rbs return: Array[Symbol]
-  def sql_names: (singleton(Skyward::ORM::Record) table, Symbol? alias_name, Array[Skyward::ORM::Queries::Clauses::Join] joins) -> Array[Symbol]
+  def sql_names: (Skyward::ORM::Queries::table table, Symbol? alias_name, Array[Skyward::ORM::Queries::Clauses::Join] joins) -> Array[Symbol]
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: String
-  def described: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> String
+  def described: (Skyward::ORM::Queries::table table, Symbol? alias_name) -> String
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs alias_name: Symbol?
   # @rbs return: String
-  def aliased: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> String
+  def aliased: (Skyward::ORM::Queries::table table, Symbol? alias_name) -> String
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs name: Symbol
   # @rbs alias_name: Symbol?
   # @rbs return: Skyward::ORM::Expression[untyped]
-  def column_expression: (singleton(Skyward::ORM::Record) table, Symbol name, Symbol? alias_name) -> Skyward::ORM::Expression[untyped]
+  def column_expression: (Skyward::ORM::Queries::table table, Symbol name, Symbol? alias_name) -> Skyward::ORM::Expression[untyped]
 
   # @rbs names: Array[Symbol]
   # @rbs return: String
@@ -185,10 +185,10 @@ module Skyward::ORM::Statements
   # @rbs return: void
   def require_resolvable: (Array[Symbol] columns, Conflict conflict, String subject) -> void
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs columns: Array[Symbol]
   # @rbs return: String?
-  def unknown: (singleton(Skyward::ORM::Record) table, Array[Symbol] columns) -> String?
+  def unknown: (Skyward::ORM::Queries::table table, Array[Symbol] columns) -> String?
 
   # @rbs tables: Array[Skyward::ORM::Catalog::Table]
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -201,11 +201,11 @@ module Skyward::ORM::Statements
   # @rbs return: String?
   def unwritable: (Array[Symbol] generated, singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) -> String?
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs values: Hash[Symbol, untyped]
   # @rbs &: (Skyward::ORM::Tables::Column column, untyped value) -> String?
   # @rbs return: String?
-  def refusal: (singleton(Skyward::ORM::Record) table, Hash[Symbol, untyped] values) { (Skyward::ORM::Tables::Column column, untyped value) -> String? } -> String?
+  def refusal: (Skyward::ORM::Queries::table table, Hash[Symbol, untyped] values) { (Skyward::ORM::Tables::Column column, untyped value) -> String? } -> String?
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs given: Array[Symbol]

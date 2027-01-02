@@ -11,11 +11,11 @@ module Skyward::ORM::Tables::Values
 
   UNTYPED_WRITE: String
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
   # @rbs return: String?
-  def mismatch: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value) -> String?
+  def mismatch: (Skyward::ORM::Queries::table table, Skyward::ORM::Tables::Column column, untyped value) -> String?
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs column: Skyward::ORM::Tables::Column
@@ -58,12 +58,12 @@ module Skyward::ORM::Tables::Values
   # @rbs return: [untyped, String]?
   def lossy: (untyped value, String path) -> [ untyped, String ]?
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
   # @rbs untyped: String
   # @rbs return: String
-  def refusal: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Tables::Column column, untyped value, String untyped) -> String
+  def refusal: (Skyward::ORM::Queries::table table, Skyward::ORM::Tables::Column column, untyped value, String untyped) -> String
 
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped

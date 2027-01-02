@@ -84,5 +84,8 @@ module InsertionsFixtures
 
   def titles = rows(TablesFixtures::Todo).map { |row| [row.title, row.done] }
 
-  def rows(table) = Skyward::ORM::Query.new(table, session).order(:id).run
+  def rows(table)
+    source = Skyward::ORM::Queries::Source.new(table:, alias_name: nil, definition: nil)
+    Skyward::ORM::Query.new(source, session).order(:id).run
+  end
 end

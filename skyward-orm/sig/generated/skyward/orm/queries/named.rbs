@@ -1,0 +1,27 @@
+# Generated from lib/skyward/orm/queries/named.rb with RBS::Inline
+
+# @rbs generic R
+class Skyward::ORM::Queries::Named[R]
+  include Skyward::ORM::Queries::Starting[R]
+
+  # @dynamic source
+  attr_reader source: Skyward::ORM::Queries::Source
+
+  @session: Skyward::ORM::Connection::Session
+
+  # @rbs name: untyped
+  # @rbs definition: Skyward::ORM::Queries::Plan
+  # @rbs session: Skyward::ORM::Connection::Session
+  # @rbs return: void
+  def initialize: (untyped name, Skyward::ORM::Queries::Plan definition, session: Skyward::ORM::Connection::Session) -> void
+
+  # @rbs return: String
+  def inspect: () -> String
+
+  # @rbs column: Symbol
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def []: (Symbol column) -> Skyward::ORM::Expression[untyped]
+
+  # @rbs return: Skyward::ORM::Query[R]
+  def all: () -> Skyward::ORM::Query[R]
+end
