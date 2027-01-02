@@ -45,7 +45,7 @@ class Skyward::ORM::Database
 
   @sql: Hash[untyped, String]
 
-  @decoders: Hash[[ singleton(Skyward::ORM::Record), Class, Array[Symbol] ], ^(Array[untyped]) -> untyped]
+  @decoders: Hash[[ Skyward::ORM::Queries::table, Class, Array[Symbol] ], ^(Array[untyped]) -> untyped]
 
   @lock: Thread::Mutex
 
@@ -103,11 +103,11 @@ class Skyward::ORM::Database
   # @rbs return: void
   def check: (Array[singleton(Skyward::ORM::Record)] tables) -> void
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs row: Class
   # @rbs expressed: Array[Symbol]
   # @rbs return: ^(Array[untyped]) -> untyped
-  def decoder: (singleton(Skyward::ORM::Record) table, Class row, Array[Symbol] expressed) -> ^(Array[untyped]) -> untyped
+  def decoder: (Skyward::ORM::Queries::table table, Class row, Array[Symbol] expressed) -> ^(Array[untyped]) -> untyped
 
   # @rbs key: untyped
   # @rbs &: () -> String
@@ -187,11 +187,11 @@ class Skyward::ORM::Database
   # @rbs return: void
   def undo: (Skyward::ORM::_Connection connection, Statements statements, bool started) -> void
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs row: Class
   # @rbs expressed: Array[Symbol]
   # @rbs return: ^(Array[untyped]) -> untyped
-  def build: (singleton(Skyward::ORM::Record) table, Class row, Array[Symbol] expressed) -> ^(Array[untyped]) -> untyped
+  def build: (Skyward::ORM::Queries::table table, Class row, Array[Symbol] expressed) -> ^(Array[untyped]) -> untyped
 
   # @rbs row: Class
   # @rbs columns: Array[Symbol]

@@ -56,12 +56,13 @@ class WritesFixtures::Todo < ::Skyward::ORM::Record
   module Table
     def []: (:id) -> ::Skyward::ORM::Expression[::Integer] | (:title) -> ::Skyward::ORM::Expression[::String] | (:done) -> ::Skyward::ORM::Expression[bool]
     def all: () -> Query
-    def join: (singleton(::Skyward::ORM::Record) | ::Skyward::ORM::Tables::Alias table, ?(::String | ::Skyward::ORM::Expression[bool] | ::Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **::Symbol on) -> Query
-    def left_join: (singleton(::Skyward::ORM::Record) | ::Skyward::ORM::Tables::Alias table, ?(::String | ::Skyward::ORM::Expression[bool] | ::Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **::Symbol on) -> Query
-    def cross_join: (singleton(::Skyward::ORM::Record) | ::Skyward::ORM::Tables::Alias table) -> Query
+    def join: (::Skyward::ORM::Queries::joinable table, ?(::String | ::Skyward::ORM::Expression[bool] | ::Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **::Symbol on) -> Query
+    def left_join: (::Skyward::ORM::Queries::joinable table, ?(::String | ::Skyward::ORM::Expression[bool] | ::Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, **::Symbol on) -> Query
+    def cross_join: (::Skyward::ORM::Queries::joinable table) -> Query
     def where: (?(::String | ::Skyward::ORM::Expression[bool] | ::Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?] | ::Skyward::ORM::Queries::Clauses[untyped], ?title: ::String | ::Array[::String] | ::Range[(::String)?] | ::Skyward::ORM::Queries::Clauses[untyped], ?done: bool | ::Array[bool] | ::Range[(bool)?] | ::Skyward::ORM::Queries::Clauses[untyped]) -> Query
     def exclude: (?(::String | ::Skyward::ORM::Expression[bool] | ::Skyward::ORM::Queries::Clauses[untyped])? condition, *untyped values, ?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?] | ::Skyward::ORM::Queries::Clauses[untyped], ?title: ::String | ::Array[::String] | ::Range[(::String)?] | ::Skyward::ORM::Queries::Clauses[untyped], ?done: bool | ::Array[bool] | ::Range[(bool)?] | ::Skyward::ORM::Queries::Clauses[untyped]) -> Query
     def order: (*(:id | :title | :done | ::Skyward::ORM::Expression[untyped] | ::Skyward::ORM::Queries::Terms::Ordering | ::Skyward::ORM::Queries::Clauses[untyped]) columns, ?id: :asc | :desc, ?title: :asc | :desc, ?done: :asc | :desc) -> Query
+    def with: (*::Skyward::ORM::Queries::Named[untyped] queries) -> Query
     def find_by: (?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?] | ::Skyward::ORM::Queries::Clauses[untyped], ?title: ::String | ::Array[::String] | ::Range[(::String)?] | ::Skyward::ORM::Queries::Clauses[untyped], ?done: bool | ::Array[bool] | ::Range[(bool)?] | ::Skyward::ORM::Queries::Clauses[untyped]) -> ::WritesFixtures::Todo?
     def select: [S] (::Skyward::ORM::_Row[S] row, **::String | ::Skyward::ORM::Expression[untyped] | ::Skyward::ORM::Queries::Clauses[untyped] expressions) -> Rows[S]
     def insert: (?id: ::Integer, title: ::String, ?done: bool) -> Insertion[bot]

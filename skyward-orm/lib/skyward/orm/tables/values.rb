@@ -34,7 +34,7 @@ module Skyward::ORM::Tables::Values
 
   UNTYPED_WRITE = 'untyped, which takes any one value but an Array, a Hash, an expression or a Range' #: String
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
   # @rbs return: String?
@@ -148,7 +148,7 @@ module Skyward::ORM::Tables::Values
     end
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs table: Skyward::ORM::Queries::table
   # @rbs column: Skyward::ORM::Tables::Column
   # @rbs value: untyped
   # @rbs untyped: String

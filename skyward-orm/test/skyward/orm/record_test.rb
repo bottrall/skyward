@@ -18,7 +18,7 @@ describe Skyward::ORM::Record do
     todo = TablesFixtures::Todo
 
     let(:session) { Skyward::ORM::Connection::SESSION }
-    let(:all) { Skyward::ORM::Query.new(TablesFixtures::List, session) }
+    let(:all) { Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::List), session) }
     let(:milk) do
       todo.new(
         id: 1,
@@ -136,6 +136,14 @@ describe Skyward::ORM::Record do
       end
     end
 
+    describe '.with' do
+      it 'starts from all rows, declaring the named query' do
+        titles = todo.select(TablesFixtures::TodoTitle).as(:titles)
+
+        assert_equal todo.all.with(titles).to_sql, todo.with(titles).to_sql
+      end
+    end
+
     describe '.find_by' do
       it 'starts from every row' do
         connection.execute("INSERT INTO lists VALUES (2, 'Work')")
@@ -148,12 +156,14 @@ describe Skyward::ORM::Record do
       title = TablesFixtures::TodoTitle
 
       it 'starts from every row' do
-        assert_equal Skyward::ORM::Query.new(todo, session).select(title).to_sql, todo.select(title).to_sql
+        assert_equal Skyward::ORM::Query.new(TestDatabase.source(todo), session).select(title).to_sql,
+                     todo.select(title).to_sql
       end
 
       it 'passes expressions on' do
-        assert_equal Skyward::ORM::Query.new(todo, session).select(title, title: 'upper(title)').to_sql,
-                     todo.select(title, title: 'upper(title)').to_sql
+        all = Skyward::ORM::Query.new(TestDatabase.source(todo), session)
+
+        assert_equal all.select(title, title: 'upper(title)').to_sql, todo.select(title, title: 'upper(title)').to_sql
       end
     end
 

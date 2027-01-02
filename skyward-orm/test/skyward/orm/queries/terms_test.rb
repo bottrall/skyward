@@ -12,21 +12,22 @@ describe Skyward::ORM::Queries::Terms do
   let(:adapter) { Skyward::ORM::Adapters::SQLite }
   let(:id_query) { terms::Scalar.new(plan: id_plan) }
   let(:todo_query) do
-    Skyward::ORM::Query.new(todo, Skyward::ORM::Connection::SESSION, row: TablesFixtures::TodoId)
+    Skyward::ORM::Query.new(TestDatabase.source(todo), Skyward::ORM::Connection::SESSION, row: TablesFixtures::TodoId)
   end
   let(:id_plan) do
     Skyward::ORM::Queries::Plan.new(
-      table: todo,
-      alias_name: nil,
+      source: TestDatabase.source(todo),
       joins: [],
       row: TablesFixtures::TodoId,
       expressions: {},
+      distinct: false,
       conditions: [],
       orders: [],
       groups: [],
       having: [],
       limit: nil,
-      offset: nil
+      offset: nil,
+      ctes: []
     )
   end
   let(:due_on) { todo[:due_on].term }
@@ -81,7 +82,7 @@ describe Skyward::ORM::Queries::Terms do
       plan = id_plan.with(
         expressions: { id: id },
         joins: [Skyward::ORM::Queries::Clauses::Join.new(
-          keyword: 'JOIN', table: TablesFixtures::List, conditions: [due_on], alias_name: nil
+          keyword: 'JOIN', source: TestDatabase.source(TablesFixtures::List), conditions: [due_on]
         )],
         conditions: [lowered],
         groups: [price],
@@ -97,7 +98,7 @@ describe Skyward::ORM::Queries::Terms do
     it 'is what a plan and the queries inside any of its clauses group by' do
       inner = terms::Exists.new(plan: id_plan.with(groups: [due_on]))
       join = Skyward::ORM::Queries::Clauses::Join.new(
-        keyword: 'JOIN', table: TablesFixtures::List, conditions: [inner], alias_name: nil
+        keyword: 'JOIN', source: TestDatabase.source(TablesFixtures::List), conditions: [inner]
       )
       plans = [
         id_plan.with(expressions: { id: inner }), id_plan.with(joins: [join]), id_plan.with(conditions: [inner]),
@@ -111,6 +112,48 @@ describe Skyward::ORM::Queries::Terms do
       inner = terms::Scalar.new(plan: id_plan.with(groups: [due_on]))
 
       assert_equal [id, due_on], terms.grouped(id_plan.with(groups: [id], conditions: [inner]))
+    end
+
+    it "includes a distinct plan's orders, which PostgreSQL matches against what it selects" do
+      ordered = id_plan.with(distinct: true, orders: [todo[:title].desc])
+
+      assert_equal [todo[:title].term], terms.grouped(ordered)
+    end
+
+    it 'includes what the queries it reads group by' do
+      grouped = id_plan.with(groups: [due_on])
+      join = Skyward::ORM::Queries::Clauses::Join.new(
+        keyword: 'JOIN', source: TestDatabase.source(TablesFixtures::List, definition: grouped), conditions: []
+      )
+      plans = [id_plan.with(ctes: [[:open, grouped]]),
+               id_plan.with(source: TestDatabase.source(todo, definition: grouped)), id_plan.with(joins: [join])]
+
+      assert_equal([[due_on]] * plans.size, plans.map { |plan| terms.grouped(plan) })
+    end
+  end
+
+  describe '.tables' do
+    list = TablesFixtures::List
+
+    it 'is the table classes a plan reads and joins' do
+      join = Skyward::ORM::Queries::Clauses::Join.new(
+        keyword: 'JOIN', source: TestDatabase.source(list), conditions: []
+      )
+
+      assert_equal [todo, list], terms.tables(id_plan.with(joins: [join]))
+    end
+
+    it 'looks inside the queries it reads for their table classes' do
+      source = Skyward::ORM::Queries::Derived.new(:ids, TablesFixtures::TodoId)
+      lists = id_plan.with(source: TestDatabase.source(list))
+      join = Skyward::ORM::Queries::Clauses::Join.new(
+        keyword: 'JOIN', source: TestDatabase.source(source, definition: lists), conditions: []
+      )
+      plan = id_plan.with(
+        source: TestDatabase.source(source, definition: id_plan), joins: [join], ctes: [[:lists, lists]]
+      )
+
+      assert_equal [list, todo, list], terms.tables(plan)
     end
   end
 
@@ -164,7 +207,7 @@ describe Skyward::ORM::Queries::Terms do
 
   describe '.compare' do
     it 'compares a decimal query with an Integer as a decimal' do
-      plan = id_plan.with(table: TablesFixtures::Product, row: TablesFixtures::ProductPrice)
+      plan = id_plan.with(source: TestDatabase.source(TablesFixtures::Product), row: TablesFixtures::ProductPrice)
       scalar = terms::Scalar.new(plan:)
 
       assert_instance_of terms::Decimal, terms.compare(scalar, '>', 5).left
@@ -523,17 +566,18 @@ describe Skyward::ORM::Queries::Terms do
   describe '.shape_plan' do
     let(:plan) do
       Skyward::ORM::Queries::Plan.new(
-        table: todo,
-        alias_name: nil,
+        source: TestDatabase.source(todo),
         joins: [],
         row: TablesFixtures::TodoTitle,
         expressions: { title: Skyward.fragment('lower(?)', 'Milk').term },
+        distinct: false,
         conditions: [terms.match(todo[:title].term, 'Buy milk').first],
         orders: [terms::Ordering.new(term: Skyward.fragment('upper(?)', 'X').term, direction: :desc)],
         groups: [],
         having: [],
         limit: 5,
-        offset: 2
+        offset: 2,
+        ctes: []
       )
     end
 
@@ -541,6 +585,60 @@ describe Skyward::ORM::Queries::Terms do
       shaped, binds = terms.shape_plan(adapter, plan)
 
       assert_equal([:bound, :bound, ['Milk', 'Buy milk', 'X', 5, 2]], [shaped.limit, shaped.offset, binds])
+    end
+
+    describe 'reading queries by name' do
+      let(:source) { Skyward::ORM::Queries::Derived.new(:ids, TablesFixtures::TodoId) }
+      let(:bound_plan) { id_plan.with(conditions: terms.match(id, 1)) }
+      let(:reading) do
+        id_plan.with(source: TestDatabase.source(source, definition: bound_plan), conditions: terms.match(id, 2))
+      end
+
+      it 'refuses a table that its WITH would hide' do
+        assert_raises(ArgumentError) { terms.shape_plan(adapter, id_plan.with(ctes: [[:todos, bound_plan]])) }
+      end
+
+      it 'refuses a table that a later query of the WITH is named after, which SQLite would read instead' do
+        reading_lists = id_plan.with(source: TestDatabase.source(TablesFixtures::List))
+        later = id_plan.with(ctes: [[:first, reading_lists], [:lists, bound_plan]])
+
+        assert_raises(ArgumentError) { terms.shape_plan(adapter, later) }
+      end
+
+      it 'refuses a name its WITH gives another query' do
+        other = reading.with(ctes: [[:ids, id_plan]])
+
+        assert_raises_with_message(
+          ArgumentError,
+          'with names a query :ids, but the query also reads something else by that name. Rename one of them'
+        ) do
+          terms.shape_plan(adapter, other)
+        end
+      end
+
+      it 'binds a query read inline before the conditions' do
+        assert_equal [1, 2], terms.shape_plan(adapter, reading).last
+      end
+
+      it 'drops the inline query its WITH declares, binding it once' do
+        shaped, binds = terms.shape_plan(adapter, reading.with(ctes: [[:ids, bound_plan]]))
+
+        assert_equal [nil, [1, 2]], [shaped.source.definition, binds]
+      end
+
+      it 'reads a query inline by a name a later query of the WITH takes' do
+        inline = id_plan.with(source: TestDatabase.source(source, definition: bound_plan))
+        shaped, = terms.shape_plan(adapter, id_plan.with(ctes: [[:first, inline], [:ids, id_plan]]))
+
+        refute_nil shaped.ctes.first.last.source.definition
+      end
+
+      it 'lets a declared query read the ones before it' do
+        later = id_plan.with(source: TestDatabase.source(source, definition: bound_plan))
+        shaped, binds = terms.shape_plan(adapter, id_plan.with(ctes: [[:ids, bound_plan], [:later, later]]))
+
+        assert_equal [nil, [1]], [shaped.ctes.last.last.source.definition, binds]
+      end
     end
 
     it 'shapes the fragments it holds' do
@@ -631,7 +729,7 @@ describe Skyward::ORM::Queries::Terms do
 
     it "leaves out an aliased subquery's own unqualified columns" do
       inner = id_plan.with(
-        alias_name: :t,
+        source: TestDatabase.source(todo, alias_name: :t),
         conditions: [terms.match(terms::Column.new(table: todo, name: :done, qualified: false, alias_name: nil), false),
                      list[:id].eq(1).term].flatten
       )

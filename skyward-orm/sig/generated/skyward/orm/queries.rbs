@@ -1,4 +1,7 @@
 # Generated from lib/skyward/orm/queries.rb with RBS::Inline
 
 module Skyward::ORM::Queries
+  type table = singleton(Skyward::ORM::Record) | Derived
+
+  type joinable = singleton(Skyward::ORM::Record) | Skyward::ORM::Tables::Alias | Named[untyped]
 end

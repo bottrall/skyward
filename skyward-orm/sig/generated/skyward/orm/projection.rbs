@@ -3,4 +3,8 @@
 # @rbs generic R
 class Skyward::ORM::Projection[R]
   include Skyward::ORM::Queries::Clauses[R]
+
+  # @rbs name: Symbol
+  # @rbs return: Skyward::ORM::Queries::Named[R]
+  def as: (Symbol name) -> Skyward::ORM::Queries::Named[R]
 end

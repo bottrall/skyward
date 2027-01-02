@@ -1,0 +1,29 @@
+# Generated from lib/skyward/orm/queries/derived.rb with RBS::Inline
+
+class Skyward::ORM::Queries::Derived
+  # @dynamic table_name, row, schema
+  attr_reader table_name: Symbol
+
+  attr_reader row: Class
+
+  attr_reader schema: Skyward::ORM::Tables::Schema
+
+  # @rbs table_name: Symbol
+  # @rbs row: Class
+  # @rbs return: void
+  def initialize: (Symbol table_name, Class row) -> void
+
+  # @rbs return: String
+  def to_s: () -> String
+
+  # @rbs other: untyped
+  # @rbs return: bool
+  def ==: (untyped other) -> bool
+
+  # @rbs other: untyped
+  # @rbs return: bool
+  def eql?: (untyped other) -> bool
+
+  # @rbs return: Integer
+  def hash: () -> Integer
+end

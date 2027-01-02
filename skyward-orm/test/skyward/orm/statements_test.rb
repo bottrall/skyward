@@ -649,7 +649,7 @@ describe Skyward::ORM::Statements do
   describe '.join_name' do
     it 'is the name the joined table goes by' do
       join = Skyward::ORM::Queries::Clauses::Join.new(
-        keyword: 'JOIN', table: TablesFixtures::List, conditions: [], alias_name: :l
+        keyword: 'JOIN', source: TestDatabase.source(TablesFixtures::List, alias_name: :l), conditions: []
       )
 
       assert_equal :l, Skyward::ORM::Statements.join_name(join)
@@ -659,7 +659,7 @@ describe Skyward::ORM::Statements do
   describe '.sql_names' do
     it 'is the name of the table and of each join, by alias where there is one' do
       join = Skyward::ORM::Queries::Clauses::Join.new(
-        keyword: 'JOIN', table: TablesFixtures::List, conditions: [], alias_name: :l
+        keyword: 'JOIN', source: TestDatabase.source(TablesFixtures::List, alias_name: :l), conditions: []
       )
 
       assert_equal %i[todos l], Skyward::ORM::Statements.sql_names(todo, nil, [join])

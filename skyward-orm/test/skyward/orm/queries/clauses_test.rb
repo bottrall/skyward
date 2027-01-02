@@ -84,9 +84,9 @@ describe Skyward::ORM::Queries::Clauses do
       )
     end
   end
-  let(:query) { Skyward::ORM::Query.new(todo, session) }
+  let(:query) { Skyward::ORM::Query.new(TestDatabase.source(todo), session) }
   let(:on_list) { todo[:list_id].eq(list[:id]) }
-  let(:lists) { Skyward::ORM::Query.new(list, session) }
+  let(:lists) { Skyward::ORM::Query.new(TestDatabase.source(list), session) }
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
@@ -106,6 +106,8 @@ describe Skyward::ORM::Queries::Clauses do
   end
   let(:eggs) { milk.with(id: 2, title: 'Buy eggs', priority: :normal, due_on: Date.new(2026, 10, 20), done: true) }
   let(:done_expression) { todo[:done].eq(true) }
+  let(:done_ids) { query.where(done: true).select(TablesFixtures::TodoId).as(:finished) }
+  let(:distinct_titles) { query.select(Skyward.data { pick TablesFixtures::Todo, :title }).distinct }
   let(:home) { list.new(id: 1, name: 'Home') }
   let(:products) do
     decimal = adapter.sql_type(TestDatabase.column(:decimal))
@@ -115,7 +117,7 @@ describe Skyward::ORM::Queries::Clauses do
     )
     prices = %w[10.5 9 100 2].map { |price| BigDecimal(price) }
     insert(*prices.map.with_index(1) { |price, id| product.new(id:, price:, discount: nil) })
-    Skyward::ORM::Query.new(product, session)
+    Skyward::ORM::Query.new(TestDatabase.source(product), session)
   end
   let(:uploads) do
     integer, bytes = %i[integer bytes].map { |type| adapter.sql_type(TestDatabase.column(type)) }
@@ -128,7 +130,7 @@ describe Skyward::ORM::Queries::Clauses do
         [id, adapter.encode_bytes(content)]
       )
     end
-    Skyward::ORM::Query.new(TablesFixtures::Upload, session)
+    Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Upload), session)
   end
 
   def insert(*rows)
@@ -153,7 +155,7 @@ describe Skyward::ORM::Queries::Clauses do
 
     it "leaves the arrays it's given unfrozen" do
       conditions = [Skyward::ORM::Queries::Terms::Raw.new(sql: 'done')]
-      Skyward::ORM::Query.new(todo, session, conditions:)
+      Skyward::ORM::Query.new(TestDatabase.source(todo), session, conditions:)
 
       refute_predicate conditions, :frozen?
     end
@@ -361,6 +363,46 @@ describe Skyward::ORM::Queries::Clauses do
     end
   end
 
+  describe 'joining a named query' do
+    it 'refuses a name already in the query' do
+      expected = "TablesFixtures::Todo can't join Query :finished, since finished is already in the query"
+
+      assert_raises_with_message(ArgumentError, expected) do
+        query.join(done_ids, id: :id).join(done_ids, id: :id)
+      end
+    end
+
+    it 'writes the query inline, under its name' do
+      sql = joined.sub(
+        'JOIN "lists" ON "todos"."list_id" = "lists"."id"',
+        'JOIN (SELECT "id" FROM "todos" WHERE "done" = ?) AS "finished" ' \
+        'ON "todos"."id" = "finished"."id"'
+      )
+
+      assert_equal empty.shown(sql, [true]), query.join(done_ids, id: :id).to_sql
+    end
+
+    it 'joins on its columns' do
+      insert(milk, eggs)
+
+      assert_equal [eggs], query.join(done_ids, todo[:id].eq(done_ids[:id])).run
+    end
+
+    describe 'with the check on' do
+      let(:check) { true }
+
+      it 'checks the tables the query reads' do
+        named = Skyward::ORM::Query.new(TestDatabase.source(notes), session).select(
+          Skyward.data do
+            field :id, :untyped
+          end
+        ).as(:ids)
+
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(TestDatabase.source(list), session).cross_join(named).run }
+      end
+    end
+  end
+
   describe '#left_join' do
     it 'joins with LEFT JOIN' do
       assert_equal [joined.sub('JOIN', 'LEFT JOIN'), []], query.left_join(list, list_id: :id).to_sql
@@ -437,7 +479,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     describe 'on an Array column' do
-      let(:arrays) { Skyward::ORM::Query.new(TablesFixtures::Arrayed, session) }
+      let(:arrays) { Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Arrayed), session) }
 
       it 'matches it to nil' do
         assert_equal %(WHERE "tags" IS NULL), arrays.where(tags: nil).to_sql.first[/WHERE.*/]
@@ -666,7 +708,7 @@ describe Skyward::ORM::Queries::Clauses do
     end
 
     describe 'on an Array column, as where does' do
-      let(:arrays) { Skyward::ORM::Query.new(TablesFixtures::Arrayed, session) }
+      let(:arrays) { Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Arrayed), session) }
 
       it 'refuses anything else' do
         assert_raises(ArgumentError) { arrays.exclude(tags: []) }
@@ -1138,6 +1180,104 @@ describe Skyward::ORM::Queries::Clauses do
     end
   end
 
+  describe '#distinct' do
+    title = TablesFixtures::TodoTitle
+
+    it 'leaves the query it was called on as it was' do
+      query.distinct
+
+      assert_equal [select, []], query.to_sql
+    end
+
+    it 'reads each different row once' do
+      insert(milk, eggs.with(title: 'Buy milk'))
+
+      assert_equal 1, distinct_titles.run.size
+    end
+
+    it 'selects DISTINCT' do
+      assert_equal [%(SELECT DISTINCT "id", "title" FROM "todos"), []], query.select(title).distinct.to_sql
+    end
+
+    it 'stays distinct through later clauses' do
+      assert_includes query.distinct.where(done: true).to_sql.first, 'SELECT DISTINCT'
+    end
+
+    describe 'ordered by an expression with a bound value, with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it 'gives the order the placeholder the select has' do
+        shifted = Skyward.fragment('id + ?', 1)
+        ordered = query.select(TablesFixtures::TodoId, id: shifted).distinct.order(shifted)
+
+        assert_equal [%(SELECT DISTINCT (id + $1) AS "id" FROM "todos" ORDER BY (id + $1) ASC), [1]], ordered.to_sql
+      end
+    end
+  end
+
+  describe '#with' do
+    todo_id = TablesFixtures::TodoId
+
+    it "refuses anything that isn't a named query" do
+      expected = 'TablesFixtures::Todo with takes named queries, such as select(...).as(:name), ' \
+                 'not a Skyward::ORM::Query'
+
+      assert_raises_with_message(ArgumentError, expected) { query.with(query) }
+    end
+
+    it 'refuses two different queries by one name' do
+      other = query.where(done: false).select(todo_id).as(:finished)
+
+      assert_raises_with_message(
+        ArgumentError,
+        "TablesFixtures::Todo can't name two different queries :finished in with"
+      ) do
+        query.with(done_ids, other)
+      end
+    end
+
+    it 'declares a query once, however often it is given' do
+      assert_equal 1, query.with(done_ids).with(done_ids).to_sql.first.scan('"finished" AS').size
+    end
+
+    it "writes the query in a WITH clause, binding its values before the query's own" do
+      cte = 'WITH "finished" AS (SELECT "id" FROM "todos" WHERE "done" = ?)'
+      sql = %(#{cte} #{select} WHERE "id" IN (SELECT "id" FROM "finished") AND "title" = ?)
+
+      assert_equal empty.shown(sql, [true, 'Buy eggs']),
+                   query.with(done_ids).where(id: done_ids.all.select(todo_id), title: 'Buy eggs').to_sql
+    end
+
+    it 'reads the rows through the clause' do
+      insert(milk, eggs)
+
+      assert_equal [eggs], query.with(done_ids).where(id: done_ids.all.select(todo_id)).run
+    end
+
+    it 'counts through the clause' do
+      insert(milk, eggs)
+      finished = query.with(done_ids).join(done_ids, id: :id)
+
+      assert_equal [1, 1], [finished.count, finished.group(:done).count]
+    end
+
+    it 'takes the clause into a subquery' do
+      insert(milk, eggs)
+
+      assert_equal [eggs], query.where(id: done_ids.with(done_ids).select(todo_id)).run
+    end
+
+    describe 'with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it 'numbers the values of the WITH clause first' do
+        sql = %(WITH "finished" AS (SELECT "id" FROM "todos" WHERE "done" = $1) #{select} WHERE "title" = $2)
+
+        assert_equal [sql, [adapter.encode(true), 'Buy eggs']], query.where(title: 'Buy eggs').with(done_ids).to_sql
+      end
+    end
+  end
+
   describe '#merge' do
     title = TablesFixtures::TodoTitle
     open_count = TablesFixtures::OpenCount
@@ -1160,12 +1300,34 @@ describe Skyward::ORM::Queries::Clauses do
         ArgumentError,
         "TablesFixtures::Todo can't merge a query of TablesFixtures::List, a different table class"
       ) do
-        query.merge(Skyward::ORM::Query.new(list, session))
+        query.merge(Skyward::ORM::Query.new(TestDatabase.source(list), session))
       end
     end
 
+    it 'refuses a query of a different query by the same name' do
+      done, open = [true, false].map { |value| query.where(done: value).select(title).as(:titles) }
+
+      assert_raises_with_message(
+        ArgumentError,
+        "Query :titles can't merge a query of a different query by the same name"
+      ) do
+        done.all.merge(open.all)
+      end
+    end
+
+    it 'stays distinct when only the query merged into is' do
+      assert_includes query.distinct.merge(query).to_sql.first, 'SELECT DISTINCT'
+    end
+
+    it "takes the other's distinct and its WITH queries" do
+      titles = query.select(title).as(:titles)
+      merged = query.merge(query.with(titles).distinct)
+
+      assert_equal query.with(titles).distinct.to_sql, merged.to_sql
+    end
+
     describe 'into a query with another table alias' do
-      let(:aliased) { Skyward::ORM::Query.new(todo, session, alias_name: :other) }
+      let(:aliased) { Skyward::ORM::Query.new(TestDatabase.source(todo, alias_name: :other), session) }
       let(:refusal) do
         "TablesFixtures::Todo can't merge a query that names TablesFixtures::Todo.%s into one with a different " \
           'table alias, since it would mean other rows. Use column names, such as where(done: false), or the same alias'
@@ -1526,18 +1688,52 @@ describe Skyward::ORM::Queries::Clauses do
       let(:check) { true }
 
       it 'checks its table class before running the query' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).run }
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(TestDatabase.source(notes), session).run }
       end
 
       it 'checks each table class it joins before running the query' do
         assert_raises_with_message(Skyward::ORM::SchemaMismatch, /The database has no table notes\./) do
-          Skyward::ORM::Query.new(list, session).join(notes, id: :id).run
+          Skyward::ORM::Query.new(TestDatabase.source(list), session).join(notes, id: :id).run
         end
       end
     end
   end
 
   describe '#first' do
+    it 'adds no order to a named query' do
+      named = query.select(TablesFixtures::TodoId).as(:ids)
+
+      assert_equal(
+        [empty.shown(%(SELECT "id" FROM (SELECT "id" FROM "todos") AS "ids" LIMIT ?), [1])],
+        traced { named.all.first }
+      )
+    end
+
+    it "adds no order to a distinct query that doesn't select the primary key" do
+      assert_equal(
+        [empty.shown(%(SELECT DISTINCT "title" FROM "todos" LIMIT ?), [1])],
+        traced do
+          distinct_titles.first
+        end
+      )
+    end
+
+    it 'adds no order to a distinct query that reads the primary key from an expression' do
+      shifted = query.select(TablesFixtures::TodoId, id: todo[:list_id]).distinct
+
+      refute_includes traced { shifted.first }.fetch(0).fetch(0), 'ORDER BY'
+    end
+
+    it "orders by the primary key a query that isn't distinct, even when it doesn't select it" do
+      titles = query.select(Skyward.data { pick TablesFixtures::Todo, :title })
+
+      assert_includes traced { titles.first }.fetch(0).fetch(0), 'ORDER BY "id" ASC'
+    end
+
+    it 'orders a distinct query by the primary key it selects' do
+      assert_includes traced { query.distinct.first }.fetch(0).fetch(0), 'ORDER BY "id" ASC'
+    end
+
     it "returns the first row in the query's order" do
       insert(milk, eggs)
 
@@ -1567,7 +1763,8 @@ describe Skyward::ORM::Queries::Clauses do
       connection.execute('CREATE TABLE tags (name TEXT PRIMARY KEY, colour TEXT)')
       insert(tag.new(name: 'work', colour: 'blue'), tag.new(name: 'home', colour: 'green'))
 
-      assert_equal tag.new(name: 'home', colour: 'green'), Skyward::ORM::Query.new(tag, session).first
+      assert_equal tag.new(name: 'home', colour: 'green'),
+                   Skyward::ORM::Query.new(TestDatabase.source(tag), session).first
     end
 
     it "keeps the offset, with a limit of 1 in place of the query's" do
@@ -1600,6 +1797,12 @@ describe Skyward::ORM::Queries::Clauses do
   end
 
   describe '#count' do
+    it 'counts the different rows of a distinct query' do
+      insert(milk, eggs, eggs.with(id: 3))
+
+      assert_equal 2, distinct_titles.count
+    end
+
     it 'counts the rows that match, with COUNT(*)' do
       insert(milk, eggs)
 
@@ -1678,12 +1881,12 @@ describe Skyward::ORM::Queries::Clauses do
       let(:check) { true }
 
       it 'checks its table class before counting' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).count }
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(TestDatabase.source(notes), session).count }
       end
 
       it 'checks each table class it joins before counting' do
         assert_raises_with_message(Skyward::ORM::SchemaMismatch, /The database has no table notes\./) do
-          Skyward::ORM::Query.new(list, session).join(notes, id: :id).count
+          Skyward::ORM::Query.new(TestDatabase.source(list), session).join(notes, id: :id).count
         end
       end
     end
@@ -1733,6 +1936,12 @@ describe Skyward::ORM::Queries::Clauses do
       assert_equal empty.shown(%(SELECT 1 FROM "todos" WHERE "done" = ? LIMIT ?), [false, 1]), sent.last
     end
 
+    it 'counts an offset of a distinct query in different rows' do
+      insert(milk, eggs, eggs.with(id: 3))
+
+      refute_predicate distinct_titles.offset(2), :exists?
+    end
+
     it 'is false past the last row' do
       insert(milk)
 
@@ -1749,12 +1958,12 @@ describe Skyward::ORM::Queries::Clauses do
       let(:check) { true }
 
       it 'checks its table class before running the query' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).exists? }
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(TestDatabase.source(notes), session).exists? }
       end
 
       it 'checks each table class it joins before running the query' do
         assert_raises_with_message(Skyward::ORM::SchemaMismatch, /The database has no table notes\./) do
-          Skyward::ORM::Query.new(list, session).join(notes, id: :id).exists?
+          Skyward::ORM::Query.new(TestDatabase.source(list), session).join(notes, id: :id).exists?
         end
       end
     end
@@ -1776,8 +1985,8 @@ describe Skyward::ORM::Queries::Clauses do
     let(:home_row) { list.new(id: 1, name: 'Home') }
     let(:work_row) { list.new(id: 2, name: 'Work') }
     let(:done_query) { query.where(id: 1).select(todo_done) }
-    let(:renamed) { Skyward::ORM::Query.new(todo, session, alias_name: :t) }
-    let(:other) { Skyward::ORM::Query.new(todo, session, alias_name: :other) }
+    let(:renamed) { Skyward::ORM::Query.new(TestDatabase.source(todo, alias_name: :t), session) }
+    let(:other) { Skyward::ORM::Query.new(TestDatabase.source(todo, alias_name: :other), session) }
     let(:other_table) { Skyward::ORM::Tables::Alias.new(todo, :other) }
 
     describe 'with where' do
@@ -1956,7 +2165,7 @@ describe Skyward::ORM::Queries::Clauses do
 
       it 'orders by a decimal query by value' do
         inner_table = Skyward::ORM::Tables::Alias.new(product, :inner, session:)
-        price = Skyward::ORM::Query.new(product, session, alias_name: :inner)
+        price = Skyward::ORM::Query.new(TestDatabase.source(product, alias_name: :inner), session)
                                    .where(inner_table[:id].eq(product[:id])).select(product_price)
 
         assert_equal [4, 2, 1, 3], products.order(price).run.map(&:id)
@@ -2096,6 +2305,21 @@ describe Skyward::ORM::Queries::Clauses do
 
         assert_equal empty.shown(sql, [false]),
                      lists.select(TablesFixtures::Progress, list_id: list[:id], finished: open).to_sql
+      end
+    end
+
+    describe 'a distinct query in exists' do
+      it 'keeps what it selects' do
+        assert_includes lists.where(distinct_titles.exists).to_sql.first,
+                        'EXISTS (SELECT DISTINCT "title" FROM "todos")'
+      end
+    end
+
+    describe 'a distinct query as a value' do
+      it 'selects DISTINCT' do
+        ids = query.select(todo_id).distinct
+
+        assert_includes query.where(id: ids).to_sql.first, 'IN (SELECT DISTINCT "id" FROM "todos")'
       end
     end
 
@@ -2317,7 +2541,7 @@ describe Skyward::ORM::Queries::Clauses do
       insert(row, row.with(order: '2', user: 'sam'))
 
       assert_equal [row],
-                   Skyward::ORM::Query.new(reserved, session).where(user: 'jake').order(:order)
+                   Skyward::ORM::Query.new(TestDatabase.source(reserved), session).where(user: 'jake').order(:order)
                                       .group(:order, :group, :user).run
     end
   end

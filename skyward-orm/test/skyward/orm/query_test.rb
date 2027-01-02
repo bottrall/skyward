@@ -47,9 +47,9 @@ describe Skyward::ORM::Query do
       )
     end
   end
-  let(:query) { Skyward::ORM::Query.new(todo, session) }
+  let(:query) { Skyward::ORM::Query.new(TestDatabase.source(todo), session) }
   let(:later_alias) { Skyward::ORM::Tables::Alias.new(todo, :later, session:) }
-  let(:home_query) { Skyward::ORM::Query.new(list, session).where(name: 'Home').select(TablesFixtures::ListId) }
+  let(:home_query) { Skyward::ORM::Query.new(TestDatabase.source(list), session).where(name: 'Home').select(TablesFixtures::ListId) }
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
@@ -97,6 +97,8 @@ describe Skyward::ORM::Query do
   end
 
   describe '#update' do
+    let(:named) { query.select(TablesFixtures::TodoTitle).as(:titles) }
+
     before { insert(milk, eggs) }
 
     it 'refuses no values' do
@@ -105,6 +107,24 @@ describe Skyward::ORM::Query do
         'TablesFixtures::Todo update needs a column to set, such as update(done: true)'
       ) do
         query.where(id: 1).update
+      end
+    end
+
+    it 'refuses a named query' do
+      assert_raises_with_message(
+        ArgumentError,
+        "Query :titles can't update: a named query is only read. Write through its table class"
+      ) do
+        named.all.update(title: 'x')
+      end
+    end
+
+    it 'refuses a with or distinct, naming each' do
+      expected = "TablesFixtures::Todo can't update a query with with or distinct, " \
+                 "which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) do
+        query.with(named).distinct.where(id: 1).update(done: true)
       end
     end
 
@@ -244,7 +264,7 @@ describe Skyward::ORM::Query do
       integer = adapter.sql_type(TestDatabase.column(:integer))
       connection.execute("CREATE TABLE webhooks (id #{integer}, settings #{json}, payload #{json})")
       connection.execute(%(INSERT INTO webhooks VALUES (1, '{}', NULL)))
-      webhooks = Skyward::ORM::Query.new(TablesFixtures::Webhook, session)
+      webhooks = Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Webhook), session)
       sent = traced { webhooks.where(id: 1).update(settings: { 'on' => [true] }, payload: nil).run }
 
       assert_equal(
@@ -261,7 +281,7 @@ describe Skyward::ORM::Query do
 
     it 'binds an Array for an Array column as one value, and sets it' do
       create_arrays
-      arrays = Skyward::ORM::Query.new(TablesFixtures::Arrayed, session)
+      arrays = Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Arrayed), session)
       sent = traced { arrays.where(id: 1).update(strings: ['a,b', ''], weekdays: %i[mon fri], tags: nil).run }
       encoded = [['a,b', ''], %w[mon fri]].map { |items| adapter.encode_array(items) }
 
@@ -292,7 +312,7 @@ describe Skyward::ORM::Query do
     end
 
     describe 'a column the database generates' do
-      let(:searches) { Skyward::ORM::Query.new(TablesFixtures::Searched, session) }
+      let(:searches) { Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Searched), session) }
 
       it 'refuses it' do
         assert_raises_with_message(
@@ -349,7 +369,7 @@ describe Skyward::ORM::Query do
       let(:check) { true }
 
       it 'checks its table class before writing' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).where(id: 1).update(id: 2).run }
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(TestDatabase.source(notes), session).where(id: 1).update(id: 2).run }
       end
     end
   end
@@ -448,7 +468,7 @@ describe Skyward::ORM::Query do
 
     it 'round-trips JSON' do
       create(:webhooks, id: [:integer], settings: [:json], payload: [:json])
-      webhooks = Skyward::ORM::Query.new(TablesFixtures::Webhook, session)
+      webhooks = Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Webhook), session)
       changes = { id: 1, settings: { 'on' => [true, nil, 'é'] }, payload: nil }
       webhooks.update_each([changes]).run
 
@@ -457,7 +477,7 @@ describe Skyward::ORM::Query do
 
     it 'round-trips bytes' do
       create(:uploads, id: [:integer], content: [:bytes], thumbnail: [:bytes])
-      uploads = Skyward::ORM::Query.new(TablesFixtures::Upload, session)
+      uploads = Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Upload), session)
       changes = { id: 1, content: "\x00\xff'\\".b, thumbnail: ''.b }
       uploads.update_each([changes]).run
 
@@ -466,7 +486,7 @@ describe Skyward::ORM::Query do
 
     it 'round-trips decimals' do
       create(:products, id: [:integer], price: [:decimal], discount: [:decimal])
-      products = Skyward::ORM::Query.new(TablesFixtures::Product, session)
+      products = Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Product), session)
       changes = { id: 1, price: BigDecimal('12345678901234567890.123456789'), discount: nil }
       products.update_each([changes]).run
 
@@ -475,7 +495,7 @@ describe Skyward::ORM::Query do
 
     it 'round-trips Arrays' do
       create_arrays
-      arrays = Skyward::ORM::Query.new(TablesFixtures::Arrayed, session)
+      arrays = Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Arrayed), session)
       arrays.update_each([{ id: 1, strings: ['a,b', '', 'NULL', '"'], tags: nil }]).run
 
       assert_equal([[['a,b', '', 'NULL', '"'], nil]], arrays.run.map { |row| [row.strings, row.tags] })
@@ -486,7 +506,7 @@ describe Skyward::ORM::Query do
       uuid = adapter.sql_type(TestDatabase.column(:uuid))
       connection.execute("CREATE TABLE coded (code #{uuid} PRIMARY KEY, name TEXT)")
       connection.execute("INSERT INTO coded VALUES ('#{code}', 'a')")
-      rows = Skyward::ORM::Query.new(TablesFixtures::Coded, session)
+      rows = Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::Coded), session)
       rows.update_each([{ code:, name: 'b' }]).run
 
       assert_equal [{ code:, name: 'b' }], rows.run.map(&:to_h)
@@ -652,14 +672,14 @@ describe Skyward::ORM::Query do
 
     it 'returns the violation of a row another restricts' do
       assert_equal empty.violated(violation, 'DELETE FROM lists WHERE id = 1', :lists),
-                   Skyward::ORM::Query.new(TablesFixtures::List, session).where(id: 1).delete.run
+                   Skyward::ORM::Query.new(TestDatabase.source(TablesFixtures::List), session).where(id: 1).delete.run
     end
 
     describe 'with the check on' do
       let(:check) { true }
 
       it 'checks its table class before writing' do
-        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).where(id: 1).delete.run }
+        assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(TestDatabase.source(notes), session).where(id: 1).delete.run }
       end
     end
   end

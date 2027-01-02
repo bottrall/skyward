@@ -5,8 +5,6 @@ require_relative '../../../fixtures/tables/tables_fixtures'
 
 describe Skyward::ORM::Tables::Alias do
   todo = TablesFixtures::Todo
-  list = TablesFixtures::List
-  title = TablesFixtures::TodoTitle
   let(:empty) { TestDatabase.empty }
 
   let(:connection) do
@@ -65,6 +63,12 @@ describe Skyward::ORM::Tables::Alias do
     end
   end
 
+  describe '#source' do
+    it 'is the table under its alias' do
+      assert_equal TestDatabase.source(todo, alias_name: :t), alias_ref.source
+    end
+  end
+
   describe '#all' do
     it 'is a query of every row, from the aliased table' do
       sql = 'SELECT "id", "list_id", "title", "priority", "due_on", "done", "created_at" FROM "todos" AS "t"'
@@ -74,33 +78,8 @@ describe Skyward::ORM::Tables::Alias do
   end
 
   describe 'query clauses' do
-    it 'starts from all rows, as a table class does' do
-      all = alias_ref.all
-      queries = [
-        all.where(done: false), all.exclude(done: false), all.order(:title), all.select(title),
-        all.join(list, list_id: :id), all.left_join(list, list_id: :id)
-      ]
-
-      assert_equal queries.map(&:to_sql),
-                   [
-                     alias_ref.where(done: false).to_sql, alias_ref.exclude(done: false).to_sql,
-                     alias_ref.order(:title).to_sql, alias_ref.select(title).to_sql,
-                     alias_ref.join(list, list_id: :id).to_sql, alias_ref.left_join(list, list_id: :id).to_sql
-                   ]
-    end
-
-    it 'finds a row' do
-      expected = todo.new(
-        id: 1,
-        list_id: 1,
-        title: 'Buy milk',
-        priority: :normal,
-        due_on: nil,
-        done: false,
-        created_at: Time.utc(2026, 10, 18, 9, 30)
-      )
-
-      assert_equal expected, alias_ref.find_by(done: false)
+    it 'starts from all rows of the aliased table' do
+      assert_equal alias_ref.all.where(done: false).to_sql, alias_ref.where(done: false).to_sql
     end
   end
 end

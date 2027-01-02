@@ -7,11 +7,11 @@ class Skyward::ORM::Query
   # @rbs **values: untyped
   # @rbs return: Skyward::ORM::Writes::Modification[R]
   def update(**values)
-    raise ArgumentError, "#{@table} update needs a column to set, such as update(done: true)" if values.empty?
+    raise ArgumentError, "#{@source.table} update needs a column to set, such as update(done: true)" if values.empty?
 
     require_writable(:update)
     require_narrowed(:update)
-    Skyward::ORM::Writes::Modification.new(@table, @session, ->(database, row) { updating(database, values, row) })
+    Skyward::ORM::Writes::Modification.new(table_class, @session, ->(database, row) { updating(database, values, row) })
   end
 
   # @rbs rows: Array[Hash[Symbol, untyped]]
@@ -20,27 +20,37 @@ class Skyward::ORM::Query
     require_writable(:update_each)
     given = rows.dup.freeze
     statement = ->(database, row) { updating_each(database, given, row) }
-    Skyward::ORM::Writes::Modification.new(@table, @session, statement, empty: given.empty?)
+    Skyward::ORM::Writes::Modification.new(table_class, @session, statement, empty: given.empty?)
   end
 
   # @rbs return: Skyward::ORM::Writes::Modification[R]
   def delete
     require_writable(:delete)
     require_narrowed(:delete)
-    Skyward::ORM::Writes::Modification.new(@table, @session, ->(database, row) { deleting(database, row) })
+    Skyward::ORM::Writes::Modification.new(table_class, @session, ->(database, row) { deleting(database, row) })
   end
 
   private
 
+  # @rbs return: singleton(Skyward::ORM::Record)
+  def table_class = @source.table #: singleton(Skyward::ORM::Record)
+
+  # @rbs return: String
+  def target = Skyward::ORM::Statements.aliased(@source.table, @source.alias_name)
+
   # @rbs method: Symbol
   # @rbs return: void
   def require_writable(method)
+    if @source.table.is_a?(Skyward::ORM::Queries::Derived)
+      raise ArgumentError, "#{@source.table} can't #{method}: a named query is only read. Write through its table class"
+    end
+
     *others, last = unwritable_clauses
     return unless last
 
     refused = others.empty? ? last : "#{others.join(', ')} or #{last}"
     raise ArgumentError,
-          "#{@table} can't #{method} a query with #{refused}, which PostgreSQL and SQLite don't both support"
+          "#{@source.table} can't #{method} a query with #{refused}, which PostgreSQL and SQLite don't both support"
   end
 
   # @rbs method: Symbol
@@ -49,13 +59,15 @@ class Skyward::ORM::Query
     return unless @narrowed && @conditions.empty?
 
     raise ArgumentError,
-          "#{@table} can't #{method} a query with no conditions, which would change every row. " \
-          "Narrow it with where or exclude, or start from #{@table}.all to change every row."
+          "#{@source.table} can't #{method} a query with no conditions, which would change every row. " \
+          "Narrow it with where or exclude, or start from #{@source.table}.all to change every row."
   end
 
   # @rbs return: Array[String]
   def unwritable_clauses
     [
+      ('with' unless @ctes.empty?),
+      ('distinct' if @distinct),
       ('join' unless @joins.empty?),
       ('order' unless @orders.empty?),
       ('group' unless @groups.empty?),
@@ -70,12 +82,12 @@ class Skyward::ORM::Query
   # @rbs returned_row: Class?
   # @rbs return: [String, Array[untyped]]
   def updating(database, values, returned_row)
-    Skyward::ORM::Statements.require_values(database.tables, @table, values)
+    Skyward::ORM::Statements.require_values(database.tables, table_class, values)
     columns = values.keys
-    set = Skyward::ORM::Statements.binds(database.adapter, @table, values)
+    set = Skyward::ORM::Statements.binds(database.adapter, table_class, values)
     changing(database, :update, columns, set, returned_row) do |rendering|
       placeholders = columns.to_h { |column| [column, rendering.placeholder] }
-      "UPDATE #{Skyward::ORM::Statements.aliased(@table, @alias_name)} SET #{assignments(placeholders)}"
+      "UPDATE #{target} SET #{assignments(placeholders)}"
     end
   end
 
@@ -87,18 +99,17 @@ class Skyward::ORM::Query
     adapter = database.adapter
     terms = Skyward::ORM::Queries::Terms
     columns, set = Skyward::ORM::Statements.update_each_values(
-      database, @table, rows, condition_binds: terms.shapes(adapter, @conditions).last.size
+      database, table_class, rows, condition_binds: terms.shapes(adapter, @conditions).last.size
     )
     conditions, binds = bound_conditions(adapter, set)
-    rendering = Skyward::ORM::Queries::Rendering.new(adapter, @table, [], alias_name: @alias_name)
+    rendering = Skyward::ORM::Queries::Rendering.new(adapter, @source, [])
     changes = Skyward::ORM::Statements.quote('skyward_changes')
     aliases = columns.each_index.map { |index| Skyward::ORM::Statements.quote("skyward_#{index + 1}") }
     changed = columns.zip(aliases.map { |name| "#{changes}.#{name}" }).to_h
-    key = @table.schema.primary_key
+    key = table_class.schema.primary_key
     sql = [
       "WITH #{changes} (#{aliases.join(', ')}) AS (VALUES #{tuples(rendering, columns, rows.size)})",
-      "UPDATE #{Skyward::ORM::Statements.aliased(@table, @alias_name)} SET #{assignments(changed.except(key))} " \
-      "FROM #{changes}",
+      "UPDATE #{target} SET #{assignments(changed.except(key))} FROM #{changes}",
       rendering.where([matching(key, changed.fetch(key)), *conditions]),
       (Skyward::ORM::Statements.returning(returned_row) if returned_row)
     ].compact.join(' ')
@@ -117,7 +128,7 @@ class Skyward::ORM::Query
   # @rbs columns: Array[Symbol]
   # @rbs return: String
   def column_typing_row(columns)
-    table = Skyward::ORM::Statements.quote(@table.table_name)
+    table = Skyward::ORM::Statements.quote(@source.table.table_name)
     nulls = columns.map { |column| "(SELECT #{Skyward::ORM::Statements.quote(column)} FROM #{table} LIMIT 0)" }
     "(#{nulls.join(', ')})"
   end
@@ -142,7 +153,7 @@ class Skyward::ORM::Query
   # @rbs return: [String, Array[untyped]]
   def deleting(database, returned_row)
     changing(database, :delete, [], [], returned_row) do
-      "DELETE FROM #{Skyward::ORM::Statements.aliased(@table, @alias_name)}"
+      "DELETE FROM #{target}"
     end
   end
 
@@ -155,8 +166,8 @@ class Skyward::ORM::Query
   # @rbs return: [String, Array[untyped]]
   def changing(database, method, columns, set, returned_row)
     conditions, binds = bound_conditions(database.adapter, set)
-    sql = database.cached_sql([method, @table, @alias_name, columns, returned_row, conditions]) do
-      rendering = Skyward::ORM::Queries::Rendering.new(database.adapter, @table, [], alias_name: @alias_name)
+    sql = database.cached_sql([method, @source, columns, returned_row, conditions]) do
+      rendering = Skyward::ORM::Queries::Rendering.new(database.adapter, @source, [])
       [
         yield(rendering),
         rendering.where(conditions),
