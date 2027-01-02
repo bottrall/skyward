@@ -58,6 +58,12 @@ describe Skyward::ORM::Tables::Values do
       end
     end
 
+    it 'takes a query' do
+      query = Skyward::ORM::Query.new(todo, Skyward::ORM::Connection::SESSION)
+
+      assert_nil mismatch(column(:integer), query)
+    end
+
     it 'takes an array whose every element fits' do
       assert_nil mismatch(column(:integer), [1, 2])
     end
@@ -493,9 +499,11 @@ describe Skyward::ORM::Tables::Values do
 
   describe '.unbindable' do
     it 'says what kind of value a ? can\'t bind' do
+      query = Skyward::ORM::Query.new(todo, Skyward::ORM::Connection::SESSION)
+
       assert_equal(
-        ['an Array', 'a Hash', 'an expression', nil],
-        [[], {}, Skyward.fragment('1'), 1].map { |value| Skyward::ORM::Tables::Values.unbindable(value) }
+        ['an Array', 'a Hash', 'an expression', 'an expression', nil],
+        [[], {}, Skyward.fragment('1'), query, 1].map { |value| Skyward::ORM::Tables::Values.unbindable(value) }
       )
     end
   end

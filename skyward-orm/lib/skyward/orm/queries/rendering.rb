@@ -3,22 +3,31 @@
 class Skyward::ORM::Queries::Rendering
   # @rbs @adapter: Skyward::ORM::_Adapter
   # @rbs @table: singleton(Skyward::ORM::Record)
+  # @rbs @alias_name: Symbol?
   # @rbs @joins: Array[Skyward::ORM::Queries::Clauses::Join]
+  # @rbs @outer: Skyward::ORM::Queries::Rendering?
   # @rbs @placeholders: Integer
 
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
+  # @rbs alias_name: Symbol?
+  # @rbs outer: Skyward::ORM::Queries::Rendering?
   # @rbs return: void
-  def initialize(adapter, table, joins)
+  def initialize(adapter, table, joins, alias_name: nil, outer: nil)
     @adapter = adapter
     @table = table
+    @alias_name = alias_name
     @joins = joins
+    @outer = outer
     @placeholders = 0
   end
 
   # @rbs return: String
-  def placeholder = @adapter.placeholder(@placeholders += 1)
+  def placeholder
+    outer = @outer
+    outer ? outer.placeholder : @adapter.placeholder(@placeholders += 1)
+  end
 
   # @rbs return: String?
   def unlimited = @adapter.unlimited
@@ -26,6 +35,9 @@ class Skyward::ORM::Queries::Rendering
   # @rbs index: Integer
   # @rbs return: String
   def bind(index)
+    outer = @outer
+    return outer.bind(index) if outer
+
     @placeholders = [@placeholders, index].max
     @adapter.placeholder(index)
   end
@@ -34,7 +46,9 @@ class Skyward::ORM::Queries::Rendering
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs return: String
   def qualified(name, table = @table)
-    @joins.empty? ? Skyward::ORM::Statements.quote(name) : prefixed(table, name)
+    return Skyward::ORM::Statements.quote(name) if @joins.empty?
+
+    prefixed(Skyward::ORM::Statements.sql_name(table, @alias_name), name)
   end
 
   # @rbs term: Skyward::ORM::Queries::Terms::term
@@ -48,13 +62,17 @@ class Skyward::ORM::Queries::Rendering
     when Skyward::ORM::Queries::Terms::Decimal then @adapter.collate_decimal(operand(term.term))
     when Skyward::ORM::Queries::Terms::Fragment then fragment(term)
     when Skyward::ORM::Queries::Terms::Aggregate then aggregate(term)
+    when Skyward::ORM::Queries::Terms::Scalar then scalar(term.plan)
     else "(#{condition(term)})"
     end
   end
 
   # @rbs order: Skyward::ORM::Queries::Terms::Ordering
   # @rbs return: String
-  def ordered(order) = "#{operand(order.term)} #{order.direction.upcase}"
+  def ordered(order)
+    term = Skyward::ORM::Queries::Terms.decimal(order.term, [])
+    "#{operand(term)} #{order.direction.upcase}"
+  end
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs return: String?
@@ -63,7 +81,7 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: Array[String]
   def joins
     @joins.map do |join|
-      clause = "#{join.keyword} #{Skyward::ORM::Statements.quote(join.table.table_name)}"
+      clause = "#{join.keyword} #{Skyward::ORM::Statements.aliased(join.table, join.alias_name)}"
       [clause, ("ON #{conjunction(join.conditions)}" unless join.conditions.empty?)].compact.join(' ')
     end
   end
@@ -72,7 +90,59 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String?
   def having(conditions) = ("HAVING #{conjunction(conditions)}" unless conditions.empty?)
 
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def from(plan)
+    [
+      "FROM #{Skyward::ORM::Statements.aliased(@table, @alias_name)}",
+      *joins,
+      where(plan.conditions),
+      ("GROUP BY #{plan.groups.map { |term| operand(term) }.join(', ')}" unless plan.groups.empty?),
+      having(plan.having),
+      ("ORDER BY #{plan.orders.map { |order| ordered(order) }.join(', ')}" unless plan.orders.empty?),
+      (plan.limit ? "LIMIT #{row_count_placeholder(plan.limit)}" : (unlimited if plan.offset)),
+      ("OFFSET #{row_count_placeholder(plan.offset)}" if plan.offset)
+    ].compact.join(' ')
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def probe(plan) = "SELECT #{plan.groups.empty? && !plan.having.empty? ? 'COUNT(*)' : '1'} #{from(plan)}"
+
+  protected
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def selected(plan)
+    member, term = Skyward::ORM::Queries::Terms.selection(plan)
+    term ? operand(term) : qualified(member)
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: :left_joined | :present | nil
+  def join_kind(table, alias_name)
+    refs.fetch([table.table_name, alias_name]) { @outer&.join_kind(table, alias_name) }
+  end
+
   private
+
+  # @rbs given: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil
+  # @rbs return: String
+  def row_count_placeholder(given) = given.is_a?(Skyward::ORM::Queries::Terms::Bound) ? bind(given.index) : placeholder
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Skyward::ORM::Queries::Rendering
+  def nested(plan)
+    Skyward::ORM::Queries::Rendering.new(@adapter, plan.table, plan.joins, alias_name: plan.alias_name, outer: self)
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def scalar(plan)
+    inner = nested(plan)
+    "(SELECT #{inner.selected(plan)} #{inner.from(plan)})"
+  end
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs return: String
@@ -91,6 +161,7 @@ class Skyward::ORM::Queries::Rendering
       "#{operand(term.left)} #{term.operator} #{operand(term.right)}"
     when Skyward::ORM::Queries::Terms::Null then "#{operand(term.term)} IS NULL"
     when Skyward::ORM::Queries::Terms::InList then listed(term)
+    when Skyward::ORM::Queries::Terms::Exists then "EXISTS (#{nested(term.plan).probe(term.plan)})"
     when Skyward::ORM::Queries::Terms::Truth then "(#{condition(term.term)}) IS TRUE"
     when Skyward::ORM::Queries::Terms::Negation then negation(term.conditions)
     when Skyward::ORM::Queries::Terms::Conjunction then conjunction(term.conditions)
@@ -100,11 +171,11 @@ class Skyward::ORM::Queries::Rendering
     end
   end
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs reference: Symbol
   # @rbs name: Symbol
   # @rbs return: String
-  def prefixed(table, name)
-    "#{Skyward::ORM::Statements.quote(table.table_name)}.#{Skyward::ORM::Statements.quote(name)}"
+  def prefixed(reference, name)
+    "#{Skyward::ORM::Statements.quote(reference)}.#{Skyward::ORM::Statements.quote(name)}"
   end
 
   # @rbs term: Skyward::ORM::Queries::Terms::Column
@@ -112,11 +183,13 @@ class Skyward::ORM::Queries::Rendering
   def column(term)
     return qualified(term.name, term.table) unless term.qualified
 
-    unless Skyward::ORM::Queries::Terms.among?([@table, *@joins.map(&:table)], term.table)
-      raise ArgumentError, "#{@table} can't use #{term.table}.#{term.name}, since the query doesn't join #{term.table}"
+    if join_kind(term.table, term.alias_name).nil?
+      raise ArgumentError,
+            "#{@table} can't use #{term.table}.#{term.name}, since the query doesn't join " \
+            "#{Skyward::ORM::Statements.described(term.table, term.alias_name)}"
     end
 
-    prefixed(term.table, term.name)
+    prefixed(Skyward::ORM::Statements.sql_name(term.table, term.alias_name), term.name)
   end
 
   # @rbs term: Skyward::ORM::Queries::Terms::Aggregate
@@ -191,7 +264,8 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: bool
   def plain?(term)
     case term
-    when Skyward::ORM::Queries::Terms::Fragment, Skyward::ORM::Queries::Terms::Null then true
+    when Skyward::ORM::Queries::Terms::Fragment, Skyward::ORM::Queries::Terms::Null,
+         Skyward::ORM::Queries::Terms::Exists then true
     when Skyward::ORM::Queries::Terms::Comparison
       term.left.is_a?(Skyward::ORM::Queries::Terms::Column) &&
         (term.right == :bound || term.right.is_a?(Skyward::ORM::Queries::Terms::Bound))
@@ -214,7 +288,16 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: bool
   def nullable?(term)
     column = Skyward::ORM::Queries::Terms.column(term)
-    left_joined = @joins.filter_map { |join| join.table if join.keyword == 'LEFT JOIN' }
-    column.nullable || column.type == :untyped || Skyward::ORM::Queries::Terms.among?(left_joined, term.table)
+    column.nullable || column.type == :untyped || join_kind(term.table, term.alias_name) == :left_joined
+  end
+
+  # @rbs return: Hash[[Symbol, Symbol?], :left_joined | :present]
+  def refs
+    {
+      [@table.table_name, @alias_name] => :present,
+      **@joins.to_h do |join|
+        [[join.table.table_name, join.alias_name], join.keyword == 'LEFT JOIN' ? :left_joined : :present]
+      end
+    }
   end
 end

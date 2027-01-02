@@ -10,6 +10,25 @@ describe Skyward::ORM::Queries::Terms do
   today = Date.new(2026, 10, 18)
 
   let(:adapter) { Skyward::ORM::Adapters::SQLite }
+  let(:id_query) { terms::Scalar.new(plan: id_plan) }
+  let(:todo_query) do
+    Skyward::ORM::Query.new(todo, Skyward::ORM::Connection::SESSION, row: TablesFixtures::TodoId)
+  end
+  let(:id_plan) do
+    Skyward::ORM::Queries::Plan.new(
+      table: todo,
+      alias_name: nil,
+      joins: [],
+      row: TablesFixtures::TodoId,
+      expressions: {},
+      conditions: [],
+      orders: [],
+      groups: [],
+      having: [],
+      limit: nil,
+      offset: nil
+    )
+  end
   let(:due_on) { todo[:due_on].term }
   let(:id) { todo[:id].term }
   let(:lowered) { Skyward.fragment('lower(?)', 'MILK').term }
@@ -39,6 +58,88 @@ describe Skyward::ORM::Queries::Terms do
     end
   end
 
+  describe '.bindings' do
+    let(:numbered) { TestDatabase.empty.numbered }
+
+    it 'is nothing for an adapter whose placeholders are not numbered' do
+      assert_nil terms.bindings(adapter) { [due_on] }
+    end
+
+    it 'is nothing when nothing is grouped' do
+      assert_nil terms.bindings(numbered) { [] }
+    end
+
+    it 'numbers its slots after the values it starts with' do
+      bindings = terms.bindings(numbered, values: ['a']) { [due_on] }
+
+      assert_equal 2, bindings.slot(terms::Value.new(column: terms::UNTYPED, value: 'b')).index
+    end
+  end
+
+  describe '.plan_terms' do
+    it "is the terms of each of a plan's clauses, in the order its SQL has them" do
+      plan = id_plan.with(
+        expressions: { id: id },
+        joins: [Skyward::ORM::Queries::Clauses::Join.new(
+          keyword: 'JOIN', table: TablesFixtures::List, conditions: [due_on], alias_name: nil
+        )],
+        conditions: [lowered],
+        groups: [price],
+        having: [id],
+        orders: [todo[:title].desc]
+      )
+
+      assert_equal [id, due_on, lowered, price, id, todo[:title].term], terms.plan_terms(plan)
+    end
+  end
+
+  describe '.grouped' do
+    it 'is what a plan and the queries inside any of its clauses group by' do
+      inner = terms::Exists.new(plan: id_plan.with(groups: [due_on]))
+      join = Skyward::ORM::Queries::Clauses::Join.new(
+        keyword: 'JOIN', table: TablesFixtures::List, conditions: [inner], alias_name: nil
+      )
+      plans = [
+        id_plan.with(expressions: { id: inner }), id_plan.with(joins: [join]), id_plan.with(conditions: [inner]),
+        id_plan.with(having: [inner]), id_plan.with(orders: [terms::Ordering.new(term: inner, direction: :asc)])
+      ]
+
+      assert_equal([[due_on]] * plans.size, plans.map { |plan| terms.grouped(plan) })
+    end
+
+    it "is the plan's own groups before those inside it" do
+      inner = terms::Scalar.new(plan: id_plan.with(groups: [due_on]))
+
+      assert_equal [id, due_on], terms.grouped(id_plan.with(groups: [id], conditions: [inner]))
+    end
+  end
+
+  describe '.nested_groups' do
+    it 'finds the groups of a query wherever a term holds it' do
+      inner = terms::Exists.new(plan: id_plan.with(groups: [due_on]))
+      holding = [
+        inner,
+        terms::Scalar.new(plan: inner.plan),
+        terms::Decimal.new(term: inner),
+        terms::Null.new(term: inner),
+        terms::InList.new(term: inner, values: [], null: false),
+        terms::Aggregate.new(function: :max, term: inner),
+        terms::Truth.new(term: inner),
+        terms::Comparison.new(left: id, operator: '=', right: inner),
+        terms::Fragment.new(sql: '?', terms: [inner]),
+        terms::Negation.new(conditions: [inner]),
+        terms::Conjunction.new(conditions: [inner]),
+        terms::Disjunction.new(left: [id], right: [inner])
+      ]
+
+      assert_equal([[due_on]] * holding.size, holding.map { |term| terms.nested_groups([term]) })
+    end
+
+    it 'is empty for a term that holds no query' do
+      assert_empty terms.nested_groups([id])
+    end
+  end
+
   describe '.fragment' do
     it 'refuses an Array value, naming its position' do
       assert_raises_with_message(
@@ -47,6 +148,10 @@ describe Skyward::ORM::Queries::Terms do
       ) do
         terms.fragment('? IN (?)', [todo[:id], [1, 2]])
       end
+    end
+
+    it 'takes a query as a term' do
+      assert_instance_of terms::Scalar, terms.fragment('?', [todo_query]).terms.first
     end
 
     it 'holds the term of each expression, and binds the other values' do
@@ -58,6 +163,25 @@ describe Skyward::ORM::Queries::Terms do
   end
 
   describe '.compare' do
+    it 'compares a decimal query with an Integer as a decimal' do
+      plan = id_plan.with(table: TablesFixtures::Product, row: TablesFixtures::ProductPrice)
+      scalar = terms::Scalar.new(plan:)
+
+      assert_instance_of terms::Decimal, terms.compare(scalar, '>', 5).left
+    end
+
+    it 'compares a non-decimal query with a BigDecimal as a decimal' do
+      assert_instance_of terms::Decimal, terms.compare(id_query, '>', BigDecimal(5)).left
+    end
+
+    it 'leaves a non-decimal query compared with an Integer as it is' do
+      assert_instance_of terms::Scalar, terms.compare(id_query, '>', 5).left
+    end
+
+    it 'compares with a query' do
+      assert_instance_of terms::Scalar, terms.compare(due_on, '<', todo_query).right
+    end
+
     it 'compares with another expression' do
       created_at = todo[:created_at]
 
@@ -116,6 +240,12 @@ describe Skyward::ORM::Queries::Terms do
   end
 
   describe '.equal' do
+    it 'compares a query with =' do
+      comparison = terms.equal(due_on, todo_query).first
+
+      assert_equal ['=', terms::Scalar], [comparison.operator, comparison.right.class]
+    end
+
     it 'compares with another expression' do
       assert_equal [terms::Comparison.new(left: due_on, operator: '=', right: lowered)],
                    terms.equal(due_on, Skyward::ORM::Expression.new(lowered))
@@ -181,6 +311,12 @@ describe Skyward::ORM::Queries::Terms do
       end
     end
 
+    it 'matches a query with IN' do
+      comparison = terms.match(due_on, todo_query).first
+
+      assert_equal ['IN', terms::Scalar], [comparison.operator, comparison.right.class]
+    end
+
     it 'compares with any other value' do
       assert_equal([bound(due_on, '=')], terms.match(due_on, today).map { |term| shape(term).first })
     end
@@ -230,6 +366,15 @@ describe Skyward::ORM::Queries::Terms do
         "An expression isn't a condition. Compare it with a value, such as with eq"
       ) do
         terms.conditions(terms.aggregate(:count, id))
+      end
+    end
+
+    it "refuses a scalar query that doesn't select a boolean" do
+      assert_raises_with_message(
+        ArgumentError,
+        "An expression isn't a condition. Compare it with a value, such as with eq"
+      ) do
+        terms.conditions(id_query)
       end
     end
 
@@ -375,9 +520,71 @@ describe Skyward::ORM::Queries::Terms do
     end
   end
 
+  describe '.shape_plan' do
+    let(:plan) do
+      Skyward::ORM::Queries::Plan.new(
+        table: todo,
+        alias_name: nil,
+        joins: [],
+        row: TablesFixtures::TodoTitle,
+        expressions: { title: Skyward.fragment('lower(?)', 'Milk').term },
+        conditions: [terms.match(todo[:title].term, 'Buy milk').first],
+        orders: [terms::Ordering.new(term: Skyward.fragment('upper(?)', 'X').term, direction: :desc)],
+        groups: [],
+        having: [],
+        limit: 5,
+        offset: 2
+      )
+    end
+
+    it 'shapes its terms, marks its limit and offset, and binds its values in SQL order' do
+      shaped, binds = terms.shape_plan(adapter, plan)
+
+      assert_equal([:bound, :bound, ['Milk', 'Buy milk', 'X', 5, 2]], [shaped.limit, shaped.offset, binds])
+    end
+
+    it 'shapes the fragments it holds' do
+      shaped, = terms.shape_plan(adapter, plan)
+
+      assert_equal [terms::Fragment, terms::Fragment],
+                   (shaped.expressions.values + shaped.orders.map(&:term)).map(&:class)
+    end
+  end
+
   describe '.column' do
     it "is the table class's column" do
       assert_equal todo.schema.columns.fetch(:due_on), terms.column(due_on)
+    end
+  end
+
+  describe '.require_one_column' do
+    it 'takes a query that selects one column' do
+      assert_nil terms.require_one_column(id_plan)
+    end
+
+    it "refuses a query that doesn't select one column" do
+      many = id_plan.with(row: todo)
+
+      assert_raises_with_message(
+        ArgumentError,
+        "TablesFixtures::Todo can't be a value, since it selects 7 columns, not one. Select one column with select"
+      ) do
+        terms.require_one_column(many)
+      end
+    end
+  end
+
+  describe '.scalar_column' do
+    let(:plan) { id_plan }
+
+    it 'is the selected column, nullable' do
+      assert_equal todo.schema.columns.fetch(:id).with(nullable: true), terms.scalar_column(plan)
+    end
+
+    it 'is untyped for a selected expression' do
+      counted = plan.with(row: TablesFixtures::TodoCount, expressions: { count: terms::Raw.new(sql: 'count(*)') })
+
+      assert_equal terms::UNTYPED, terms.scalar_column(counted)
     end
   end
 
@@ -409,19 +616,27 @@ describe Skyward::ORM::Queries::Terms do
     end
   end
 
-  describe '.among?' do
-    it 'finds a table class by the name of its table, which a reloaded class keeps' do
-      reloaded = Class.new(Skyward::ORM::Record) { table :todos }
-
-      assert_equal([true, false], [reloaded, TablesFixtures::List].map { |table| terms.among?([todo], table) })
-    end
-  end
-
   describe '.column_terms' do
     list = TablesFixtures::List
 
     it 'is a column itself' do
       assert_equal [id], terms.column_terms(id)
+    end
+
+    it 'is the columns a query inside it reads from the query around it' do
+      inner = id_plan.with(conditions: [TablesFixtures::List[:id].eq(1).term, todo[:id].eq(1).term])
+
+      assert_equal [TablesFixtures::List[:id].term], terms.column_terms(terms::Exists.new(plan: inner))
+    end
+
+    it "leaves out an aliased subquery's own unqualified columns" do
+      inner = id_plan.with(
+        alias_name: :t,
+        conditions: [terms.match(terms::Column.new(table: todo, name: :done, qualified: false, alias_name: nil), false),
+                     list[:id].eq(1).term].flatten
+      )
+
+      assert_equal [list[:id].term], terms.column_terms(terms::Exists.new(plan: inner))
     end
 
     it 'is the columns on both sides of a comparison' do

@@ -142,6 +142,47 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def quote(name) = %("#{name.to_s.gsub('"', '""')}")
 
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: Symbol
+  def sql_name(table, alias_name) = alias_name || table.table_name
+
+  # @rbs join: Skyward::ORM::Queries::Clauses::Join
+  # @rbs return: Symbol
+  def join_name(join) = sql_name(join.table, join.alias_name)
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
+  # @rbs return: Array[Symbol]
+  def sql_names(table, alias_name, joins)
+    [sql_name(table, alias_name), *joins.map { |join| join_name(join) }]
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: String
+  def described(table, alias_name) = alias_name ? "#{table} as #{alias_name.inspect}" : table.to_s
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: String
+  def aliased(table, alias_name)
+    quoted = quote(table.table_name)
+    alias_name ? "#{quoted} AS #{quote(alias_name)}" : quoted
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs name: Symbol
+  # @rbs alias_name: Symbol?
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def column_expression(table, name, alias_name)
+    require_columns(table, [name])
+    Skyward::ORM::Expression.new(
+      Skyward::ORM::Queries::Terms::Column.new(table:, name:, qualified: true, alias_name:)
+    )
+  end
+
   # @rbs names: Array[Symbol]
   # @rbs return: String
   def quote_list(names) = names.map { |name| quote(name) }.join(', ')

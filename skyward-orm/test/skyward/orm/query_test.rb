@@ -48,6 +48,8 @@ describe Skyward::ORM::Query do
     end
   end
   let(:query) { Skyward::ORM::Query.new(todo, session) }
+  let(:later_alias) { Skyward::ORM::Tables::Alias.new(todo, :later, session:) }
+  let(:home_query) { Skyward::ORM::Query.new(list, session).where(name: 'Home').select(TablesFixtures::ListId) }
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
@@ -178,8 +180,32 @@ describe Skyward::ORM::Query do
       assert_equal empty.shown(%(UPDATE "todos" SET "title" = ? WHERE "id" = ?), ['Buy bread', 1]), sent.last
     end
 
+    it 'updates the rows of an aliased query' do
+      sql = %(UPDATE "todos" AS "later" SET "done" = ? WHERE "later"."id" = ?)
+      updated = later_alias.where(later_alias[:id].eq(1)).update(done: true).run
+      statement = sent.last
+
+      assert_equal [empty.shown(sql, [true, 1]), 1, true], [statement, updated, query.find_by(id: 1).done]
+    end
+
+    it 'updates the rows whose column a query selects' do
+      sql = %(UPDATE "todos" SET "done" = ? WHERE "list_id" IN (SELECT "id" FROM "lists" WHERE "name" = ?))
+      insert(milk.with(id: 3, list_id: 1), milk.with(id: 4, title: 'Buy bread', list_id: 2))
+      updated = query.where(list_id: home_query).update(done: true).run
+      statement = sent.last
+
+      assert_equal [empty.shown(sql, [true, 'Home']), 1, true], [statement, updated, query.find_by(id: 3).done]
+    end
+
     describe 'with numbered placeholders' do
       let(:adapter) { numbered }
+
+      it "numbers a grouped subquery's placeholders after the values it sets" do
+        prefix = Skyward.fragment('coalesce(?, ?)', todo[:title], '-')
+        grouped = query.group(prefix).having(prefix.eq('Buy milk')).select(TablesFixtures::TodoId, id: todo[:id].max)
+
+        assert_equal 1, query.where(id: grouped).update(title: 'Buy bread').run
+      end
 
       it "numbers its where's placeholders after the values it sets" do
         query.where(id: 2, done: true).update(title: 'Buy bread').run
@@ -399,6 +425,21 @@ describe Skyward::ORM::Query do
         ],
         traced { query.where(id: 2..2).or(title: 'Buy bread').delete.run }
       )
+    end
+
+    it 'deletes the rows of an aliased query' do
+      sql = %(DELETE FROM "todos" AS "later" WHERE "later"."id" = ?)
+      deleted = later_alias.where(later_alias[:id].eq(2)).delete.run
+      statement = sent.last
+
+      assert_equal [empty.shown(sql, [2]), 1, nil], [statement, deleted, query.find_by(id: 2)]
+    end
+
+    it 'deletes the rows whose column a query selects' do
+      sql = %(DELETE FROM "todos" WHERE "list_id" IN (SELECT "id" FROM "lists" WHERE "name" = ?))
+      query.where(list_id: home_query).delete.run
+
+      assert_equal empty.shown(sql, ['Home']), sent.last
     end
 
     it 'deletes every row of an explicit all' do

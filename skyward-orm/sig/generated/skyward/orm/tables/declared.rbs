@@ -5,6 +5,8 @@ module Skyward::ORM::Tables::Declared
 
   EXPRESSION: String
 
+  QUERY: String
+
   ROW: String
 
   NUMBERS: Hash[Symbol, String]

@@ -86,6 +86,7 @@ describe Skyward::ORM::Queries::Clauses do
   end
   let(:query) { Skyward::ORM::Query.new(todo, session) }
   let(:on_list) { todo[:list_id].eq(list[:id]) }
+  let(:lists) { Skyward::ORM::Query.new(list, session) }
   let(:notes) do
     Class.new(Skyward::ORM::Record) do
       table :notes
@@ -1163,6 +1164,52 @@ describe Skyward::ORM::Queries::Clauses do
       end
     end
 
+    describe 'into a query with another table alias' do
+      let(:aliased) { Skyward::ORM::Query.new(todo, session, alias_name: :other) }
+      let(:refusal) do
+        "TablesFixtures::Todo can't merge a query that names TablesFixtures::Todo.%s into one with a different " \
+          'table alias, since it would mean other rows. Use column names, such as where(done: false), or the same alias'
+      end
+
+      it "refuses one that names its own table's column" do
+        assert_raises_with_message(ArgumentError, format(refusal, 'done')) do
+          aliased.merge(query.where(todo[:done].eq(false)))
+        end
+      end
+
+      it 'refuses one that joins on columns' do
+        assert_raises_with_message(ArgumentError, format(refusal, 'list_id')) do
+          aliased.merge(query.join(list, list_id: :id))
+        end
+      end
+
+      it 'refuses one whose subquery reads its own table' do
+        subquery = lists.where(list[:id].eq(todo[:list_id])).exists
+
+        assert_raises_with_message(ArgumentError, format(refusal, 'list_id')) { aliased.merge(query.where(subquery)) }
+      end
+
+      it "takes one that names a joined table's column" do
+        sql = %(FROM "todos" AS "other" JOIN "lists" ON "other"."list_id" = "lists"."id" WHERE "lists"."name" = ?)
+
+        assert_equal empty.shown(sql, ['Home']).first,
+                     aliased.join(list, list_id: :id).merge(query.where(list[:name].eq('Home'))).to_sql.first[/FROM.*/]
+      end
+
+      it 'takes one that names its own table under another alias' do
+        second = Skyward::ORM::Tables::Alias.new(todo, :second, session:)
+        joined_second = aliased.join(second, second[:id].eq(1))
+
+        assert_match(/"second"\."done" = /, joined_second.merge(query.where(second[:done].eq(false))).to_sql.first)
+      end
+
+      it 'takes conditions given by column name, which follow the alias' do
+        sql = %(#{select} AS "other" WHERE "done" = ?)
+
+        assert_equal empty.shown(sql, [false]), aliased.merge(query.where(done: false)).to_sql
+      end
+    end
+
     it 'returns a new frozen query, leaving both it was made from as they were' do
       other = query.where(done: false)
       merged = query.merge(other)
@@ -1709,6 +1756,424 @@ describe Skyward::ORM::Queries::Clauses do
         assert_raises_with_message(Skyward::ORM::SchemaMismatch, /The database has no table notes\./) do
           Skyward::ORM::Query.new(list, session).join(notes, id: :id).exists?
         end
+      end
+    end
+  end
+
+  describe 'a query as a value' do
+    list_id = TablesFixtures::ListId
+    list_name = TablesFixtures::ListName
+    list_pair = TablesFixtures::ListPair
+    todo_id = TablesFixtures::TodoId
+    todo_due = TablesFixtures::TodoDue
+    todo_done = TablesFixtures::TodoDone
+    todo_count = TablesFixtures::TodoCount
+    with_list = TablesFixtures::TodoWithList
+    product_price = TablesFixtures::ProductPrice
+    select_lists = %(SELECT "id", "name" FROM "lists")
+
+    let(:home) { lists.where(name: 'Home').select(list_id) }
+    let(:home_row) { list.new(id: 1, name: 'Home') }
+    let(:work_row) { list.new(id: 2, name: 'Work') }
+    let(:done_query) { query.where(id: 1).select(todo_done) }
+    let(:renamed) { Skyward::ORM::Query.new(todo, session, alias_name: :t) }
+    let(:other) { Skyward::ORM::Query.new(todo, session, alias_name: :other) }
+    let(:other_table) { Skyward::ORM::Tables::Alias.new(todo, :other) }
+
+    describe 'with where' do
+      it "refuses a column the table doesn't have" do
+        assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column dnoe. Did you mean done?') do
+          query.where(dnoe: home)
+        end
+      end
+
+      it "refuses a query that doesn't select a boolean as a condition" do
+        assert_raises_with_message(
+          ArgumentError,
+          "An expression isn't a condition. Compare it with a value, such as with eq"
+        ) do
+          query.where(lists.select(list_id))
+        end
+      end
+
+      it "refuses a query that doesn't select one column" do
+        expected = 'TablesFixtures::List can\'t be a value, since it selects 2 columns, not one. ' \
+                   'Select one column with select'
+
+        assert_raises_with_message(ArgumentError, expected) { query.where(list_id: lists.select(list_pair)) }
+      end
+
+      it 'refuses values beside a query used as a condition' do
+        assert_raises_with_message(
+          ArgumentError,
+          "TablesFixtures::Todo can't bind values beside an expression, which carries its own"
+        ) do
+          query.where(home, 1)
+        end
+      end
+
+      it 'matches the column against the query with IN' do
+        sql = %(#{select} WHERE "list_id" IN (SELECT "id" FROM "lists" WHERE "name" = ?))
+
+        assert_equal empty.shown(sql, ['Home']), query.where(list_id: home).to_sql
+      end
+
+      it 'returns the rows whose column the query selects' do
+        insert(home_row, work_row)
+        insert(milk.with(list_id: 1), milk.with(id: 2, title: 'Buy eggs', list_id: 2))
+
+        assert_equal [milk.with(list_id: 1)], query.where(list_id: home).run
+      end
+
+      it 'takes a query as a condition, selecting a boolean column' do
+        given = done_query
+        sql = %(#{select} WHERE (SELECT "done" FROM "todos" WHERE "id" = ?))
+        done = milk.with(done: true)
+        insert(done)
+
+        assert_equal [empty.shown(sql, [1]), [done]], [query.where(given).to_sql, query.where(given).run]
+      end
+
+      describe 'with numbered placeholders' do
+        let(:adapter) { numbered }
+
+        it 'numbers the values of the query and the clauses around it in SQL order' do
+          sql = "#{select} WHERE \"done\" = $1 AND \"list_id\" IN " \
+                '(SELECT "id" FROM "lists" WHERE "name" = $2) AND "title" = $3'
+
+          assert_equal [sql, [adapter.encode(false), 'Home', 'Buy milk']],
+                       query.where(done: false).where(list_id: home).where(title: 'Buy milk').to_sql
+        end
+
+        it 'numbers the values of a query with its own limit' do
+          latest = lists.where(name: 'Home').order(:id).limit(1).select(list_id)
+          sql = "#{select} WHERE \"list_id\" IN " \
+                '(SELECT "id" FROM "lists" WHERE "name" = $1 ORDER BY "id" ASC LIMIT $2)'
+
+          assert_equal [sql, ['Home', 1]], query.where(list_id: latest).to_sql
+        end
+      end
+
+      it 'binds the offset of a query' do
+        sql = [select, 'WHERE "list_id" IN (SELECT "id" FROM "lists" ORDER BY "id" ASC',
+               adapter.unlimited, 'OFFSET ?)'].compact.join(' ')
+
+        assert_equal empty.shown(sql, [1]), query.where(list_id: lists.order(:id).offset(1).select(list_id)).to_sql
+      end
+
+      it 'renders the SQL once for each shape of a query' do
+        first = query.where(list_id: lists.where(name: 'Home').select(list_id)).to_sql.first
+
+        assert_same first, query.where(list_id: lists.where(name: 'Work').select(list_id)).to_sql.first
+      end
+
+      it 'renders the SQL again for a different shape of a query' do
+        first = query.where(list_id: lists.where(name: 'Home').select(list_id)).to_sql.first
+
+        refute_same first, query.where(list_id: lists.where(name: 'Home').order(:id).select(list_id)).to_sql.first
+      end
+    end
+
+    describe 'with exclude' do
+      it 'keeps the rows where the column is NULL, even when the query returns NULL' do
+        later = eggs.with(id: 3, title: 'Buy bread', due_on: Date.new(2026, 10, 25))
+        insert(milk, eggs, later)
+        due = query.where(id: [1, 2]).select(todo_due)
+        sql = %(#{select} WHERE NOT (("due_on" IN (SELECT "due_on" FROM "todos" WHERE "id" IN (?, ?))) IS TRUE))
+
+        assert_equal [empty.shown(sql, [1, 2]), [milk, later]],
+                     [query.exclude(due_on: due).to_sql, query.exclude(due_on: due).run]
+      end
+    end
+
+    describe 'with or' do
+      it 'takes a query as a value' do
+        sql = %(#{select} WHERE "done" = ? OR "list_id" IN (SELECT "id" FROM "lists" WHERE "name" = ?))
+
+        assert_equal empty.shown(sql, [false, 'Home']), query.where(done: false).or(list_id: home).to_sql
+      end
+    end
+
+    describe 'with order' do
+      it 'orders by a one-column query' do
+        sql = %(#{select} ORDER BY (SELECT "id" FROM "lists" WHERE "name" = ?) ASC)
+
+        assert_equal empty.shown(sql, ['Home']), query.order(home).to_sql
+      end
+
+      it 'orders by an ordering of a one-column query' do
+        assert_equal Skyward::ORM::Queries::Terms::Ordering.new(term: home.term, direction: :desc), home.desc
+      end
+    end
+
+    describe 'with select' do
+      it 'selects a scalar query, correlated with the outer query' do
+        name = lists.where(TablesFixtures::List[:id].eq(todo[:list_id])).select(list_name)
+        sql = 'SELECT "id", "title", (SELECT "name" FROM "lists" WHERE "lists"."id" = "todos"."list_id") ' \
+              'AS "list_name" FROM "todos" ORDER BY "id" ASC'
+
+        assert_equal [sql, []], query.order(:id).select(with_list, list_name: name).to_sql
+      end
+
+      it 'selects a query that counts, with its expression' do
+        total = query.select(todo_count, count: 'count(*)')
+        sql = %(SELECT (SELECT count(*) FROM "todos") AS "count" FROM "todos" WHERE "done" = ?)
+
+        assert_equal empty.shown(sql, [false]), query.where(done: false).select(todo_count, count: total).to_sql
+      end
+
+      it 'finds the rows a query selects, from a one-column query compared with a column' do
+        insert(home_row, work_row)
+        insert(milk.with(list_id: 1), milk.with(id: 2, title: 'Buy eggs', list_id: 2))
+        mine = query.where(todo[:list_id].eq(home))
+
+        assert_equal [milk.with(list_id: 1)], mine.run
+      end
+    end
+
+    describe 'with a decimal query' do
+      it 'matches a decimal column with IN a bare query' do
+        sql = %(#{select_products} WHERE "price" IN (SELECT "price" FROM "products"))
+        all = products.where(price: products.select(product_price))
+
+        assert_equal [empty.shown(sql, []), [1, 2, 3, 4]], [all.to_sql, all.run.map(&:id).sort]
+      end
+
+      it 'compares its value with an Integer and a range by value' do
+        inner = products.where(id: 1).select(product_price)
+
+        assert_equal [[1, 2, 3, 4], [1, 2, 3, 4]],
+                     [products.where(inner.gt(5)).run.map(&:id).sort,
+                      products.where(inner.eq(5..20)).run.map(&:id).sort]
+      end
+
+      it 'compares two decimal queries by value' do
+        one = products.where(id: 1).select(product_price)
+        two = products.where(id: 2).select(product_price)
+
+        assert_equal [1, 2, 3, 4], products.where(one.gt(two)).run.map(&:id).sort
+      end
+
+      it 'orders by a decimal query by value' do
+        inner_table = Skyward::ORM::Tables::Alias.new(product, :inner, session:)
+        price = Skyward::ORM::Query.new(product, session, alias_name: :inner)
+                                   .where(inner_table[:id].eq(product[:id])).select(product_price)
+
+        assert_equal [4, 2, 1, 3], products.order(price).run.map(&:id)
+      end
+    end
+
+    describe 'with grouping and join conditions' do
+      let(:prefix) { Skyward.fragment('coalesce(?, ?)', todo[:title], '-') }
+
+      before do
+        insert(home_row, work_row)
+        insert(milk.with(list_id: 1), eggs.with(list_id: 1), milk.with(id: 3, list_id: 2))
+      end
+
+      describe 'with numbered placeholders' do
+        let(:adapter) { numbered }
+
+        it "binds a grouped subquery's values, limit and offset with the query's own" do
+          grouped = query.group(prefix).having(prefix.eq('Buy milk')).limit(5).offset(1)
+                         .select(todo_id, id: todo[:id].max)
+          sql, binds = query.where(title: 'Buy milk').where(id: grouped).to_sql
+
+          assert_equal [%w[$1 $2 $3 $4 $5], 5], [sql.scan(/\$\d+/).uniq.sort, binds.size]
+        end
+      end
+
+      it 'numbers a grouped subquery with a bound value after the values around it' do
+        grouped = query.group(prefix).having(prefix.eq('Buy milk')).limit(5).select(todo_id, id: todo[:id].max)
+
+        assert_equal [3], query.where(title: 'Buy milk').where(id: grouped).run.map(&:id)
+      end
+
+      it 'matches a subquery that only has a having' do
+        counted = query.having(todo[:id].count.gt(2)).exists
+
+        assert_equal [1, 2], lists.where(counted).order(:id).run.map(&:id)
+      end
+
+      it 'takes a query as a having condition' do
+        done = query.where(id: 2).select(todo_done)
+        grouped = query.group(:list_id).having(done).select(TablesFixtures::Progress, finished: '1 = 1')
+
+        assert_equal 2, grouped.run.size
+      end
+
+      it 'takes an exists query in a join condition' do
+        mine = query.where(todo[:list_id].eq(list[:id]), id: 3).exists
+        joined_rows = query.join(list, todo[:list_id].eq(list[:id]).and(mine))
+
+        assert_equal [3], joined_rows.run.map(&:id)
+      end
+
+      it 'joins by columns from an aliased base table' do
+        assert_equal [1, 2, 3], renamed.join(list, list_id: :id).run.map(&:id).sort
+      end
+    end
+
+    describe 'the query itself' do
+      it 'is a scalar subquery compared with a value' do
+        sql = %(#{select} WHERE (SELECT "id" FROM "lists" WHERE "name" = ?) = ?)
+
+        assert_equal empty.shown(sql, ['Home', 1]), query.where(home.eq(1)).to_sql
+      end
+
+      { lt: '<', lte: '<=', gt: '>', gte: '>=' }.each do |name, operator|
+        it "compares itself with #{operator}" do
+          sql = %(#{select} WHERE (SELECT "id" FROM "lists" WHERE "name" = ?) #{operator} ?)
+
+          assert_equal empty.shown(sql, ['Home', 2]), query.where(home.public_send(name, 2)).to_sql
+        end
+      end
+
+      it 'can be anded with another condition' do
+        combined = done_query.and(done_query.not)
+        sql = "#{select} WHERE (SELECT \"done\" FROM \"todos\" WHERE \"id\" = ?) AND " \
+              'NOT (((SELECT "done" FROM "todos" WHERE "id" = ?)) IS TRUE)'
+
+        assert_equal empty.shown(sql, [1, 1]), query.where(combined).to_sql
+      end
+
+      it 'has the conditions of its scalar value' do
+        assert_equal [done_query.term], done_query.conditions
+      end
+    end
+
+    describe 'a fragment with a query in it' do
+      it 'binds the query as a value' do
+        sql = %(#{select} WHERE ((SELECT "id" FROM "lists" WHERE "name" = ?) IS NOT NULL))
+
+        assert_equal empty.shown(sql, ['Home']), query.where('? IS NOT NULL', home).to_sql
+      end
+
+      it 'binds a query given to Skyward.fragment' do
+        sql = %(#{select} WHERE ((SELECT "id" FROM "lists" WHERE "name" = ?) IS NOT NULL))
+
+        assert_equal empty.shown(sql, ['Home']), query.where(Skyward.fragment('? IS NOT NULL', home)).to_sql
+      end
+    end
+
+    describe 'an exists expression' do
+      let(:open) { query.where(todo[:list_id].eq(list[:id]), done: false).exists }
+
+      it 'ignores a projection\'s select expressions' do
+        counted = query.where(done: false).select(todo_count, count: Skyward.fragment('count(*) + ?', 0)).exists
+        sql = %(#{select_lists} WHERE EXISTS (SELECT 1 FROM "todos" WHERE "done" = ?))
+
+        assert_equal empty.shown(sql, [false]), lists.where(counted).to_sql
+      end
+
+      it 'writes EXISTS with a correlated subquery' do
+        sql = "#{select_lists} WHERE EXISTS (SELECT 1 FROM \"todos\" " \
+              'WHERE "todos"."list_id" = "lists"."id" AND "done" = ?)'
+
+        assert_equal empty.shown(sql, [false]), lists.where(open).to_sql
+      end
+
+      it 'returns the rows it has' do
+        insert(home_row, work_row)
+        insert(milk.with(list_id: 1), eggs.with(list_id: 2))
+
+        assert_equal [list.new(id: 1, name: 'Home')], lists.where(open).run
+      end
+
+      it 'negates with NOT, keeping nothing it has' do
+        insert(home_row, work_row)
+        insert(milk.with(list_id: 1), eggs.with(list_id: 2))
+        sql = "#{select_lists} WHERE NOT (EXISTS (SELECT 1 FROM \"todos\" " \
+              'WHERE "todos"."list_id" = "lists"."id" AND "done" = ?))'
+
+        assert_equal [empty.shown(sql, [false]), [list.new(id: 2, name: 'Work')]],
+                     [lists.exclude(open).to_sql, lists.exclude(open).run]
+      end
+
+      it 'can be selected as a boolean member' do
+        sql = 'SELECT "lists"."id" AS "list_id", (EXISTS (SELECT 1 FROM "todos" ' \
+              'WHERE "todos"."list_id" = "lists"."id" AND "done" = ?)) AS "finished" FROM "lists"'
+
+        assert_equal empty.shown(sql, [false]),
+                     lists.select(TablesFixtures::Progress, list_id: list[:id], finished: open).to_sql
+      end
+    end
+
+    describe 'table aliases' do
+      it 'refuses an alias of a class with no table' do
+        expected = "TablesFixtures::Todo can't join TablesFixtures::Typed as :t, which isn't a table class"
+
+        assert_raises_with_message(ArgumentError, expected) { query.join(TablesFixtures::Typed.as(:t), id: :integer) }
+      end
+
+      it 'refuses joining the same alias twice' do
+        expected = "TablesFixtures::Todo can't join TablesFixtures::Todo as :other, since other is already in the query"
+
+        assert_raises_with_message(ArgumentError, expected) do
+          query.join(other_table, list_id: :id).join(other_table, id: :id)
+        end
+      end
+
+      it 'refuses an alias that names a table already in the query' do
+        expected = "TablesFixtures::Todo can't join TablesFixtures::Todo as :todos, since todos is already in the query"
+
+        assert_raises_with_message(ArgumentError, expected) { query.join(Skyward::ORM::Tables::Alias.new(todo, :todos), list_id: :id) }
+      end
+
+      it 'refuses merging a different join whose alias names one already in the query' do
+        expected = "TablesFixtures::Todo can't merge a different join of TablesFixtures::List, " \
+                   'since lists is already in the query'
+
+        assert_raises_with_message(ArgumentError, expected) do
+          query.join(list, list_id: :id).merge(query.join(list.as(:lists), list_id: :id))
+        end
+      end
+
+      it 'names an aliased base table and its columns' do
+        sql = %(SELECT "id", "title" FROM "todos" AS "other" WHERE "other"."done" = ?)
+
+        assert_equal empty.shown(sql, [true]),
+                     other.select(TablesFixtures::TodoTitle).where(other_table[:done].eq(true)).to_sql
+      end
+
+      it 'leaves an aliased base table own columns unqualified when it has no joins' do
+        sql = %(#{select.sub('FROM "todos"', 'FROM "todos" AS "other"')} WHERE "done" = ?)
+
+        assert_equal empty.shown(sql, [true]), other.where(done: true).to_sql
+      end
+
+      it 'qualifies an aliased base table beside a join' do
+        sql = 'SELECT "t"."id", "t"."list_id", "t"."title", "t"."priority", "t"."due_on", "t"."done", ' \
+              '"t"."created_at" FROM "todos" AS "t" JOIN "lists" ON "t"."list_id" = "lists"."id" ' \
+              'WHERE "t"."done" = ?'
+
+        assert_equal empty.shown(sql, [false]), renamed.join(list, list_id: :id).where(done: false).to_sql
+      end
+
+      it 'joins the same table twice under an alias' do
+        sql = 'SELECT "todos"."id", "todos"."list_id", "todos"."title", "todos"."priority", ' \
+              '"todos"."due_on", "todos"."done", "todos"."created_at" ' \
+              'FROM "todos" JOIN "todos" AS "other" ON "todos"."list_id" = "other"."id"'
+
+        assert_equal [sql, []], query.join(other_table, list_id: :id).to_sql
+      end
+
+      it "reads the joined alias's columns through it" do
+        sql = 'SELECT "todos"."id", "todos"."list_id", "todos"."title", "todos"."priority", ' \
+              '"todos"."due_on", "todos"."done", "todos"."created_at" ' \
+              'FROM "todos" JOIN "todos" AS "other" ON "todos"."list_id" = "other"."id" ' \
+              'WHERE "other"."title" = ?'
+
+        assert_equal empty.shown(sql, ['Buy milk']),
+                     query.join(other_table, list_id: :id).where(other_table[:title].eq('Buy milk')).to_sql
+      end
+
+      it 'correlates a subquery over the same table under an alias' do
+        subquery = other.where(other_table[:list_id].eq(todo[:list_id])).select(todo_id)
+        sql = "#{select} WHERE \"id\" IN " \
+              '(SELECT "id" FROM "todos" AS "other" WHERE "other"."list_id" = "todos"."list_id")'
+
+        assert_equal [sql, []], query.where(id: subquery).to_sql
       end
     end
   end

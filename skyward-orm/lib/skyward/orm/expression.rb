@@ -12,31 +12,32 @@ class Skyward::ORM::Expression
     freeze
   end
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
   def lt(other) = compare('<', other)
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
   def lte(other) = compare('<=', other)
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
   def gt(other) = compare('>', other)
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
   def gte(other) = compare('>=', other)
 
-  # @rbs value: T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped]
+  # @rbs value: T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped] |
+  #             Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
   def eq(value) = all(Skyward::ORM::Queries::Terms.equal(@term, value))
 
-  # @rbs other: Skyward::ORM::Expression[bool]
+  # @rbs other: Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
   def and(other) = all(conditions + other.conditions)
 
-  # @rbs other: Skyward::ORM::Expression[bool]
+  # @rbs other: Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
   def or(other)
     Skyward::ORM::Expression.new(

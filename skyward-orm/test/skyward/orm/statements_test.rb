@@ -553,6 +553,63 @@ describe Skyward::ORM::Statements do
     end
   end
 
+  describe '.sql_name' do
+    it 'is the alias when it has one, and the table name otherwise' do
+      assert_equal %i[t todos],
+                   [Skyward::ORM::Statements.sql_name(todo, :t), Skyward::ORM::Statements.sql_name(todo, nil)]
+    end
+  end
+
+  describe '.join_name' do
+    it 'is the name the joined table goes by' do
+      join = Skyward::ORM::Queries::Clauses::Join.new(
+        keyword: 'JOIN', table: TablesFixtures::List, conditions: [], alias_name: :l
+      )
+
+      assert_equal :l, Skyward::ORM::Statements.join_name(join)
+    end
+  end
+
+  describe '.sql_names' do
+    it 'is the name of the table and of each join, by alias where there is one' do
+      join = Skyward::ORM::Queries::Clauses::Join.new(
+        keyword: 'JOIN', table: TablesFixtures::List, conditions: [], alias_name: :l
+      )
+
+      assert_equal %i[todos l], Skyward::ORM::Statements.sql_names(todo, nil, [join])
+    end
+  end
+
+  describe '.described' do
+    it 'names the table, and its alias when it has one' do
+      assert_equal(
+        ['TablesFixtures::Todo', 'TablesFixtures::Todo as :t'],
+        [nil, :t].map { |alias_name| Skyward::ORM::Statements.described(todo, alias_name) }
+      )
+    end
+  end
+
+  describe '.aliased' do
+    it 'quotes the table and its alias' do
+      assert_equal ['"todos"', '"todos" AS "t"'],
+                   [Skyward::ORM::Statements.aliased(todo, nil), Skyward::ORM::Statements.aliased(todo, :t)]
+    end
+  end
+
+  describe '.column_expression' do
+    it "refuses a column the table doesn't have" do
+      assert_raises_with_message(ArgumentError, 'TablesFixtures::Todo has no column titel. Did you mean title?') do
+        Skyward::ORM::Statements.column_expression(todo, :titel, nil)
+      end
+    end
+
+    it 'is an expression for the column, qualified with its table and alias' do
+      expected = Skyward::ORM::Queries::Terms::Column.new(table: todo, name: :title, qualified: true, alias_name: :t)
+
+      assert_equal expected, Skyward::ORM::Statements.column_expression(todo, :title, :t).term
+    end
+  end
+
   describe '.quote_list' do
     it 'quotes each name, in order, with commas between them' do
       assert_equal '"order", "group"', Skyward::ORM::Statements.quote_list(%i[order group])

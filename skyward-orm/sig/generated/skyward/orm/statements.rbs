@@ -77,6 +77,37 @@ module Skyward::ORM::Statements
   # @rbs return: String
   def quote: (Symbol | String name) -> String
 
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: Symbol
+  def sql_name: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> Symbol
+
+  # @rbs join: Skyward::ORM::Queries::Clauses::Join
+  # @rbs return: Symbol
+  def join_name: (Skyward::ORM::Queries::Clauses::Join join) -> Symbol
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
+  # @rbs return: Array[Symbol]
+  def sql_names: (singleton(Skyward::ORM::Record) table, Symbol? alias_name, Array[Skyward::ORM::Queries::Clauses::Join] joins) -> Array[Symbol]
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: String
+  def described: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> String
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: String
+  def aliased: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> String
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs name: Symbol
+  # @rbs alias_name: Symbol?
+  # @rbs return: Skyward::ORM::Expression[untyped]
+  def column_expression: (singleton(Skyward::ORM::Record) table, Symbol name, Symbol? alias_name) -> Skyward::ORM::Expression[untyped]
+
   # @rbs names: Array[Symbol]
   # @rbs return: String
   def quote_list: (Array[Symbol] names) -> String
