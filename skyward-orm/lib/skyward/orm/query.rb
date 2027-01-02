@@ -105,17 +105,21 @@ class Skyward::ORM::Query
     [sql, binds]
   end
 
-  # PostgreSQL reads a VALUES list's placeholders as text unless a row of it has the column's type, as the NULLs do:
-  # https://www.postgresql.org/docs/current/typeconv-union-case.html
   # @rbs rendering: Skyward::ORM::Queries::Rendering
   # @rbs columns: Array[Symbol]
   # @rbs count: Integer
   # @rbs return: String
   def tuples(rendering, columns, count)
+    given = Array.new(count) { "(#{columns.map { rendering.placeholder }.join(', ')})" }
+    [column_typing_row(columns), *given].join(', ')
+  end
+
+  # @rbs columns: Array[Symbol]
+  # @rbs return: String
+  def column_typing_row(columns)
     table = Skyward::ORM::Statements.quote(@table.table_name)
-    typed = columns.map { |column| "(SELECT #{Skyward::ORM::Statements.quote(column)} FROM #{table} LIMIT 0)" }
-    given = Array.new(count) { columns.map { rendering.placeholder } }
-    [typed, *given].map { |values| "(#{values.join(', ')})" }.join(', ')
+    nulls = columns.map { |column| "(SELECT #{Skyward::ORM::Statements.quote(column)} FROM #{table} LIMIT 0)" }
+    "(#{nulls.join(', ')})"
   end
 
   # @rbs changed: Hash[Symbol, String]

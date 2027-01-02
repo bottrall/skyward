@@ -40,13 +40,15 @@ class Skyward::ORM::Query[R]
   # @rbs return: [String, Array[untyped]]
   def updating_each: (Skyward::ORM::Database database, Array[Hash[Symbol, untyped]] rows, Class? returned_row) -> [ String, Array[untyped] ]
 
-  # PostgreSQL reads a VALUES list's placeholders as text unless a row of it has the column's type, as the NULLs do:
-  # https://www.postgresql.org/docs/current/typeconv-union-case.html
   # @rbs rendering: Skyward::ORM::Queries::Rendering
   # @rbs columns: Array[Symbol]
   # @rbs count: Integer
   # @rbs return: String
   def tuples: (Skyward::ORM::Queries::Rendering rendering, Array[Symbol] columns, Integer count) -> String
+
+  # @rbs columns: Array[Symbol]
+  # @rbs return: String
+  def column_typing_row: (Array[Symbol] columns) -> String
 
   # @rbs changed: Hash[Symbol, String]
   # @rbs return: String
