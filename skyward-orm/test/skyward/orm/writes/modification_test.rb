@@ -37,11 +37,11 @@ describe Skyward::ORM::Writes::Modification do
     )
   end
 
-  def modification(sql)
+  def modification(sql, empty: false)
     statement = lambda do |_database, returned_row|
       [[sql, (Skyward::ORM::Statements.returning(returned_row) if returned_row)].compact.join(' '), []]
     end
-    Skyward::ORM::Writes::Modification.new(TablesFixtures::List, session, statement)
+    Skyward::ORM::Writes::Modification.new(TablesFixtures::List, session, statement, empty:)
   end
 
   describe '#returning' do
@@ -53,6 +53,12 @@ describe Skyward::ORM::Writes::Modification do
       deletion.returning(list)
 
       assert_empty sent
+    end
+
+    it 'returns no rows for an empty write, without running its statement' do
+      returned = modification('DELETE FROM lists', empty: true).returning(list).run
+
+      assert_equal [[], []], [returned, sent]
     end
 
     it 'returns the violation the statement causes' do
@@ -73,6 +79,12 @@ describe Skyward::ORM::Writes::Modification do
   end
 
   describe '#run' do
+    it 'returns 0 for an empty write, without running its statement' do
+      changed = modification('DELETE FROM lists', empty: true).run
+
+      assert_equal [0, []], [changed, sent]
+    end
+
     it 'returns the violation the statement causes' do
       assert_equal violation, modification(duplicate).run
     end

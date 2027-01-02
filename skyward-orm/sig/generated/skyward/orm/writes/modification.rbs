@@ -10,11 +10,14 @@ class Skyward::ORM::Writes::Modification[R]
 
   @statement: statement
 
+  @empty: bool
+
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs statement: statement
+  # @rbs empty: bool
   # @rbs return: void
-  def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, statement statement) -> void
+  def initialize: (singleton(Skyward::ORM::Record) table, Skyward::ORM::Connection::Session session, statement statement, ?empty: bool) -> void
 
   # @rbs () -> Skyward::ORM::Writes::Returning[Array[R]]
   #    | [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]

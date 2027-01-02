@@ -79,6 +79,18 @@ describe Skyward::ORM::Query do
     end
   end
 
+  def create_arrays
+    columns = %i[integer float decimal string boolean date time].map do |element|
+      "#{element.to_s.sub('boolean', 'bool')}s #{adapter.sql_type(TestDatabase.column(:array, element:))}"
+    end
+    strings = adapter.sql_type(TestDatabase.column(:array, element: :string))
+    connection.execute(
+      "CREATE TABLE arrays (id #{adapter.sql_type(TestDatabase.column(:integer))}, #{columns.join(', ')}, " \
+      "weekdays #{strings}, tags #{strings})"
+    )
+    connection.execute('INSERT INTO arrays (id) VALUES (1)')
+  end
+
   def traced
     yield
     sent
@@ -248,15 +260,7 @@ describe Skyward::ORM::Query do
     end
 
     it 'binds an Array for an Array column as one value, and sets it' do
-      columns = %i[integer float decimal string boolean date time].map do |element|
-        "#{element.to_s.sub('boolean', 'bool')}s #{adapter.sql_type(TestDatabase.column(:array, element:))}"
-      end
-      strings = adapter.sql_type(TestDatabase.column(:array, element: :string))
-      connection.execute(
-        "CREATE TABLE arrays (id #{adapter.sql_type(TestDatabase.column(:integer))}, #{columns.join(', ')}, " \
-        "weekdays #{strings}, tags #{strings})"
-      )
-      connection.execute('INSERT INTO arrays (id) VALUES (1)')
+      create_arrays
       arrays = Skyward::ORM::Query.new(TablesFixtures::Arrayed, session)
       sent = traced { arrays.where(id: 1).update(strings: ['a,b', ''], weekdays: %i[mon fri], tags: nil).run }
       encoded = [['a,b', ''], %w[mon fri]].map { |items| adapter.encode_array(items) }
@@ -346,6 +350,188 @@ describe Skyward::ORM::Query do
 
       it 'checks its table class before writing' do
         assert_raises(Skyward::ORM::SchemaMismatch) { Skyward::ORM::Query.new(notes, session).where(id: 1).update(id: 2).run }
+      end
+    end
+  end
+
+  describe '#update_each' do
+    before { insert(milk, eggs) }
+
+    let(:renamed) { [{ id: 1, title: 'Buy oat milk' }, { id: 2, title: 'Buy rye bread' }] }
+
+    it "refuses an order, which PostgreSQL and SQLite don't both support" do
+      expected = "TablesFixtures::Todo can't update_each a query with order, " \
+                 "which PostgreSQL and SQLite don't both support"
+
+      assert_raises_with_message(ArgumentError, expected) { query.order(:title).update_each(renamed) }
+    end
+
+    it 'returns 0 for no rows, without touching the database' do
+      changed = nil
+      statements = traced { changed = query.update_each([]).run }
+
+      assert_equal [0, []], [changed, statements]
+    end
+
+    it 'runs nothing until run' do
+      assert_empty(traced { query.update_each(renamed) })
+    end
+
+    it "keeps its rows when the Array it's given changes" do
+      given = renamed.dup
+      updating = query.update_each(given)
+      given.clear
+
+      assert_equal 2, updating.run
+    end
+
+    it 'gives each row its own values in one statement, and returns how many it changed' do
+      changed = nil
+      statements = traced { changed = query.update_each(renamed).run }
+
+      assert_equal [2, 1, ['Buy oat milk', 'Buy rye bread']],
+                   [changed, statements.size, query.order(:id).run.map(&:title)]
+    end
+
+    it 'changes only the columns given' do
+      query.update_each([{ id: 2, title: 'Buy bread' }]).run
+
+      assert_equal [milk, eggs.with(title: 'Buy bread')], query.order(:id).run
+    end
+
+    it 'skips a row that does not exist, without inserting it' do
+      changed = query.update_each([*renamed, { id: 3, title: 'Buy jam' }]).run
+
+      assert_equal [2, 2], [changed, query.count]
+    end
+
+    it 'leaves the rows its conditions leave out' do
+      changed = query.where(done: false).update_each(renamed).run
+
+      assert_equal [1, ['Buy oat milk', 'Buy eggs']], [changed, query.order(:id).run.map(&:title)]
+    end
+
+    it 'takes an SQL condition naming a column it also sets' do
+      changed = query.where('title = ?', 'Buy eggs').update_each(renamed).run
+
+      assert_equal [1, ['Buy milk', 'Buy rye bread']], [changed, query.order(:id).run.map(&:title)]
+    end
+
+    it "groups an or's conditions apart from the key it matches" do
+      changed = query.where(id: 1).or(done: true).update_each([{ id: 2, title: 'Buy bread' }]).run
+
+      assert_equal [1, ['Buy milk', 'Buy bread']], [changed, query.order(:id).run.map(&:title)]
+    end
+
+    it 'sets values of every kind, NULLs included' do
+      changes = [
+        { id: 1, list_id: 2, priority: :low, due_on: Date.new(2027, 1, 2), done: true,
+          created_at: Time.utc(2027, 1, 2, 3, 4, 5) },
+        { id: 2, list_id: 1, priority: :high, due_on: nil, done: false, created_at: Time.utc(2027, 1, 3) }
+      ]
+      query.update_each(changes).run
+
+      assert_equal [milk.with(**changes.first), eggs.with(**changes.last)], query.order(:id).run
+    end
+
+    it 'sets a column to NULL when every row does' do
+      query.update_each([{ id: 2, due_on: nil }]).run
+
+      assert_equal [milk, eggs.with(due_on: nil)], query.order(:id).run
+    end
+
+    def create(name, **columns)
+      definitions = columns.map { |column, type| "#{column} #{adapter.sql_type(TestDatabase.column(*type))}" }
+      connection.execute("CREATE TABLE #{name} (#{definitions.join(', ')})")
+      connection.execute("INSERT INTO #{name} (#{columns.keys.first}) VALUES (1)")
+    end
+
+    it 'round-trips JSON' do
+      create(:webhooks, id: [:integer], settings: [:json], payload: [:json])
+      webhooks = Skyward::ORM::Query.new(TablesFixtures::Webhook, session)
+      changes = { id: 1, settings: { 'on' => [true, nil, 'é'] }, payload: nil }
+      webhooks.update_each([changes]).run
+
+      assert_equal [changes], webhooks.run.map(&:to_h)
+    end
+
+    it 'round-trips bytes' do
+      create(:uploads, id: [:integer], content: [:bytes], thumbnail: [:bytes])
+      uploads = Skyward::ORM::Query.new(TablesFixtures::Upload, session)
+      changes = { id: 1, content: "\x00\xff'\\".b, thumbnail: ''.b }
+      uploads.update_each([changes]).run
+
+      assert_equal [changes], uploads.run.map(&:to_h)
+    end
+
+    it 'round-trips decimals' do
+      create(:products, id: [:integer], price: [:decimal], discount: [:decimal])
+      products = Skyward::ORM::Query.new(TablesFixtures::Product, session)
+      changes = { id: 1, price: BigDecimal('12345678901234567890.123456789'), discount: nil }
+      products.update_each([changes]).run
+
+      assert_equal [changes], products.run.map(&:to_h)
+    end
+
+    it 'round-trips Arrays' do
+      create_arrays
+      arrays = Skyward::ORM::Query.new(TablesFixtures::Arrayed, session)
+      arrays.update_each([{ id: 1, strings: ['a,b', '', 'NULL', '"'], tags: nil }]).run
+
+      assert_equal([[['a,b', '', 'NULL', '"'], nil]], arrays.run.map { |row| [row.strings, row.tags] })
+    end
+
+    it 'matches and round-trips a UUID primary key' do
+      code = '0000000a-0000-0000-0000-000000000001'
+      uuid = adapter.sql_type(TestDatabase.column(:uuid))
+      connection.execute("CREATE TABLE coded (code #{uuid} PRIMARY KEY, name TEXT)")
+      connection.execute("INSERT INTO coded VALUES ('#{code}', 'a')")
+      rows = Skyward::ORM::Query.new(TablesFixtures::Coded, session)
+      rows.update_each([{ code:, name: 'b' }]).run
+
+      assert_equal [{ code:, name: 'b' }], rows.run.map(&:to_h)
+    end
+
+    it 'updates the rows of an aliased query' do
+      aliased = later_alias.where(later_alias[:done].eq(false))
+      changed = aliased.update_each(renamed).run
+
+      assert_equal [1, ['Buy oat milk', 'Buy eggs']], [changed, query.order(:id).run.map(&:title)]
+    end
+
+    it 'takes a condition that a query selects' do
+      insert(milk.with(id: 3, list_id: 1))
+      query.where(list_id: home_query).update_each([*renamed, { id: 3, title: 'Buy jam' }]).run
+
+      assert_equal ['Buy milk', 'Buy eggs', 'Buy jam'], query.order(:id).run.map(&:title)
+    end
+
+    it 'returns the rows it changed' do
+      changed = query.update_each(renamed).returning(title).run
+
+      assert_equal [title.new(id: 1, title: 'Buy oat milk'), title.new(id: 2, title: 'Buy rye bread')],
+                   changed.sort_by(&:id)
+    end
+
+    it "returns a violation, with the database's message" do
+      assert_equal empty.violated(violation, 'UPDATE todos SET list_id = 9 WHERE id = 2', :todos),
+                   query.update_each([{ id: 2, list_id: 9 }]).run
+    end
+
+    describe 'with numbered placeholders' do
+      let(:adapter) { numbered }
+
+      it "numbers a grouped subquery's placeholders after the rows'" do
+        prefix = Skyward.fragment('coalesce(?, ?)', todo[:title], '-')
+        grouped = query.group(prefix).having(prefix.eq('Buy milk')).select(TablesFixtures::TodoId, id: todo[:id].max)
+
+        assert_equal 1, query.where(id: grouped).update_each(renamed).run
+      end
+
+      it "numbers its conditions' placeholders after the rows'" do
+        query.where(done: false).update_each(renamed).run
+
+        assert_equal ['Buy oat milk', 'Buy eggs'], query.order(:id).run.map(&:title)
       end
     end
   end

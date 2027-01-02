@@ -42,6 +42,14 @@ module TablesFixtures
     field :search, :string, description: 'The search.'
   end
 
+  class Coded < Skyward::ORM::Record
+    table :coded
+    primary_key :code
+
+    field :code, :uuid, description: 'The key.'
+    field :name, :string, description: 'The name.'
+  end
+
   class Product < Skyward::ORM::Record
     table :products
 

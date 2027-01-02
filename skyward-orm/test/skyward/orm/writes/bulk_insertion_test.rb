@@ -15,6 +15,14 @@ describe Skyward::ORM::Writes::BulkInsertion do
     it 'is frozen' do
       assert_predicate bulk_insertion(todo, []), :frozen?
     end
+
+    it "keeps its rows when the Array it's given changes" do
+      given = both.dup
+      inserting = bulk_insertion(todo, given)
+      given.clear
+
+      assert_equal 2, inserting.run
+    end
   end
 
   describe '#returning' do
@@ -78,13 +86,6 @@ describe Skyward::ORM::Writes::BulkInsertion do
     end
 
     describe 'returning a row class' do
-      it 'returns no rows for no rows, without touching the database' do
-        inserted = nil
-        statements = traced { inserted = bulk_insertion(todo, []).returning(title).run }
-
-        assert_equal [[], []], [inserted, statements]
-      end
-
       it 'returns the rows it inserted, returning only their members' do
         inserted = nil
         statements = traced { inserted = bulk_insertion(todo, both).returning(title).run }

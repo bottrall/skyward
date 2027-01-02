@@ -536,6 +536,7 @@ Todo.insert(title: 'Buy milk', list_id: 1).run                                  
 Todo.insert_all([{ title: 'Eggs', list_id: 1 }, { title: 'Bread', list_id: 1 }]).run   # => Integer, the rows inserted
 Todo.where(id: 42).update(done: true).run                                              # => Integer, the rows updated
 Todo.where(done: true).delete.run                                                      # => Integer, the rows deleted
+Todo.update_each([{ id: 1, title: 'Eggs' }, { id: 2, title: 'Bread' }]).run            # => Integer, the rows updated
 ```
 
 `returning` gives you the table's own rows, with every column. For fewer columns, pass it a `Skyward.data` class whose fields are all columns of the table. It comes last, just before `run`:
@@ -553,6 +554,17 @@ Todo.where(done: true).delete.returning(Id).run                                 
 ```
 
 Every row given to `insert_all` needs the same columns, and the rows it returns are in no promised order.
+
+`update` gives every row it matches the same values. `update_each` gives each row its own, in one statement:
+
+```ruby
+changes = [{ id: 1, title: 'Buy oat milk' }, { id: 2, title: 'Buy rye bread' }]
+
+Todo.update_each(changes).run                                  # => 2
+Todo.where(done: false).update_each(changes).returning.run     # => Array[Todo], leaving finished todos alone
+```
+
+Each row is matched on the primary key, and only the other columns it gives change. A row that doesn't exist is skipped, not inserted. It raises `ArgumentError` when a row lacks the primary key or has nothing else, when rows have different columns or share a key, and when they need more bound values than the database takes in one statement. No rows change nothing. The rows `returning` gives are in no promised order.
 
 To change the whole table, say so with `Todo.all`:
 

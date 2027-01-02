@@ -14,7 +14,7 @@ class Skyward::ORM::Writes::BulkInsertion
   # @rbs return: void
   def initialize(table, rows, session: Skyward::ORM::Connection::SESSION, conflict: nil)
     @table = table
-    @rows = rows
+    @rows = rows.dup.freeze
     @session = session
     @conflict = conflict
     freeze
@@ -32,12 +32,11 @@ class Skyward::ORM::Writes::BulkInsertion
   # @rbs () -> Skyward::ORM::Writes::Returning[Array[R]]
   #    | [S] (Skyward::ORM::_Row[S] row) -> Skyward::ORM::Writes::Returning[Array[S]]
   def returning(row = nil)
-    write = modification.returning(row || @table) #: untyped
-    Skyward::ORM::Writes::Returning.new(-> { @rows.empty? ? [] : write.run })
+    modification.returning(row || @table) #: untyped
   end
 
   # @rbs return: Integer | Skyward::ORM::Violation
-  def run = @rows.empty? ? 0 : modification.run
+  def run = modification.run
 
   # @rbs return: Integer
   def run! = Skyward::ORM::Statements.unviolated(run)
@@ -53,6 +52,6 @@ class Skyward::ORM::Writes::BulkInsertion
     statement = lambda do |database, returned_row|
       Skyward::ORM::Statements.insert_all(database, @table, @rows, returned_row, conflict: @conflict)
     end #: Skyward::ORM::Writes::Modification::statement
-    Skyward::ORM::Writes::Modification.new(@table, @session, statement)
+    Skyward::ORM::Writes::Modification.new(@table, @session, statement, empty: @rows.empty?)
   end
 end
