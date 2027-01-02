@@ -170,6 +170,14 @@ describe Skyward::ORM::Record do
         assert_equal 2, todo.insert_all([{ list_id: 1, title: 'Buy milk' }, { list_id: 1, title: 'Buy eggs' }]).run
       end
     end
+
+    describe '.update_each' do
+      it 'updates the rows, returning how many it changed' do
+        todo.insert(list_id: 1, title: 'Buy milk').run
+
+        assert_equal 1, todo.update_each([{ id: 1, title: 'Buy eggs' }]).run
+      end
+    end
   end
 
   describe '#initialize' do

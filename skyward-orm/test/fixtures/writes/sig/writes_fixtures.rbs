@@ -22,6 +22,8 @@ module WritesFixtures
     def update!: (Integer id) -> Integer
     def update_returning_row: (Integer id) -> (Array[Id] | Violation)
     def update_returning_table!: (Integer id) -> Array[Todo]
+    def update_each: () -> (Integer | Violation)
+    def update_each_returning_row: () -> (Array[Id] | Violation)
     def delete: () -> (Integer | Violation)
     def delete!: () -> Integer
     def delete_returning_row: () -> (Array[Id] | Violation)

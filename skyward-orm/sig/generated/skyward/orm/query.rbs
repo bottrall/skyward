@@ -8,6 +8,10 @@ class Skyward::ORM::Query[R]
   # @rbs return: Skyward::ORM::Writes::Modification[R]
   def update: (**untyped values) -> Skyward::ORM::Writes::Modification[R]
 
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: Skyward::ORM::Writes::Modification[R]
+  def update_each: (Array[Hash[Symbol, untyped]] rows) -> Skyward::ORM::Writes::Modification[R]
+
   # @rbs return: Skyward::ORM::Writes::Modification[R]
   def delete: () -> Skyward::ORM::Writes::Modification[R]
 
@@ -17,6 +21,10 @@ class Skyward::ORM::Query[R]
   # @rbs return: void
   def require_writable: (Symbol method) -> void
 
+  # @rbs method: Symbol
+  # @rbs return: void
+  def require_narrowed: (Symbol method) -> void
+
   # @rbs return: Array[String]
   def unwritable_clauses: () -> Array[String]
 
@@ -25,6 +33,29 @@ class Skyward::ORM::Query[R]
   # @rbs returned_row: Class?
   # @rbs return: [String, Array[untyped]]
   def updating: (Skyward::ORM::Database database, Hash[Symbol, untyped] values, Class? returned_row) -> [ String, Array[untyped] ]
+
+  # @rbs database: Skyward::ORM::Database
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs returned_row: Class?
+  # @rbs return: [String, Array[untyped]]
+  def updating_each: (Skyward::ORM::Database database, Array[Hash[Symbol, untyped]] rows, Class? returned_row) -> [ String, Array[untyped] ]
+
+  # PostgreSQL reads a VALUES list's placeholders as text unless a row of it has the column's type, as the NULLs do:
+  # https://www.postgresql.org/docs/current/typeconv-union-case.html
+  # @rbs rendering: Skyward::ORM::Queries::Rendering
+  # @rbs columns: Array[Symbol]
+  # @rbs count: Integer
+  # @rbs return: String
+  def tuples: (Skyward::ORM::Queries::Rendering rendering, Array[Symbol] columns, Integer count) -> String
+
+  # @rbs changed: Hash[Symbol, String]
+  # @rbs return: String
+  def assignments: (Hash[Symbol, String] changed) -> String
+
+  # @rbs key: Symbol
+  # @rbs value: String
+  # @rbs return: Skyward::ORM::Queries::Terms::Comparison
+  def matching: (Symbol key, String value) -> Skyward::ORM::Queries::Terms::Comparison
 
   # @rbs database: Skyward::ORM::Database
   # @rbs returned_row: Class?

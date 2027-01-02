@@ -80,6 +80,10 @@ class Skyward::ORM::Record
   # @rbs return: Skyward::ORM::Writes::BulkInsertion[instance]
   def self.insert_all(rows) = Skyward::ORM::Writes::BulkInsertion.new(self, rows)
 
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: Skyward::ORM::Writes::Modification[instance]
+  def self.update_each(rows) = all.update_each(rows)
+
   # @rbs **columns: untyped
   # @rbs return: void
   def initialize(**columns)

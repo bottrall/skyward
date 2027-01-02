@@ -8,15 +8,18 @@ class Skyward::ORM::Writes::Modification
   # @rbs @table: singleton(Skyward::ORM::Record)
   # @rbs @session: Skyward::ORM::Connection::Session
   # @rbs @statement: statement
+  # @rbs @empty: bool
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs session: Skyward::ORM::Connection::Session
   # @rbs statement: statement
+  # @rbs empty: bool
   # @rbs return: void
-  def initialize(table, session, statement)
+  def initialize(table, session, statement, empty: false)
     @table = table
     @session = session
     @statement = statement
+    @empty = empty
     freeze
   end
 
@@ -25,11 +28,11 @@ class Skyward::ORM::Writes::Modification
   def returning(row = nil)
     returned_row = row || @table #: Class
     Skyward::ORM::Statements.require_columns(@table, Skyward::ORM::Tables::Columns.names(returned_row))
-    Skyward::ORM::Writes::Returning.new(-> { write(returned_row) })
+    Skyward::ORM::Writes::Returning.new(-> { @empty ? [] : write(returned_row) })
   end
 
   # @rbs return: Integer | Skyward::ORM::Violation
-  def run = write(nil)
+  def run = @empty ? 0 : write(nil)
 
   # @rbs return: Integer
   def run! = Skyward::ORM::Statements.unviolated(run)

@@ -60,6 +60,12 @@ module WritesFixtures
 
     def update_returning_table!(id) = Todo.where(id:).update(done: true).returning.run!
 
+    def update_each = Todo.update_each([{ id: 1, title: 'Eggs' }, { id: 2, title: 'Milk' }]).run
+
+    def update_each_returning_row
+      Todo.where(done: false).update_each([{ id: 1, title: 'Eggs' }]).returning(Id).run
+    end
+
     def delete = Todo.where(done: true).delete.run
 
     def delete! = Todo.where(done: true).delete.run!

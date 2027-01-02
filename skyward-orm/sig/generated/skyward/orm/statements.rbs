@@ -30,6 +30,13 @@ module Skyward::ORM::Statements
   # @rbs return: [String, Array[untyped]]
   def insert_all: (Skyward::ORM::Database database, singleton(Skyward::ORM::Record) table, Array[Hash[Symbol, untyped]] rows, Class? returned_row, ?conflict: Conflict?) -> [ String, Array[untyped] ]
 
+  # @rbs database: Skyward::ORM::Database
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs condition_binds: Integer
+  # @rbs return: [Array[Symbol], Array[untyped]]
+  def update_each_values: (Skyward::ORM::Database database, singleton(Skyward::ORM::Record) table, Array[Hash[Symbol, untyped]] rows, ?condition_binds: Integer) -> [ Array[Symbol], Array[untyped] ]
+
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs columns: Array[Symbol]
   # @rbs return: Conflict
@@ -117,6 +124,39 @@ module Skyward::ORM::Statements
 
   private
 
+  # @rbs generated: Array[Symbol]
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs method: Symbol
+  # @rbs columns: Array[Symbol]
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: void
+  def require_rows: (Array[Symbol] generated, singleton(Skyward::ORM::Record) table, Symbol method, Array[Symbol] columns, Array[Hash[Symbol, untyped]] rows) -> void
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Symbol]
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: Array[untyped]
+  def row_binds: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Array[Symbol] columns, Array[Hash[Symbol, untyped]] rows) -> Array[untyped]
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs key: Symbol
+  # @rbs columns: Array[Symbol]
+  # @rbs return: void
+  def require_settable: (singleton(Skyward::ORM::Record) table, Symbol key, Array[Symbol] columns) -> void
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs key: Symbol
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: void
+  def require_distinct: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Symbol key, Array[Hash[Symbol, untyped]] rows) -> void
+
+  # @rbs type: Skyward::ORM::Tables::column_type
+  # @rbs encoded: untyped
+  # @rbs return: untyped
+  def identity: (Skyward::ORM::Tables::column_type type, untyped encoded) -> untyped
+
   # @rbs type: Skyward::ORM::Tables::column_type?
   # @rbs value: untyped
   # @rbs return: untyped
@@ -184,6 +224,8 @@ module Skyward::ORM::Statements
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs rows: Integer
   # @rbs columns: Integer
+  # @rbs method: Symbol
+  # @rbs condition_binds: Integer
   # @rbs return: void
-  def require_bindable: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Integer rows, Integer columns) -> void
+  def require_bindable: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Integer rows, Integer columns, ?method: Symbol, ?condition_binds: Integer) -> void
 end

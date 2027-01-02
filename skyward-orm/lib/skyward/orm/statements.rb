@@ -45,19 +45,27 @@ module Skyward::ORM::Statements
 
     require_bindable(adapter, table, rows.size, columns.size)
     generated = generated(database.tables, table)
-    rows.each_with_index do |row, index|
-      subject = "#{table}.insert_all row #{index}"
-      require_alike(subject, columns, row.keys)
-      refused = unwritable(generated, table, row)
-      raise ArgumentError, "#{subject}: #{refused}" if refused
-    end
+    require_rows(generated, table, :insert_all, columns, rows)
     require_present(table, columns, generated, "#{table}.insert_all row 0")
     require_resolvable(columns, conflict, "#{table}.insert_all row 0") if conflict
-    named = table.schema.columns
-    [
-      completed(insertion(adapter, table, columns, rows.size), conflict, returned_row),
-      rows.flat_map { |row| columns.map { |column| encode(adapter, named.fetch(column), row.fetch(column)) } }
-    ]
+    [completed(insertion(adapter, table, columns, rows.size), conflict, returned_row),
+     row_binds(adapter, table, columns, rows)]
+  end
+
+  # @rbs database: Skyward::ORM::Database
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs condition_binds: Integer
+  # @rbs return: [Array[Symbol], Array[untyped]]
+  def update_each_values(database, table, rows, condition_binds: 0)
+    adapter = database.adapter
+    columns = rows.fetch(0).keys
+    key = table.schema.primary_key
+    require_settable(table, key, columns)
+    require_bindable(adapter, table, rows.size, columns.size, method: :update_each, condition_binds:)
+    require_rows(generated(database.tables, table), table, :update_each, columns, rows)
+    require_distinct(adapter, table, key, rows)
+    [columns, row_binds(adapter, table, columns, rows)]
   end
 
   # @rbs table: singleton(Skyward::ORM::Record)
@@ -197,6 +205,61 @@ module Skyward::ORM::Statements
 
   private
 
+  # @rbs generated: Array[Symbol]
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs method: Symbol
+  # @rbs columns: Array[Symbol]
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: void
+  def require_rows(generated, table, method, columns, rows)
+    rows.each_with_index do |row, index|
+      subject = "#{table}.#{method} row #{index}"
+      require_alike(subject, columns, row.keys)
+      refused = unwritable(generated, table, row)
+      raise ArgumentError, "#{subject}: #{refused}" if refused
+    end
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs columns: Array[Symbol]
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: Array[untyped]
+  def row_binds(adapter, table, columns, rows)
+    named = table.schema.columns
+    rows.flat_map { |row| columns.map { |column| encode(adapter, named.fetch(column), row.fetch(column)) } }
+  end
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs key: Symbol
+  # @rbs columns: Array[Symbol]
+  # @rbs return: void
+  def require_settable(table, key, columns)
+    subject = "#{table}.update_each row 0"
+    raise ArgumentError, "#{subject} needs #{key}, the primary key it matches" unless columns.include?(key)
+    raise ArgumentError, "#{subject} needs a column to set besides #{key}" if columns.one?
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs key: Symbol
+  # @rbs rows: Array[Hash[Symbol, untyped]]
+  # @rbs return: void
+  def require_distinct(adapter, table, key, rows)
+    column = table.schema.columns.fetch(key)
+    _, repeated = rows.map { |row| row.fetch(key) }
+                      .group_by { |value| identity(column.type, encode(adapter, column, value)) }
+                      .find { |_, values| values.size > 1 }
+    return unless repeated
+
+    raise ArgumentError, "#{table}.update_each gives #{key} #{repeated.first.inspect} more than once"
+  end
+
+  # @rbs type: Skyward::ORM::Tables::column_type
+  # @rbs encoded: untyped
+  # @rbs return: untyped
+  def identity(type, encoded) = type == :uuid ? encoded.downcase : encoded
+
   # @rbs type: Skyward::ORM::Tables::column_type?
   # @rbs value: untyped
   # @rbs return: untyped
@@ -321,14 +384,17 @@ module Skyward::ORM::Statements
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs rows: Integer
   # @rbs columns: Integer
+  # @rbs method: Symbol
+  # @rbs condition_binds: Integer
   # @rbs return: void
-  def require_bindable(adapter, table, rows, columns)
+  def require_bindable(adapter, table, rows, columns, method: :insert_all, condition_binds: 0)
     limit = adapter.bind_limit
-    binds = rows * columns
+    binds = (rows * columns) + condition_binds
     return if binds <= limit
 
+    conditions = " and #{condition_binds} in its conditions" if condition_binds.positive?
     raise ArgumentError,
-          "#{table}.insert_all binds #{binds} values, #{columns} for each of #{rows} rows, but the " \
+          "#{table}.#{method} binds #{binds} values, #{columns} for each of #{rows} rows#{conditions}, but the " \
           "database binds at most #{limit} in one statement. Split the rows, in a Skyward.transaction if they " \
           'must land together.'
   end
