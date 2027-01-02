@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.12.0](https://github.com/bottrall/skyward/compare/v0.11.0...v0.12.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **orm:** Every query and write needs `.run`. Replace `to_a` and Enumerable methods on a query with `run`, `into` on a read with `select`, and `into` before a write with `returning` after it. Replace `insert!`, `insert_all!`, `update!` and `delete!` with `insert`, `insert_all`, `update` and `delete` followed by `run!`. Move `on_conflict_do_nothing` and `on_conflict_do_update` after the insert. Regenerate signatures with `skyward signatures`.
+
+### Features
+
+* **orm:** add typed expressions for columns and conditions ([#389](https://github.com/bottrall/skyward/issues/389)) ([2bbfa32](https://github.com/bottrall/skyward/commit/2bbfa326897c9a6586f22c70e79032208a215943))
+* **orm:** group by expressions, with having and aggregates ([#392](https://github.com/bottrall/skyward/issues/392)) ([43d20e5](https://github.com/bottrall/skyward/commit/43d20e564337f7b5db516d0f63d118e2643edf11))
+* **orm:** join on any condition and add cross joins ([#390](https://github.com/bottrall/skyward/issues/390)) ([82ac20a](https://github.com/bottrall/skyward/commit/82ac20aad2582ef718e3913996453060e2cd4b83))
+* **orm:** run queries with run, and replace into with select ([#387](https://github.com/bottrall/skyward/issues/387)) ([5a3b1a8](https://github.com/bottrall/skyward/commit/5a3b1a84ca00580128810246fdf7fc835f7ca607))
+* **orm:** update many rows with their own values in one statement ([#395](https://github.com/bottrall/skyward/issues/395)) ([d3eb5a7](https://github.com/bottrall/skyward/commit/d3eb5a7c0f70f59ccbf4a777c4f2a347c538849b))
+* **orm:** use a query as a table, with `with` and `distinct` ([#396](https://github.com/bottrall/skyward/issues/396)) ([28da363](https://github.com/bottrall/skyward/commit/28da3633d61f918a3aa8d221bfae3ce33bc7b297))
+* **orm:** use a query as a value inside another query ([#393](https://github.com/bottrall/skyward/issues/393)) ([4d67f0c](https://github.com/bottrall/skyward/commit/4d67f0c54dbd8edb04e7507cb6b97137ac012503))
+
+
+### Performance Improvements
+
+* **orm:** read date columns faster ([#386](https://github.com/bottrall/skyward/issues/386)) ([3837982](https://github.com/bottrall/skyward/commit/38379820d2c00c6e8c6223502fa393e6b3e2c1c2))
+
 ## [0.11.0](https://github.com/bottrall/skyward/compare/v0.10.0...v0.11.0) (2026-12-30)
 
 

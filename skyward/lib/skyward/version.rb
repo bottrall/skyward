@@ -1,3 +1,3 @@
 # frozen_string_literal: true
 
-Skyward::VERSION = '0.11.0'
+Skyward::VERSION = '0.12.0'
