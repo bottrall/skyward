@@ -31,26 +31,28 @@ describe Skyward::ORM::Tables::Declared do
       note = '::DeclaredFixtures::Note'
       kind = ':memo | :plan'
       names = ':id | :kind | :weight | :tags'
-      matches = '?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?], ' \
-                "?kind: #{kind} | ::Array[#{kind}] | ::Range[(#{kind})?], " \
+      query = '::Skyward::ORM::Queries::Clauses[untyped]'
+      matches = "?id: ::Integer | ::Array[::Integer] | ::Range[(::Integer)?] | #{query}, " \
+                "?kind: #{kind} | ::Array[#{kind}] | ::Range[(#{kind})?] | #{query}, " \
                 '?weight: (::Float | ::Integer)? | ::Array[(::Float | ::Integer)?] | ' \
-                '::Range[(::Float | ::Integer)?], ' \
+                "::Range[(::Float | ::Integer)?] | #{query}, " \
                 '?tags: nil'
-      conditions = "?(::String | ::Skyward::ORM::Expression[bool])? condition, *untyped values, #{matches}"
+      conditions = "?(::String | ::Skyward::ORM::Expression[bool] | #{query})? condition, *untyped values, #{matches}"
       orders = "*(#{names} | ::Skyward::ORM::Expression[untyped] | " \
-               '::Skyward::ORM::Queries::Terms::Ordering) columns, ' \
+               "::Skyward::ORM::Queries::Terms::Ordering | #{query}) columns, " \
                '?id: :asc | :desc, ?kind: :asc | :desc, ?weight: :asc | :desc, ?tags: :asc | :desc'
       weight = 'weight: (::Float | ::Integer)?'
       values = "?id: ::Integer, ?kind: #{kind}, ?#{weight}, tags: ::Array[::String]"
       changes = "?id: ::Integer, ?kind: #{kind}, ?#{weight}, ?tags: ::Array[::String]"
       row = "id: ::Integer, kind: #{kind}, weight: ::Float?, tags: ::Array[::String]"
       select = 'def select: [S] (::Skyward::ORM::_Row[S] row, ' \
-               '**::String | ::Skyward::ORM::Expression[untyped] expressions) -> Rows[S]'
+               "**::String | ::Skyward::ORM::Expression[untyped] | #{query} expressions) -> Rows[S]"
       expressions = { id: '::Integer', kind:, weight: '::Float | ::Integer', tags: 'bot' }.map do |name, type|
         "(#{name.inspect}) -> ::Skyward::ORM::Expression[#{type}]"
       end
       any = 'singleton(::Skyward::ORM::Record)'
-      joined = "(#{any} table, ?(::String | ::Skyward::ORM::Expression[bool])? condition, " \
+      joined = "(#{any} | ::Skyward::ORM::Tables::Alias table, " \
+               "?(::String | ::Skyward::ORM::Expression[bool] | #{query})? condition, " \
                '*untyped values, **::Symbol on) -> Query'
       reads = lambda do |found|
         [
@@ -99,7 +101,7 @@ describe Skyward::ORM::Tables::Declared do
         '  def all: () -> Query',
         "  def join: #{joined}",
         "  def left_join: #{joined}",
-        "  def cross_join: (#{any} table) -> Query",
+        "  def cross_join: (#{any} | ::Skyward::ORM::Tables::Alias table) -> Query",
         "  def where: (#{conditions}) -> Query",
         "  def exclude: (#{conditions}) -> Query",
         "  def order: (#{orders}) -> Query",

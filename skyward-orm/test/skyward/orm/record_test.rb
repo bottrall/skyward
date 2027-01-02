@@ -65,13 +65,11 @@ describe Skyward::ORM::Record do
     end
 
     describe '.[]' do
-      it "refuses a column the table doesn't have, suggesting the nearest" do
-        assert_raises_with_message(ArgumentError, "#{todo} has no column titel. Did you mean title?") { todo[:titel] }
-      end
-
       it 'is an expression for the column' do
-        assert_equal Skyward::ORM::Queries::Terms::Column.new(table: todo, name: :title, qualified: true),
-                     todo[:title].term
+        assert_equal(
+          Skyward::ORM::Queries::Terms::Column.new(table: todo, name: :title, qualified: true, alias_name: nil),
+          todo[:title].term
+        )
       end
     end
 

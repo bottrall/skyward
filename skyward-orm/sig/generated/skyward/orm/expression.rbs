@@ -9,33 +9,34 @@ class Skyward::ORM::Expression[T]
   # @rbs return: void
   def initialize: (Skyward::ORM::Queries::Terms::term term) -> void
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def lt: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def lt: (T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped] other) -> Skyward::ORM::Expression[bool]
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def lte: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def lte: (T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped] other) -> Skyward::ORM::Expression[bool]
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def gt: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def gt: (T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped] other) -> Skyward::ORM::Expression[bool]
 
-  # @rbs other: T | Skyward::ORM::Expression[untyped]
+  # @rbs other: T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def gte: (T | Skyward::ORM::Expression[untyped] other) -> Skyward::ORM::Expression[bool]
+  def gte: (T | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped] other) -> Skyward::ORM::Expression[bool]
 
-  # @rbs value: T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped]
+  # @rbs value: T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped] |
+  #             Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def eq: (T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped] value) -> Skyward::ORM::Expression[bool]
+  def eq: (T? | Array[T?] | Range[T?] | Skyward::ORM::Expression[untyped] | Skyward::ORM::Queries::Clauses[untyped] value) -> Skyward::ORM::Expression[bool]
 
-  # @rbs other: Skyward::ORM::Expression[bool]
+  # @rbs other: Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def and: (Skyward::ORM::Expression[bool] other) -> Skyward::ORM::Expression[bool]
+  def and: (Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped] other) -> Skyward::ORM::Expression[bool]
 
-  # @rbs other: Skyward::ORM::Expression[bool]
+  # @rbs other: Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped]
   # @rbs return: Skyward::ORM::Expression[bool]
-  def or: (Skyward::ORM::Expression[bool] other) -> Skyward::ORM::Expression[bool]
+  def or: (Skyward::ORM::Expression[bool] | Skyward::ORM::Queries::Clauses[untyped] other) -> Skyward::ORM::Expression[bool]
 
   # @rbs return: Skyward::ORM::Expression[bool]
   def not: () -> Skyward::ORM::Expression[bool]

@@ -6,7 +6,7 @@ module Skyward::ORM::Queries::Terms
   # @rbs!
   #   type direction = :asc | :desc
   #   type term = :bound | Raw | Bound | Value | Column | Decimal | Fragment | Aggregate | Comparison | Null | InList |
-  #               Truth | Negation | Conjunction | Disjunction
+  #               Truth | Negation | Conjunction | Disjunction | Scalar | Exists
 
   Raw = Data.define(
     :sql #: String
@@ -24,7 +24,8 @@ module Skyward::ORM::Queries::Terms
   Column = Data.define(
     :table, #: singleton(Skyward::ORM::Record)
     :name, #: Symbol
-    :qualified #: bool
+    :qualified, #: bool
+    :alias_name #: Symbol?
   )
 
   Decimal = Data.define(
@@ -79,6 +80,14 @@ module Skyward::ORM::Queries::Terms
     :direction #: direction
   )
 
+  Scalar = Data.define(
+    :plan #: Skyward::ORM::Queries::Plan
+  )
+
+  Exists = Data.define(
+    :plan #: Skyward::ORM::Queries::Plan
+  )
+
   UNTYPED = Skyward::ORM::Tables::Column.new(
     name: :expression, type: :untyped, nullable: true, union: [], element: nil
   ) #: Skyward::ORM::Tables::Column
@@ -93,10 +102,11 @@ module Skyward::ORM::Queries::Terms
 
     # @rbs adapter: Skyward::ORM::_Adapter
     # @rbs grouped: Array[term]
+    # @rbs values: Array[untyped]
     # @rbs return: void
-    def initialize(adapter, grouped:)
+    def initialize(adapter, grouped:, values: [])
       @adapter = adapter
-      @values = []
+      @values = values.dup
       @grouped = grouped
       @shaped = {}
     end
@@ -123,14 +133,51 @@ module Skyward::ORM::Queries::Terms
     end
   end
 
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs values: Array[untyped]
+  # @rbs &: () -> Array[term]
+  # @rbs return: Bindings?
+  def bindings(adapter, values: [])
+    return unless adapter.numbered_placeholders?
+
+    grouped = yield
+    Bindings.new(adapter, grouped:, values:) unless grouped.empty?
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Array[term]
+  def plan_terms(plan)
+    plan.expressions.values + plan.joins.flat_map(&:conditions) + plan.conditions + plan.groups + plan.having +
+      plan.orders.map(&:term)
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Array[term]
+  def grouped(plan) = plan.groups + nested_groups(plan_terms(plan))
+
+  # @rbs terms: Array[term]
+  # @rbs return: Array[term]
+  def nested_groups(terms)
+    terms.flat_map do |term|
+      case term
+      when Scalar, Exists then grouped(term.plan)
+      else nested_groups(children(term))
+      end
+    end
+  end
+
+  # @rbs value: untyped
+  # @rbs return: bool
+  def expression?(value) = value.is_a?(Skyward::ORM::Expression) || value.is_a?(Skyward::ORM::Queries::Clauses)
+
   # @rbs sql: String
   # @rbs values: Array[untyped]
   # @rbs return: Fragment
   def fragment(sql, values)
-    scalars = values.map { |value| value.is_a?(Skyward::ORM::Expression) ? nil : value }
+    scalars = values.map { |value| expression?(value) ? nil : value }
     Skyward::ORM::Statements::Placeholders.require_scalars(scalars, 'An SQL condition')
     terms = values.map do |value|
-      value.is_a?(Skyward::ORM::Expression) ? value.term : Value.new(column: UNTYPED, value:)
+      expression?(value) ? value.term : Value.new(column: UNTYPED, value:)
     end
     Fragment.new(sql:, terms:)
   end
@@ -141,7 +188,8 @@ module Skyward::ORM::Queries::Terms
   # @rbs return: Comparison
   def compare(term, operator, value)
     case value
-    when Skyward::ORM::Expression then Comparison.new(left: term, operator:, right: value.term)
+    when Skyward::ORM::Expression, Skyward::ORM::Queries::Clauses
+      Comparison.new(left: decimal(term, []), operator:, right: decimal(value.term, []))
     when nil, Array, Range
       raise ArgumentError,
             "#{subject(term)} can't be compared with #{value.inspect}, only with one value. " \
@@ -156,7 +204,7 @@ module Skyward::ORM::Queries::Terms
   # @rbs value: untyped
   # @rbs return: Array[term]
   def equal(term, value)
-    return [compare(term, '=', value)] if value.is_a?(Skyward::ORM::Expression)
+    return [compare(term, '=', value)] if expression?(value)
 
     present = value.is_a?(Array) ? value.compact : value
     require_comparable(term, present) unless present.nil?
@@ -171,6 +219,8 @@ module Skyward::ORM::Queries::Terms
     when nil then [Null.new(term:)]
     when Array then [InList.new(term:, values: value.compact, null: value.include?(nil))]
     when Range then within(term, value)
+    when Skyward::ORM::Queries::Clauses
+      [Comparison.new(left: decimal(term, []), operator: 'IN', right: value.term)]
     else [comparison(term, '=', value)]
     end
   end
@@ -195,12 +245,22 @@ module Skyward::ORM::Queries::Terms
   def conditions(term)
     return term.conditions if term.is_a?(Conjunction)
 
-    nonboolean = term.is_a?(Column) && !%i[boolean untyped].include?(column(term).type)
+    nonboolean = (term.is_a?(Column) || term.is_a?(Scalar)) && !%i[boolean untyped].include?(typed(term).type)
     if term.is_a?(Aggregate) || nonboolean
       raise ArgumentError, "#{subject(term)} isn't a condition. Compare it with a value, such as with eq"
     end
 
     [term]
+  end
+
+  # @rbs term: term
+  # @rbs values: Array[untyped]
+  # @rbs return: term
+  def decimal(term, values)
+    return term if term.is_a?(Column) || decimal?(term)
+    return term unless values.any?(BigDecimal) || (term.is_a?(Scalar) && scalar_column(term.plan).type == :decimal)
+
+    Decimal.new(term:)
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter
@@ -247,6 +307,9 @@ module Skyward::ORM::Queries::Terms
                left, left_binds = shapes(adapter, term.left, bindings:)
                right, right_binds = shapes(adapter, term.right, bindings:)
                [term.with(left:, right:), left_binds + right_binds]
+             when Scalar, Exists
+               plan, binds = shape_plan(adapter, term.plan, bindings:)
+               [term.with(plan:), binds]
              else [term, []]
              end #: [term, Array[untyped]]
     bindings&.share(term, result.fetch(0))
@@ -264,9 +327,64 @@ module Skyward::ORM::Queries::Terms
     [orders.map.with_index { |order, index| order.with(term: terms.fetch(index)) }, binds]
   end
 
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs bindings: Bindings?
+  # @rbs return: [Skyward::ORM::Queries::Plan, Array[untyped]]
+  def shape_plan(adapter, plan, bindings: nil)
+    expressions, expression_binds = shapes(adapter, plan.expressions.values, bindings:)
+    joins, join_binds = shape_joins(adapter, plan.joins, bindings:)
+    conditions, condition_binds = shapes(adapter, plan.conditions, bindings:)
+    groups, group_binds = shapes(adapter, plan.groups, bindings:)
+    having, having_binds = shapes(adapter, plan.having, bindings:)
+    orders, order_binds = order_shapes(adapter, plan.orders, bindings:)
+    limit, limit_binds = shape_count(plan.limit, bindings:)
+    offset, offset_binds = shape_count(plan.offset, bindings:)
+    shaped = plan.with(
+      expressions: plan.expressions.keys.zip(expressions).to_h,
+      joins:,
+      conditions:,
+      groups:,
+      having:,
+      orders:,
+      limit:,
+      offset:
+    )
+    binds = [
+      expression_binds, join_binds, condition_binds, group_binds, having_binds, order_binds, limit_binds, offset_binds
+    ].flatten(1)
+    [shaped, binds]
+  end
+
   # @rbs term: Column
   # @rbs return: Skyward::ORM::Tables::Column
   def column(term) = term.table.schema.columns.fetch(term.name)
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: [Symbol, term?]
+  def selection(plan)
+    member = Skyward::ORM::Tables::Columns.names(plan.row).fetch(0)
+    [member, plan.expressions.fetch(member, nil)]
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: void
+  def require_one_column(plan)
+    members = Skyward::ORM::Tables::Columns.names(plan.row)
+    return if members.one?
+
+    raise ArgumentError,
+          "#{plan.table} can't be a value, since it selects #{members.size} columns, not one. " \
+          'Select one column with select'
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Skyward::ORM::Tables::Column
+  def scalar_column(plan)
+    member, term = selection(plan)
+    selected = term ? typed(term) : plan.table.schema.columns.fetch(member)
+    selected.with(nullable: true)
+  end
 
   # @rbs term: term
   # @rbs return: bool
@@ -279,31 +397,67 @@ module Skyward::ORM::Queries::Terms
     end
   end
 
-  # @rbs tables: Array[singleton(Skyward::ORM::Record)]
-  # @rbs table: singleton(Skyward::ORM::Record)
-  # @rbs return: bool
-  def among?(tables, table) = tables.any? { |candidate| candidate.table_name == table.table_name }
-
   # @rbs term: term
   # @rbs return: Array[Column]
   def column_terms(term)
     case term
     when Column then [term]
-    when Decimal, Null, InList, Aggregate then column_terms(term.term)
-    when Comparison then column_terms(term.left) + column_terms(term.right)
-    when Fragment then term.terms.flat_map { |inner| column_terms(inner) }
-    when Negation, Conjunction then term.conditions.flat_map { |inner| column_terms(inner) }
-    when Disjunction then (term.left + term.right).flat_map { |inner| column_terms(inner) }
-    else []
+    when Scalar, Exists then outer_columns(term.plan)
+    else children(term).flat_map { |child| column_terms(child) }
     end
   end
 
   private
 
   # @rbs term: term
+  # @rbs return: Array[term]
+  def children(term)
+    case term
+    when Decimal, Null, InList, Aggregate, Truth then [term.term]
+    when Comparison then [term.left, term.right]
+    when Fragment then term.terms
+    when Negation, Conjunction then term.conditions
+    when Disjunction then term.left + term.right
+    else []
+    end
+  end
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Array[Column]
+  def outer_columns(plan)
+    own = Skyward::ORM::Statements.sql_names(plan.table, plan.alias_name, plan.joins)
+    plan_terms(plan).flat_map { |term| column_terms(term) }.select do |column|
+      column.qualified && !own.include?(Skyward::ORM::Statements.sql_name(column.table, column.alias_name))
+    end
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
+  # @rbs bindings: Bindings?
+  # @rbs return: [Array[Skyward::ORM::Queries::Clauses::Join], Array[untyped]]
+  def shape_joins(adapter, joins, bindings:)
+    pairs = joins.map do |join|
+      conditions, binds = shapes(adapter, join.conditions, bindings:)
+      [join.with(conditions:), binds]
+    end #: Array[[Skyward::ORM::Queries::Clauses::Join, Array[untyped]]]
+    [pairs.map { |join, _| join }, pairs.flat_map { |_, binds| binds }]
+  end
+
+  # @rbs count: Integer | Symbol | Bound | nil
+  # @rbs bindings: Bindings?
+  # @rbs return: [Symbol | Bound | nil, Array[untyped]]
+  def shape_count(count, bindings:)
+    if count.nil? then [nil, []]
+    elsif bindings then [bindings.slot(Value.new(column: UNTYPED, value: count)), []]
+    else [:bound, [count]]
+    end
+  end
+
+  # @rbs term: term
   # @rbs return: Skyward::ORM::Tables::Column
   def typed(term)
     return column(term) if term.is_a?(Column)
+    return scalar_column(term.plan) if term.is_a?(Scalar)
 
     decimal?(term) ? DECIMAL : UNTYPED
   end
@@ -327,15 +481,6 @@ module Skyward::ORM::Queries::Terms
     raise ArgumentError, "#{subject(term)} can't match #{range.inspect}, a range with neither end" if ends.empty?
 
     ends
-  end
-
-  # @rbs term: term
-  # @rbs values: Array[untyped]
-  # @rbs return: term
-  def decimal(term, values)
-    return term if term.is_a?(Column) || decimal?(term) || values.none?(BigDecimal)
-
-    Decimal.new(term:)
   end
 
   # @rbs adapter: Skyward::ORM::_Adapter

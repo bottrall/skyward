@@ -3,11 +3,13 @@
 module Skyward::ORM::Tables::Declared
   extend self
 
-  ANY_TABLE = 'singleton(::Skyward::ORM::Record)' #: String
+  ANY_TABLE = 'singleton(::Skyward::ORM::Record) | ::Skyward::ORM::Tables::Alias' #: String
 
   EXPRESSION = '::Skyward::ORM::Expression' #: String
 
-  ROW = "[S] (::Skyward::ORM::_Row[S] row, **::String | #{EXPRESSION}[untyped] expressions) -> Rows[S]".freeze #: String
+  QUERY = '::Skyward::ORM::Queries::Clauses[untyped]' #: String
+
+  ROW = "[S] (::Skyward::ORM::_Row[S] row, **::String | #{EXPRESSION}[untyped] | #{QUERY} expressions) -> Rows[S]".freeze #: String
 
   NUMBERS = { float: '::Float | ::Integer', decimal: '::BigDecimal | ::Integer' }.freeze #: Hash[Symbol, String]
 
@@ -73,8 +75,8 @@ module Skyward::ORM::Tables::Declared
   # @rbs name: String
   # @rbs return: String
   def join_declaration(name)
-    "def #{name}: (#{ANY_TABLE} table, ?(::String | #{EXPRESSION}[bool])? condition, *untyped values, " \
-      '**::Symbol on) -> Query'
+    "def #{name}: (#{ANY_TABLE} table, " \
+      "?(::String | #{EXPRESSION}[bool] | #{QUERY})? condition, *untyped values, **::Symbol on) -> Query"
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -132,7 +134,9 @@ module Skyward::ORM::Tables::Declared
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: String
-  def conditions(klass) = "?(::String | #{EXPRESSION}[bool])? condition, *untyped values, #{matches(klass)}"
+  def conditions(klass)
+    "?(::String | #{EXPRESSION}[bool] | #{QUERY})? condition, *untyped values, #{matches(klass)}"
+  end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
   # @rbs return: String
@@ -146,7 +150,7 @@ module Skyward::ORM::Tables::Declared
     return 'nil' if Skyward::ORM::Tables::Values::WHOLE.key?(column.type)
 
     item = written(klass, field)
-    [item, "::Array[#{item}]", "::Range[(#{present(column, field)})?]"].join(' | ')
+    [item, "::Array[#{item}]", "::Range[(#{present(column, field)})?]", QUERY].join(' | ')
   end
 
   # @rbs klass: singleton(Skyward::ORM::Record)
@@ -170,7 +174,7 @@ module Skyward::ORM::Tables::Declared
   # @rbs return: String
   def orders(klass)
     directions = klass.fields.map { |field| "?#{field.name}: :asc | :desc" }
-    given = "#{names(klass)} | #{EXPRESSION}[untyped] | ::Skyward::ORM::Queries::Terms::Ordering"
+    given = "#{names(klass)} | #{EXPRESSION}[untyped] | ::Skyward::ORM::Queries::Terms::Ordering | #{QUERY}"
     "*(#{given}) columns, #{directions.join(', ')}"
   end
 

@@ -59,7 +59,7 @@ class Skyward::ORM::Query
     set = Skyward::ORM::Statements.binds(database.adapter, @table, values)
     changing(database, :update, columns, set, returned_row) do |rendering|
       assignments = columns.map { |column| "#{Skyward::ORM::Statements.quote(column)} = #{rendering.placeholder}" }
-      "UPDATE #{Skyward::ORM::Statements.quote(@table.table_name)} SET #{assignments.join(', ')}"
+      "UPDATE #{Skyward::ORM::Statements.aliased(@table, @alias_name)} SET #{assignments.join(', ')}"
     end
   end
 
@@ -68,7 +68,7 @@ class Skyward::ORM::Query
   # @rbs return: [String, Array[untyped]]
   def deleting(database, returned_row)
     changing(database, :delete, [], [], returned_row) do
-      "DELETE FROM #{Skyward::ORM::Statements.quote(@table.table_name)}"
+      "DELETE FROM #{Skyward::ORM::Statements.aliased(@table, @alias_name)}"
     end
   end
 
@@ -80,15 +80,17 @@ class Skyward::ORM::Query
   # @rbs &: (Skyward::ORM::Queries::Rendering rendering) -> String
   # @rbs return: [String, Array[untyped]]
   def changing(database, method, columns, set, returned_row)
-    conditions, binds = Skyward::ORM::Queries::Terms.shapes(database.adapter, @conditions)
-    sql = database.cached_sql([method, @table, columns, returned_row, conditions]) do
-      rendering = Skyward::ORM::Queries::Rendering.new(database.adapter, @table, [])
+    terms = Skyward::ORM::Queries::Terms
+    bindings = terms.bindings(database.adapter, values: set) { terms.nested_groups(@conditions) }
+    conditions, binds = terms.shapes(database.adapter, @conditions, bindings:)
+    sql = database.cached_sql([method, @table, @alias_name, columns, returned_row, conditions]) do
+      rendering = Skyward::ORM::Queries::Rendering.new(database.adapter, @table, [], alias_name: @alias_name)
       [
         yield(rendering),
         rendering.where(conditions),
         (Skyward::ORM::Statements.returning(returned_row) if returned_row)
       ].compact.join(' ')
     end
-    [sql, set + binds]
+    [sql, bindings ? bindings.values : set + binds]
   end
 end

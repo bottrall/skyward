@@ -298,7 +298,7 @@ Todo.join(List, list_id: :id).order(List[:name], Todo[:due_on].desc)
 | `Todo[:due_on].min`, `Todo[:due_on].max`    | `min(due_on)`, `max(due_on)`                                       |
 | `Skyward.fragment('lower(?)', Todo[:title])` | `lower(title)`                                                    |
 
-- `where`, `exclude`, `or`, `having`, `group`, `order`, `join`, `left_join` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, or a fragment.
+- `where`, `exclude`, `or`, `having`, `group`, `order`, `join`, `left_join` and [`select`](#projections-joins-and-aggregates) take expressions. A condition is a comparison, a `:boolean` or `:untyped` column, a fragment, or a query that selects a `:boolean` column.
 - `count`, `sum`, `min` and `max` make aggregate expressions, which `select`, `having` and `order` take. An aggregate of an aggregate, `sum` of a column that isn't a number, or a bare aggregate used as a condition raises `ArgumentError`.
 - Use `eq`, not `==`, which Ruby answers with `false`. `where(false)` raises.
 - Use `and` and `or`, not `&&` and `||`, which Ruby answers with just one of the two conditions.
@@ -325,7 +325,7 @@ Todo.where(Todo.late.or(Todo[:priority].eq(:high)))
 
 ### Joins
 
-`join` takes a table class and a condition joining it to the query. Give the condition as an [expression](#expressions), using columns of the starting table, any table already joined, and the one being joined, or as an SQL string with bound values:
+`join` takes a table class or a [table alias](#table-aliases), and a condition joining it to the query. Give the condition as an [expression](#expressions), using columns of the starting table, any table already joined, and the one being joined, or as an SQL string with bound values:
 
 ```ruby
 Todo.join(List, Todo[:list_id].eq(List[:id]))
@@ -351,6 +351,53 @@ A join with no condition raises `ArgumentError`, so a forgotten condition never 
 Todo.cross_join(List)
 ```
 
+
+### Subqueries
+
+A query that selects one column is a value you can use inside another query. Write one with `select` and a one-field `Skyward.data` class:
+
+```ruby
+ListId = Skyward.data do
+  pick List, :id
+end
+
+home = List.where(name: 'Home').select(ListId)
+Todo.where(list_id: home)
+# SELECT ... FROM "todos" WHERE "list_id" IN (SELECT "id" FROM "lists" WHERE "name" = 'Home')
+```
+
+- A query used as a value must select exactly one column, or the query raises `ArgumentError`.
+- `where(list_id: query)` and `or(list_id: query)` match with `IN (SELECT ...)`.
+- `exclude(list_id: query)` keeps the rows where the column is `NULL`, and rows where the subquery returns `NULL`, which `NOT IN` would match against nothing.
+- A query that selects one column works as an expression everywhere but `group`, so it compares with a column and can be selected: `Todo[:list_id].eq(home)`, or `select(TodoWithList, list_name: name)`, where `name` is `List.where(List[:id].eq(Todo[:list_id])).select(ListName)` and `ListName` picks `List`'s `:name`.
+- A subquery can read the outer query's columns, through qualified columns such as `List[:id]`. Use a [table alias](#table-aliases) when the subquery reads the same table as the query around it.
+- A subquery used as a value is `NULL` when it finds no row, so give the member it's selected into a nullable type.
+
+`query.exists` is an `EXISTS (SELECT 1 ...)` condition for `where`, `exclude` and `select`:
+
+```ruby
+open = Todo.where(Todo[:list_id].eq(List[:id]), done: false).exists
+
+List.where(open)      # lists with an open todo
+List.exclude(open)    # lists with none
+```
+
+### Table aliases
+
+`Todo.as(:other)` names a table: the base table of a query, or a joined one. A name that isn't a Symbol raises `ArgumentError`. `Todo.as(:other)[:title]` is a column of the aliased table.
+
+```ruby
+Todo.as(:other).where(done: true)             # SELECT ... FROM "todos" AS "other"
+Todo.join(Todo.as(:other), list_id: :id)      # join todos to itself
+
+later = Todo.as(:later)
+Todo.where(
+  later.where(later[:list_id].eq(Todo[:list_id])).where(later[:due_on].gt(Todo[:due_on])).exists
+)
+```
+
+A table can be joined under more than one alias. Joining the same name twice raises `ArgumentError`.
+
 ### Scopes are class methods
 
 ```ruby
@@ -373,7 +420,7 @@ Todo.open.where(list_id: 3)                # start from a scope, then narrow it
 Todo.where(list_id: 3).merge(Todo.open)    # or combine two queries with merge
 ```
 
-In a `merge`, the other query's `limit` and `offset` replace this one's, and its `where` and `having` conditions join to this one's with `AND`.
+In a `merge`, the other query's `limit` and `offset` replace this one's, and its `where` and `having` conditions join to this one's with `AND`. The other query's table alias is ignored, so merging raises `ArgumentError` when the two aliases differ and the other query names its own table's columns, as `Todo[:done]` or a `join` on columns does.
 
 ### Seeing the SQL
 

@@ -7,6 +7,7 @@ describe Skyward::ORM::Queries::Rendering do
   terms = Skyward::ORM::Queries::Terms
   todo = TablesFixtures::Todo
   list = TablesFixtures::List
+  product = TablesFixtures::Product
   today = Date.new(2026, 10, 18)
   late = '"todos"."due_on" < ?1'
 
@@ -28,8 +29,25 @@ describe Skyward::ORM::Queries::Rendering do
   let(:products) { Skyward::ORM::Queries::Rendering.new(adapter, TablesFixtures::Product, []) }
   let(:price) { TablesFixtures::Product[:price] }
 
+  let(:plan) do
+    Skyward::ORM::Queries::Plan.new(
+      table: todo,
+      alias_name: nil,
+      joins: [],
+      row: todo,
+      expressions: {},
+      conditions: [],
+      orders: [],
+      groups: [],
+      having: [],
+      limit: nil,
+      offset: nil
+    )
+  end
+  let(:scalar_plan) { plan.with(row: TablesFixtures::TodoId) }
+
   define_method(:joined) do |keyword|
-    [Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions: [])]
+    [Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions: [], alias_name: nil)]
   end
 
   define_method(:operand) { |expression| rendering.operand(terms.shape(adapter, expression.term).first) }
@@ -73,6 +91,25 @@ describe Skyward::ORM::Queries::Rendering do
 
   describe '#operand' do
     describe 'for a column' do
+      it "refuses a column of an alias the query doesn't join" do
+        column = terms::Column.new(table: todo, name: :title, qualified: true, alias_name: :other)
+
+        assert_raises_with_message(
+          ArgumentError,
+          "TablesFixtures::Todo can't use TablesFixtures::Todo.title, " \
+          "since the query doesn't join TablesFixtures::Todo as :other"
+        ) do
+          rendering.operand(column)
+        end
+      end
+
+      it 'finds a column of the query around it' do
+        outer = Skyward::ORM::Queries::Rendering.new(adapter, todo, [])
+        inner = Skyward::ORM::Queries::Rendering.new(adapter, list, [], outer:)
+
+        assert_equal '"todos"."id"', inner.operand(todo[:id].term)
+      end
+
       it "refuses one of a table the query doesn't join" do
         assert_raises_with_message(
           ArgumentError,
@@ -148,6 +185,106 @@ describe Skyward::ORM::Queries::Rendering do
 
     it 'groups a condition in parentheses' do
       assert_equal "(#{late})", operand(overdue)
+    end
+  end
+
+  describe 'with subqueries' do
+    let(:scalar) { terms::Scalar.new(plan: scalar_plan) }
+    let(:in_query) { terms::Comparison.new(left: todo[:list_id].term, operator: 'IN', right: scalar) }
+
+    it 'writes a scalar query in parentheses' do
+      assert_equal '(SELECT "id" FROM "todos")', rendering.operand(scalar)
+    end
+
+    it 'matches a column against the query with IN' do
+      assert_equal 'WHERE "todos"."list_id" IN (SELECT "id" FROM "todos")', rendering.where([in_query])
+    end
+
+    it 'writes EXISTS with SELECT 1' do
+      assert_equal 'WHERE EXISTS (SELECT 1 FROM "todos")', rendering.where([terms::Exists.new(plan: scalar_plan)])
+    end
+
+    it 'negates EXISTS with NOT alone' do
+      assert_equal 'WHERE NOT (EXISTS (SELECT 1 FROM "todos"))',
+                   rendering.where(
+                     [terms::Exists.new(plan: scalar_plan).then do |e|
+                       terms::Negation.new(conditions: [e])
+                     end]
+                   )
+    end
+
+    it 'keeps the NULL rows when negating an IN query' do
+      assert_equal 'WHERE NOT (("todos"."list_id" IN (SELECT "id" FROM "todos")) IS TRUE)',
+                   rendering.where([terms::Negation.new(conditions: [in_query])])
+    end
+  end
+
+  describe 'with an alias' do
+    it 'names an aliased table in FROM' do
+      assert_equal 'FROM "todos" AS "t"',
+                   Skyward::ORM::Queries::Rendering.new(adapter, todo, [], alias_name: :t)
+                                                   .from(plan)
+    end
+
+    it "qualifies a joined table's column with its alias" do
+      joins = [Skyward::ORM::Queries::Clauses::Join.new(
+        keyword: 'JOIN',
+        table: list,
+        conditions: [terms::Comparison.new(left: todo[:list_id].term, operator: '=', right: list.as(:l)[:id].term)],
+        alias_name: :l
+      )]
+      aliased_rendering = Skyward::ORM::Queries::Rendering.new(adapter, todo, joins)
+
+      assert_equal ['"l"."name"', %(FROM "todos" JOIN "lists" AS "l" ON "todos"."list_id" = "l"."id")],
+                   [aliased_rendering.operand(list.as(:l)[:name].term), aliased_rendering.from(plan)]
+    end
+  end
+
+  describe 'with a subquery placeholder' do
+    it 'shares placeholder numbering with the outer renderer' do
+      bound = terms::Comparison.new(left: todo[:title].term, operator: '=', right: :bound)
+      scalar = terms::Scalar.new(plan: scalar_plan.with(conditions: [bound]))
+      sql = '(SELECT "id" FROM "todos" WHERE "todos"."title" = ?1)'
+
+      assert_equal [sql, '?2'], [rendering.operand(scalar), rendering.placeholder]
+    end
+  end
+
+  describe 'with a reloaded table class' do
+    it 'finds a column by its table name' do
+      reloaded = Class.new(Skyward::ORM::Record) do
+        table :todos
+        field :id, :untyped, description: 'The id.'
+      end
+
+      assert_equal '"todos"."id"', rendering.operand(reloaded[:id].term)
+    end
+  end
+
+  describe 'for a decimal scalar query' do
+    let(:scalar) { terms::Scalar.new(plan: plan.with(table: product, row: TablesFixtures::ProductPrice)) }
+    let(:rendering) { Skyward::ORM::Queries::Rendering.new(adapter, product, []) }
+
+    it 'writes the query alone' do
+      assert_equal '(SELECT "price" FROM "products")', rendering.operand(scalar)
+    end
+
+    it 'collates it as a decimal when compared' do
+      assert_equal 'CAST((SELECT "price" FROM "products") AS TEXT) COLLATE decimal',
+                   rendering.operand(terms::Decimal.new(term: scalar))
+    end
+
+    it 'keeps an IN query bare' do
+      comparison = terms::Comparison.new(left: product[:price].term, operator: 'IN', right: scalar)
+      sql = 'WHERE "products"."price" IN (SELECT "price" FROM "products")'
+
+      assert_equal sql, rendering.where([comparison])
+    end
+
+    it 'collates it as a decimal when ordering' do
+      sql = 'CAST((SELECT "price" FROM "products") AS TEXT) COLLATE decimal ASC'
+
+      assert_equal sql, rendering.ordered(terms::Ordering.new(term: scalar, direction: :asc))
     end
   end
 
@@ -267,7 +404,7 @@ describe Skyward::ORM::Queries::Rendering do
       end
 
       it 'keeps the NULL rows of an untyped column' do
-        column = terms::Column.new(table: TablesFixtures::Typed, name: :untyped, qualified: false)
+        column = terms::Column.new(table: TablesFixtures::Typed, name: :untyped, qualified: false, alias_name: nil)
         negated = Skyward::ORM::Expression.new(column).eq('a').not
 
         assert_equal 'WHERE (NOT ("untyped" = ?1) OR "untyped" IS NULL)', where(negated)
@@ -292,6 +429,20 @@ describe Skyward::ORM::Queries::Rendering do
       describe 'on a left joined table' do
         let(:joins) { joined('LEFT JOIN') }
 
+        it 'keeps the NULL rows of a left joined alias when negating it' do
+          join = Skyward::ORM::Queries::Clauses::Join.new(
+            keyword: 'LEFT JOIN',
+            table: list,
+            conditions: [],
+            alias_name: :l
+          )
+          aliased_rendering = Skyward::ORM::Queries::Rendering.new(adapter, todo, [join])
+          column = terms::Column.new(table: list, name: :id, qualified: true, alias_name: :l)
+          negated = terms::Negation.new(conditions: [terms::Comparison.new(left: column, operator: '=', right: :bound)])
+
+          assert_equal 'WHERE (NOT ("l"."id" = ?1) OR "l"."id" IS NULL)', aliased_rendering.where([negated])
+        end
+
         it 'keeps the rows that matched none of its rows' do
           assert_equal 'WHERE (NOT ("lists"."id" = ?1) OR "lists"."id" IS NULL)', where(other.not)
         end
@@ -305,7 +456,7 @@ describe Skyward::ORM::Queries::Rendering do
 
   describe '#joins' do
     define_method(:joining) do |keyword, conditions|
-      join = Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions:)
+      join = Skyward::ORM::Queries::Clauses::Join.new(keyword:, table: list, conditions:, alias_name: nil)
       Skyward::ORM::Queries::Rendering.new(adapter, todo, [join]).joins
     end
 
@@ -337,6 +488,36 @@ describe Skyward::ORM::Queries::Rendering do
 
     it 'groups an or beside another condition in parentheses' do
       assert_equal 'HAVING ("todos"."done" OR "todos"."due_on" < ?1) AND "todos"."done"', having(done.or(overdue), done)
+    end
+  end
+
+  describe '#from' do
+    it 'writes FROM, joins, WHERE, GROUP BY, ORDER BY, LIMIT and OFFSET' do
+      conditions = [terms::Comparison.new(left: todo[:done].term, operator: '=', right: :bound)]
+      orders = [todo[:title].desc]
+      given = plan.with(conditions:, orders:, groups: [todo[:list_id].term], limit: :bound, offset: :bound)
+      sql = 'FROM "todos" WHERE "todos"."done" = ?1 GROUP BY "todos"."list_id" ' \
+            'ORDER BY "todos"."title" DESC LIMIT ?2 OFFSET ?3'
+
+      assert_equal sql, rendering.from(given)
+    end
+  end
+
+  describe '#probe' do
+    it 'counts for a having without a group, which has to be an aggregate query' do
+      having = plan.with(having: [terms::Raw.new(sql: 'count(*) > 1')])
+
+      assert_equal 'SELECT COUNT(*) FROM "todos" HAVING count(*) > 1', rendering.probe(having)
+    end
+
+    it 'selects 1 for a grouped having' do
+      grouped = plan.with(groups: [terms::Raw.new(sql: 'done')], having: [terms::Raw.new(sql: 'count(*) > 1')])
+
+      assert_equal 'SELECT 1 FROM "todos" GROUP BY done HAVING count(*) > 1', rendering.probe(grouped)
+    end
+
+    it 'selects 1 without a having' do
+      assert_equal 'SELECT 1 FROM "todos"', rendering.probe(plan)
     end
   end
 end

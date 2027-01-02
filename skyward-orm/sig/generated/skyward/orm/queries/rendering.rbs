@@ -3,7 +3,11 @@
 class Skyward::ORM::Queries::Rendering
   @placeholders: Integer
 
+  @outer: Skyward::ORM::Queries::Rendering?
+
   @joins: Array[Skyward::ORM::Queries::Clauses::Join]
+
+  @alias_name: Symbol?
 
   @table: singleton(Skyward::ORM::Record)
 
@@ -12,8 +16,10 @@ class Skyward::ORM::Queries::Rendering
   # @rbs adapter: Skyward::ORM::_Adapter
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs joins: Array[Skyward::ORM::Queries::Clauses::Join]
+  # @rbs alias_name: Symbol?
+  # @rbs outer: Skyward::ORM::Queries::Rendering?
   # @rbs return: void
-  def initialize: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Queries::Clauses::Join] joins) -> void
+  def initialize: (Skyward::ORM::_Adapter adapter, singleton(Skyward::ORM::Record) table, Array[Skyward::ORM::Queries::Clauses::Join] joins, ?alias_name: Symbol?, ?outer: Skyward::ORM::Queries::Rendering?) -> void
 
   # @rbs return: String
   def placeholder: () -> String
@@ -49,7 +55,36 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String?
   def having: (Array[Skyward::ORM::Queries::Terms::term] conditions) -> String?
 
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def from: (Skyward::ORM::Queries::Plan plan) -> String
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def probe: (Skyward::ORM::Queries::Plan plan) -> String
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def selected: (Skyward::ORM::Queries::Plan plan) -> String
+
+  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs alias_name: Symbol?
+  # @rbs return: :left_joined | :present | nil
+  def join_kind: (singleton(Skyward::ORM::Record) table, Symbol? alias_name) -> (:left_joined | :present | nil)
+
   private
+
+  # @rbs given: Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil
+  # @rbs return: String
+  def row_count_placeholder: (Integer | Symbol | Skyward::ORM::Queries::Terms::Bound | nil given) -> String
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: Skyward::ORM::Queries::Rendering
+  def nested: (Skyward::ORM::Queries::Plan plan) -> Skyward::ORM::Queries::Rendering
+
+  # @rbs plan: Skyward::ORM::Queries::Plan
+  # @rbs return: String
+  def scalar: (Skyward::ORM::Queries::Plan plan) -> String
 
   # @rbs conditions: Array[Skyward::ORM::Queries::Terms::term]
   # @rbs return: String
@@ -59,10 +94,10 @@ class Skyward::ORM::Queries::Rendering
   # @rbs return: String
   def condition: (Skyward::ORM::Queries::Terms::term term) -> String
 
-  # @rbs table: singleton(Skyward::ORM::Record)
+  # @rbs reference: Symbol
   # @rbs name: Symbol
   # @rbs return: String
-  def prefixed: (singleton(Skyward::ORM::Record) table, Symbol name) -> String
+  def prefixed: (Symbol reference, Symbol name) -> String
 
   # @rbs term: Skyward::ORM::Queries::Terms::Column
   # @rbs return: String
@@ -107,4 +142,7 @@ class Skyward::ORM::Queries::Rendering
   # @rbs term: Skyward::ORM::Queries::Terms::Column
   # @rbs return: bool
   def nullable?: (Skyward::ORM::Queries::Terms::Column term) -> bool
+
+  # @rbs return: Hash[[Symbol, Symbol?], :left_joined | :present]
+  def refs: () -> Hash[[ Symbol, Symbol? ], :left_joined | :present]
 end

@@ -44,6 +44,7 @@ module Skyward::ORM::Tables::Values
       return "#{table}.#{column.name} is #{whole} column, which where matches only to nil. " \
              'Match its contents with an SQL string.'
     end
+    return if value.is_a?(Skyward::ORM::Queries::Clauses)
 
     refused = candidates(value).reject { |candidate| accepts?(column, candidate) }
     return if refused.empty?
@@ -76,7 +77,7 @@ module Skyward::ORM::Tables::Values
     case value
     when Array then 'an Array'
     when Hash then 'a Hash'
-    when Skyward::ORM::Expression then 'an expression'
+    when Skyward::ORM::Expression, Skyward::ORM::Queries::Clauses then 'an expression'
     end
   end
 

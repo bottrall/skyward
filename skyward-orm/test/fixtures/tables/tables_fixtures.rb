@@ -130,6 +130,24 @@ module TablesFixtures
 
   TodoTitle = Skyward.data { pick Todo, :id, :title }
 
+  TodoId = Skyward.data { pick Todo, :id }
+
+  TodoDue = Skyward.data { pick Todo, :due_on }
+
+  TodoDone = Skyward.data { pick Todo, :done }
+
+  TodoCount = Skyward.data do
+    field :count, :integer, description: 'How many rows there are.'
+  end
+
+  ProductPrice = Skyward.data { pick Product, :price }
+
+  ListId = Skyward.data { pick List, :id }
+
+  ListName = Skyward.data { pick List, :name }
+
+  ListPair = Skyward.data { pick List, :id, :name }
+
   TodoWithList = Skyward.data do
     pick Todo, :id, :title
     field :list_name, :untyped, description: "The list's name."
