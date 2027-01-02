@@ -57,7 +57,7 @@ module Skyward::ORM::Statements
   # @rbs rows: Array[Hash[Symbol, untyped]]
   # @rbs condition_binds: Integer
   # @rbs return: [Array[Symbol], Array[untyped]]
-  def update_each_values(database, table, rows, condition_binds: 0)
+  def update_each_values(database, table, rows, condition_binds:)
     adapter = database.adapter
     columns = rows.fetch(0).keys
     key = table.schema.primary_key

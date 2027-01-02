@@ -35,7 +35,7 @@ module Skyward::ORM::Statements
   # @rbs rows: Array[Hash[Symbol, untyped]]
   # @rbs condition_binds: Integer
   # @rbs return: [Array[Symbol], Array[untyped]]
-  def update_each_values: (Skyward::ORM::Database database, singleton(Skyward::ORM::Record) table, Array[Hash[Symbol, untyped]] rows, ?condition_binds: Integer) -> [ Array[Symbol], Array[untyped] ]
+  def update_each_values: (Skyward::ORM::Database database, singleton(Skyward::ORM::Record) table, Array[Hash[Symbol, untyped]] rows, condition_binds: Integer) -> [ Array[Symbol], Array[untyped] ]
 
   # @rbs table: singleton(Skyward::ORM::Record)
   # @rbs columns: Array[Symbol]

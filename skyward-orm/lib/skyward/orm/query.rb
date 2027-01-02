@@ -89,8 +89,7 @@ class Skyward::ORM::Query
     columns, set = Skyward::ORM::Statements.update_each_values(
       database, @table, rows, condition_binds: terms.shapes(adapter, @conditions).last.size
     )
-    bindings = terms.bindings(adapter, values: set) { terms.nested_groups(@conditions) }
-    conditions, condition_binds = terms.shapes(adapter, @conditions, bindings:)
+    conditions, binds = bound_conditions(adapter, set)
     rendering = Skyward::ORM::Queries::Rendering.new(adapter, @table, [], alias_name: @alias_name)
     changes = Skyward::ORM::Statements.quote('skyward_changes')
     aliases = columns.each_index.map { |index| Skyward::ORM::Statements.quote("skyward_#{index + 1}") }
@@ -103,7 +102,7 @@ class Skyward::ORM::Query
       rendering.where([matching(key, changed.fetch(key)), *conditions]),
       (Skyward::ORM::Statements.returning(returned_row) if returned_row)
     ].compact.join(' ')
-    [sql, bindings ? bindings.values : set + condition_binds]
+    [sql, binds]
   end
 
   # PostgreSQL reads a VALUES list's placeholders as text unless a row of it has the column's type, as the NULLs do:
@@ -151,9 +150,7 @@ class Skyward::ORM::Query
   # @rbs &: (Skyward::ORM::Queries::Rendering rendering) -> String
   # @rbs return: [String, Array[untyped]]
   def changing(database, method, columns, set, returned_row)
-    terms = Skyward::ORM::Queries::Terms
-    bindings = terms.bindings(database.adapter, values: set) { terms.nested_groups(@conditions) }
-    conditions, binds = terms.shapes(database.adapter, @conditions, bindings:)
+    conditions, binds = bound_conditions(database.adapter, set)
     sql = database.cached_sql([method, @table, @alias_name, columns, returned_row, conditions]) do
       rendering = Skyward::ORM::Queries::Rendering.new(database.adapter, @table, [], alias_name: @alias_name)
       [
@@ -162,6 +159,16 @@ class Skyward::ORM::Query
         (Skyward::ORM::Statements.returning(returned_row) if returned_row)
       ].compact.join(' ')
     end
-    [sql, bindings ? bindings.values : set + binds]
+    [sql, binds]
+  end
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs set: Array[untyped]
+  # @rbs return: [Array[Skyward::ORM::Queries::Terms::term], Array[untyped]]
+  def bound_conditions(adapter, set)
+    terms = Skyward::ORM::Queries::Terms
+    bindings = terms.bindings(adapter, values: set) { terms.nested_groups(@conditions) }
+    conditions, binds = terms.shapes(adapter, @conditions, bindings:)
+    [conditions, bindings ? bindings.values : set + binds]
   end
 end

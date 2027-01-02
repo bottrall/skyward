@@ -70,4 +70,9 @@ class Skyward::ORM::Query[R]
   # @rbs &: (Skyward::ORM::Queries::Rendering rendering) -> String
   # @rbs return: [String, Array[untyped]]
   def changing: (Skyward::ORM::Database database, Symbol method, Array[Symbol] columns, Array[untyped] set, Class? returned_row) { (Skyward::ORM::Queries::Rendering rendering) -> String } -> [ String, Array[untyped] ]
+
+  # @rbs adapter: Skyward::ORM::_Adapter
+  # @rbs set: Array[untyped]
+  # @rbs return: [Array[Skyward::ORM::Queries::Terms::term], Array[untyped]]
+  def bound_conditions: (Skyward::ORM::_Adapter adapter, Array[untyped] set) -> [ Array[Skyward::ORM::Queries::Terms::term], Array[untyped] ]
 end

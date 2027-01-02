@@ -434,7 +434,7 @@ describe Skyward::ORM::Statements do
       rows = [{ code:, name: 'a' }, { code: code.upcase, name: 'b' }]
 
       assert_raises_with_message(ArgumentError, /gives code .* more than once/) do
-        Skyward::ORM::Statements.update_each_values(database, TablesFixtures::Coded, rows)
+        Skyward::ORM::Statements.update_each_values(database, TablesFixtures::Coded, rows, condition_binds: 0)
       end
     end
 

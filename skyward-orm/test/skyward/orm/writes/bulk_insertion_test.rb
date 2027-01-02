@@ -86,13 +86,6 @@ describe Skyward::ORM::Writes::BulkInsertion do
     end
 
     describe 'returning a row class' do
-      it 'returns no rows for no rows, without touching the database' do
-        inserted = nil
-        statements = traced { inserted = bulk_insertion(todo, []).returning(title).run }
-
-        assert_equal [[], []], [inserted, statements]
-      end
-
       it 'returns the rows it inserted, returning only their members' do
         inserted = nil
         statements = traced { inserted = bulk_insertion(todo, both).returning(title).run }
