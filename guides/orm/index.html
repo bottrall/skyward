@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.11.0 · pre-1.0</span>
+  <span class="ver">0.12.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -105,6 +105,7 @@
   <li><a href="#tables">Tables</a></li>
   <li><a href="#migrations">Migrations</a></li>
   <li><a href="#connecting">Connecting</a></li>
+  <li><a href="#running-a-query">Running a query</a></li>
   <li><a href="#reading">Reading</a></li>
   <li><a href="#projections-joins-and-aggregates">Projections, joins and aggregates</a></li>
   <li><a href="#raw-sql">Raw SQL</a></li>
@@ -139,13 +140,13 @@
 
 <span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="s1">'sqlite://todos.db'</span><span class="p">)</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">)</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run</span>
 <span class="c1"># =&gt; #&lt;Todo id=1, title="Buy milk", done=false&gt;</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:title</span><span class="p">)</span>
-<span class="c1"># =&gt; ["Buy milk"]</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">run</span>
+<span class="c1"># =&gt; [#&lt;Todo id=1, title="Buy milk", done=false&gt;]</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">1</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">1</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">run</span>
 <span class="c1"># =&gt; 1</span>
 </code></pre></div>  </div>
 </div>
@@ -414,11 +415,11 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'DATABASE_URL'</span><span class="p">),</span> <span class="ss">pool: </span><span class="mi">10</span><span class="p">)</span>
 <span class="no">REPLICA</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">connect</span><span class="p">(</span><span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s1">'REPLICA_URL'</span><span class="p">),</span> <span class="ss">pool: </span><span class="mi">10</span><span class="p">,</span> <span class="ss">default: </span><span class="kp">false</span><span class="p">)</span> <span class="c1">#:</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Database</span>
 
-<span class="no">Skyward</span><span class="p">.</span><span class="nf">using</span><span class="p">(</span><span class="no">REPLICA</span><span class="p">)</span> <span class="p">{</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">to_a</span> <span class="p">}</span>
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">using</span><span class="p">(</span><span class="no">REPLICA</span><span class="p">)</span> <span class="p">{</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">run</span> <span class="p">}</span>
 </code></pre></div>  </div>
 </div>
 
-<p><code>Skyward.using</code> makes the database current for its block, for the current fiber and the fibers and threads it starts there. A query runs on the database that’s current when it runs, so return rows (<code>to_a</code>) from the block, not a query.</p>
+<p><code>Skyward.using</code> makes the database current for its block, for the current fiber and the fibers and threads it starts there. A query runs on the database that’s current at its <code>run</code>, so call <code>run</code> inside the block.</p>
 
 <h3 id="instrumenting">Instrumenting</h3>
 
@@ -450,12 +451,30 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 
 <hr />
 
+<h2 id="running-a-query">Running a query</h2>
+
+<p>Build a query in the order you’d write its SQL, then <code>run</code> it:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">order</span><span class="p">(</span><span class="ss">:title</span><span class="p">).</span><span class="nf">run</span>                  <span class="c1"># SELECT ... FROM todos WHERE done = false ORDER BY title</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run</span>   <span class="c1"># INSERT INTO todos ... RETURNING ...</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">run</span>                  <span class="c1"># UPDATE todos SET done = true WHERE id = 42</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">delete</span><span class="p">.</span><span class="nf">run</span>                          <span class="c1"># DELETE FROM todos WHERE done = true</span>
+</code></pre></div>  </div>
+</div>
+
+<p><strong>Nothing reaches the database until <code>run</code></strong>, so a write without one changes nothing. Each clause returns a new, frozen query, and each <code>run</code> runs it again.</p>
+
+<p><code>first</code>, <code>find_by</code>, <code>count</code> and <code>exists?</code> run a read themselves, since nothing can follow them.</p>
+
+<hr />
+
 <h2 id="reading">Reading</h2>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">open</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">order</span><span class="p">(</span><span class="ss">created_at: :desc</span><span class="p">)</span>
 
-<span class="nb">open</span><span class="p">.</span><span class="nf">limit</span><span class="p">(</span><span class="mi">20</span><span class="p">).</span><span class="nf">to_a</span>       <span class="c1"># =&gt; Array[Todo]</span>
+<span class="nb">open</span><span class="p">.</span><span class="nf">limit</span><span class="p">(</span><span class="mi">20</span><span class="p">).</span><span class="nf">run</span>        <span class="c1"># =&gt; Array[Todo]</span>
 <span class="nb">open</span><span class="p">.</span><span class="nf">first</span>                <span class="c1"># =&gt; Todo or nil</span>
 <span class="nb">open</span><span class="p">.</span><span class="nf">count</span>                <span class="c1"># =&gt; Integer, via COUNT(*)</span>
 <span class="nb">open</span><span class="p">.</span><span class="nf">exists?</span>              <span class="c1"># =&gt; bool</span>
@@ -463,8 +482,6 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 <span class="no">Todo</span><span class="p">.</span><span class="nf">all</span>                  <span class="c1"># =&gt; every row, as a query</span>
 </code></pre></div>  </div>
 </div>
-
-<p><code>select</code> and <code>filter</code> filter in Ruby after fetching.</p>
 
 <table>
   <thead>
@@ -499,6 +516,185 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <li>Match the contents of a <code>:json</code> or list column with an SQL string, such as <code>where("? = ANY(tags)", "milk")</code> on PostgreSQL, or <code>where("EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)", "milk")</code> on SQLite.</li>
 </ul>
 
+<p><code>distinct</code> reads each different row once, so it’s mostly used with a <a href="#projections-joins-and-aggregates">projection</a>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">TodoTitle</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+  <span class="n">pick</span> <span class="no">Todo</span><span class="p">,</span> <span class="ss">:title</span>
+<span class="k">end</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">select</span><span class="p">(</span><span class="no">TodoTitle</span><span class="p">).</span><span class="nf">distinct</span><span class="p">.</span><span class="nf">run</span>      <span class="c1"># SELECT DISTINCT title FROM todos</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">select</span><span class="p">(</span><span class="no">TodoTitle</span><span class="p">).</span><span class="nf">distinct</span><span class="p">.</span><span class="nf">count</span>    <span class="c1"># SELECT COUNT(*) FROM (SELECT DISTINCT title FROM todos) AS counted</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A distinct query can be ordered only by what it selects, which PostgreSQL enforces, and its <code>first</code> has no order of its own unless it selects the primary key. A write refuses it.</p>
+
+<h3 id="expressions">Expressions</h3>
+
+<p>To compare two columns, or use a joined table’s, write the column as an expression, <code>Todo[:due_on]</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="ss">list_id: :id</span><span class="p">).</span><span class="nf">where</span><span class="p">(</span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="s1">'Home'</span><span class="p">))</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:due_on</span><span class="p">].</span><span class="nf">lt</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:created_at</span><span class="p">]))</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:due_on</span><span class="p">].</span><span class="nf">lt</span><span class="p">(</span><span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">).</span><span class="nf">or</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:priority</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="ss">:high</span><span class="p">)),</span> <span class="ss">done: </span><span class="kp">false</span><span class="p">)</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="ss">list_id: :id</span><span class="p">).</span><span class="nf">order</span><span class="p">(</span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">],</span> <span class="no">Todo</span><span class="p">[</span><span class="ss">:due_on</span><span class="p">].</span><span class="nf">desc</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Ruby</th>
+      <th>SQL</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Todo[:due_on].lt(Date.today)</code></td>
+      <td><code>due_on &lt; '2026-10-18'</code>; <code>lte</code>, <code>gt</code> and <code>gte</code> are <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code></td>
+    </tr>
+    <tr>
+      <td><code>Todo[:list_id].eq(3)</code></td>
+      <td><code>list_id = 3</code></td>
+    </tr>
+    <tr>
+      <td><code>Todo[:due_on].eq(nil)</code></td>
+      <td><code>due_on IS NULL</code>; an Array or a range works as it does in <code>where</code></td>
+    </tr>
+    <tr>
+      <td><code>a.and(b)</code>, <code>a.or(b)</code>, <code>a.not</code></td>
+      <td><code>a AND b</code>, <code>a OR b</code>, and <code>NOT a</code>, which keeps <code>NULL</code>s as <code>exclude</code> does</td>
+    </tr>
+    <tr>
+      <td><code>Todo[:due_on].desc</code></td>
+      <td><code>due_on DESC</code>, in <code>order</code></td>
+    </tr>
+    <tr>
+      <td><code>Todo[:id].count</code>, <code>Todo[:list_id].sum</code></td>
+      <td><code>count(id)</code>, <code>sum(list_id)</code></td>
+    </tr>
+    <tr>
+      <td><code>Todo[:due_on].min</code>, <code>Todo[:due_on].max</code></td>
+      <td><code>min(due_on)</code>, <code>max(due_on)</code></td>
+    </tr>
+    <tr>
+      <td><code>Skyward.fragment('lower(?)', Todo[:title])</code></td>
+      <td><code>lower(title)</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<ul>
+  <li><code>where</code>, <code>exclude</code>, <code>or</code>, <code>having</code>, <code>group</code>, <code>order</code>, <code>join</code>, <code>left_join</code> and <a href="#projections-joins-and-aggregates"><code>select</code></a> take expressions. A condition is a comparison, a <code>:boolean</code> or <code>:untyped</code> column, a fragment, or a query that selects a <code>:boolean</code> column.</li>
+  <li><code>count</code>, <code>sum</code>, <code>min</code> and <code>max</code> make aggregate expressions, which <code>select</code>, <code>having</code> and <code>order</code> take. An aggregate of an aggregate, <code>sum</code> of a column that isn’t a number, or a bare aggregate used as a condition raises <code>ArgumentError</code>.</li>
+  <li>Use <code>eq</code>, not <code>==</code>, which Ruby answers with <code>false</code>. <code>where(false)</code> raises.</li>
+  <li>Use <code>and</code> and <code>or</code>, not <code>&amp;&amp;</code> and <code>||</code>, which Ruby answers with just one of the two conditions.</li>
+  <li>A column its table doesn’t have raises <code>ArgumentError</code> straight away, as does a value its type doesn’t take. A column of a table the query doesn’t join raises when the query runs, so a scope can use it before the <code>join</code>; in a <a href="#joins"><code>join</code></a> condition it raises straight away.</li>
+  <li><code>Skyward.fragment</code> writes SQL that Skyward ORM has no method for, such as <code>coalesce</code> or <code>CASE</code>. Each <code>?</code> takes a value, which is bound, or another expression. Never build the SQL itself from user input.</li>
+  <li><code>exclude</code> and <code>not</code> negate an SQL string or a fragment as SQL does, so they leave out the rows where it’s <code>NULL</code>.</li>
+</ul>
+
+<p>An expression is a value, so a class method can return one to reuse. Annotate a condition as <code>Expression[bool]</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># rbs_inline: enabled</span>
+<span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">use</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::*</span>
+
+<span class="k">class</span> <span class="nc">Todo</span> <span class="o">&lt;</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Record</span>
+  <span class="c1"># The table and its fields, as above.</span>
+
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="n">today</span><span class="p">:</span> <span class="no">Date</span>
+  <span class="c1"># </span><span class="cs">@rbs</span> <span class="cs">return</span><span class="p">:</span> <span class="no">Expression</span><span class="p">[</span><span class="kt">bool</span><span class="p">]</span>
+  <span class="k">def</span> <span class="nc">self</span><span class="o">.</span><span class="nf">late</span><span class="p">(</span><span class="ss">today: </span><span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">)</span> <span class="o">=</span> <span class="nb">self</span><span class="p">[</span><span class="ss">:due_on</span><span class="p">].</span><span class="nf">lt</span><span class="p">(</span><span class="n">today</span><span class="p">)</span>
+<span class="k">end</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="no">Todo</span><span class="p">.</span><span class="nf">late</span><span class="p">.</span><span class="nf">or</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:priority</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="ss">:high</span><span class="p">)))</span>
+</code></pre></div>  </div>
+</div>
+
+<h3 id="joins">Joins</h3>
+
+<p><code>join</code> takes a table class, a <a href="#table-aliases">table alias</a> or a <a href="#a-query-as-a-table">named query</a>, and a condition joining it to the query. Give the condition as an <a href="#expressions">expression</a>, using columns of the starting table, any table already joined, and the one being joined, or as an SQL string with bound values:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="no">Todo</span><span class="p">[</span><span class="ss">:list_id</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="no">List</span><span class="p">[</span><span class="ss">:id</span><span class="p">]))</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">left_join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="no">Todo</span><span class="p">[</span><span class="ss">:list_id</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="no">List</span><span class="p">[</span><span class="ss">:id</span><span class="p">]).</span><span class="nf">and</span><span class="p">(</span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="s1">'Home'</span><span class="p">)))</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="s1">'lists.name = ?'</span><span class="p">,</span> <span class="s1">'Home'</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A condition naming any other table raises <code>ArgumentError</code>; that check covers an expression’s columns, not an SQL string’s text.</p>
+
+<p>As a shorthand, <code>list_id: :id</code> means the starting table’s <code>list_id</code> equals the joined table’s <code>id</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="ss">list_id: :id</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Giving both columns and a condition raises <code>ArgumentError</code>.</p>
+
+<p><code>left_join</code> keeps a row that matches none of the joined table’s rows, with that table’s columns <code>NULL</code>, so a condition about the joined table belongs in its <code>ON</code> rather than <code>where</code>.</p>
+
+<p>A join with no condition raises <code>ArgumentError</code>, so a forgotten condition never becomes a cross join. Use <code>cross_join</code> to pair every row of one table with every row of another:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">cross_join</span><span class="p">(</span><span class="no">List</span><span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<h3 id="subqueries">Subqueries</h3>
+
+<p>A query that selects one column is a value you can use inside another query. Write one with <code>select</code> and a one-field <code>Skyward.data</code> class:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">ListId</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+  <span class="n">pick</span> <span class="no">List</span><span class="p">,</span> <span class="ss">:id</span>
+<span class="k">end</span>
+
+<span class="n">home</span> <span class="o">=</span> <span class="no">List</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'Home'</span><span class="p">).</span><span class="nf">select</span><span class="p">(</span><span class="no">ListId</span><span class="p">)</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="n">home</span><span class="p">)</span>
+<span class="c1"># SELECT ... FROM "todos" WHERE "list_id" IN (SELECT "id" FROM "lists" WHERE "name" = 'Home')</span>
+</code></pre></div>  </div>
+</div>
+
+<ul>
+  <li>A query used as a value must select exactly one column, or the query raises <code>ArgumentError</code>.</li>
+  <li><code>where(list_id: query)</code> and <code>or(list_id: query)</code> match with <code>IN (SELECT ...)</code>.</li>
+  <li><code>exclude(list_id: query)</code> keeps the rows where the column is <code>NULL</code>, and rows where the subquery returns <code>NULL</code>, which <code>NOT IN</code> would match against nothing.</li>
+  <li>A query that selects one column works as an expression everywhere but <code>group</code>, so it compares with a column and can be selected: <code>Todo[:list_id].eq(home)</code>, or <code>select(TodoWithList, list_name: name)</code>, where <code>name</code> is <code>List.where(List[:id].eq(Todo[:list_id])).select(ListName)</code> and <code>ListName</code> picks <code>List</code>’s <code>:name</code>.</li>
+  <li>A subquery can read the outer query’s columns, through qualified columns such as <code>List[:id]</code>. Use a <a href="#table-aliases">table alias</a> when the subquery reads the same table as the query around it.</li>
+  <li>A subquery used as a value is <code>NULL</code> when it finds no row, so give the member it’s selected into a nullable type.</li>
+</ul>
+
+<p><code>query.exists</code> is an <code>EXISTS (SELECT 1 ...)</code> condition for <code>where</code>, <code>exclude</code> and <code>select</code>:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">open</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:list_id</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="no">List</span><span class="p">[</span><span class="ss">:id</span><span class="p">]),</span> <span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">exists</span>
+
+<span class="no">List</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="nb">open</span><span class="p">)</span>      <span class="c1"># lists with an open todo</span>
+<span class="no">List</span><span class="p">.</span><span class="nf">exclude</span><span class="p">(</span><span class="nb">open</span><span class="p">)</span>    <span class="c1"># lists with none</span>
+</code></pre></div>  </div>
+</div>
+
+<h3 id="table-aliases">Table aliases</h3>
+
+<p><code>Todo.as(:other)</code> names a table: the base table of a query, or a joined one. A name that isn’t a Symbol raises <code>ArgumentError</code>. <code>Todo.as(:other)[:title]</code> is a column of the aliased table.</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">as</span><span class="p">(</span><span class="ss">:other</span><span class="p">).</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>             <span class="c1"># SELECT ... FROM "todos" AS "other"</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">Todo</span><span class="p">.</span><span class="nf">as</span><span class="p">(</span><span class="ss">:other</span><span class="p">),</span> <span class="ss">list_id: :id</span><span class="p">)</span>      <span class="c1"># join todos to itself</span>
+
+<span class="n">later</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">as</span><span class="p">(</span><span class="ss">:later</span><span class="p">)</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span>
+  <span class="n">later</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="n">later</span><span class="p">[</span><span class="ss">:list_id</span><span class="p">].</span><span class="nf">eq</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:list_id</span><span class="p">])).</span><span class="nf">where</span><span class="p">(</span><span class="n">later</span><span class="p">[</span><span class="ss">:due_on</span><span class="p">].</span><span class="nf">gt</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:due_on</span><span class="p">])).</span><span class="nf">exists</span>
+<span class="p">)</span>
+</code></pre></div>  </div>
+</div>
+
+<p>A table can be joined under more than one alias. Joining the same name twice raises <code>ArgumentError</code>.</p>
+
 <h3 id="scopes-are-class-methods">Scopes are class methods</h3>
 
 <div class="code-block" data-language="ruby">
@@ -516,13 +712,13 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <span class="k">def</span> <span class="nc">self</span><span class="o">.</span><span class="nf">overdue</span><span class="p">(</span><span class="ss">today: </span><span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">)</span> <span class="o">=</span> <span class="nb">open</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">due_on: </span><span class="o">...</span><span class="n">today</span><span class="p">)</span>
 <span class="k">end</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">overdue</span><span class="p">.</span><span class="nf">to_a</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">overdue</span><span class="p">.</span><span class="nf">run</span>
 <span class="no">Todo</span><span class="p">.</span><span class="nf">open</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="mi">3</span><span class="p">)</span>                <span class="c1"># start from a scope, then narrow it</span>
 <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="mi">3</span><span class="p">).</span><span class="nf">merge</span><span class="p">(</span><span class="no">Todo</span><span class="p">.</span><span class="nf">open</span><span class="p">)</span>    <span class="c1"># or combine two queries with merge</span>
 </code></pre></div>  </div>
 </div>
 
-<p>In a <code>merge</code>, the other query’s <code>limit</code> and <code>offset</code> replace this one’s.</p>
+<p>In a <code>merge</code>, the other query’s <code>limit</code> and <code>offset</code> replace this one’s, and its <code>where</code> and <code>having</code> conditions join to this one’s with <code>AND</code>. The other query’s table alias is ignored, so merging raises <code>ArgumentError</code> when the two aliases differ and the other query names its own table’s columns, as <code>Todo[:done]</code> or a <code>join</code> on columns does. Merging queries that start from two different <a href="#a-query-as-a-table">named queries</a> of one name raises <code>ArgumentError</code> too.</p>
 
 <h3 id="seeing-the-sql">Seeing the SQL</h3>
 
@@ -542,8 +738,8 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 <p>Load related rows with a second query, and group them:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">lists</span> <span class="o">=</span> <span class="no">List</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">:name</span><span class="p">).</span><span class="nf">to_a</span>
-<span class="n">todos</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="n">lists</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:id</span><span class="p">)).</span><span class="nf">group_by</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:list_id</span><span class="p">)</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">lists</span> <span class="o">=</span> <span class="no">List</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">:name</span><span class="p">).</span><span class="nf">run</span>
+<span class="n">todos</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">list_id: </span><span class="n">lists</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:id</span><span class="p">)).</span><span class="nf">run</span><span class="p">.</span><span class="nf">group_by</span><span class="p">(</span><span class="o">&amp;</span><span class="ss">:list_id</span><span class="p">)</span>
 
 <span class="n">lists</span><span class="p">.</span><span class="nf">map</span> <span class="p">{</span> <span class="o">|</span><span class="n">list</span><span class="o">|</span> <span class="no">ListWithTodos</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="o">**</span><span class="n">list</span><span class="p">.</span><span class="nf">to_h</span><span class="p">,</span> <span class="ss">todos: </span><span class="n">todos</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="p">[]))</span> <span class="p">}</span>
 </code></pre></div>  </div>
@@ -553,20 +749,20 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 
 <h2 id="projections-joins-and-aggregates">Projections, joins and aggregates</h2>
 
-<p>When you want a different shape, define it with <code>Skyward.data</code> and select <code>into</code> it. <code>pick</code> takes fields from a table class, and <code>field</code> adds new ones:</p>
+<p>When you want a different shape, define it with <code>Skyward.data</code> and <code>select</code> it. <code>pick</code> takes fields from a table class, and <code>field</code> adds new ones:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">TodoTitle</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
   <span class="n">pick</span> <span class="no">Todo</span><span class="p">,</span> <span class="ss">:id</span><span class="p">,</span> <span class="ss">:title</span>
 <span class="k">end</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">TodoTitle</span><span class="p">).</span><span class="nf">to_a</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">select</span><span class="p">(</span><span class="no">TodoTitle</span><span class="p">).</span><span class="nf">run</span>
 <span class="c1"># SELECT id, title FROM todos WHERE done = false</span>
 <span class="c1"># =&gt; Array[TodoTitle]</span>
 </code></pre></div>  </div>
 </div>
 
-<p>A field reads the column with the same name. Anything else takes an SQL expression:</p>
+<p>A field reads the column with the same name. Anything else takes an <a href="#expressions">expression</a> or an SQL string:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">TodoWithList</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
@@ -574,7 +770,7 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <span class="n">field</span> <span class="ss">:list_name</span><span class="p">,</span> <span class="ss">:string</span><span class="p">,</span> <span class="ss">description: </span><span class="s2">"The list's name."</span>
 <span class="k">end</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="ss">list_id: :id</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">TodoWithList</span><span class="p">,</span> <span class="ss">list_name: </span><span class="s1">'lists.name'</span><span class="p">)</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="ss">list_id: :id</span><span class="p">).</span><span class="nf">select</span><span class="p">(</span><span class="no">TodoWithList</span><span class="p">,</span> <span class="ss">list_name: </span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">]).</span><span class="nf">run</span>
 <span class="c1"># SELECT todos.id, todos.title, lists.name AS list_name</span>
 <span class="c1"># FROM todos JOIN lists ON todos.list_id = lists.id</span>
 
@@ -583,14 +779,77 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <span class="n">field</span> <span class="ss">:open</span><span class="p">,</span> <span class="ss">:integer</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'How many todos are open.'</span>
 <span class="k">end</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">group</span><span class="p">(</span><span class="ss">:list_id</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">OpenCount</span><span class="p">,</span> <span class="ss">open: </span><span class="s1">'count(*)'</span><span class="p">)</span>
-<span class="c1"># SELECT list_id, count(*) AS open FROM todos WHERE done = false GROUP BY list_id</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">group</span><span class="p">(</span><span class="ss">:list_id</span><span class="p">).</span><span class="nf">select</span><span class="p">(</span><span class="no">OpenCount</span><span class="p">,</span> <span class="ss">open: </span><span class="no">Todo</span><span class="p">[</span><span class="ss">:id</span><span class="p">].</span><span class="nf">count</span><span class="p">).</span><span class="nf">run</span>
+<span class="c1"># SELECT list_id, count(todos.id) AS open FROM todos WHERE done = false GROUP BY list_id</span>
 </code></pre></div>  </div>
 </div>
 
-<p>An expression is raw SQL that goes into the query exactly as written: never build one from user input.</p>
+<p><code>group</code> takes expressions beside column names, including a joined table’s columns, and <code>having</code> takes the same conditions as <code>where</code>; a <code>group</code> argument that is neither a column nor an expression raises <code>ArgumentError</code>. <code>count</code> on a grouped query counts the groups <code>having</code> leaves:</p>
 
-<p>A joined table’s columns always need an expression.</p>
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">ListOpen</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+  <span class="n">field</span> <span class="ss">:name</span><span class="p">,</span> <span class="ss">:string</span><span class="p">,</span> <span class="ss">description: </span><span class="s2">"The list's name."</span>
+  <span class="n">field</span> <span class="ss">:open</span><span class="p">,</span> <span class="ss">:integer</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'How many todos are open.'</span>
+<span class="k">end</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="no">List</span><span class="p">,</span> <span class="ss">list_id: :id</span><span class="p">)</span>
+    <span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">)</span>
+    <span class="p">.</span><span class="nf">group</span><span class="p">(</span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">])</span>
+    <span class="p">.</span><span class="nf">having</span><span class="p">(</span><span class="no">Todo</span><span class="p">[</span><span class="ss">:id</span><span class="p">].</span><span class="nf">count</span><span class="p">.</span><span class="nf">gt</span><span class="p">(</span><span class="mi">5</span><span class="p">))</span>
+    <span class="p">.</span><span class="nf">select</span><span class="p">(</span><span class="no">ListOpen</span><span class="p">,</span> <span class="ss">name: </span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">],</span> <span class="ss">open: </span><span class="no">Todo</span><span class="p">[</span><span class="ss">:id</span><span class="p">].</span><span class="nf">count</span><span class="p">).</span><span class="nf">run</span>
+<span class="c1"># SELECT lists.name AS name, count(todos.id) AS open FROM todos</span>
+<span class="c1"># JOIN lists ON todos.list_id = lists.id</span>
+<span class="c1"># WHERE done = false GROUP BY lists.name HAVING count(todos.id) &gt; 5</span>
+</code></pre></div>  </div>
+</div>
+
+<p>An SQL string goes into the query exactly as written: never build one from user input. To bind a value, use a fragment, such as <code>title: Skyward.fragment('coalesce(?, ?)', Todo[:title], fallback)</code>.</p>
+
+<p>A joined table’s columns always need an expression or an SQL string.</p>
+
+<h3 id="a-query-as-a-table">A query as a table</h3>
+
+<p><code>as</code> names a query that has a <code>select</code>, which you can then start from or join like a table. Its columns are the fields of its row class, with their types:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">open_counts</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">group</span><span class="p">(</span><span class="ss">:list_id</span><span class="p">).</span><span class="nf">select</span><span class="p">(</span><span class="no">OpenCount</span><span class="p">,</span> <span class="ss">open: </span><span class="no">Todo</span><span class="p">[</span><span class="ss">:id</span><span class="p">].</span><span class="nf">count</span><span class="p">).</span><span class="nf">as</span><span class="p">(</span><span class="ss">:open_counts</span><span class="p">)</span>
+
+<span class="n">open_counts</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="n">open_counts</span><span class="p">[</span><span class="ss">:open</span><span class="p">].</span><span class="nf">gt</span><span class="p">(</span><span class="mi">5</span><span class="p">)).</span><span class="nf">run</span>    <span class="c1"># =&gt; Array[OpenCount]</span>
+
+<span class="no">List</span><span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="n">open_counts</span><span class="p">,</span> <span class="ss">id: :list_id</span><span class="p">).</span><span class="nf">select</span><span class="p">(</span><span class="no">ListOpen</span><span class="p">,</span> <span class="ss">name: </span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">],</span> <span class="ss">open: </span><span class="n">open_counts</span><span class="p">[</span><span class="ss">:open</span><span class="p">]).</span><span class="nf">run</span>
+<span class="c1"># SELECT lists.name AS name, open_counts.open AS open FROM lists</span>
+<span class="c1"># JOIN (SELECT list_id, count(todos.id) AS open FROM todos WHERE done = false GROUP BY list_id) AS open_counts</span>
+<span class="c1"># ON lists.id = open_counts.list_id</span>
+</code></pre></div>  </div>
+</div>
+
+<p><code>with</code> writes the named query’s SQL in a <code>WITH</code> clause instead, so more than one part of the query can read it:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Average</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
+  <span class="n">field</span> <span class="ss">:average</span><span class="p">,</span> <span class="ss">:float</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'The average number of open todos in a list.'</span>
+<span class="k">end</span>
+
+<span class="n">average</span> <span class="o">=</span> <span class="n">open_counts</span><span class="p">.</span><span class="nf">select</span><span class="p">(</span><span class="no">Average</span><span class="p">,</span> <span class="ss">average: </span><span class="no">Skyward</span><span class="p">.</span><span class="nf">fragment</span><span class="p">(</span><span class="s1">'avg(?)'</span><span class="p">,</span> <span class="n">open_counts</span><span class="p">[</span><span class="ss">:open</span><span class="p">]))</span>
+
+<span class="no">List</span><span class="p">.</span><span class="nf">with</span><span class="p">(</span><span class="n">open_counts</span><span class="p">)</span>
+    <span class="p">.</span><span class="nf">join</span><span class="p">(</span><span class="n">open_counts</span><span class="p">,</span> <span class="ss">id: :list_id</span><span class="p">)</span>
+    <span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="n">open_counts</span><span class="p">[</span><span class="ss">:open</span><span class="p">].</span><span class="nf">gt</span><span class="p">(</span><span class="n">average</span><span class="p">))</span>
+    <span class="p">.</span><span class="nf">select</span><span class="p">(</span><span class="no">ListOpen</span><span class="p">,</span> <span class="ss">name: </span><span class="no">List</span><span class="p">[</span><span class="ss">:name</span><span class="p">],</span> <span class="ss">open: </span><span class="n">open_counts</span><span class="p">[</span><span class="ss">:open</span><span class="p">]).</span><span class="nf">run</span>
+<span class="c1"># WITH open_counts AS (SELECT list_id, count(todos.id) AS open FROM todos WHERE done = false GROUP BY list_id)</span>
+<span class="c1"># SELECT lists.name AS name, open_counts.open AS open FROM lists</span>
+<span class="c1"># JOIN open_counts ON lists.id = open_counts.list_id</span>
+<span class="c1"># WHERE open_counts.open &gt; (SELECT avg(open_counts.open) FROM open_counts)</span>
+</code></pre></div>  </div>
+</div>
+
+<ul>
+  <li><code>with</code> only declares the query: still start from it or join it. It takes several, and each can read the ones before it.</li>
+  <li>Giving two different queries one name in <code>with</code>, or also reading a table or another query by a name it declares, raises <code>ArgumentError</code>.</li>
+  <li>A named query has no primary key, so its <code>first</code> has no order unless you give one.</li>
+  <li>A named query is only read: <code>update</code>, <code>update_each</code> and <code>delete</code> refuse it, as they refuse a query with <code>with</code>.</li>
+  <li>The name must be a Symbol.</li>
+</ul>
 
 <hr />
 
@@ -602,7 +861,7 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <span class="n">field</span> <span class="ss">:days_late</span><span class="p">,</span> <span class="ss">:integer</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'How many days late it is.'</span>
 <span class="k">end</span>
 
-<span class="no">Skyward</span><span class="p">.</span><span class="nf">query</span><span class="p">(</span><span class="no">Overdue</span><span class="p">,</span> <span class="o">&lt;&lt;~</span><span class="no">SQL</span><span class="p">,</span> <span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">)</span><span class="sh">
+<span class="no">Skyward</span><span class="p">.</span><span class="nf">query</span><span class="p">(</span><span class="no">Overdue</span><span class="p">,</span> <span class="o">&lt;&lt;~</span><span class="no">SQL</span><span class="p">,</span> <span class="no">Date</span><span class="p">.</span><span class="nf">today</span><span class="p">).</span><span class="nf">run</span><span class="sh">
   SELECT title, current_date - due_on AS days_late
   FROM todos
   WHERE due_on &lt; ? AND NOT done
@@ -612,53 +871,66 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 </code></pre></div>  </div>
 </div>
 
-<p>If you leave out the class, you get an array of symbol-keyed hashes.</p>
+<p>If you leave out the class, <code>run</code> returns an array of symbol-keyed hashes. It raises <code>Skyward::ORM::ViolationError</code> when the SQL breaks a constraint.</p>
 
 <hr />
 
 <h2 id="writing">Writing</h2>
 
-<p>A write returns how many rows it changed, unless you ask for rows with <code>into</code>:</p>
+<p>A write’s <code>run</code> returns how many rows it changed, unless you ask for rows with <code>returning</code>:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">)</span>                                         <span class="c1"># =&gt; 1</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">title: </span><span class="s1">'Bread'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">}])</span>   <span class="c1"># =&gt; Integer, the rows inserted</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>                                              <span class="c1"># =&gt; Integer, the rows updated</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">delete</span>                                                      <span class="c1"># =&gt; Integer, the rows deleted</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">).</span><span class="nf">run</span>                                         <span class="c1"># =&gt; 1</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">title: </span><span class="s1">'Bread'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">}]).</span><span class="nf">run</span>   <span class="c1"># =&gt; Integer, the rows inserted</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">run</span>                                              <span class="c1"># =&gt; Integer, the rows updated</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">delete</span><span class="p">.</span><span class="nf">run</span>                                                      <span class="c1"># =&gt; Integer, the rows deleted</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">update_each</span><span class="p">([{</span> <span class="ss">id: </span><span class="mi">1</span><span class="p">,</span> <span class="ss">title: </span><span class="s1">'Eggs'</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">id: </span><span class="mi">2</span><span class="p">,</span> <span class="ss">title: </span><span class="s1">'Bread'</span> <span class="p">}]).</span><span class="nf">run</span>            <span class="c1"># =&gt; Integer, the rows updated</span>
 </code></pre></div>  </div>
 </div>
 
-<p><code>into</code> can come anywhere before the write, but ahead of any <a href="#when-the-row-already-exists"><code>on_conflict_do_...</code></a>:</p>
+<p><code>returning</code> gives you the table’s own rows, with every column. For fewer columns, pass it a <code>Skyward.data</code> class whose fields are all columns of the table. It comes last, just before <code>run</code>:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Id</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
   <span class="n">pick</span> <span class="no">Todo</span><span class="p">,</span> <span class="ss">:id</span>
 <span class="k">end</span>
 
-<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">)</span>                                       <span class="c1"># =&gt; Todo, every column</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">)</span>                                         <span class="c1"># =&gt; Id, RETURNING "id"</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">title: </span><span class="s1">'Bread'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">}])</span>   <span class="c1"># =&gt; Array[Id], the inserted rows' ids</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>                                            <span class="c1"># =&gt; Array[Todo], the updated rows</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">delete</span>                                                      <span class="c1"># =&gt; Array[Id], the deleted rows' ids</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run</span>                                             <span class="c1"># =&gt; Todo, every column</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Buy milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span><span class="p">).</span><span class="nf">returning</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">run</span>                                         <span class="c1"># =&gt; Id, RETURNING "id"</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">title: </span><span class="s1">'Bread'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="mi">1</span> <span class="p">}]).</span><span class="nf">returning</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">run</span>   <span class="c1"># =&gt; Array[Id], the inserted rows' ids</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="mi">42</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run</span>                                                  <span class="c1"># =&gt; Array[Todo], the updated rows</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">delete</span><span class="p">.</span><span class="nf">returning</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">run</span>                                                      <span class="c1"># =&gt; Array[Id], the deleted rows' ids</span>
 </code></pre></div>  </div>
 </div>
 
 <p>Every row given to <code>insert_all</code> needs the same columns, and the rows it returns are in no promised order.</p>
 
+<p><code>update</code> gives every row it matches the same values. <code>update_each</code> gives each row its own, in one statement:</p>
+
+<div class="code-block" data-language="ruby">
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">changes</span> <span class="o">=</span> <span class="p">[{</span> <span class="ss">id: </span><span class="mi">1</span><span class="p">,</span> <span class="ss">title: </span><span class="s1">'Buy oat milk'</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">id: </span><span class="mi">2</span><span class="p">,</span> <span class="ss">title: </span><span class="s1">'Buy rye bread'</span> <span class="p">}]</span>
+
+<span class="no">Todo</span><span class="p">.</span><span class="nf">update_each</span><span class="p">(</span><span class="n">changes</span><span class="p">).</span><span class="nf">run</span>                                  <span class="c1"># =&gt; 2</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">update_each</span><span class="p">(</span><span class="n">changes</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run</span>     <span class="c1"># =&gt; Array[Todo], leaving finished todos alone</span>
+</code></pre></div>  </div>
+</div>
+
+<p>Each row is matched on the primary key, and only the other columns it gives change. A row that doesn’t exist is skipped, not inserted. It raises <code>ArgumentError</code> when a row lacks the primary key or has nothing else, when rows have different columns or share a key, and when they need more bound values than the database takes in one statement. No rows change nothing. The rows <code>returning</code> gives are in no promised order.</p>
+
 <p>To change the whole table, say so with <code>Todo.all</code>:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="o">**</span><span class="n">filters</span><span class="p">).</span><span class="nf">delete</span>   <span class="c1"># ArgumentError when filters is empty</span>
-<span class="no">Todo</span><span class="p">.</span><span class="nf">all</span><span class="p">.</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">)</span>   <span class="c1"># every todo</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Todo</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="o">**</span><span class="n">filters</span><span class="p">).</span><span class="nf">delete</span><span class="p">.</span><span class="nf">run</span>   <span class="c1"># ArgumentError when filters is empty</span>
+<span class="no">Todo</span><span class="p">.</span><span class="nf">all</span><span class="p">.</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">false</span><span class="p">).</span><span class="nf">run</span>   <span class="c1"># every todo</span>
 </code></pre></div>  </div>
 </div>
 
 <h3 id="when-the-database-says-no">When the database says no</h3>
 
-<p>The plain write methods return either their count or rows, or a <code>Skyward::ORM::Violation</code>:</p>
+<p>A write’s <code>run</code> returns its count or rows, or a <code>Skyward::ORM::Violation</code>:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">result</span> <span class="o">=</span> <span class="no">User</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">User</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:)</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">result</span> <span class="o">=</span> <span class="no">User</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run</span>
 <span class="k">case</span> <span class="n">result</span>
 <span class="k">when</span> <span class="no">User</span> <span class="k">then</span> <span class="n">created</span> <span class="n">result</span>
 <span class="k">else</span> <span class="n">result</span><span class="p">.</span><span class="nf">kind</span> <span class="o">==</span> <span class="ss">:unique</span> <span class="p">?</span> <span class="n">conflict</span><span class="p">(</span><span class="s1">'That email is already registered'</span><span class="p">)</span> <span class="p">:</span> <span class="n">unprocessable</span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="nf">message</span><span class="p">)</span>
@@ -668,16 +940,16 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 
 <p><code>Skyward::ORM::Violation</code> has <code>kind</code> (<code>:unique</code>, <code>:foreign_key</code>, <code>:not_null</code> or <code>:check</code>), <code>constraint</code> (its name, or <code>nil</code> when the database doesn’t say), <code>columns</code> and the database’s <code>message</code>.</p>
 
-<p><code>insert!</code>, <code>insert_all!</code>, <code>update!</code> and <code>delete!</code> raise <code>Skyward::ORM::ViolationError</code> instead.</p>
+<p><code>run!</code> raises <code>Skyward::ORM::ViolationError</code> instead. Only a write has it.</p>
 
 <h3 id="when-the-row-already-exists">When the row already exists</h3>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># INSERT INTO follows (...) VALUES (...) ON CONFLICT DO NOTHING</span>
-<span class="no">Follow</span><span class="p">.</span><span class="nf">on_conflict_do_nothing</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">follower_id: </span><span class="mi">1</span><span class="p">,</span> <span class="ss">followed_id: </span><span class="mi">2</span><span class="p">)</span>                      <span class="c1"># =&gt; 1, or 0 if it was there</span>
+<span class="no">Follow</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">follower_id: </span><span class="mi">1</span><span class="p">,</span> <span class="ss">followed_id: </span><span class="mi">2</span><span class="p">).</span><span class="nf">on_conflict_do_nothing</span><span class="p">.</span><span class="nf">run</span>      <span class="c1"># =&gt; 1, or 0 if it was there</span>
 
 <span class="c1"># INSERT INTO users (...) VALUES (...) ON CONFLICT (email) DO UPDATE SET name = excluded.name</span>
-<span class="no">User</span><span class="p">.</span><span class="nf">on_conflict_do_update</span><span class="p">(</span><span class="ss">:email</span><span class="p">,</span> <span class="ss">set: </span><span class="sx">%i[name]</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:,</span> <span class="nb">name</span><span class="p">:)</span>                   <span class="c1"># =&gt; 1, inserted or updated</span>
+<span class="no">User</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:,</span> <span class="nb">name</span><span class="p">:).</span><span class="nf">on_conflict_do_update</span><span class="p">(</span><span class="ss">:email</span><span class="p">,</span> <span class="ss">set: </span><span class="sx">%i[name]</span><span class="p">).</span><span class="nf">run</span>   <span class="c1"># =&gt; 1, inserted or updated</span>
 </code></pre></div>  </div>
 </div>
 
@@ -685,12 +957,12 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 
 <p><code>on_conflict_do_update</code> takes the columns that conflict, which must be the primary key’s or a unique constraint’s, and in <code>set:</code> the ones to change on the existing row, each to the value the insert gave it. The insert must still be a whole row.</p>
 
-<p>With <code>into</code>, <code>on_conflict_do_nothing</code> returns only the rows it inserted, so <code>insert</code> returns <code>nil</code> when the row was already there. <code>on_conflict_do_update</code> returns the row either way, so setting a column that conflicts to itself finds or creates one:</p>
+<p>With <code>returning</code>, <code>on_conflict_do_nothing</code> returns only the rows it inserted, so an <code>insert</code> returns <code>nil</code> when the row was already there. <code>on_conflict_do_update</code> returns the row either way, so setting a column that conflicts to itself finds or creates one:</p>
 
 <div class="code-block" data-language="ruby">
-  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Follow</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">on_conflict_do_nothing</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">follower_id: </span><span class="mi">1</span><span class="p">,</span> <span class="ss">followed_id: </span><span class="mi">2</span><span class="p">)</span>             <span class="c1"># =&gt; Id, or nil if it was there</span>
-<span class="no">Tag</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Tag</span><span class="p">).</span><span class="nf">on_conflict_do_update</span><span class="p">(</span><span class="ss">:name</span><span class="p">,</span> <span class="ss">set: </span><span class="sx">%i[name]</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'ruby'</span><span class="p">)</span>           <span class="c1"># =&gt; Tag, new or not</span>
-<span class="no">Tag</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">on_conflict_do_nothing</span><span class="p">.</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">name: </span><span class="s1">'ruby'</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">name: </span><span class="s1">'sql'</span> <span class="p">}])</span>       <span class="c1"># =&gt; Array[Id], the new tags' ids</span>
+  <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Follow</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">follower_id: </span><span class="mi">1</span><span class="p">,</span> <span class="ss">followed_id: </span><span class="mi">2</span><span class="p">).</span><span class="nf">on_conflict_do_nothing</span><span class="p">.</span><span class="nf">returning</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">run</span>         <span class="c1"># =&gt; Id, or nil if it was there</span>
+<span class="no">Tag</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'ruby'</span><span class="p">).</span><span class="nf">on_conflict_do_update</span><span class="p">(</span><span class="ss">:name</span><span class="p">,</span> <span class="ss">set: </span><span class="sx">%i[name]</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span>            <span class="c1"># =&gt; Tag, new or not</span>
+<span class="no">Tag</span><span class="p">.</span><span class="nf">insert_all</span><span class="p">([{</span> <span class="ss">name: </span><span class="s1">'ruby'</span> <span class="p">},</span> <span class="p">{</span> <span class="ss">name: </span><span class="s1">'sql'</span> <span class="p">}]).</span><span class="nf">on_conflict_do_nothing</span><span class="p">.</span><span class="nf">returning</span><span class="p">(</span><span class="no">Id</span><span class="p">).</span><span class="nf">run</span>   <span class="c1"># =&gt; Array[Id], the new tags' ids</span>
 </code></pre></div>  </div>
 </div>
 
@@ -700,19 +972,19 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Skyward</span><span class="p">.</span><span class="nf">transaction</span> <span class="k">do</span>
-  <span class="n">list</span> <span class="o">=</span> <span class="no">List</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">List</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'Groceries'</span><span class="p">)</span>
-  <span class="no">Todo</span><span class="p">.</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">)</span>
+  <span class="n">list</span> <span class="o">=</span> <span class="no">List</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'Groceries'</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span>
+  <span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">).</span><span class="nf">run!</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
 </div>
 
-<p>It rolls back if the block raises, <strong>or if it returns a <code>Skyward::ORM::Violation</code></strong>, so the non-bang methods compose:</p>
+<p>It rolls back if the block raises, <strong>or if it returns a <code>Skyward::ORM::Violation</code></strong>, so a write that’s refused can end the block with its violation:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">result</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">transaction</span> <span class="k">do</span>
-  <span class="n">user</span> <span class="o">=</span> <span class="no">User</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">User</span><span class="p">).</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:)</span>
+  <span class="n">user</span> <span class="o">=</span> <span class="no">User</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="n">email</span><span class="p">:).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run</span>
   <span class="k">case</span> <span class="n">user</span>
-  <span class="k">when</span> <span class="no">User</span> <span class="k">then</span> <span class="no">Membership</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">user_id: </span><span class="n">user</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="n">team_id</span><span class="p">:)</span>
+  <span class="k">when</span> <span class="no">User</span> <span class="k">then</span> <span class="no">Membership</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">user_id: </span><span class="n">user</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="n">team_id</span><span class="p">:).</span><span class="nf">run</span>
   <span class="k">else</span> <span class="n">user</span> <span class="c1"># a violation: rolls back, then returns it</span>
   <span class="k">end</span>
 <span class="k">end</span>
@@ -902,7 +1174,7 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
 
 <p>Write a <code>:decimal</code> column a <code>BigDecimal</code> or an Integer, not a <code>Float</code>.</p>
 
-<p>On SQLite the column is <code>TEXT COLLATE decimal</code>, which compares and orders by value in your own SQL too. Its arithmetic and <code>sum</code> return inexact numbers, so sum with <code>decimal_sum</code>:</p>
+<p>On SQLite the column is <code>TEXT COLLATE decimal</code>, which compares and orders by value in your own SQL too. Its arithmetic and <code>sum</code> return inexact numbers, so a <code>:decimal</code> column’s <code>sum</code> aggregate writes <code>decimal_sum</code> there and <code>sum</code> on PostgreSQL, with the decimal collation where it compares:</p>
 
 <div class="code-block" data-language="ruby">
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Spent</span> <span class="o">=</span> <span class="no">Skyward</span><span class="p">.</span><span class="nf">data</span> <span class="k">do</span>
@@ -910,11 +1182,12 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <span class="n">field</span> <span class="ss">:total</span><span class="p">,</span> <span class="ss">:decimal</span><span class="p">,</span> <span class="ss">description: </span><span class="s1">'What the products cost.'</span>
 <span class="k">end</span>
 
-<span class="no">Product</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">price: </span><span class="mi">10</span><span class="o">..</span><span class="p">).</span><span class="nf">group</span><span class="p">(</span><span class="ss">:shop_id</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Spent</span><span class="p">,</span> <span class="ss">total: </span><span class="s1">'decimal_sum(price)'</span><span class="p">).</span><span class="nf">to_a</span>   <span class="c1"># sum(price) on PostgreSQL</span>
+<span class="no">Product</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">price: </span><span class="mi">10</span><span class="o">..</span><span class="p">).</span><span class="nf">group</span><span class="p">(</span><span class="ss">:shop_id</span><span class="p">).</span><span class="nf">having</span><span class="p">(</span><span class="no">Product</span><span class="p">[</span><span class="ss">:price</span><span class="p">].</span><span class="nf">sum</span><span class="p">.</span><span class="nf">gt</span><span class="p">(</span><span class="no">BigDecimal</span><span class="p">(</span><span class="mi">9</span><span class="p">)))</span>
+       <span class="p">.</span><span class="nf">select</span><span class="p">(</span><span class="no">Spent</span><span class="p">,</span> <span class="ss">total: </span><span class="no">Product</span><span class="p">[</span><span class="ss">:price</span><span class="p">].</span><span class="nf">sum</span><span class="p">).</span><span class="nf">run</span>
 </code></pre></div>  </div>
 </div>
 
-<p>To compare a computed value, give it the collation back: <code>HAVING CAST(decimal_sum(price) AS TEXT) COLLATE decimal &gt; ?</code>.</p>
+<p>To compare a computed value written in your own SQL, give it the collation back: <code>HAVING CAST(decimal_sum(price) AS TEXT) COLLATE decimal &gt; ?</code>. A <a href="#expressions">fragment</a> gets it when you compare it with a <code>BigDecimal</code> or a <code>:decimal</code> column, so give it <code>BigDecimal(9)</code>, not <code>9</code>. Two fragments, or a fragment in <code>order</code>, need it in their SQL.</p>
 
 <h3 id="bytes">Bytes</h3>
 
@@ -945,14 +1218,14 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">describe</span> <span class="no">Todo</span> <span class="k">do</span>
   <span class="kp">include</span> <span class="no">Skyward</span><span class="o">::</span><span class="no">ORM</span><span class="o">::</span><span class="no">Transactional</span> <span class="c1"># each test runs in a transaction that's rolled back afterwards</span>
 
-  <span class="n">let</span><span class="p">(</span><span class="ss">:list</span><span class="p">)</span> <span class="p">{</span> <span class="no">List</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">List</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'Home'</span><span class="p">)</span> <span class="p">}</span>
+  <span class="n">let</span><span class="p">(</span><span class="ss">:list</span><span class="p">)</span> <span class="p">{</span> <span class="no">List</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">name: </span><span class="s1">'Home'</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span> <span class="p">}</span>
 
   <span class="n">describe</span> <span class="s1">'.overdue'</span> <span class="k">do</span>
     <span class="n">it</span> <span class="s1">'skips todos that are done'</span> <span class="k">do</span>
-      <span class="n">late</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="ss">due_on: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
-      <span class="no">Todo</span><span class="p">.</span><span class="nf">insert!</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="ss">due_on: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="ss">done: </span><span class="kp">true</span><span class="p">)</span>
+      <span class="n">late</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Milk'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="ss">due_on: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">)).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span>
+      <span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="ss">title: </span><span class="s1">'Eggs'</span><span class="p">,</span> <span class="ss">list_id: </span><span class="n">list</span><span class="p">.</span><span class="nf">id</span><span class="p">,</span> <span class="ss">due_on: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">run!</span>
 
-      <span class="n">assert_equal</span> <span class="p">[</span><span class="n">late</span><span class="p">],</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">overdue</span><span class="p">(</span><span class="ss">today: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">18</span><span class="p">)).</span><span class="nf">to_a</span>
+      <span class="n">assert_equal</span> <span class="p">[</span><span class="n">late</span><span class="p">],</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">overdue</span><span class="p">(</span><span class="ss">today: </span><span class="no">Date</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">18</span><span class="p">)).</span><span class="nf">run</span>
     <span class="k">end</span>
   <span class="k">end</span>
 <span class="k">end</span>
@@ -1018,6 +1291,7 @@ Wrote db/migrate/20261020110000_rework_todos.sql. Review it, then run `skyward m
   <li><a href="#tables">Tables</a></li>
   <li><a href="#migrations">Migrations</a></li>
   <li><a href="#connecting">Connecting</a></li>
+  <li><a href="#running-a-query">Running a query</a></li>
   <li><a href="#reading">Reading</a></li>
   <li><a href="#projections-joins-and-aggregates">Projections, joins and aggregates</a></li>
   <li><a href="#raw-sql">Raw SQL</a></li>

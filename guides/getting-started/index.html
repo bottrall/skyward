@@ -23,7 +23,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.11.0 · pre-1.0</span>
+  <span class="ver">0.12.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -236,16 +236,16 @@ Migrated 20261110050204
   <span class="k">end</span>
 
   <span class="n">get</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">query: </span><span class="no">Page</span><span class="p">,</span> <span class="ss">returns: </span><span class="p">[</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">],</span> <span class="ss">summary: </span><span class="s1">'List todos, newest first.'</span>
-  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="n">limit</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">id: :desc</span><span class="p">).</span><span class="nf">limit</span><span class="p">(</span><span class="n">limit</span><span class="p">).</span><span class="nf">to_a</span>
+  <span class="k">def</span> <span class="nf">index</span><span class="p">(</span><span class="n">limit</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">order</span><span class="p">(</span><span class="ss">id: :desc</span><span class="p">).</span><span class="nf">limit</span><span class="p">(</span><span class="n">limit</span><span class="p">).</span><span class="nf">run</span>
 
   <span class="n">get</span> <span class="s1">'/:id'</span><span class="p">,</span> <span class="ss">returns: </span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Fetch a single todo.'</span>
   <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">id: </span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
 
   <span class="n">post</span> <span class="s1">'/'</span><span class="p">,</span> <span class="ss">body: </span><span class="no">NewTodo</span><span class="p">,</span> <span class="ss">returns: </span><span class="n">created</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">),</span> <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
-  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="n">created</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">)</span>
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="n">created</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span>
 
   <span class="n">post</span> <span class="s1">'/:id/complete'</span><span class="p">,</span> <span class="ss">returns: </span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">,</span> <span class="ss">or: :not_found</span><span class="p">,</span> <span class="ss">summary: </span><span class="s1">'Mark a todo as done.'</span>
-  <span class="k">def</span> <span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">).</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">update!</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">first</span> <span class="o">||</span> <span class="n">not_found</span>
+  <span class="k">def</span> <span class="nf">complete</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="vi">@todos</span><span class="p">.</span><span class="nf">where</span><span class="p">(</span><span class="ss">id: </span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">).</span><span class="nf">update</span><span class="p">(</span><span class="ss">done: </span><span class="kp">true</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span><span class="p">.</span><span class="nf">first</span> <span class="o">||</span> <span class="n">not_found</span>
 <span class="k">end</span>
 </code></pre></div>  </div>
 </div>
@@ -254,7 +254,7 @@ Migrated 20261110050204
 
 <p>The <code># @rbs</code> comments give Steep the types of what <code>initialize</code> takes, and <code># rbs_inline: enabled</code> turns them on for the file.</p>
 
-<p>A write returns how many rows it changed, unless <code>into</code> names the rows to return. So <code>into(Todos::Record)</code> makes <code>insert!</code> return the new todo.</p>
+<p>A query does nothing until <code>run</code>, apart from a read such as <code>find_by</code> that runs itself. A write’s <code>run</code> returns how many rows it changed, unless <code>returning</code> asks for the rows, so here it makes the insert return the new todo. <code>run!</code> raises if the database refuses the write.</p>
 
 <h2 id="7-mount-it">7. Mount it</h2>
 
@@ -300,7 +300,7 @@ POST  /todos/:id/complete  Todos::API#complete  <span class="o">(</span><span cl
 <span class="n">describe</span> <span class="no">Todos</span><span class="o">::</span><span class="no">API</span> <span class="k">do</span>
   <span class="n">let</span><span class="p">(</span><span class="ss">:api</span><span class="p">)</span> <span class="p">{</span> <span class="no">Todos</span><span class="o">::</span><span class="no">API</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">todos: </span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">)</span> <span class="p">}</span>
 
-  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">title</span> <span class="o">=</span> <span class="s1">'Ship it'</span><span class="p">)</span> <span class="o">=</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="n">title</span><span class="p">:)</span>
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">title</span> <span class="o">=</span> <span class="s1">'Ship it'</span><span class="p">)</span> <span class="o">=</span> <span class="no">Todos</span><span class="o">::</span><span class="no">Record</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="n">title</span><span class="p">:).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span>
 
   <span class="n">describe</span> <span class="s1">'#index'</span> <span class="k">do</span>
     <span class="n">it</span> <span class="s1">'lists the newest todo first'</span> <span class="k">do</span>

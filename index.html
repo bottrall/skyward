@@ -22,7 +22,7 @@
   <body>
     <header class="mast">
   <a class="brand" href="/">Skyward</a>
-  <span class="ver">0.11.0 · pre-1.0</span>
+  <span class="ver">0.12.0 · pre-1.0</span>
   <form class="search" role="search" data-index="/search.json" hidden>
     <label class="sr-only" for="search-input">Search the guides</label>
     <input id="search-input" type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false">
@@ -63,7 +63,7 @@
   <span class="k">def</span> <span class="nf">show</span><span class="p">(</span><span class="nb">id</span><span class="p">:)</span> <span class="o">=</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">id: </span><span class="nb">id</span><span class="p">.</span><span class="nf">to_i</span><span class="p">)</span> <span class="o">||</span> <span class="n">not_found</span>
 
   <span class="n">post</span> <span class="s1">'/todos'</span><span class="p">,</span> <span class="ss">body: </span><span class="no">NewTodo</span><span class="p">,</span> <span class="ss">returns: </span><span class="n">created</span><span class="p">(</span><span class="no">Todo</span><span class="p">),</span> <span class="ss">summary: </span><span class="s1">'Create a todo.'</span>
-  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="n">created</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">into</span><span class="p">(</span><span class="no">Todo</span><span class="p">).</span><span class="nf">insert!</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">)</span>
+  <span class="k">def</span> <span class="nf">create</span><span class="p">(</span><span class="n">body</span><span class="p">:)</span> <span class="o">=</span> <span class="n">created</span> <span class="no">Todo</span><span class="p">.</span><span class="nf">insert</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">.</span><span class="nf">to_h</span><span class="p">).</span><span class="nf">returning</span><span class="p">.</span><span class="nf">run!</span>
 <span class="k">end</span>
 </code></pre>
           <pre class="response"><span class="prompt">$</span> curl --json '{"title": "Ship it", "priority": "urgent"}' localhost:9292/todos
